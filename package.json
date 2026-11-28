@@ -11,7 +11,8 @@
 	"workspaces": [
 		"packages/*",
 		"examples/*",
-		"tools"
+		"tools",
+		"tests/interop"
 	],
 	"license": "MIT",
 	"scripts": {
@@ -87,14 +88,5 @@
 		"vixeny": "0.1.53",
 		"zod": "^4.6.7"
 	},
-	"packageManager": "pnpm@12.21.0",
-	"overrides": {
-		"archiver-utils@5.0.2": {
-			"glob": "14.0.6"
-		},
-		"glob@14.0.6": {
-			"minimatch": "11.0.10"
-		},
-		"cross-spawn@7.0.6": "7.1.1"
-	}
+	"packageManager": "pnpm@12.21.0"
 }
