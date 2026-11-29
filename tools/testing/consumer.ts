@@ -235,6 +235,7 @@ await copyPackage('capability', [
 	'execution.types.test.ts',
 	'resilience/attempt.test.ts',
 ]);
+await copyPackage('http', ['response/completion.test.ts']);
 await copyPackage('workflow', ['serve.test.ts']);
 await copyPackage('worker', ['thread/mod.test.ts']);
 // Inspection is implemented internally but the schemas are intentionally exported
