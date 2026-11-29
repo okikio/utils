@@ -128,6 +128,38 @@ have different guarantees; an exited leader can leave descendants alive. wait() 
 joins termination without repeating a handled capture failure. Callers still own executable trust and runtime
 permissions.
 
+## Wait for descendants after the leader exits
+
+An exited leader can leave descendants alive. With `tree: 'posix-process-group'`, `joinTree(timeoutMs)` waits for the
+leader and then for every group member, without signalling any of them. It returns `true` when the group is empty in
+time, and `false` when a descendant outlives the timeout. The caller then decides what that means: a build step can
+fail and call `stop()`, which signals the whole group. A direct child has no group to probe, so `joinTree` rejects with
+`UnsupportedTreeModeError`, as it does for an adapter without a group probe. The Deno adapter probes a group only with
+`groupHost: 'system-kill'`; the Node adapter always can.
+
+```ts runnable=join.ts
+import * as context from '@okikio/context';
+import * as process from '@okikio/worker/process';
+import * as deno from '@okikio/runtime/deno/process';
+await using ctx = context.create({ id: 'build-step' });
+// The leader exits at once; the helper it starts in the background exits 100 ms later.
+// The system group host probes the group with /bin/kill: `--allow-run=sh,/bin/kill --allow-env=NODE_V8_COVERAGE`.
+await using child = await process.start(ctx, deno.create({ groupHost: 'system-kill' }), {
+	command: 'sh',
+	arguments: ['-c', 'sleep 0.1 & exit 0'],
+	tree: 'posix-process-group',
+	stdout: { type: 'discard' },
+	stderr: { type: 'discard' },
+});
+await child.wait();
+if (!(await child.joinTree(5_000))) throw new Error('A build helper outlived its parent.');
+console.log('joined');
+```
+
+```text output
+joined
+```
+
 ## Framed requests and cancellation
 
 The channel shares its request contracts and cleanup receipts with the thread adapter. A cancelled request stays
