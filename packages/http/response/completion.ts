@@ -15,6 +15,9 @@ export interface ResponseCompletion {
  * collecting them. Counted bytes reached this wrapper, not necessarily a remote
  * client. The observer is diagnostic: its failure cannot replace the response.
  * It is invoked once, and its returned Promise is not a shutdown receipt.
+ * Cancellation releases the reader before awaiting source cleanup. Its outcome
+ * is reported after that cleanup settles; the caller's cancellation Promise
+ * still retains a cleanup failure.
  */
 export function onComplete(
 	response: Response,
@@ -49,6 +52,8 @@ export function onComplete(
 		reader.releaseLock();
 	};
 	let bytes = 0;
+	// Cancellation owns the terminal outcome before it settles any pending read.
+	let cancelled = false;
 	const body = new ReadableStream<Uint8Array>({
 		/**
 		 * Forward one native body chunk and count it only after the read succeeds.
@@ -60,6 +65,7 @@ export function onComplete(
 		async pull(controller) {
 			try {
 				const { done, value } = await reader.read();
+				if (cancelled) return;
 				if (done) {
 					release();
 					controller.close();
@@ -69,6 +75,7 @@ export function onComplete(
 				bytes += value.byteLength;
 				controller.enqueue(value);
 			} catch (reason) {
+				if (cancelled) return;
 				let failure = reason;
 				try {
 					release();
@@ -82,21 +89,24 @@ export function onComplete(
 			}
 		},
 		/**
-		 * Cancel the original body, then release its reader even if cancellation fails.
+		 * Claim cancellation before pending reads resume, release the lock and join
+		 * the original body's cleanup without replacing the caller's reason.
 		 *
 		 * @internal
 		 */
 		async cancel(reason) {
+			cancelled = true;
+			const cancellation = reader.cancel(reason);
 			const failures: unknown[] = [];
-			try {
-				await reader.cancel(reason);
-			} catch (failure) {
-				failures.push(failure);
-			}
 			try {
 				release();
 			} catch (failure) {
 				failures.push(failure);
+			}
+			try {
+				await cancellation;
+			} catch (failure) {
+				failures.unshift(failure);
 			}
 			notify({ outcome: 'cancelled', bytes, reason });
 			if (failures.length === 1) throw failures[0];

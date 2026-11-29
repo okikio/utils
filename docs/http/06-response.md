@@ -136,9 +136,21 @@ if (!upstream.ok) {
 If a reader already owns the body, cancel that reader instead. `discard()` does not take a locked stream away from its
 current owner.
 
-## Special HTTP helpers
+## Observe response delivery
 
-`onComplete()` observes response-body drain, cancellation, abort, or stream failure exactly once.
+`onComplete(outgoing, observe)` returns a response whose body reports one outcome: `completed`, `cancelled` or `errored`.
+The wrapper owns the original body's reader. Its byte count records chunks passed to the wrapper's delivery queue;
+it does not prove that a remote client received those bytes. The caller still owns reading or cancelling the returned body.
+
+When the caller cancels, that decision takes ownership before a pending source read can resume. A late chunk, end of
+stream or read failure cannot add bytes or replace the cancellation outcome. The source and observer receive the
+original cancellation reason.
+
+Cancellation releases the reader lock immediately. The caller's cancellation Promise still waits for source cleanup
+and rejects if that cleanup fails. The observer runs after cleanup settles, including failure; its own return value is
+diagnostic and is not a cleanup receipt. Observer failures do not replace the caller's result.
+
+## Conditional and range replies
 
 Conditional response helpers support declared `304` results. Byte-range helpers support single open, suffix, bounded,
 and unsatisfiable ranges for artifact and download adapters.
