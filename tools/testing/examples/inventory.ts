@@ -168,7 +168,8 @@ async function checkDocument(path: URL, temporary: URL): Promise<number> {
 		await command(['check', '--config', config, ...values.map((value) => `${directory}/${value.filename}`)], path);
 		for (const value of values.filter((value) => value.runnable)) {
 			const permissions = (path.pathname.endsWith('/process/README.md') || path.pathname.endsWith('/docs/process.md'))
-				? ['--allow-run']
+				// Deno's node:child_process reads NODE_V8_COVERAGE when the system group host runs /bin/kill.
+				? ['--allow-run', '--allow-env=NODE_V8_COVERAGE']
 				: (path.pathname.endsWith('/worker/thread/README.md') ||
 						path.pathname.endsWith('/packages/worker/README.md') ||
 						path.pathname.endsWith('/docs/worker.md'))

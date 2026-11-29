@@ -157,6 +157,18 @@ export interface Process extends AsyncDisposable {
 	stop(reason?: unknown): Promise<void>;
 }
 
+/** A process handle owned by `start()`. It can also join a process group without signalling it. */
+export interface OwnedProcess extends Process {
+	/**
+	 * Wait, without signalling, until the leader has exited and the owned process group is empty. Resolves `true`
+	 * when both happen within `timeoutMs`, and `false` when a descendant outlives it; the caller then decides whether
+	 * to stop the group. A detached helper that exits just after the leader is waited for, not killed.
+	 *
+	 * @throws {UnsupportedTreeModeError} For `direct-child` ownership, or an adapter that cannot probe its group.
+	 */
+	joinTree(timeoutMs: number): Promise<boolean>;
+}
+
 /** Options accepted by the finite exec helper. */
 export interface ExecOptionsType extends StartOptionsType {
 	/** Optional bytes written to child stdin before the finite process execution waits for exit. */
