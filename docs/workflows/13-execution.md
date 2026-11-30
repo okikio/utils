@@ -162,10 +162,20 @@ available. Releasing a row lock may not send another notification. Each deadline
 the relevant indexes. The worker also performs a fallback scan at most `pollIntervalMs` milliseconds apart. The default
 is 1000 ms. A local activity completion wakes its worker immediately so available capacity can take more work.
 
-Lease renewal still runs while the worker is idle or draining. Renewing a lease and reporting progress do not send
-notifications. Neither action means new work became runnable. `claims.recoverEveryMs` remains the accepted bound on
-recovery scan spacing when work is due. A known deadline wakes the scan. A recent recovery batch can delay the next
-recovery check by that interval. This avoids spinning on an overdue backlog.
+A worker runs three parts side by side, so none waits behind another:
+
+| Part | Runs | Does |
+| --- | --- | --- |
+| Claim loop | When notified, when work is due, or every `pollIntervalMs` | Takes a workflow turn, then activities and finalizers. A store with `takeBatch()` fills up to 16 free slots in one transaction |
+| Renewal | Every second, also while idle or draining | Renews the host registration |
+| Recovery | At start, then every `claims.recoverEveryMs` | Returns expired claims and due waits to the queue, then wakes the claim loop |
+
+A notification wakes the claim loop after a further 5 ms, so a burst of inserts causes one scan. Renewing a lease and
+reporting progress do not send notifications. Neither action means new work became runnable. When the store reports
+overdue work that the claim loop cannot take, the loop waits for the next recovery run instead of scanning again at
+once. This avoids spinning on an overdue backlog. Twelve failures in a row of any part stop claiming and drain the
+worker. A store opened with `notifications: false` reports a `workflow.notifications` warning notice, so a steady
+one-second delay has a visible cause.
 
 The adapter owns one listening connection per worker subscription. It closes that connection during drain, including a
 session created after reconnecting. The application continues to own its query pool. Use a direct connection or session
