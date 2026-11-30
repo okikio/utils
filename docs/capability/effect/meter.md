@@ -166,6 +166,30 @@ the key and reading together before it returns. The Map in this example loses bo
 It does not charge an account or deliver data to a warehouse. Closing the Context runs cleanup, but it does not
 undo a reading an external service already accepted.
 
+## Keep values exact
+
+A JavaScript number holds integers exactly only up to 2^53. A byte count or a CPU time in nanoseconds can pass that
+limit, and a price in credits needs exact decimal digits. Declare the value kind when you define the meter:
+
+| Kind | Accepts | Wire form | `meter.value()` gives |
+| --- | --- | --- | --- |
+| `number` (when omitted) | a finite number | JSON number | number |
+| `integer` | a safe integer, a bigint, or base-10 integer text | JSON number up to 2^53, text above | bigint |
+| `decimal` (needs `scale`) | decimal text, a bigint, or a safe integer | text, at most 38 digits and `scale` fraction digits | text |
+
+```ts
+const CpuTime = meter.define({ id: 'cpu.time', unit: 'ns', aggregation: 'sum', value: 'integer' });
+const Credits = meter.define({ id: 'credits', value: 'decimal', scale: 4 });
+
+await meter.record(ctx, CpuTime, 18_446_744_073_709_551_615n, { key: 'job-1:cpu' });
+await meter.record(ctx, Credits, '12.3456', { key: 'job-1:credits' });
+```
+
+A reading with a text value carries `revision: 2`. A reader that knows only revision 1 then fails on that record
+instead of reading a wrong number. A meter defined without a kind keeps `number`, so stored readings keep their meaning.
+Use `meter.readingSchema(kind, scale)` to check a stored reading of any kind, and `meter.value(definition, reading)` to
+get its exact value.
+
 ## Catalogs
 
 Use `catalog()`, `select()`, and `compose()` to list, choose, and combine named meters. They use the same rules

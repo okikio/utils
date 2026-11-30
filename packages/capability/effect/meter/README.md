@@ -115,6 +115,13 @@ console.log('issues' in MeterReadingSchema['~standard'].validate({ value: 1, at:
 true
 ```
 
+## Keep large counts and decimals exact
+
+A JavaScript number is exact for integers only up to 2^53. Declare `value: 'integer'` for counts such as bytes or
+nanoseconds, or `value: 'decimal'` with a `scale` for amounts such as credits. An integer above 2^53 and every
+decimal travel as base-10 text, and the reading then has `revision: 2`. A meter without a kind keeps plain numbers.
+The [guide](https://github.com/okikio/utils/blob/main/docs/capability/effect/meter.md#keep-values-exact) has the table.
+
 ## Connect a usage fact to its recipient
 
 - Declare a meter's effect in an [Activity](../../../activity/README.md) that downloads a file, then let an
