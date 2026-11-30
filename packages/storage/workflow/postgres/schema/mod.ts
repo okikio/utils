@@ -3,9 +3,10 @@
  * `postgresjs.ts` runs these statements under the migration lock.
  *
  * Revision 1 saved the queue and progress. Revision 2 added operator control, completion-based retention and run
- * history. Revision 3 added placement. Revision 4 added fair scheduling: the `scopes` and `constraints` tables, the
- * run's `priority`, and each job's leaf, lane, class, demand, cost and constraint keys. Every statement is idempotent,
- * so a database at revision 1, 2 or 3 reaches revision 4 by running {@link install} again, in the same order:
+ * history. Revision 3 added placement. Revision 4 added fair scheduling: the `nodes`, `scopes` and `constraints`
+ * tables, the run's `priority`, and each job's leaf, lane, class, demand, cost and constraint keys. Every statement
+ * is idempotent, so a database at revision 1, 2 or 3 reaches revision 4 by running {@link install} again, in the same
+ * order:
  *
  * ```text
  * create tables -> add newer columns -> backfill -> set not null -> replace the state check
@@ -14,7 +15,7 @@
  * ```
  *
  * Two steps of the upgrade are TypeScript, in `migrations.ts`, because they need the scope parser: stored scopes that
- * break the path rules are escaped before {@link install}, and the tree rows of every pending leaf are created after
+ * break the path rules are escaped before {@link install}, and the tree nodes of every pending leaf are created after
  * it.
  *
  * Indexes come after the added columns, because an index of an older table can name a column the upgrade adds.

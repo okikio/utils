@@ -329,276 +329,279 @@ create table if not exists "utils_workflow"."run_events" ("namespace" text not n
 create table if not exists "utils_workflow"."compute" ("namespace" text not null, "id" text not null, "generation" bigint not null, "value" jsonb not null, primary key ("namespace", "id"));
 
 -- migration.install.12
-create table if not exists "utils_workflow"."scopes" ("namespace" text not null, "path" text not null, "parent" text, "depth" int2 not null, "weight" int4 not null default ('1000'::text)::int4, "max_active" int4, "rate_milli" int4, "burst" int4, "tat" timestamptz, "top_band" int2, "paused" boolean not null default false::boolean, "pass" bigint not null default ('0'::text)::bigint, "apass" bigint not null default ('0'::text)::bigint, "vtime" bigint not null default ('0'::text)::bigint, "revision" int4 not null default ('0'::text)::int4, primary key ("namespace", "path"));
+create table if not exists "utils_workflow"."nodes" ("namespace" text not null, "path" text not null, "parent" text, "depth" int2 not null, "pass" bigint not null default ('0'::text)::bigint, "apass" bigint not null default ('0'::text)::bigint, "vtime" bigint not null default ('0'::text)::bigint, primary key ("namespace", "path"));
 
 -- migration.install.13
-create table if not exists "utils_workflow"."constraints" ("namespace" text not null, "key" text not null, "max_active" int4, "rate_milli" int4, "burst" int4, "tat" timestamptz, "paused" boolean not null default false::boolean, "revision" int4 not null default ('0'::text)::int4, primary key ("namespace", "key"));
+create table if not exists "utils_workflow"."scopes" ("namespace" text not null, "path" text not null, "weight" int4 not null default ('1000'::text)::int4, "max_active" int4, "rate_milli" int4, "burst" int4, "tat" timestamptz, "top_band" int2, "paused" boolean not null default false::boolean, "revision" int4 not null default ('0'::text)::int4, primary key ("namespace", "path"));
 
 -- migration.install.14
-alter table "utils_workflow"."runs" add column if not exists "trace" jsonb;
+create table if not exists "utils_workflow"."constraints" ("namespace" text not null, "key" text not null, "max_active" int4, "rate_milli" int4, "burst" int4, "tat" timestamptz, "paused" boolean not null default false::boolean, "revision" int4 not null default ('0'::text)::int4, primary key ("namespace", "key"));
 
 -- migration.install.15
-alter table "utils_workflow"."instructions" add column if not exists "parent" text;
+alter table "utils_workflow"."runs" add column if not exists "trace" jsonb;
 
 -- migration.install.16
-alter table "utils_workflow"."instructions" add column if not exists "branches" jsonb;
+alter table "utils_workflow"."instructions" add column if not exists "parent" text;
 
 -- migration.install.17
-alter table "utils_workflow"."instructions" add column if not exists "event" text;
+alter table "utils_workflow"."instructions" add column if not exists "branches" jsonb;
 
 -- migration.install.18
-alter table "utils_workflow"."instructions" add column if not exists "event_key" text;
+alter table "utils_workflow"."instructions" add column if not exists "event" text;
 
 -- migration.install.19
-alter table "utils_workflow"."runs" add column if not exists "paused" boolean not null default false::boolean;
+alter table "utils_workflow"."instructions" add column if not exists "event_key" text;
 
 -- migration.install.2
 create table if not exists "utils_workflow"."jobs" ("namespace" text not null, "id" uuid not null, "run" uuid not null, "path" text not null, "definition" jsonb not null, "input" jsonb not null, "rules" jsonb not null, "state" text not null, "finalizer" boolean not null default false::boolean, "generation" int4 not null default ('0'::text)::int4, "sequence" int4 not null default ('0'::text)::int4, "budget" int4 not null, "host" text, "host_generation" int4, "expires" timestamptz, "deadline" timestamptz, "available" timestamptz not null default clock_timestamp(), "outcome" jsonb, "location" jsonb, "affinity" jsonb, "leaf" text, "lane" text, "class" text not null default 'continue'::text, "demand" jsonb not null default ('{"slot":1}'::text)::jsonb, "cost" int4 not null default ('1'::text)::int4, "charged" int4, "constraints" jsonb not null default ('[]'::text)::jsonb, primary key ("namespace", "id"), unique ("namespace", "run", "path"), check ("state" in ('ready'::text, 'claimed'::text, 'completed'::text, 'failed'::text, 'blocked'::text)), foreign key ("namespace", "run") references "utils_workflow"."runs" ("namespace", "id"));
 
 -- migration.install.20
-alter table "utils_workflow"."runs" add column if not exists "control_revision" int4 not null default ('0'::text)::int4;
+alter table "utils_workflow"."runs" add column if not exists "paused" boolean not null default false::boolean;
 
 -- migration.install.21
-alter table "utils_workflow"."runs" add column if not exists "updated_at" timestamptz not null default clock_timestamp();
+alter table "utils_workflow"."runs" add column if not exists "control_revision" int4 not null default ('0'::text)::int4;
 
 -- migration.install.22
-alter table "utils_workflow"."runs" add column if not exists "finished_at" timestamptz;
+alter table "utils_workflow"."runs" add column if not exists "updated_at" timestamptz not null default clock_timestamp();
 
 -- migration.install.23
-alter table "utils_workflow"."runs" add column if not exists "chain_root" uuid;
+alter table "utils_workflow"."runs" add column if not exists "finished_at" timestamptz;
 
 -- migration.install.24
-alter table "utils_workflow"."runs" add column if not exists "chain_index" int4 not null default ('0'::text)::int4;
+alter table "utils_workflow"."runs" add column if not exists "chain_root" uuid;
 
 -- migration.install.25
-alter table "utils_workflow"."runs" add column if not exists "continued_to" uuid;
+alter table "utils_workflow"."runs" add column if not exists "chain_index" int4 not null default ('0'::text)::int4;
 
 -- migration.install.26
-alter table "utils_workflow"."runs" add column if not exists "continuation" jsonb;
+alter table "utils_workflow"."runs" add column if not exists "continued_to" uuid;
 
 -- migration.install.27
-alter table "utils_workflow"."progress" add column if not exists "reported_at" timestamptz not null default clock_timestamp();
+alter table "utils_workflow"."runs" add column if not exists "continuation" jsonb;
 
 -- migration.install.28
-alter table "utils_workflow"."runs" add column if not exists "location" jsonb;
+alter table "utils_workflow"."progress" add column if not exists "reported_at" timestamptz not null default clock_timestamp();
 
 -- migration.install.29
-alter table "utils_workflow"."jobs" add column if not exists "location" jsonb;
+alter table "utils_workflow"."runs" add column if not exists "location" jsonb;
 
 -- migration.install.3
 create table if not exists "utils_workflow"."attempts" ("namespace" text not null, "job" uuid not null, "generation" int4 not null, "sequence" int4 not null, "state" text not null, "outcome" jsonb, "started" timestamptz not null default clock_timestamp(), "ended" timestamptz, primary key ("namespace", "job", "generation"), foreign key ("namespace", "job") references "utils_workflow"."jobs" ("namespace", "id"));
 
 -- migration.install.30
-alter table "utils_workflow"."jobs" add column if not exists "affinity" jsonb;
+alter table "utils_workflow"."jobs" add column if not exists "location" jsonb;
 
 -- migration.install.31
-alter table "utils_workflow"."hosts" add column if not exists "compute" jsonb not null default ('[]'::text)::jsonb;
+alter table "utils_workflow"."jobs" add column if not exists "affinity" jsonb;
 
 -- migration.install.32
-alter table "utils_workflow"."hosts" add column if not exists "affinity" jsonb not null default ('{}'::text)::jsonb;
+alter table "utils_workflow"."hosts" add column if not exists "compute" jsonb not null default ('[]'::text)::jsonb;
 
 -- migration.install.33
-alter table "utils_workflow"."runs" add column if not exists "priority" int2 not null default ('3'::text)::int2;
+alter table "utils_workflow"."hosts" add column if not exists "affinity" jsonb not null default ('{}'::text)::jsonb;
 
 -- migration.install.34
-alter table "utils_workflow"."jobs" add column if not exists "leaf" text;
+alter table "utils_workflow"."runs" add column if not exists "priority" int2 not null default ('3'::text)::int2;
 
 -- migration.install.35
-alter table "utils_workflow"."jobs" add column if not exists "lane" text;
+alter table "utils_workflow"."jobs" add column if not exists "leaf" text;
 
 -- migration.install.36
-alter table "utils_workflow"."jobs" add column if not exists "class" text not null default 'continue'::text;
+alter table "utils_workflow"."jobs" add column if not exists "lane" text;
 
 -- migration.install.37
-alter table "utils_workflow"."jobs" add column if not exists "demand" jsonb not null default ('{"slot":1}'::text)::jsonb;
+alter table "utils_workflow"."jobs" add column if not exists "class" text not null default 'continue'::text;
 
 -- migration.install.38
-alter table "utils_workflow"."jobs" add column if not exists "cost" int4 not null default ('1'::text)::int4;
+alter table "utils_workflow"."jobs" add column if not exists "demand" jsonb not null default ('{"slot":1}'::text)::jsonb;
 
 -- migration.install.39
-alter table "utils_workflow"."jobs" add column if not exists "charged" int4;
+alter table "utils_workflow"."jobs" add column if not exists "cost" int4 not null default ('1'::text)::int4;
 
 -- migration.install.4
 create table if not exists "utils_workflow"."instructions" ("namespace" text not null, "run" uuid not null, "path" text not null, "fingerprint" text not null, "type" text not null, "job" uuid, "child" uuid, "due" timestamptz, "discard" boolean not null default false::boolean, "outcome" jsonb, "bytes" int4 not null, "parent" text, "branches" jsonb, "event" text, "event_key" text, primary key ("namespace", "run", "path"), foreign key ("namespace", "run") references "utils_workflow"."runs" ("namespace", "id"));
 
 -- migration.install.40
-alter table "utils_workflow"."jobs" add column if not exists "constraints" jsonb not null default ('[]'::text)::jsonb;
+alter table "utils_workflow"."jobs" add column if not exists "charged" int4;
 
 -- migration.install.41
-update "utils_workflow"."runs" set "chain_root" = "utils_workflow"."runs"."id" where "utils_workflow"."runs"."chain_root" is null;
+alter table "utils_workflow"."jobs" add column if not exists "constraints" jsonb not null default ('[]'::text)::jsonb;
 
 -- migration.install.42
-alter table "utils_workflow"."runs" alter column "chain_root" set not null;
+update "utils_workflow"."runs" set "chain_root" = "utils_workflow"."runs"."id" where "utils_workflow"."runs"."chain_root" is null;
 
 -- migration.install.43
-alter table "utils_workflow"."runs" drop constraint if exists "runs_state_check";
+alter table "utils_workflow"."runs" alter column "chain_root" set not null;
 
 -- migration.install.44
-alter table "utils_workflow"."runs" add constraint "runs_state_check" check ("state" in ('ready'::text, 'advancing'::text, 'waiting'::text, 'settling'::text, 'blocked'::text, 'completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text));
+alter table "utils_workflow"."runs" drop constraint if exists "runs_state_check";
 
 -- migration.install.45
-update "utils_workflow"."runs" set "finished_at" = clock_timestamp() where ("utils_workflow"."runs"."state" in ($1::text, $2::text, $3::text, $4::text)) and ("utils_workflow"."runs"."finished_at" is null);
+alter table "utils_workflow"."runs" add constraint "runs_state_check" check ("state" in ('ready'::text, 'advancing'::text, 'waiting'::text, 'settling'::text, 'blocked'::text, 'completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text));
 
 -- migration.install.46
-insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "state", "paused", "control_revision", "epoch") select "utils_workflow"."runs"."namespace" as "namespace", "utils_workflow"."runs"."id" as "run", ($1::text)::bigint as "sequence", $2::text as "kind", "utils_workflow"."runs"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "utils_workflow"."runs"."epoch" as "epoch" from "utils_workflow"."runs" where not exists (select "utils_workflow"."run_events"."run" as "run" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "utils_workflow"."runs"."namespace") and ("utils_workflow"."run_events"."run" = "utils_workflow"."runs"."id"));
+update "utils_workflow"."runs" set "finished_at" = clock_timestamp() where ("utils_workflow"."runs"."state" in ($1::text, $2::text, $3::text, $4::text)) and ("utils_workflow"."runs"."finished_at" is null);
 
 -- migration.install.47
-update "utils_workflow"."jobs" set "lane" = "concat"(coalesce("utils_workflow"."jobs"."definition" ->> $1::text, $2::text), $3::text, coalesce("utils_workflow"."jobs"."definition" ->> $4::text, $5::text), $6::text, coalesce("utils_workflow"."jobs"."definition" ->> $7::text, $8::text)) where ("utils_workflow"."jobs"."lane" is null) and ("utils_workflow"."jobs"."state" in ($9::text, $10::text, $11::text));
+insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "state", "paused", "control_revision", "epoch") select "utils_workflow"."runs"."namespace" as "namespace", "utils_workflow"."runs"."id" as "run", ($1::text)::bigint as "sequence", $2::text as "kind", "utils_workflow"."runs"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "utils_workflow"."runs"."epoch" as "epoch" from "utils_workflow"."runs" where not exists (select "utils_workflow"."run_events"."run" as "run" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "utils_workflow"."runs"."namespace") and ("utils_workflow"."run_events"."run" = "utils_workflow"."runs"."id"));
 
 -- migration.install.48
-update "utils_workflow"."jobs" set "leaf" = (select "concat"($1::text, "utils_workflow"."runs"."scope") as "leaf" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run")) where ("utils_workflow"."jobs"."leaf" is null) and ("utils_workflow"."jobs"."state" in ($2::text, $3::text, $4::text));
+update "utils_workflow"."jobs" set "lane" = "concat"(coalesce("utils_workflow"."jobs"."definition" ->> $1::text, $2::text), $3::text, coalesce("utils_workflow"."jobs"."definition" ->> $4::text, $5::text), $6::text, coalesce("utils_workflow"."jobs"."definition" ->> $7::text, $8::text)) where ("utils_workflow"."jobs"."lane" is null) and ("utils_workflow"."jobs"."state" in ($9::text, $10::text, $11::text));
 
 -- migration.install.49
-create index if not exists "hosts_compute" on "utils_workflow"."hosts" using gin ("compute");
+update "utils_workflow"."jobs" set "leaf" = (select "concat"($1::text, "utils_workflow"."runs"."scope") as "leaf" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run")) where ("utils_workflow"."jobs"."leaf" is null) and ("utils_workflow"."jobs"."state" in ($2::text, $3::text, $4::text));
 
 -- migration.install.5
 create table if not exists "utils_workflow"."cleanups" ("namespace" text not null, "run" uuid not null, "path" text not null, "scope" text, "ordinal" bigserial not null, "request" jsonb not null, "state" text not null default 'pending'::text, "job" uuid, "child" uuid, "outcome" jsonb, primary key ("namespace", "run", "path"), foreign key ("namespace", "run") references "utils_workflow"."runs" ("namespace", "id"));
 
 -- migration.install.50
-create index if not exists "runs_ready" on "utils_workflow"."runs" ("namespace", "state", "created");
+create index if not exists "hosts_compute" on "utils_workflow"."hosts" using gin ("compute");
 
 -- migration.install.51
-create index if not exists "runs_expiry" on "utils_workflow"."runs" ("namespace", "expires") where "state" = 'advancing'::text;
+create index if not exists "runs_ready" on "utils_workflow"."runs" ("namespace", "state", "created");
 
 -- migration.install.52
-create index if not exists "runs_family" on "utils_workflow"."runs" ("namespace", "family", "state");
+create index if not exists "runs_expiry" on "utils_workflow"."runs" ("namespace", "expires") where "state" = 'advancing'::text;
 
 -- migration.install.53
-create index if not exists "runs_parent" on "utils_workflow"."runs" ("namespace", "parent");
+create index if not exists "runs_family" on "utils_workflow"."runs" ("namespace", "family", "state");
 
 -- migration.install.54
-create index if not exists "runs_finished" on "utils_workflow"."runs" ("namespace", "finished_at", "id") where ("id" = "family") and ("state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text));
+create index if not exists "runs_parent" on "utils_workflow"."runs" ("namespace", "parent");
 
 -- migration.install.55
-create index if not exists "jobs_due" on "utils_workflow"."jobs" ("namespace", "state", "available");
+create index if not exists "runs_finished" on "utils_workflow"."runs" ("namespace", "finished_at", "id") where ("id" = "family") and ("state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text));
 
 -- migration.install.56
-create index if not exists "jobs_expiry" on "utils_workflow"."jobs" ("namespace", "expires") where "state" = 'claimed'::text;
+create index if not exists "jobs_due" on "utils_workflow"."jobs" ("namespace", "state", "available");
 
 -- migration.install.57
-create index if not exists "jobs_host" on "utils_workflow"."jobs" ("namespace", "host", "host_generation", "state");
+create index if not exists "jobs_expiry" on "utils_workflow"."jobs" ("namespace", "expires") where "state" = 'claimed'::text;
 
 -- migration.install.58
-create index if not exists "jobs_leaf_ready" on "utils_workflow"."jobs" ("namespace", "leaf", "lane", "class", "available", "id") where "state" = 'ready'::text;
+create index if not exists "jobs_host" on "utils_workflow"."jobs" ("namespace", "host", "host_generation", "state");
 
 -- migration.install.59
-create index if not exists "jobs_leaf_claimed" on "utils_workflow"."jobs" ("namespace", "leaf") where "state" = 'claimed'::text;
+create index if not exists "jobs_leaf_ready" on "utils_workflow"."jobs" ("namespace", "leaf", "lane", "class", "available", "id") where "state" = 'ready'::text;
 
 -- migration.install.6
 create table if not exists "utils_workflow"."receipts" ("namespace" text not null, "job" uuid not null, "key" text not null, "contract" text not null, "fingerprint" text not null, "value" jsonb not null, "created" timestamptz not null default clock_timestamp(), primary key ("namespace", "job", "key"), foreign key ("namespace", "job") references "utils_workflow"."jobs" ("namespace", "id"));
 
 -- migration.install.60
-create index if not exists "jobs_constraints_claimed" on "utils_workflow"."jobs" using gin ("constraints") where "state" = 'claimed'::text;
+create index if not exists "jobs_leaf_claimed" on "utils_workflow"."jobs" ("namespace", "leaf") where "state" = 'claimed'::text;
 
 -- migration.install.61
-create index if not exists "instructions_timers" on "utils_workflow"."instructions" ("namespace", "due") where ("outcome" is null) and ("due" is not null);
+create index if not exists "jobs_constraints_claimed" on "utils_workflow"."jobs" using gin ("constraints") where "state" = 'claimed'::text;
 
 -- migration.install.62
-create index if not exists "instructions_child" on "utils_workflow"."instructions" ("namespace", "child") where "outcome" is null;
+create index if not exists "instructions_timers" on "utils_workflow"."instructions" ("namespace", "due") where ("outcome" is null) and ("due" is not null);
 
 -- migration.install.63
-create index if not exists "instructions_parent" on "utils_workflow"."instructions" ("namespace", "run", "parent");
+create index if not exists "instructions_child" on "utils_workflow"."instructions" ("namespace", "child") where "outcome" is null;
 
 -- migration.install.64
-create unique index if not exists "instructions_event" on "utils_workflow"."instructions" ("namespace", "run", "event", "event_key") where "event" is not null;
+create index if not exists "instructions_parent" on "utils_workflow"."instructions" ("namespace", "run", "parent");
 
 -- migration.install.65
-create index if not exists "cleanups_pending" on "utils_workflow"."cleanups" ("namespace", "run", "state", "ordinal");
+create unique index if not exists "instructions_event" on "utils_workflow"."instructions" ("namespace", "run", "event", "event_key") where "event" is not null;
 
 -- migration.install.66
-create index if not exists "scopes_pick" on "utils_workflow"."scopes" ("namespace", "parent", "pass", "path");
+create index if not exists "cleanups_pending" on "utils_workflow"."cleanups" ("namespace", "run", "state", "ordinal");
 
 -- migration.install.67
-create or replace function "utils_workflow"."notify"() returns trigger language plpgsql as $body$ begin perform "pg_notify"('utils_workflow'::text, "new"."namespace"); return null; end; $body$;
+create index if not exists "nodes_pick" on "utils_workflow"."nodes" ("namespace", "parent", "pass", "path");
 
 -- migration.install.68
-create or replace function "utils_workflow"."touch_run"() returns trigger language plpgsql as $body$ begin if tg_op = 'INSERT'::text then "new"."chain_root" = coalesce("new"."chain_root", "new"."id"); "new"."updated_at" = clock_timestamp(); else if row("old"."state", "old"."outcome", "old"."reason", "old"."paused", "old"."control_revision", "old"."epoch", "old"."continued_to", "old"."continuation") is distinct from row("new"."state", "new"."outcome", "new"."reason", "new"."paused", "new"."control_revision", "new"."epoch", "new"."continued_to", "new"."continuation") then "new"."updated_at" = clock_timestamp(); end if; end if; if "new"."state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text) then if (tg_op = 'INSERT'::text) or (not ("old"."state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text))) then "new"."finished_at" = clock_timestamp(); end if; else "new"."finished_at" = cast(null as timestamptz); end if; return new; end; $body$;
+create or replace function "utils_workflow"."notify"() returns trigger language plpgsql as $body$ begin perform "pg_notify"('utils_workflow'::text, "new"."namespace"); return null; end; $body$;
 
 -- migration.install.69
-create or replace function "utils_workflow"."record_run"() returns trigger language plpgsql as $body$ begin if (tg_op = 'UPDATE'::text) and (row("old"."state", "old"."outcome", "old"."reason", "old"."paused", "old"."control_revision", "old"."epoch", "old"."continued_to", "old"."continuation") is not distinct from row("new"."state", "new"."outcome", "new"."reason", "new"."paused", "new"."control_revision", "new"."epoch", "new"."continued_to", "new"."continuation")) then return new; end if; insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "prior_state", "state", "paused", "control_revision", "epoch") values ("new"."namespace", "new"."id", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."id")), 'run'::text, case when tg_op = 'UPDATE'::text then "old"."state" else cast(null as text) end, "new"."state", "new"."paused", "new"."control_revision", "new"."epoch"); return new; end; $body$;
+create or replace function "utils_workflow"."touch_run"() returns trigger language plpgsql as $body$ begin if tg_op = 'INSERT'::text then "new"."chain_root" = coalesce("new"."chain_root", "new"."id"); "new"."updated_at" = clock_timestamp(); else if row("old"."state", "old"."outcome", "old"."reason", "old"."paused", "old"."control_revision", "old"."epoch", "old"."continued_to", "old"."continuation") is distinct from row("new"."state", "new"."outcome", "new"."reason", "new"."paused", "new"."control_revision", "new"."epoch", "new"."continued_to", "new"."continuation") then "new"."updated_at" = clock_timestamp(); end if; end if; if "new"."state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text) then if (tg_op = 'INSERT'::text) or (not ("old"."state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text))) then "new"."finished_at" = clock_timestamp(); end if; else "new"."finished_at" = cast(null as timestamptz); end if; return new; end; $body$;
 
 -- migration.install.7
 create table if not exists "utils_workflow"."audit" ("namespace" text not null, "id" uuid not null, "run" uuid not null, "epoch" int4 not null, "actor" text not null, "reason" text not null, "action" text not null, "created" timestamptz not null default clock_timestamp(), primary key ("namespace", "id"), foreign key ("namespace", "run") references "utils_workflow"."runs" ("namespace", "id"));
 
 -- migration.install.70
-create or replace function "utils_workflow"."record_job"() returns trigger language plpgsql as $body$ begin if (tg_op = 'UPDATE'::text) and ("old"."state" is not distinct from "new"."state") then return new; end if; insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "job_id", "prior_state", "state", "paused", "control_revision", "epoch") select "new"."namespace" as "namespace", "new"."run" as "run", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."run")) as "sequence", 'job'::text as "kind", "new"."id" as "job_id", case when tg_op = 'UPDATE'::text then "old"."state" else cast(null as text) end as "prior_state", "new"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "utils_workflow"."runs"."epoch" as "epoch" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "new"."namespace") and ("utils_workflow"."runs"."id" = "new"."run"); if not found then raise exception using message = 'The run of a changed workflow job is missing.'::text; end if; return new; end; $body$;
+create or replace function "utils_workflow"."record_run"() returns trigger language plpgsql as $body$ begin if (tg_op = 'UPDATE'::text) and (row("old"."state", "old"."outcome", "old"."reason", "old"."paused", "old"."control_revision", "old"."epoch", "old"."continued_to", "old"."continuation") is not distinct from row("new"."state", "new"."outcome", "new"."reason", "new"."paused", "new"."control_revision", "new"."epoch", "new"."continued_to", "new"."continuation")) then return new; end if; insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "prior_state", "state", "paused", "control_revision", "epoch") values ("new"."namespace", "new"."id", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."id")), 'run'::text, case when tg_op = 'UPDATE'::text then "old"."state" else cast(null as text) end, "new"."state", "new"."paused", "new"."control_revision", "new"."epoch"); return new; end; $body$;
 
 -- migration.install.71
-create or replace function "utils_workflow"."record_operator"() returns trigger language plpgsql as $body$ begin insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "state", "paused", "control_revision", "epoch", "action", "actor", "reason") select "new"."namespace" as "namespace", "new"."run" as "run", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."run")) as "sequence", 'operator'::text as "kind", "utils_workflow"."runs"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "new"."epoch" as "epoch", "new"."action" as "action", "new"."actor" as "actor", "new"."reason" as "reason" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "new"."namespace") and ("utils_workflow"."runs"."id" = "new"."run"); if not found then raise exception using message = 'The run of an operator decision is missing.'::text; end if; return new; end; $body$;
+create or replace function "utils_workflow"."record_job"() returns trigger language plpgsql as $body$ begin if (tg_op = 'UPDATE'::text) and ("old"."state" is not distinct from "new"."state") then return new; end if; insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "job_id", "prior_state", "state", "paused", "control_revision", "epoch") select "new"."namespace" as "namespace", "new"."run" as "run", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."run")) as "sequence", 'job'::text as "kind", "new"."id" as "job_id", case when tg_op = 'UPDATE'::text then "old"."state" else cast(null as text) end as "prior_state", "new"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "utils_workflow"."runs"."epoch" as "epoch" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "new"."namespace") and ("utils_workflow"."runs"."id" = "new"."run"); if not found then raise exception using message = 'The run of a changed workflow job is missing.'::text; end if; return new; end; $body$;
 
 -- migration.install.72
-drop trigger if exists "hosts_insert" on "utils_workflow"."hosts";
+create or replace function "utils_workflow"."record_operator"() returns trigger language plpgsql as $body$ begin insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "state", "paused", "control_revision", "epoch", "action", "actor", "reason") select "new"."namespace" as "namespace", "new"."run" as "run", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."run")) as "sequence", 'operator'::text as "kind", "utils_workflow"."runs"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "new"."epoch" as "epoch", "new"."action" as "action", "new"."actor" as "actor", "new"."reason" as "reason" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "new"."namespace") and ("utils_workflow"."runs"."id" = "new"."run"); if not found then raise exception using message = 'The run of an operator decision is missing.'::text; end if; return new; end; $body$;
 
 -- migration.install.73
-create trigger "hosts_insert" after insert on "utils_workflow"."hosts" for each row execute function "utils_workflow"."notify"();
+drop trigger if exists "hosts_insert" on "utils_workflow"."hosts";
 
 -- migration.install.74
-drop trigger if exists "hosts_change" on "utils_workflow"."hosts";
+create trigger "hosts_insert" after insert on "utils_workflow"."hosts" for each row execute function "utils_workflow"."notify"();
 
 -- migration.install.75
-create trigger "hosts_change" after update of "generation", "draining" on "utils_workflow"."hosts" for each row when (("old"."generation" is distinct from "new"."generation") or ("old"."draining" is distinct from "new"."draining")) execute function "utils_workflow"."notify"();
+drop trigger if exists "hosts_change" on "utils_workflow"."hosts";
 
 -- migration.install.76
-drop trigger if exists "runs_insert" on "utils_workflow"."runs";
+create trigger "hosts_change" after update of "generation", "draining" on "utils_workflow"."hosts" for each row when (("old"."generation" is distinct from "new"."generation") or ("old"."draining" is distinct from "new"."draining")) execute function "utils_workflow"."notify"();
 
 -- migration.install.77
-create trigger "runs_insert" after insert on "utils_workflow"."runs" for each row execute function "utils_workflow"."notify"();
+drop trigger if exists "runs_insert" on "utils_workflow"."runs";
 
 -- migration.install.78
-drop trigger if exists "runs_change" on "utils_workflow"."runs";
+create trigger "runs_insert" after insert on "utils_workflow"."runs" for each row execute function "utils_workflow"."notify"();
 
 -- migration.install.79
-create trigger "runs_change" after update of "state", "paused" on "utils_workflow"."runs" for each row when (("old"."state" is distinct from "new"."state") or ("old"."paused" is distinct from "new"."paused")) execute function "utils_workflow"."notify"();
+drop trigger if exists "runs_change" on "utils_workflow"."runs";
 
 -- migration.install.8
 create table if not exists "utils_workflow"."events" ("namespace" text not null, "run" uuid not null, "event" text not null, "key" text not null, "value" jsonb not null, "fingerprint" text not null, "bytes" int4 not null, "created" timestamptz not null default clock_timestamp(), primary key ("namespace", "run", "event", "key"), foreign key ("namespace", "run") references "utils_workflow"."runs" ("namespace", "id"));
 
 -- migration.install.80
-drop trigger if exists "jobs_insert" on "utils_workflow"."jobs";
+create trigger "runs_change" after update of "state", "paused" on "utils_workflow"."runs" for each row when (("old"."state" is distinct from "new"."state") or ("old"."paused" is distinct from "new"."paused")) execute function "utils_workflow"."notify"();
 
 -- migration.install.81
-create trigger "jobs_insert" after insert on "utils_workflow"."jobs" for each row execute function "utils_workflow"."notify"();
+drop trigger if exists "jobs_insert" on "utils_workflow"."jobs";
 
 -- migration.install.82
-drop trigger if exists "jobs_change" on "utils_workflow"."jobs";
+create trigger "jobs_insert" after insert on "utils_workflow"."jobs" for each row execute function "utils_workflow"."notify"();
 
 -- migration.install.83
-create trigger "jobs_change" after update of "state", "available" on "utils_workflow"."jobs" for each row when (("old"."state" is distinct from "new"."state") or ("old"."available" is distinct from "new"."available")) execute function "utils_workflow"."notify"();
+drop trigger if exists "jobs_change" on "utils_workflow"."jobs";
 
 -- migration.install.84
-drop trigger if exists "instructions_insert" on "utils_workflow"."instructions";
+create trigger "jobs_change" after update of "state", "available" on "utils_workflow"."jobs" for each row when (("old"."state" is distinct from "new"."state") or ("old"."available" is distinct from "new"."available")) execute function "utils_workflow"."notify"();
 
 -- migration.install.85
-create trigger "instructions_insert" after insert on "utils_workflow"."instructions" for each row when (("new"."outcome" is null) and ("new"."due" is not null)) execute function "utils_workflow"."notify"();
+drop trigger if exists "instructions_insert" on "utils_workflow"."instructions";
 
 -- migration.install.86
-drop trigger if exists "runs_touch" on "utils_workflow"."runs";
+create trigger "instructions_insert" after insert on "utils_workflow"."instructions" for each row when (("new"."outcome" is null) and ("new"."due" is not null)) execute function "utils_workflow"."notify"();
 
 -- migration.install.87
-create trigger "runs_touch" before insert or update of "state", "outcome", "reason", "paused", "control_revision", "epoch", "continued_to", "continuation" on "utils_workflow"."runs" for each row execute function "utils_workflow"."touch_run"();
+drop trigger if exists "runs_touch" on "utils_workflow"."runs";
 
 -- migration.install.88
-drop trigger if exists "runs_events" on "utils_workflow"."runs";
+create trigger "runs_touch" before insert or update of "state", "outcome", "reason", "paused", "control_revision", "epoch", "continued_to", "continuation" on "utils_workflow"."runs" for each row execute function "utils_workflow"."touch_run"();
 
 -- migration.install.89
-create trigger "runs_events" after insert or update of "state", "outcome", "reason", "paused", "control_revision", "epoch", "continued_to", "continuation" on "utils_workflow"."runs" for each row execute function "utils_workflow"."record_run"();
+drop trigger if exists "runs_events" on "utils_workflow"."runs";
 
 -- migration.install.9
 create table if not exists "utils_workflow"."progress" ("namespace" text not null, "run" uuid not null, "job" uuid not null, "effect" text not null, "generation" int4 not null, "sequence" int4 not null, "attempt" int4 not null, "revision" uuid not null, "occurrence" jsonb not null, "bytes" int4 not null, "reported_at" timestamptz not null default clock_timestamp(), primary key ("namespace", "run", "job", "effect"), foreign key ("namespace", "job") references "utils_workflow"."jobs" ("namespace", "id"));
 
 -- migration.install.90
-drop trigger if exists "jobs_events" on "utils_workflow"."jobs";
+create trigger "runs_events" after insert or update of "state", "outcome", "reason", "paused", "control_revision", "epoch", "continued_to", "continuation" on "utils_workflow"."runs" for each row execute function "utils_workflow"."record_run"();
 
 -- migration.install.91
-create trigger "jobs_events" after insert or update of "state" on "utils_workflow"."jobs" for each row execute function "utils_workflow"."record_job"();
+drop trigger if exists "jobs_events" on "utils_workflow"."jobs";
 
 -- migration.install.92
-drop trigger if exists "audit_events" on "utils_workflow"."audit";
+create trigger "jobs_events" after insert or update of "state" on "utils_workflow"."jobs" for each row execute function "utils_workflow"."record_job"();
 
 -- migration.install.93
-create trigger "audit_events" after insert on "utils_workflow"."audit" for each row execute function "utils_workflow"."record_operator"();
+drop trigger if exists "audit_events" on "utils_workflow"."audit";
 
 -- migration.install.94
+create trigger "audit_events" after insert on "utils_workflow"."audit" for each row execute function "utils_workflow"."record_operator"();
+
+-- migration.install.95
 update "utils_workflow"."version" set "version" = ($1::text)::int4 where "utils_workflow"."version"."id";
 
 -- migration.installed
@@ -698,7 +701,7 @@ update "utils_workflow"."runs" set "state" = case when "utils_workflow"."runs"."
 update "utils_workflow"."runs" set "state" = case when "utils_workflow"."runs"."state" = $1::text then "utils_workflow"."runs"."state" else $2::text end where ("utils_workflow"."runs"."namespace" = $3::text) and ("utils_workflow"."runs"."id" = ($4::text)::uuid);
 
 -- scopes.ensure
-insert into "utils_workflow"."scopes" ("namespace", "path", "parent", "depth") values ($1::text, $2::text, cast(null as text), ($3::text)::int2), ($4::text, $5::text, $6::text, ($7::text)::int2), ($8::text, $9::text, $10::text, ($11::text)::int2) on conflict do nothing;
+insert into "utils_workflow"."nodes" ("namespace", "path", "parent", "depth") values ($1::text, $2::text, cast(null as text), ($3::text)::int2), ($4::text, $5::text, $6::text, ($7::text)::int2), ($8::text, $9::text, $10::text, ($11::text)::int2) on conflict do nothing;
 
 -- scopes.leaves
 select distinct ("utils_workflow"."jobs"."namespace")::text as "namespace", ("utils_workflow"."jobs"."leaf")::text as "leaf" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."leaf" is not null) and ("utils_workflow"."jobs"."state" in ($1::text, $2::text, $3::text)) and (("utils_workflow"."jobs"."namespace" > $4::text) or (("utils_workflow"."jobs"."namespace" = $5::text) and ("utils_workflow"."jobs"."leaf" > $6::text))) order by "utils_workflow"."jobs"."namespace" asc, "utils_workflow"."jobs"."leaf" asc limit $7::bigint;

@@ -11,7 +11,7 @@
  * | `runs.ts` | `runs`, `audit`, `events`, `run_events` |
  * | `jobs.ts` | `jobs`, `attempts`, `receipts`, `progress` |
  * | `history.ts` | `instructions`, `cleanups` |
- * | `scopes.ts` | `scopes`, `constraints` |
+ * | `scopes.ts` | `nodes`, `scopes`, `constraints` |
  *
  * @module
  */
@@ -19,7 +19,7 @@ import { compute, hosts, version } from './hosts.ts';
 import { cleanups, instructions } from './history.ts';
 import { attempts, jobs, progress, receipts } from './jobs.ts';
 import { audit, events, runEvents, runs } from './runs.ts';
-import { constraints, scopes } from './scopes.ts';
+import { constraints, nodes, scopes } from './scopes.ts';
 
 export * from './space.ts';
 export * from './hosts.ts';
@@ -43,6 +43,7 @@ export const tables = [
 	progress,
 	runEvents,
 	compute,
+	nodes,
 	scopes,
 	constraints,
 ] as const;
