@@ -2,7 +2,7 @@ import { clipboard, feedback, files, forms, gestures, keys, pointer, text } from
 import * as events from '@okikio/context/events';
 import * as webState from '@okikio/storage/state/web';
 import type { RawWorker, WorkerFactory, WorkerTransferable } from '@okikio/worker/thread';
-import './core.ts';
+import './portable.ts';
 
 /** Native Storage and LockManager are accepted directly, with no casts or widened ambient globals. */
 export function persistedDraft(storage: Storage, locks: LockManager): void {

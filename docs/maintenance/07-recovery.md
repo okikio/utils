@@ -21,11 +21,11 @@ resources they own, and how streaming and saved database work recover. To invest
 failover, pass the two test filenames:
 
 ```sh
-mise run test:containers -- tests/workflows/streaming-load.test.ts tests/workflows/postgres-failover.test.ts
+mise run test:containers -- tests/workflows/streaming/load.containers.test.ts tests/workflows/postgres/failover.containers.test.ts
 ```
 
-The [stream pressure and proxy test](../../tests/workflows/streaming-load.test.ts) and
-[database promotion test](../../tests/workflows/postgres-failover.test.ts) contain the executable assertions.
+The [stream pressure and proxy test](../../tests/workflows/streaming/load.containers.test.ts) and
+[database promotion test](../../tests/workflows/postgres/failover.containers.test.ts) contain the executable assertions.
 The runner selects two files containing three tests. A successful run reports three passes and no skips. PostgreSQL
 18.3 and nginx 1.28 images are pinned by digest in the tests. The streaming host runs on Deno; Node runs the controlling
 tests and the interrupted database writer. The first run can download images.
@@ -35,12 +35,12 @@ also remain in `.tmp/tests/native/`. These directories are ignored local evidenc
 sockets, child processes, containers and network; they retain measurements, proxy configuration, database logs and a
 successful promoted-database SQL dump. Keep failed runs as well as successful ones when comparing a repair.
 
-The [nested container drill](../../tests/workflows/nested-containers.test.ts) first commits one activity result,
+The [nested container drill](../../tests/workflows/nested/containers.test.ts) first commits one activity result,
 then blocks the next attempt until its physical owner is killed. Recovery must retain the committed result and finish
 the interrupted activity with a different resource instance. Observing a claimed SQL row followed by a short sleep
 would not prove interruption: the activity could finish before Docker delivers the kill.
 
-The [session container drill](../../tests/workflows/session-containers.test.ts) uses fixture budgets that leave room
+The [session container drill](../../tests/workflows/sessions/containers.test.ts) uses fixture budgets that leave room
 for native transport and host scheduling. Its 4.8-second owner lease and 2.4-second borrow lease produce an 800 ms
 renewal tick. Delaying initial publication by 1.8 seconds still crosses two ticks, including after a crash replacement.
 The ordinary idle deadline is six seconds; pool-selection cases retain their separate 15-second idle budget.
@@ -226,7 +226,7 @@ different replication policy.
 ## Keep writes running while the primary is unavailable
 
 A service does not stop receiving work just because its database is changing writers. The
-[continuous-write drill](../../tests/workflows/postgres-load.test.ts) keeps a fixed number of producers active before,
+[continuous-write drill](../../tests/workflows/postgres/load.containers.test.ts) keeps a fixed number of producers active before,
 during and after primary loss. Each producer saves a note and a matching Workflow receipt in one transaction. It reads
 the receipt before inserting, so repeating an uncertain operation can return its saved result.
 
@@ -234,7 +234,7 @@ Run this separately from package unit tests. It creates and destroys three isola
 takes a little over two minutes:
 
 ```sh
-mise run test:containers -- tests/workflows/postgres-load.test.ts
+mise run test:containers -- tests/workflows/postgres/load.containers.test.ts
 ```
 
 The command selects three tests: two load profiles and the COMMIT-reply drill below. Each prints a unique local evidence
@@ -345,12 +345,12 @@ renewed. A lease is that time-limited permission to work; it is not proof that w
 the old owner must stop writing. A replacement needs its own claim, even if the original JavaScript callback is still
 running.
 
-The [lease drills](../../tests/workflows/postgres-leases.test.ts) exercise both sides of that boundary with real
+The [lease drills](../../tests/workflows/postgres/leases.containers.test.ts) exercise both sides of that boundary with real
 physical promotion. They also check concurrent renewal against the same host row. Run them as part of ordinary
 container checks:
 
 ```sh
-mise run test:containers -- tests/workflows/postgres-leases.test.ts
+mise run test:containers -- tests/workflows/postgres/leases.containers.test.ts
 ```
 
 | Scenario | Expected owner behavior | What the test verifies |
@@ -378,7 +378,7 @@ renewal, while ordinary guarded writes still share the host row. Ancestor locks 
 This overlap can occur when a readiness check renews the host while its claim loop is also renewing registration.
 The concurrent-renewal regression uses a real database and checks every result; retries do not hide a deadlock.
 
-For a longer correctness check, the [soak test](../../tests/workflows/postgres-soak.test.ts) keeps eight producers sharing
+For a longer correctness check, the [soak test](../../tests/workflows/postgres/soak.test.ts) keeps eight producers sharing
 two pool connections for **two elapsed hours**. Each producer has one long-lived activity claim. It writes a succession
 of small notes and receipts, with at most one operation in flight and a 250-millisecond pause between operations.
 This stresses the store's guarded transaction and renewal paths, not activity dispatch throughput. The test kills the

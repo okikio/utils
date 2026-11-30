@@ -140,7 +140,7 @@ TLS, persistent business storage and container deployment.
 
 ## Exercise a browser and an isolated host
 
-The maintained [browser/container tests](../../../tests/workflows/duplex-browser.test.ts) open real Chromium, Firefox
+The maintained [browser/container tests](../../../tests/workflows/duplex/browser.test.ts) open real Chromium, Firefox
 and WebKit documents on one loopback origin. Each document sends Fetch requests to a different origin served inside
 a container. The application wrapper permits exactly the fixture's origin, answers OPTIONS before credential checks,
 allows the Authorization, Content-Type and two activity protocol headers, and exposes `x-okikio-activity-version` to
@@ -161,8 +161,8 @@ declared by [the container fixture](../../../tests/fixtures/duplex/container.ts)
 mise run prepare
 mise run prepare:browser -- firefox webkit
 docker pull node:26.10.0-bookworm-slim@sha256:3ffc19ea878019d9e9ae8971732ad4a03cda44f167107173174b60ed7c65bed3
-mise run test:containers -- tests/workflows/duplex-containers.test.ts
-mise run test:containers -- tests/workflows/duplex-browser.test.ts
+mise run test:containers -- tests/workflows/duplex/containers.test.ts
+mise run test:containers -- tests/workflows/duplex/browser.test.ts
 ```
 
 The fixture never pulls images implicitly. `UTILS_DUPLEX_NODE_IMAGE` can explicitly select a prepared local image;
@@ -182,10 +182,10 @@ older sandbox-extension and graphics log messages did not identify the actual ca
 The optional root benchmarks use the same container and browser contract:
 
 ```sh
-node bench/duplex-containers.bench.ts --check
-node bench/duplex-containers.bench.ts
-UTILS_DUPLEX_BROWSER=chromium node bench/duplex-browser.bench.ts --check
-UTILS_DUPLEX_BROWSER=chromium node bench/duplex-browser.bench.ts
+node bench/duplex/containers.bench.ts --check
+node bench/duplex/containers.bench.ts
+UTILS_DUPLEX_BROWSER=chromium node bench/duplex/browser.bench.ts --check
+UTILS_DUPLEX_BROWSER=chromium node bench/duplex/browser.bench.ts
 ```
 
 Repeat the browser commands with `webkit` or `firefox` on a host where that engine launches. The 1/8/32-call workloads
@@ -211,7 +211,7 @@ flowchart LR
     Edge -->|unbuffered response| Caller
 ```
 
-The maintained [TLS/proxy matrix](../../../tests/workflows/duplex-proxy.test.ts) starts a separate nginx container,
+The maintained [TLS/proxy matrix](../../../tests/workflows/duplex/proxy.containers.test.ts) starts a separate nginx container,
 a private network, an Activity host and native Node caller processes. Each run creates a fresh test CA. Positive calls
 validate the certificate; separate controls reject the missing CA and wrong hostname before provider admission.
 The redirect control points to a live local route, so a failed DNS lookup cannot masquerade as redirect rejection.
@@ -251,9 +251,9 @@ backpressure or production load.
 
 ```sh
 # Docker must be running. The fixture pulls its pinned images if they are not cached.
-mise run test:containers -- tests/workflows/duplex-proxy.test.ts
-node bench/duplex-proxy.bench.ts --check
-node bench/duplex-proxy.bench.ts
+mise run test:containers -- tests/workflows/duplex/proxy.containers.test.ts
+node bench/duplex/proxy.bench.ts --check
+node bench/duplex/proxy.bench.ts
 ```
 
 The optional proxy benchmark checks exact authority receipts and final zero active scopes. Its timings include cold

@@ -143,7 +143,7 @@ export async function provenance(
 			'.mise/tasks/bench/freeze/check.sh',
 			'.mise/tasks/bench/freeze/run.sh',
 			'.mise/tasks/bench/freeze/summarize.sh',
-			'bench/freeze/freeze.bench.ts',
+			'bench/freeze/mod.bench.ts',
 			'tools/bench/freeze/prepare.ts',
 			'tools/bench/freeze/verify.ts',
 			'tools/bench/freeze/summarize.ts',

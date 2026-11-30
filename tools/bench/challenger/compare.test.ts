@@ -103,11 +103,11 @@ async function projection(): Promise<ProjectionType> {
 	const directory = await mkdtemp(resolve('.tmp/tests/variant-control-'));
 	const baseline = join(directory, 'baseline'), candidate = join(directory, 'candidate');
 	const files: Readonly<Record<string, string>> = {
-		'bench/http-challengers.bench.ts': nativeFixture,
+		'bench/http/challengers.bench.ts': nativeFixture,
 		'tools/bench/challenger/compare.ts': '// comparison control\n',
 		'tools/bench/challenger/contract.ts': '// candidate control\n',
 		'tools/bench/challenger/execute.ts': '// runtime control\n',
-		'bench/fixtures/http-challengers.ts': '// workload control\n',
+		'bench/http/fixtures/challengers.ts': '// workload control\n',
 		'pnpm-lock.yaml': 'lockfileVersion: 9\n',
 		'deno.lock': '{}\n',
 		'package.json': '{"type":"module"}\n',
@@ -117,8 +117,8 @@ async function projection(): Promise<ProjectionType> {
 		'tests/fixtures/http-parity/corpus.ts': '// literal oracle control\n',
 		'tests/fixtures/http-parity/hono.ts': '// Hono control\n',
 		'tests/fixtures/http-parity/elysia.ts': '// Elysia control\n',
-		'tests/fixtures/http-parity/vixeny.ts': '// Vixeny control\n',
-		'tests/fixtures/http-parity/vixeny-runtime.ts': '// loader control\n',
+		'tests/fixtures/http-parity/vixeny/mod.ts': '// Vixeny control\n',
+		'tests/fixtures/http-parity/vixeny/runtime.ts': '// loader control\n',
 		'.tmp/artifacts/challengers/vixeny.mjs': '// emitted native candidate control\n',
 		'.tmp/artifacts/challengers/vixeny-build.json': '{}\n',
 	};

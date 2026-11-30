@@ -23,7 +23,7 @@ wildcards and default diagnostic wording are not silently added to the Utils con
 Run correctness and performance separately:
 
 ```sh
-mise exec -- deno test -A tests/http-parity.test.ts
+mise exec -- deno test -A tests/http/parity.test.ts
 mise run bench:check --
 mise run bench:compare -- .tmp/artifacts/comparison/http
 ```

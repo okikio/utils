@@ -254,8 +254,8 @@ For streaming admission and cleanup contracts, see [HTTP response](../../package
 ## Recover the same feed after the HTTP process dies
 
 The finite example above teaches the protocol without a database. The repository also has a real PostgreSQL/TCP
-checks of the same greeting feed in [streaming.test.ts](../../tests/workflows/streaming.test.ts), with its
-[separate HTTP host](../../tests/workflows/scenarios/streaming.ts). The database outlives that host. The test kills the
+checks of the same greeting feed in [streaming.test.ts](../../tests/workflows/streaming/mod.test.ts), with its
+[separate HTTP host](../../tests/workflows/scenarios/streaming/mod.ts). The database outlives that host. The test kills the
 host with SIGKILL while its HTTP connection is still reading, checks that the old body fails, commits a new greeting
 while the host is dead, starts a fresh process and reconnects with the last applied ID.
 
@@ -288,7 +288,7 @@ Use a disposable PostgreSQL database, never application data. From the checkout:
 ```sh
 # Replace this URL with a disposable database you created for test.
 export UTILS_TEST_DATABASE_URL=postgres://localhost/utils_test
-mise run test:postgres -- tests/workflows/streaming.test.ts
+mise run test:postgres -- tests/workflows/streaming/mod.test.ts
 ```
 
 The runner maps that explicit URL to the suite and the suite owns an isolated application schema. It tears down its

@@ -221,7 +221,7 @@ These commands use package-owned fixtures and development dependencies. The
 [benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
-The [native process-group integration test](../../tests/worker-groups.test.ts) also checks the explicit system-kill
+The [native process-group integration test](../../tests/worker/groups.test.ts) also checks the explicit system-kill
 host. It belongs to the root suite because it combines the Runtime adapter with real POSIX process-group control.
 
 ## Own restart policy without replay

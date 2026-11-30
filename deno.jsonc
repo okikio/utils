@@ -12,13 +12,6 @@
 		"test": "mise run test",
 		"test:docs": "mise run test:docs"
 	},
-	"test": {
-		"exclude": [
-			"tests/workflows/",
-			"packages/storage/queue/postgres.test.ts",
-			"packages/storage/state/postgres.test.ts"
-		]
-	},
 	"exports": {},
 	"imports": {
 		"#tools/": "./tools/",

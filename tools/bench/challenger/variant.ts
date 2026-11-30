@@ -124,7 +124,7 @@ async function trial(variant: keyof typeof roots, index: number) {
 	await save();
 	const stem = `${variant}-${index}`;
 	const stdout = resolve(output, `${stem}.json`), stderr = resolve(output, `${stem}.stderr`);
-	const program = resolve(root, 'bench/http-challengers.bench.ts');
+	const program = resolve(root, 'bench/http/challengers.bench.ts');
 	const flags = ['--json', `--order=${index}`, `--workload=${workload}`];
 	const launch = runtime === 'deno'
 		? ['run', '--no-check', '--v8-flags=--expose-gc', '-A', program, ...flags]
@@ -223,11 +223,11 @@ try {
 	// and dependency locks must remain identical across the source projections.
 	for (
 		const name of [
-			'bench/http-challengers.bench.ts',
+			'bench/http/challengers.bench.ts',
 			'tools/bench/challenger/compare.ts',
 			'tools/bench/challenger/contract.ts',
 			'tools/bench/challenger/execute.ts',
-			'bench/fixtures/http-challengers.ts',
+			'bench/http/fixtures/challengers.ts',
 			'pnpm-lock.yaml',
 			'deno.lock',
 			'package.json',
@@ -235,8 +235,8 @@ try {
 			'tests/fixtures/http-parity/corpus.ts',
 			'tests/fixtures/http-parity/hono.ts',
 			'tests/fixtures/http-parity/elysia.ts',
-			'tests/fixtures/http-parity/vixeny.ts',
-			'tests/fixtures/http-parity/vixeny-runtime.ts',
+			'tests/fixtures/http-parity/vixeny/mod.ts',
+			'tests/fixtures/http-parity/vixeny/runtime.ts',
 			'.tmp/artifacts/challengers/vixeny.mjs',
 		]
 	) {

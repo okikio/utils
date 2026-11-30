@@ -41,7 +41,7 @@ for (const name of files.sort()) {
 	}
 }
 const workloads = (JSON.parse(
-	execFileSync('bun', ['bench/profile-http.ts', '--list'], { env, timeout: 120_000 }).toString(),
+	execFileSync('bun', ['bench/http/profile.ts', '--list'], { env, timeout: 120_000 }).toString(),
 ) as WorkloadType[])
 	.filter((value) => value.id.includes(match));
 if (workloads.length === 0) throw new Error('No Bun profile operations match the selection.');
@@ -81,7 +81,7 @@ async function record(workload: WorkloadType, candidate: string) {
 		'--cpu-prof-interval=100',
 		`--cpu-prof-dir=${output}`,
 		`--cpu-prof-name=${id}.cpuprofile`,
-		'bench/profile-http.ts',
+		'bench/http/profile.ts',
 		workload.id,
 		candidate,
 		duration,

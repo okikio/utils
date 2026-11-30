@@ -1,6 +1,6 @@
 /**
  * Records of the Hono inventory: source spans, scope decisions, manifest entries, executable links, reviews and
- * registration sites. `inventory.ts` writes them into `tests/fixtures/hono-upstream/inventory.json`.
+ * registration sites. `inventory.ts` writes them into `tests/fixtures/hono/upstream/inventory.json`.
  *
  * @module
  */

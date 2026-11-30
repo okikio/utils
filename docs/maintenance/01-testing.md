@@ -206,7 +206,7 @@ dependencies. To run the browser/container matrix locally, select all three engi
 
 ```sh
 mise run prepare:browser chromium firefox webkit --with-deps
-mise run test:containers -- tests/workflows/duplex-browser.test.ts
+mise run test:containers -- tests/workflows/duplex/browser.test.ts
 ```
 
 The container CI lane performs this preparation itself. `mise run prepare:browser` selects Chromium by
@@ -364,7 +364,7 @@ databases and reconcile exact note/receipt identities after physical promotion. 
 
 For renewable claims and longer SQL lifetimes, run the
 [lease and soak checks](./07-recovery.md#keep-permission-alive-during-a-long-database-run).
-`mise run test:containers -- tests/workflows/postgres-leases.test.ts` covers live renewal and stale-owner
+`mise run test:containers -- tests/workflows/postgres/leases.containers.test.ts` covers live renewal and stale-owner
 rejection. `mise run test:soak` is a separate opt-in two-hour Docker task. Its 90-second harness mode is
 useful preparation, but only a completed run of at least 7,200 seconds counts as multi-hour evidence. Journals, SQL
 dumps and native runner receipts remain in `.tmp/`. The normal container CI job does not run this longer task.

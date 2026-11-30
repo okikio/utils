@@ -95,8 +95,8 @@ export async function consumer(workspace: SourceType): Promise<void> {
 		recursive: true,
 	});
 	await types(workspace, directory, paths);
-	await cp(resolve(root, 'tests/npm-consumer.mjs'), resolve(directory, 'consumer.mjs'));
-	command(workspace, 'node', ['consumer.mjs'], directory);
+	await cp(resolve(root, 'tests/npm/consumer.ts'), resolve(directory, 'consumer.ts'));
+	command(workspace, 'node', ['consumer.ts'], directory);
 	await bundles(workspace, directory);
 	await scenarios(workspace, directory);
 }
