@@ -142,6 +142,17 @@ export class Tree {
 		}
 	}
 
+	/**
+	 * Set each inner node's `vtime` to the smallest pass among its children that have ready work. Use this when the
+	 * stored state has no `vtime`, as for activations, so a child back from idle starts level with its busy siblings.
+	 */
+	level(node: NodeType = this.root): void {
+		if (node.queue) return;
+		const passes = node.children.filter((child) => child.ready > 0).map((child) => child.pass);
+		if (passes.length > 0) node.vtime = Math.min(...passes);
+		for (const child of node.children) this.level(child);
+	}
+
 	/** The pass a node competes with: an idle node does not keep credit from before it was idle. */
 	static effective(node: NodeType): number {
 		return Math.max(node.pass, node.parent?.vtime ?? 0);
