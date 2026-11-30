@@ -9,6 +9,7 @@
 	"license": "MIT",
 	"exports": {
 		"./capacity": "./capacity/mod.ts",
+		"./capacity/fair": "./capacity/fair.ts",
 		"./capacity/standard": "./capacity/standard.ts",
 		"./capacity/types": "./capacity/types.ts",
 		"./fair": "./fair/mod.ts",
