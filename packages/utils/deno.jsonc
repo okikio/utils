@@ -262,6 +262,7 @@
 		"./schema": "./schema.ts",
 		"./schema/codec": "./schema/codec.ts",
 		"./schema/codec/types": "./schema/codec/types.ts",
+		"./schema/contract": "./schema/contract.ts",
 		"./schema/time": "./schema/time.ts",
 		"./schema/types": "./schema/types.ts",
 		"./schema/wire": "./schema/wire.ts",

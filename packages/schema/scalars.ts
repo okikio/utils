@@ -5,6 +5,7 @@ import { jsonSchema, reject } from './validation.ts';
 import type { JsonReader } from './validation.ts';
 import { type NumberOptions, type StringOptions } from './shapes.ts';
 import { build, child, codePointLength, length } from './reader.ts';
+import { marking, opaque } from './marks.ts';
 
 /** Validate a primitive string with an owned, repeatable pattern check. */
 export function string(options: StringOptions = {}): JsonReader<string, string> {
@@ -107,9 +108,16 @@ export function boolean(): JsonReader<boolean, boolean> {
 	);
 }
 
-/** Accept every value and retain the caller's payload ownership. */
+/**
+ * Accept every value and retain the caller's payload ownership. A plain projection is `{}`; a contract projection
+ * marks it `x-opaque: "unknown"`, because the value can hold a function or a class that JSON cannot carry. Use
+ * `json()` for a value that must stay JSON.
+ */
 export function unknown(): JsonReader<unknown> {
-	return build((value) => value, true, () => ({}), { input: true, output: true });
+	return build((value) => value, true, (_io, options) => marking(options) ? opaque('unknown') : {}, {
+		input: true,
+		output: true,
+	});
 }
 
 /** Accept a valid Date instance and borrow it; use schema/time for an ISO wire representation. */
@@ -244,7 +252,17 @@ export function json(options: jsonValues.Options = {}): JsonReader<jsonValues.Va
 			}
 		},
 		true,
-		() => ({}),
+		(_io, options) =>
+			marking(options)
+				? {
+					'x-rule': {
+						name: 'json',
+						depth: policy.maximumDepth ?? 128,
+						nodes: policy.maximumNodes ?? 1_000_000,
+						units: policy.maximumStringCodeUnits ?? 16_777_216,
+					},
+				}
+				: {},
 	);
 }
 
@@ -253,8 +271,15 @@ export function guard<Value>(
 	predicate: (value: unknown) => value is Value,
 	message = 'Value does not satisfy the declared guard.',
 ): JsonReader<Value, Value> {
-	return build((value) => {
-		if (!predicate(value)) reject(message);
-		return value;
-	}, true);
+	return build(
+		(value) => {
+			if (!predicate(value)) reject(message);
+			return value;
+		},
+		true,
+		(_io, options) => {
+			if (!marking(options)) throw new TypeError('This schema cannot be represented faithfully as JSON Schema.');
+			return opaque('guard');
+		},
+	);
 }

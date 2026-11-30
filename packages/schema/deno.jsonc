@@ -15,6 +15,7 @@
 		"./zod": "./zod.ts",
 		"./codec": "./codec/mod.ts",
 		"./codec/types": "./codec/types.ts",
+		"./contract": "./contract/mod.ts",
 		"./wire": "./wire/mod.ts"
 	},
 	"imports": {
