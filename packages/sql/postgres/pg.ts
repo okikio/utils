@@ -30,6 +30,7 @@ import type { BeginOptions, Database, Executor, IsolationType, RawRow, RunOption
 
 /** The result `pg` returns for a query. */
 export interface ResultType {
+	/** The rows of this result. */
 	readonly rows: readonly RawRow[];
 }
 
@@ -38,8 +39,11 @@ export interface ResultType {
  * sent for cancel requests, and `connectionParameters` says where to send one.
  */
 export interface Client {
+	/** Query for this client. */
 	query(text: string, values?: readonly unknown[]): Promise<ResultType>;
+	/** The process id of this client. */
 	readonly processID?: number | null;
+	/** The secret key of this client. */
 	readonly secretKey?: number | null;
 }
 
@@ -63,12 +67,15 @@ interface CancellerType {
 
 /** A checked-out pool client, which must be released. `release(error)` discards a broken connection. */
 export interface PoolClient extends Client {
+	/** Release for this pool client. */
 	release(error?: Error | boolean): void;
 }
 
 /** A `pg` pool. */
 export interface Pool {
+	/** Query for this pool. */
 	query(text: string, values?: readonly unknown[]): Promise<ResultType>;
+	/** Connect for this pool. */
 	connect(): Promise<PoolClient>;
 }
 

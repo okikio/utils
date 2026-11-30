@@ -162,3 +162,13 @@ export interface ContextFieldsInput {
 	/** Latest permitted completion instant; serialized contexts use ISO timestamp text. */
 	readonly deadline?: InstantLike;
 }
+export type { FaultValue } from '@okikio/result/fault/types';
+export type { Options } from '@okikio/result/fault/types';
+export type { Reader } from '@okikio/schema';
+export type { Output } from '@okikio/schema/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { FaultArray } from '@okikio/result/fault/types';
+export type { FaultRecord } from '@okikio/result/fault/types';
+export type { ValidationOptionsType } from '@okikio/schema';
+export type { TraceSchema } from './instrument.ts';
+export type { Sink } from '@logtape/logtape';

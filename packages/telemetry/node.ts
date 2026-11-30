@@ -13,6 +13,7 @@ export interface Options {
 	readonly endpoint: string;
 	/** Optional deployed revision and environment. Neither is read from application configuration. */
 	readonly version?: string;
+	/** The environment of this options. */
 	readonly environment?: string;
 	/** Explicit collector authentication. Values are copied at startup. */
 	readonly headers?: Readonly<Record<string, string>>;

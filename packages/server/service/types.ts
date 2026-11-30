@@ -412,7 +412,7 @@ export type ServiceInputValues = EndpointRuntimeInputValues;
  * replace framework-owned fields such as the Request, host, inputs, resources,
  * execution context, or compiled operation.
  */
-type ServiceRequestCore<Host extends object> = Readonly<{
+export type ServiceRequestCore<Host extends object> = Readonly<{
 	/** Request payload carried by this service request state. */
 	readonly request: Request;
 	readonly host: Host;
@@ -565,3 +565,35 @@ export type ServiceStageResult =
 	| ProblemResult
 	| Response
 	| void;
+export type { RetryPolicy } from '@okikio/capability/resilience/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { RequirementInput } from '@okikio/capability/requirement/types';
+export type { EffectDefinitions } from '@okikio/capability/effect/types';
+export type { ResourceDefinition } from '@okikio/capability/resource/types';
+export type { ProblemDefinition } from '@okikio/http/problem/types';
+export type { ResilienceInput } from '@okikio/capability/resilience/types';
+export type { EnvironmentDefinition } from '@okikio/env/types';
+export type { WorkflowDefinition } from '@okikio/workflow/types';
+export type { ResourceImplementationSet } from '@okikio/capability/resource/types';
+export type { ResiliencePolicy } from '@okikio/capability/resilience/types';
+export type { RequirementDefinition } from '@okikio/capability/requirement/types';
+export type { EffectDefinition } from '@okikio/capability/effect/types';
+export type { ResponseDefinition } from '@okikio/http/response/types';
+export type { RequirementDocument } from '@okikio/capability/requirement/types';
+export type { ResilienceDocument } from '@okikio/capability/resilience/types';
+export type { EnvironmentManifest } from '@okikio/env/types';
+export type { ResourceDocument } from '@okikio/capability/resource/types';
+export type { ResourceImplementationAny } from '@okikio/capability/resource/types';
+export type { RequirementContext } from '@okikio/capability/requirement/types';
+export type { EffectContext } from '@okikio/capability/effect/types';
+export type { Context } from '@okikio/context/types';
+export type { ProblemResult } from '@okikio/http/problem/types';
+export type { RequirementRuntime } from '@okikio/capability/requirement/types';
+export type { EffectEmitter } from '@okikio/capability/effect/types';
+export type { EnvironmentSourceInput } from '@okikio/env/types';
+export type { Instrument } from '@okikio/telemetry/instrument';
+export type { RequestParsingOptions } from '@okikio/http/request/types';
+export type { ResourceCollection } from '@okikio/capability/resource/types';
+export type { ResponseResult } from '@okikio/http/response/types';
+export type { ResourceResolver } from '@okikio/capability/resource/types';

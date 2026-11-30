@@ -55,7 +55,7 @@ function count(filter?: Expr<boolean, string>): Expr<number, string> {
 }
 
 /** Aggregates and window functions. */
-const rows = {
+export const rows = {
 	count,
 	/** Each row's 1-based position in this order, as a window function. */
 	rowNumber: <const L extends readonly OrderType[]>(...order: L): Expr<number, OwnersOf<L[number]>> =>
@@ -77,7 +77,7 @@ const rows = {
 };
 
 /** Times, all from the database clock, never from a host. */
-const time = {
+export const time = {
 	/** The current time, which moves during a transaction. */
 	clockTimestamp: (): Expr<Temporal.Instant> => new Expr(keyword('clock_timestamp()'), types.timestamptz, true),
 	/** The time the transaction started. */
@@ -96,7 +96,7 @@ const time = {
 };
 
 /** Numbers, compared or rounded. */
-const numbers = {
+export const numbers = {
 	/** The smallest integer not less than the value. */
 	ceil: <X extends Expr<number, string>>(input: X): Expr<number, OwnersOf<X>> =>
 		call('ceil', [input], input.type) as never,
@@ -116,7 +116,7 @@ const numbers = {
 };
 
 /** Text. */
-const text = {
+export const text = {
 	/** Whether text starts with a prefix, compared as plain characters with no pattern syntax. */
 	startsWith: <I extends Expr<string | null, string>, X extends Input<string>>(
 		input: I,
@@ -129,7 +129,7 @@ const text = {
 };
 
 /** Session, catalog and identity functions. */
-const system = {
+export const system = {
 	/** Set a configuration value for the current transaction only, such as `statement_timeout`. */
 	setLocal: (name: string, value: string): Expr<string> =>
 		new Expr(
@@ -154,7 +154,13 @@ const system = {
 };
 
 /** The typed PostgreSQL built-ins, grouped by what they work on. */
-export const fn = Object.freeze({ ...rows, ...time, ...numbers, ...text, ...system });
+export const fn: Readonly<typeof rows & typeof time & typeof numbers & typeof text & typeof system> = Object.freeze({
+	...rows,
+	...time,
+	...numbers,
+	...text,
+	...system,
+});
 
 /** A point in time moved by a number of milliseconds, which may be negative. NULL stays NULL. */
 export function later<I extends Expr<Temporal.Instant | null, string>, X extends Input<number>>(

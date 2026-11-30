@@ -59,7 +59,9 @@ export class CursorError extends Error {
 
 /** Asynchronous signed codec, assignable to the ordinary pagination CursorCodec contract. */
 export interface Cursor<Value> extends CursorCodec<Value> {
+	/** Encode for this cursor. */
 	encode(value: Value): Promise<string>;
+	/** Decode for this cursor. */
 	decode(token: string): Promise<Value>;
 }
 

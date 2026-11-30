@@ -197,7 +197,7 @@ function tries(data: Readonly<Record<string, unknown>>) {
 	};
 }
 /** Validate one activity's bounded retry rules. The caller checks its complete record keys. */
-function attempt(
+export function attempt(
 	data: Readonly<Record<string, unknown>>,
 ): {
 	recovery: 'retry' | 'reconcile';

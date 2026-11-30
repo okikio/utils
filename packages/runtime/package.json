@@ -25,7 +25,8 @@
 		"./bun/worker": "./bun/worker.ts",
 		"./browser/worker": "./browser/worker.ts",
 		"./inspect": "./inspect.ts",
-		"./deno/inspect": "./deno/inspect.ts"
+		"./deno/inspect": "./deno/inspect.ts",
+		"./types": "./types.ts"
 	},
 	"dependencies": {
 		"@okikio/context": "workspace:^1.0.0",

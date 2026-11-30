@@ -7,9 +7,13 @@ import { ClientContractError, ClientResponseError, ClientTransportError } from '
 
 /** Safe RFC 9457 details retained for application policy and diagnostics. */
 export interface ClientProblem {
+	/** The SQL type of this client problem. */
 	readonly type?: string;
+	/** The title of this client problem. */
 	readonly title?: string;
+	/** The detail of this client problem. */
 	readonly detail?: string;
+	/** The instance of this client problem. */
 	readonly instance?: string;
 }
 
@@ -17,7 +21,9 @@ export interface ClientProblem {
 export interface ClientRequest {
 	/** Same-origin absolute path with optional query; reject fragments, backslashes, network paths and raw tab/CR/LF. */
 	readonly path: string;
+	/** The HTTP method of this client request. */
 	readonly method: string;
+	/** The headers of this client request. */
 	readonly headers?: HeadersInit;
 	/** Bytes or a readable byte stream. The transport consumes this body once. */
 	readonly body?: BodyInit;

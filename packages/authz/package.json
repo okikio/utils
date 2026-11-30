@@ -16,7 +16,8 @@
 		"./role/types": "./role/types.ts",
 		"./entitlement": "./entitlement/mod.ts",
 		"./entitlement/types": "./entitlement/types.ts",
-		"./entitlement/definition": "./entitlement/definition.ts"
+		"./entitlement/definition": "./entitlement/definition.ts",
+		"./types": "./types.ts"
 	},
 	"dependencies": {
 		"@okikio/collection": "workspace:^1.0.0",

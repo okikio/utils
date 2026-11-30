@@ -83,9 +83,13 @@ export type FreeOf<Q> = OwnersOf<Q>;
 
 /** One ORDER BY item, with the owners it reads. */
 export interface OrderType<O extends string = string> {
+	/** The SQL fragment that renders this value. */
 	readonly fragment: Fragment;
+	/** The table aliases that this expression reads. */
 	readonly owners: ReadonlySet<string>;
+	/** The SQL dialect that renders this value. */
 	readonly dialect: Dialect;
+	/** Type-level marker that records what this order reads. */
 	readonly [reads]?: O;
 }
 
@@ -105,7 +109,9 @@ const none: ReadonlySet<string> = Object.freeze(new Set<string>());
 
 /** A SQL expression that produces a value of type `T` and reads the owners `O`. */
 export class Expr<T, O extends string = never> {
+	/** Brand that marks a expr at the type level. */
 	declare readonly [brand]: true;
+	/** Type-level marker that records what this expr reads. */
 	declare readonly [reads]?: O;
 	/** The expression's SQL. */
 	readonly fragment: Fragment;
@@ -116,6 +122,7 @@ export class Expr<T, O extends string = never> {
 	/** The tables, aliases and named rows whose columns this expression reads. */
 	readonly owners: ReadonlySet<string>;
 
+	/** Create a expr. */
 	constructor(fragment: Fragment, type: SqlType<T>, atomic = false, owners: ReadonlySet<string> = none) {
 		this.fragment = fragment;
 		this.type = type;
@@ -256,6 +263,7 @@ export class Expr<T, O extends string = never> {
 export class Column<T, O extends string = string> extends Expr<T, O> {
 	/** The column's name in its table. */
 	readonly name: string;
+	/** Create a column. */
 	constructor(owner: readonly string[], name: string, type: SqlType<T>) {
 		super(column(owner, name), type, true, Object.freeze(new Set([key(owner)])));
 		this.name = name;

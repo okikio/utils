@@ -233,3 +233,6 @@ export type WorkerControlEnvelope<CallResponse = unknown> =
 export type WorkerResponseEnvelope<Response, Notice = unknown, CallRequest = unknown> =
 	| protocol.Response<Response, Notice, CallRequest>
 	| Readonly<{ readonly type: 'stopped' }>;
+export type { Context } from '@okikio/context/types';
+export type { Encoded } from '@okikio/result/failure/types';
+export type { Owned } from '@okikio/context/types';

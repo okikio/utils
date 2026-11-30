@@ -174,3 +174,4 @@ export interface ExecOptionsType extends StartOptionsType {
 	/** Optional bytes written to child stdin before the finite process execution waits for exit. */
 	readonly input?: Uint8Array | string;
 }
+export type { Context } from '@okikio/context/types';

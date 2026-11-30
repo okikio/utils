@@ -29,7 +29,7 @@ export type { Client, Pool } from '@okikio/sql/postgres/postgresjs';
 export { messages } from './schema.ts';
 
 /** Bound namespace, definition and occurrence keys before a database transaction acquires locks. */
-const NameSchema: schema.JsonReader<string, string> = schema.string({ minLength: 1, maxLength: 512 });
+export const NameSchema: schema.JsonReader<string, string> = schema.string({ minLength: 1, maxLength: 512 });
 /** A logical message key is unique within its namespace and definition ID. Payloads must be finite JSON. */
 export interface MessageType {
 	/** Exact message/effect definition ID used to select a trusted decoder. */

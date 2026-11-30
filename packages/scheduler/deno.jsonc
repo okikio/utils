@@ -19,7 +19,8 @@
 		"./queue/types": "./queue/types.ts",
 		"./queue/fifo": "./queue/fifo.ts",
 		"./queue/policy": "./queue/policy.ts",
-		".": "./mod.ts"
+		".": "./mod.ts",
+		"./types": "./types.ts"
 	},
 	"imports": {
 		"@okikio/observables": "jsr:@okikio/observables@^1.4.0",

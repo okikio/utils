@@ -93,7 +93,8 @@
 		"./wasm/mac.wasm": "./wasm/raw/mac.wasm",
 		"./wasm/fast.wasm": "./wasm/raw/fast.wasm",
 		"./wasm/fast-wide.wasm": "./wasm/raw/fast-wide.wasm",
-		"./wasm/checksum.wasm": "./wasm/raw/checksum.wasm"
+		"./wasm/checksum.wasm": "./wasm/raw/checksum.wasm",
+		"./types": "./types.ts"
 	},
 	"devDependencies": {
 		"@okikio/tools": "workspace:*",

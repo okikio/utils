@@ -162,3 +162,11 @@ export type PermissionSelection<
 
 /** Recursive input accepted where permission definitions are declared. */
 export type PermissionDefinitions = CatalogDefinitionInput<PermissionDefinition>;
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { RequirementInterpreter } from '@okikio/capability/requirement/types';
+export type { Context } from '@okikio/context/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { RequirementDefinition } from '@okikio/capability/requirement/types';
+export type { Decision } from '../decisions.ts';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';

@@ -8,10 +8,14 @@ export type Next = Handler;
 export type Middleware = (request: Request, next: Next) => Response | Promise<Response>;
 
 /** Exact method/path route owned by one framework-neutral HTTP application. @internal */
-interface ExactRouteType {
+export interface ExactRouteType {
+	/** Discriminant: always `'route'`. */
 	readonly kind: 'route';
+	/** The HTTP method of this exact route. */
 	readonly method: string;
+	/** The path of this exact route. */
 	readonly path: string;
+	/** The handler that answers this exact route. */
 	readonly handler: Handler;
 }
 
@@ -22,10 +26,14 @@ export interface MountOptions {
 }
 
 /** Prefix-mounted Fetch handler owned by one framework-neutral HTTP application. @internal */
-interface MountRouteType {
+export interface MountRouteType {
+	/** Discriminant: always `'mount'`. */
 	readonly kind: 'mount';
+	/** The path of this mount route. */
 	readonly path: string;
+	/** The handler that answers this mount route. */
 	readonly handler: Handler;
+	/** The request path of this mount route. */
 	readonly requestPath: 'preserve' | 'strip-prefix';
 }
 
@@ -76,30 +84,45 @@ export interface ReadinessType {
 }
 
 /** Request metadata common to access observation events. @internal */
-interface AccessBaseType {
+export interface AccessBaseType {
+	/** The request that this access base handles. */
 	readonly request: Request;
+	/** The HTTP method of this access base. */
 	readonly method: string;
+	/** The URL path of the request. */
 	readonly pathname: string;
 }
 
 /** Request-start observation. @internal */
-interface AccessStartType extends AccessBaseType {
+export interface AccessStartType extends AccessBaseType {
+	/** Discriminant: always `'start'`. */
 	readonly kind: 'start';
 }
 
 /** Response-created observation. This does not mean a streamed body finished delivery. @internal */
-interface AccessResponseType extends AccessBaseType {
+export interface AccessResponseType extends AccessBaseType {
+	/** Discriminant: always `'response'`. */
 	readonly kind: 'response';
+	/** The duration ms of this access response. */
 	readonly durationMs: number;
+	/** The status of this access response. */
 	readonly status: number;
 }
 
 /** Request failure observed before a Response was created. @internal */
-interface AccessFailureType extends AccessBaseType {
+export interface AccessFailureType extends AccessBaseType {
+	/** Discriminant: always `'failed'`. */
 	readonly kind: 'failed';
+	/** The duration ms of this access failure. */
 	readonly durationMs: number;
+	/** The error of this access failure. */
 	readonly error: Error;
 }
 
 /** Structured event emitted by access observation middleware. */
 export type AccessEventType = AccessStartType | AccessResponseType | AccessFailureType;
+export type { HeaderInput } from '@okikio/http/response/types';
+export type { ProblemResult } from '@okikio/http/problem/types';
+export type { RequestCorrelationOptions } from '@okikio/http/request';
+export type { RequestCorrelation } from '@okikio/http/request';
+export type { ProblemDefinition } from '@okikio/http/problem/types';

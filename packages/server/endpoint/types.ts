@@ -156,7 +156,7 @@ export type EndpointOperationInput =
 	& EndpointContributions;
 
 /** Pick only explicitly authored request-location fields from a flat endpoint input. */
-type ExplicitEndpointInputSlots<Input> = {
+export type ExplicitEndpointInputSlots<Input> = {
 	readonly [
 		Source in EndpointInputSource as Input extends Readonly<Record<Source, infer Slot>>
 			? Exclude<Slot, undefined> extends EndpointInputSlot ? Source : never
@@ -593,3 +593,21 @@ export interface EndpointHandlerSet<
 	/** Runtime handlers bound to the exact operations of this endpoint. */
 	readonly bindings: Bindings;
 }
+export type { HandlerMap } from './handler.ts';
+export type { EndpointHandlerInput } from './handler.ts';
+export type { ValuedCatalogEntry } from '@okikio/collection/catalog/types';
+export type { CatalogEntryValue } from '@okikio/collection/catalog/types';
+export type { RequestParsingOptions } from '@okikio/http/request/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { RequirementInput } from '@okikio/capability/requirement/types';
+export type { EffectDefinitions } from '@okikio/capability/effect/types';
+export type { ProblemDefinition } from '@okikio/http/problem/types';
+export type { ResponseDefinition } from '@okikio/http/response/types';
+export type { ResilienceInput } from '@okikio/capability/resilience/types';
+export type { DefinitionEntry } from '@okikio/collection/catalog/types';
+export type { EffectContext } from '@okikio/capability/effect/types';
+export type { Context } from '@okikio/context/types';
+export type { ResponseResult } from '@okikio/http/response/types';
+export type { ProblemResult } from '@okikio/http/problem/types';
+export type { EndpointHandlerEntry } from './handler.ts';

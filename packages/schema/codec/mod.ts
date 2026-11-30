@@ -421,7 +421,7 @@ export type {
 export type { StandardSchemaV1, StandardTypedV1 } from '@standard-schema/spec';
 
 /** Direction-specific tuple representation; input and output may differ at every position. */
-type TupleType<
+export type TupleType<
 	Definitions extends readonly Codec[],
 	Direction extends 'decode' | 'encode',
 	Side extends 'input' | 'output',

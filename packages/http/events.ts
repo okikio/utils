@@ -34,7 +34,9 @@ export interface ReadOptions extends ReaderOptions {
 export interface WriteOptions extends ReaderOptions {
 	/** Total admitted original or serialized bytes. */
 	readonly maximumBytes: number;
+	/** The maximum event bytes of this write options. */
 	readonly maximumEventBytes: number;
+	/** The maximum events of this write options. */
 	readonly maximumEvents: number;
 }
 /** Reject policy before acquiring the borrowed source reader. */

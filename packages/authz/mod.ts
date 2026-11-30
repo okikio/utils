@@ -15,7 +15,10 @@
  * ```
  * @module
  */
+/** Permissions: may this actor do this action on this object. */
 export * as permission from './permission/mod.ts';
+/** Roles: named sets of exact permissions. */
 export * as role from './role/mod.ts';
 
+/** Entitlements: feature requirements that a plan or account grants. */
 export * as entitlement from './entitlement/mod.ts';

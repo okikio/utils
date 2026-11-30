@@ -16,7 +16,8 @@ import type {
 
 const defaultPaginationPolicy = Object.freeze({ links: 'both', totals: 'both' } satisfies PaginationResponsePolicy);
 
-const htmlBodySchema: Readonly<
+/** The html body schema. */
+export const htmlBodySchema: Readonly<
 	{
 		'~standard': Readonly<
 			{ version: 1; vendor: 'utils-http-response'; validate(value: unknown): StandardSchemaV1.Result<HtmlBody> }

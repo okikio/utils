@@ -40,6 +40,7 @@ export interface RunOptions {
 
 /** Runs one compiled statement in the caller's connection or transaction. It never commits or ends either. */
 export interface Executor {
+	/** Run for this executor. */
 	run(query: CompiledType, options?: RunOptions): Promise<readonly RawRow[]>;
 }
 

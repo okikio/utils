@@ -1,4 +1,4 @@
-import type { BoundaryType, SelectionType } from './placement.ts';
+import type { BoundaryType, HostType, SelectionType } from './placement.ts';
 import type { Contract, ContractOutput } from '@okikio/schema/codec';
 import type { DefinitionEntry } from '@okikio/collection/catalog';
 
@@ -287,8 +287,11 @@ export interface WorkflowSignal<Value = unknown> extends CatalogEntryIdentity {
 export type EventResult<Value> = Readonly<{ type: 'received'; value: Value }> | Readonly<{ type: 'timeout' }>;
 /** One saved wait. Use a different eventKey for each logical wait in a run. */
 export interface WorkflowEventCommand<Value = unknown> extends WorkflowCommandBase {
+	/** The SQL type of this workflow event command. */
 	readonly type: 'wait-event';
+	/** The event of this workflow event command. */
 	readonly event: WorkflowSignal<Value>;
+	/** The event key of this workflow event command. */
 	readonly eventKey: string;
 	/** Absolute UTC deadline. Replay must request the same deadline. */
 	readonly until?: string;
@@ -958,9 +961,9 @@ export interface MemoryDispatchOptions {
 /** Serializable identity and input for one fenced activity attempt. */
 export interface ActivityAttemptType {
 	/** Saved placement reaches the provider unchanged; host selection is resolved only inside that provider. */
-	readonly location?: import('./placement.ts').SelectionType;
+	readonly location?: SelectionType;
 	/** Actual native host selected by the provider, available to the receiving activity. */
-	readonly physicalHost?: import('./placement.ts').HostType;
+	readonly physicalHost?: HostType;
 	/** Stable logical job ID shared by every attempt of the same activity request. */
 	readonly jobId: string;
 	/** One-based Scheduler attempt number for this logical activity job. */
@@ -1003,6 +1006,7 @@ export interface ActivityAttemptControl {
 	heartbeat(value?: unknown): Promise<void>;
 	/** Attempt-owned services; providers must not replace these with unrelated global owners. */
 	readonly effect?: import('@okikio/capability/effect').EffectEmitter;
+	/** The permission of this activity attempt control. */
 	readonly permission?: import('@okikio/authz/permission').PermissionChecker;
 }
 
@@ -1179,3 +1183,115 @@ export interface WorkflowDocument {
 	/** Requirements owned directly by this workflow; reachable dependency requirements remain separate. */
 	readonly requirements: readonly RequirementDocument[];
 }
+export type { SelectionType } from './placement.ts';
+export type { EffectDefinition } from '@okikio/capability/effect/types';
+export type { Codec } from '@okikio/schema/codec/types';
+export type { Input } from '@okikio/schema/types';
+export type { Output } from '@okikio/schema/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { ContractOutput } from '@okikio/schema/codec/types';
+export type { Contract } from '@okikio/schema/codec/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { Definition } from '@okikio/result/failure/types';
+export type { RequirementDefinition } from '@okikio/capability/requirement/types';
+export type { ResiliencePolicy } from '@okikio/capability/resilience/types';
+export type { EffectDefinitions } from '@okikio/capability/effect/types';
+export type { RequirementInput } from '@okikio/capability/requirement/types';
+export type { DefinitionEntry } from '@okikio/collection/catalog/types';
+export type { Occurrences } from '@okikio/result/failure/types';
+export type { Context } from '@okikio/context/types';
+export type { Result } from '@okikio/result';
+export type { Snapshot } from '@okikio/context/types';
+export type { BoundaryType } from './placement.ts';
+export type { HostType } from './placement.ts';
+export type { EffectEmitter } from '@okikio/capability/effect/types';
+export type { PermissionChecker } from '@okikio/authz/permission/types';
+export type { RequirementScopeOptions } from '@okikio/capability/requirement/types';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';
+export type { RequirementDocument } from '@okikio/capability/requirement/types';
+export type { Instrument } from '@okikio/telemetry/instrument';
+export type { ResourceCollection } from '@okikio/capability/resource/types';
+export type { Reader } from '@okikio/schema';
+export type { ContractInput } from '@okikio/schema/codec/types';
+export type { EffectEncoded } from '@okikio/capability/effect/types';
+export type { TraceType } from '@okikio/telemetry/instrument';
+export type { ResourceDefinition } from '@okikio/capability/resource/types';
+export type { Clock } from '@okikio/context/types';
+export type { EffectValueInput } from '@okikio/capability/effect/types';
+export type { EffectSchema } from '@okikio/capability/effect/types';
+export type { EffectOccurrence } from '@okikio/capability/effect/types';
+export type { DecodeInput } from '@okikio/schema/codec/types';
+export type { Decoded } from '@okikio/schema/codec/types';
+export type { CatalogBrand } from '@okikio/collection/catalog/types';
+export type { CatalogSelectionBrand } from '@okikio/collection/catalog/types';
+export type { CatalogLike } from '@okikio/collection/catalog/types';
+export type { TimeoutPolicy } from '@okikio/capability/resilience/types';
+export type { IdempotencyPolicy } from '@okikio/capability/resilience/types';
+export type { RetryPolicy } from '@okikio/capability/resilience/types';
+export type { CircuitBreakerPolicy } from '@okikio/capability/resilience/types';
+export type { BulkheadPolicy } from '@okikio/capability/resilience/types';
+export type { RateLimitPolicy } from '@okikio/capability/resilience/types';
+export type { BodyLimitPolicy } from '@okikio/capability/resilience/types';
+export type { Occurrence } from '@okikio/result/failure/types';
+export type { Success } from '@okikio/result';
+export type { Failure } from '@okikio/result';
+export type { PermissionRequest } from '@okikio/authz/permission/types';
+export type { PermissionDecision } from '@okikio/authz/permission/types';
+export type { RequirementInterpreter } from '@okikio/capability/requirement/types';
+export type { UnknownRequirementPolicyType } from '@okikio/capability/requirement/types';
+export type { Attributes } from '@okikio/telemetry/instrument';
+export type { Observation } from '@okikio/telemetry/instrument';
+export type { ResourceDependencies } from '@okikio/capability/resource/types';
+export type { EnvironmentRequirement } from '@okikio/env/types';
+export type { ValuedCatalogEntry } from '@okikio/collection/catalog/types';
+export type { ResourceHealth } from '@okikio/capability/resource/types';
+export type { ResourceDocumentation } from '@okikio/capability/resource/types';
+export type { ResourceValue } from '@okikio/capability/resource/types';
+export type { ValidationOptionsType } from '@okikio/schema';
+export type { Value } from '@okikio/telemetry/types';
+export type { CatalogEntryValue } from '@okikio/collection/catalog/types';
+export type { EffectValue } from '@okikio/capability/effect/types';
+export type { Data } from '@okikio/result/failure/types';
+export type { PermissionDefinition } from '@okikio/authz/permission/types';
+export type { PermissionTarget } from '@okikio/authz/permission/types';
+export type { Decision } from '@okikio/authz/permission/types';
+export type { EnvironmentFields } from '@okikio/env/types';
+export type { EnvironmentDefinition } from '@okikio/env/types';
+export type { EnvironmentRequirementField } from '@okikio/env/types';
+export type { PermissionSchema } from '@okikio/authz/permission/types';
+export type { EnvironmentField } from '@okikio/env/types';
+export type { EnvironmentSourceInput } from '@okikio/env/types';
+export type { InferEnvironmentFields } from '@okikio/env/types';
+export type { EnvironmentParseResult } from '@okikio/env/types';
+export type { EnvironmentFieldKind } from '@okikio/env/types';
+export type { EnvironmentFieldMetadata } from '@okikio/env/types';
+export type { InferEnvironmentField } from '@okikio/env/types';
+export type { EnvironmentSource } from '@okikio/env/types';
+export type { EnvironmentRecord } from '@okikio/env/types';
+export type { EnvironmentIssue } from '@okikio/env/types';
+export type { SelectionSchema } from './placement.ts';
+export type { IdentitySchema } from './execution.ts';
+export type { OutcomeSchema } from './execution.ts';
+export type { attempt } from './execution.ts';
+export type { StateSchema } from './execution.ts';
+export type { ValueSchema } from './execution.ts';
+export type { TriggerSchema } from './trigger.ts';
+export type { HostSchema } from './placement.ts';
+export type { TraceSchema } from '@okikio/telemetry/types';
+export type { resourceDependenciesType } from '@okikio/capability/resource/types';
+export type { resourceEnvironmentType } from '@okikio/capability/resource/types';
+export type { catalogEntryValue } from '@okikio/collection/catalog/types';
+export type { catalogBrand } from '@okikio/collection/catalog/types';
+export type { catalogSelectionBrand } from '@okikio/collection/catalog/types';
+export type { ObjectReader } from '@okikio/schema/types';
+export type { JsonReader } from '@okikio/schema';
+export type { Shape } from '@okikio/schema/types';
+export type { UnknownKeys } from '@okikio/schema/types';
+export type { ObjectOutput } from '@okikio/schema/types';
+export type { UnknownOutput } from '@okikio/schema/types';
+export type { UnknownInput } from '@okikio/schema/types';
+export type { ObjectInput } from '@okikio/schema/types';
+export type { objectShape } from '@okikio/schema/types';
+export type { objectPolicy } from '@okikio/schema/types';
+export type { OptionalInputKeys, OptionalOutputKeys } from '@okikio/schema/types';

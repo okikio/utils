@@ -187,3 +187,13 @@ export interface EffectOutbox extends EffectEmitter, AsyncDisposable {
 	/** Stop new outbox work and release resources owned by this outbox. */
 	close(reason?: unknown): Promise<void>;
 }
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { Context } from '@okikio/context/types';
+export type { Contract } from '@okikio/schema/codec/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { ContractInput } from '@okikio/schema/codec/types';
+export type { ContractOutput } from '@okikio/schema/codec/types';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';
+export type { Queue } from '@okikio/scheduler/queue/types';
+export type { ObserveOptions } from '@okikio/telemetry/observe';

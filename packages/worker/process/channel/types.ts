@@ -135,3 +135,6 @@ export type ProcessResponseFrame<Response, Notice = unknown, CallRequest = unkno
 
 /** Process shape required by `channel.open()`. */
 export type ProcessChannelSource = Process & Required<Pick<Process, 'stdin' | 'stdout'>>;
+export type { Context } from '@okikio/context/types';
+export type { Encoded } from '@okikio/result/failure/types';
+export type { Owned } from '@okikio/context/types';

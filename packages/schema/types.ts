@@ -17,3 +17,14 @@ export type Failure = Readonly<{ readonly issues: readonly StandardSchemaV1.Issu
 
 /** Validation result normalized by this package. */
 export type ValidationResult<Value> = Success<Value> | Failure;
+export type { ObjectReader } from './author.ts';
+export type { ObjectInput } from './author.ts';
+export type { Shape } from './author.ts';
+export type { OptionalInputKeys } from './author.ts';
+export type { UnknownKeys } from './author.ts';
+export type { ObjectOutput } from './author.ts';
+export type { UnknownOutput } from './author.ts';
+export type { UnknownInput } from './author.ts';
+export type { OptionalOutputKeys } from './author.ts';
+export type { objectShape } from './author.ts';
+export type { objectPolicy } from './author.ts';

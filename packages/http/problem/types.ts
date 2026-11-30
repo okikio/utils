@@ -185,3 +185,7 @@ export interface ProblemDocument {
 	/** Optional provider metadata retained with this problem type. */
 	readonly provider?: ProblemProviderMetadata;
 }
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';

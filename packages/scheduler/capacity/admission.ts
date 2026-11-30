@@ -31,6 +31,7 @@ const states = new WeakMap<Admission, State>();
 export class AdmissionWaitLimitError extends RangeError {
 	/** Configured upper bound on blocked acquisition calls. */
 	readonly maximumPending: number;
+	/** Create a admission wait limit error. */
 	constructor(maximumPending: number) {
 		super(`Admission reached its pending request limit of ${maximumPending}.`);
 		this.name = 'AdmissionWaitLimitError';

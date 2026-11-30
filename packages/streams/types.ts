@@ -40,3 +40,8 @@ export interface LineOptions extends IterableOptions {
 	/** Optional cancellation signal. Aborting it cancels the source reader. */
 	readonly signal?: AbortSignal;
 }
+export type { NormalizedLimits } from './limits.ts';
+export type { ValidationResult } from '@okikio/schema/types';
+export type { Schema } from '@okikio/schema/types';
+export type { Success } from '@okikio/schema/types';
+export type { Failure } from '@okikio/schema/types';

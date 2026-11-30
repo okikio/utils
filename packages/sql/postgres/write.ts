@@ -69,11 +69,15 @@ export type OwnersOfRow<R> = R extends readonly (infer E)[] ? OwnersOfRow<E>
 
 /** A select whose columns are named after the table's columns and have the same types, for `insert … select`. */
 export interface InsertSelect<C extends Columns> {
+	/** Brand that marks a insert select at the type level. */
 	readonly [brand]: true;
+	/** The SQL dialect that renders this value. */
 	readonly dialect: typeof dialect;
 	/** The select's SQL, with raw values. */
 	readonly fragment: Fragment;
+	/** Names that this statement reads but does not bind. */
 	readonly free: ReadonlySet<string>;
+	/** The row types that this statement returns. */
 	readonly shape: { readonly [K in keyof C]?: C[K] extends ColumnDef<infer T> ? SqlType<T> : never };
 }
 
@@ -167,6 +171,7 @@ export interface WriteState<C extends Columns> {
 
 /** Shared parts of the write builders: dialect, scope check and SQL forms. */
 export abstract class Write<S extends Shape> {
+	/** Brand that marks a write at the type level. */
 	declare readonly [brand]: true;
 	constructor() {
 		Object.defineProperty(this, brand, { value: true });
@@ -184,6 +189,7 @@ export abstract class Write<S extends Shape> {
 		closed(this.free, 'write');
 		return this.fragment;
 	}
+	/** Returned for this write. */
 	protected abstract returned(): Shape | undefined;
 	/** The value type of each returned column. */
 	get shape(): TypesOf<RowOfShape<S>> {

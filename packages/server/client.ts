@@ -31,10 +31,10 @@ export class ProtocolError extends Error {
 	}
 }
 /** Exact successful declaration; byte/HTML streams transfer the untouched native Response to the caller. */
-type Body<Definition extends ResponseDefinition> = NonNullable<Definition['schema']> extends never ? unknown
+export type Body<Definition extends ResponseDefinition> = NonNullable<Definition['schema']> extends never ? unknown
 	: ContractOutput<NonNullable<Definition['schema']>>;
 /** HEAD owns no response body, including declarations whose GET representation is streamed. */
-type Success<Definition, Method> = Definition extends ResponseDefinition ? Readonly<
+export type Success<Definition, Method> = Definition extends ResponseDefinition ? Readonly<
 		{
 			kind: 'success';
 			definition: Definition;

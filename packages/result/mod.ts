@@ -151,9 +151,9 @@ export interface AggregateOptionsType {
 	readonly maximumItems: number;
 }
 /** Success payload extracted from a branch, distributing over unions. */
-type SuccessValueType<Value> = Value extends Success<infer Payload> ? Payload : never;
+export type SuccessValueType<Value> = Value extends Success<infer Payload> ? Payload : never;
 /** Failure payload extracted from a branch, distributing over unions. */
-type FailureValueType<Value> = Value extends Failure<infer Reason> ? Reason : never;
+export type FailureValueType<Value> = Value extends Failure<infer Reason> ? Reason : never;
 
 /**
  * Unwrap a finite tuple in order, returning the first failure wrapper unchanged.
@@ -163,6 +163,7 @@ type FailureValueType<Value> = Value extends Failure<infer Reason> ? Reason : ne
 export function all<const Results extends readonly Result<unknown, unknown>[]>(
 	values: Results,
 ): Result<{ readonly [Key in keyof Results]: SuccessValueType<Results[Key]> }, FailureValueType<Results[number]>>;
+/** Combine an iterable of results, and choose with `options` whether the first or every failure is kept. */
 export function all<Value, Reason>(
 	values: Iterable<Result<Value, Reason>>,
 	options: AggregateOptionsType,

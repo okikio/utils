@@ -25,7 +25,8 @@
 		"./execution": "./execution.ts",
 		".": "./mod.ts",
 		"./resilience/attempt": "./resilience/attempt.ts",
-		"./resource/session": "./resource/session/mod.ts"
+		"./resource/session": "./resource/session/mod.ts",
+		"./types": "./types.ts"
 	},
 	"dependencies": {
 		"@okikio/collection": "workspace:^1.0.0",

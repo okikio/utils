@@ -34,8 +34,10 @@ export class Delete<
 	Scope extends string = never,
 	Used extends string = never,
 > extends Write<S> {
+	/** Type-level marker that records what this delete reads. */
 	declare readonly [reads]?: Exclude<Used, K | Scope>;
 	readonly #state: DeleteState<C>;
+	/** Create a delete. */
 	constructor(state: DeleteState<C>) {
 		super();
 		this.#state = state;
@@ -62,9 +64,11 @@ export class Delete<
 	returning<const R extends Shape>(shape: R): Delete<C, K, R, Scope, Used | OwnersOfShape<R>> {
 		return new Delete<C, K, R, Scope, Used | OwnersOfShape<R>>({ ...this.#state, returning: shape });
 	}
+	/** Returned for this delete. */
 	protected returned(): Shape | undefined {
 		return this.#state.returning;
 	}
+	/** Names that this statement reads but does not bind. */
 	get free(): ReadonlySet<string> {
 		const state = this.#state;
 		return free(
@@ -72,6 +76,7 @@ export class Delete<
 			[state.table.key, ...state.using.map((item) => item.key)],
 		);
 	}
+	/** The SQL fragment that renders this value. */
 	get fragment(): Fragment {
 		const state = this.#state;
 		return join([

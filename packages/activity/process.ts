@@ -35,7 +35,7 @@ import type { ActivityDefinition, ActivityImplementation } from './types.ts';
 import type { EngineDefinition } from './engine.ts';
 
 /** Active attempt state required to answer child-to-parent reverse calls. */
-interface Active {
+export interface Active {
 	/** Exact activity contract associated with this in-flight process request. */
 	readonly activity: ActivityDefinition;
 	/** Fenced Scheduler attempt whose reverse calls remain valid while this request is active. */
@@ -45,7 +45,7 @@ interface Active {
 }
 
 /** One reusable child process and its framed request endpoint. */
-interface Host {
+export interface Host {
 	/** Assigned once; PID, thread ID and pool position are not stable replacement fences. */
 	readonly reference: HostReferenceType;
 	/** Stable lifetime for one pooled child-process host. */

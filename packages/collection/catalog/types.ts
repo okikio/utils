@@ -9,7 +9,9 @@ export interface CatalogEntryIdentity {
 }
 
 /** Phantom symbol used to retain the value represented by a static definition. */
-export declare const catalogEntryValue: unique symbol;
+declare const catalogEntryValue: unique symbol;
+// A type-only symbol: it has no runtime value.
+export type { catalogEntryValue };
 
 /**
  * Generic catalog entry whose static definition represents a concrete runtime value.
@@ -67,8 +69,10 @@ export interface CatalogSelectionMetadata<Entry extends CatalogEntryIdentity = C
 	readonly entryById: ReadonlyMap<string, Entry>;
 }
 
-const catalogBrand: unique symbol = Symbol('utils.catalog.type');
-const catalogSelectionBrand: unique symbol = Symbol('utils.catalog.selection.type');
+/** Unique symbol that brands catalog values at the type level. */
+export const catalogBrand: unique symbol = Symbol('utils.catalog.type');
+/** Unique symbol that brands catalog selection values at the type level. */
+export const catalogSelectionBrand: unique symbol = Symbol('utils.catalog.selection.type');
 
 /** Record-shaped immutable catalog with hidden compile-time identity. */
 export type Catalog<
