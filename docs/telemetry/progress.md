@@ -47,3 +47,9 @@ progress.report(ctx, { done: 120, total: 400, stage: 'http' });
 
 Progress is telemetry. A full sink may drop a report or a span, and that is allowed. Usage that you bill for goes to
 [meters](../capability/effect/meter.md), which an effect owner must accept and never drops.
+
+## Workflow progress
+
+A durable worker sends each progress effect of an activity through `report()`, so the trace keeps every report with its
+run and job. A `latest()` sink per attempt then saves only the newest value of each effect to the workflow store, and
+it finishes saving before the attempt's result. A rejected progress write is counted and does not fail the activity.
