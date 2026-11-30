@@ -54,7 +54,7 @@ describe('claim pass', () => {
 		expect(limits).toEqual([3, 2]);
 	});
 
-	it('reports busy instead of queueing when a shared capacity check is held', async () => {
+	it('reports busy instead of queueing when other claims hold the free capacity of a shared node', async () => {
 		const { value } = source({
 			take: async () => undefined,
 			takeBatch: async (_host, _definitions, options) => {

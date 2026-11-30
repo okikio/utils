@@ -291,15 +291,27 @@ A claim or a submission locks only what it decides on, so unrelated work in one 
 
 | Operation | Waits for | Does not wait for |
 | --- | --- | --- |
-| `take()`, `takeBatch()` | Other claims by the same host; claims by hosts that share a compute node with a `capacity` | Hosts under other nodes, or under nodes with no `capacity` |
+| `take()`, `takeBatch()` | Other claims by the same host; a shared node's free units only when another claim holds all of them | Hosts under other nodes; hosts under the same node while it has a free unit no claim holds |
 | `accept()` | A submission with the same scope, definition and key; for a root run, other roots of the same policy | Submissions with other keys and other policies |
 | `register()` | Registrations that save one of the same compute nodes | Registrations on other nodes |
 
-A worker calls `takeBatch()` with `wait: false`. When another host holds a shared node's check, the call rejects with
-`ExecutionError('capacity_busy')` at once, and the worker retries after 5 to 25 ms instead of queueing behind a whole
-batch.
+A compute node with a `capacity` keeps one row per unit in the `capacity` table. A claim locks free unit rows with
+`FOR UPDATE SKIP LOCKED` and writes its job into each unit it uses, so hosts under one node take different units at the
+same time. A unit is free again as soon as its job is no longer claimed, so settling, cancelling and recovery never
+write to it, and nothing can drift. Registration makes the rows match the node's `capacity`, at most 65,536 units; a
+new node generation frees every unit, because claims of the replaced node no longer count.
 
-Locks are taken in one fixed order (policy, then key; host, then nodes from root to leaf), so these operations do not
+A worker calls `takeBatch()` with `wait: false`. When every free unit of a shared node is locked by other claims, the
+call rejects with `ExecutionError('capacity_busy')` at once, and the worker retries after 5 to 25 ms instead of
+queueing behind a whole batch. `take()` waits for the lowest free unit instead.
+
+A session borrow is a unit too. When a job's placement comes from `placement.session({ ...reference, borrows })`, the
+session `session:<id>` gets one `borrow` unit row for each of its `borrows` when the job is saved. A claim locks
+one free borrow with `SKIP LOCKED` after it locks the job's run, and never waits for one: when every borrow is held,
+the candidate scan leaves the session's jobs out, so they cannot fill the scan and hold up other work. A lower
+`borrows` on later jobs applies at once; the higher unit rows stay but no longer admit work.
+
+Locks are taken in one fixed order (policy, then key; host, then node units from root to leaf), so these operations do not
 deadlock each other. One caller transaction that submits several runs takes their locks in call order. Two such transactions that submit
 the same keys in opposite orders can deadlock. PostgreSQL then rolls one back with SQLSTATE `40P01`. Submit keys in a
 stable order to avoid this.
@@ -367,7 +379,9 @@ transaction atomically. Registration uses the same lock. Unrelated readers and o
 draining. Concurrent external DDL can invalidate a read-only observation and cause a database error; refresh the plan
 rather than treating an old `ready` result as authority. All calls borrow the application's pool and leave it open.
 
-Schema revision 3 persists required placement, activity affinity, and compute generations. Drain older workers before the explicit upgrade. The [placement guide](../../../../docs/workflows/17-placement.md) explains ancestor budgets, inherited child constraints, executor replacement, and the trusted registration boundary.
+Schema revision 3 persists required placement, activity affinity, and compute generations. Revision 5 adds the
+`capacity` units of compute nodes; workers fill them when they register again after the upgrade. Drain older workers
+before the explicit upgrade. The [placement guide](../../../../docs/workflows/17-placement.md) explains ancestor budgets, inherited child constraints, executor replacement, and the trusted registration boundary.
 
 Schema revision 4 adds the tables of fair scheduling. A run's `scope` is a partition path, such as `acme/sales/emea`,
 and each level of it is a node of a fairness tree:

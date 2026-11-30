@@ -23,7 +23,7 @@ after(async () => {
 	await client.end({ timeout: 2 });
 });
 
-const { chain, cleanups, history, hosts, inspect, jobs, maintenance, runs, scopes, shared } = groups;
+const { capacity, chain, cleanups, history, hosts, inspect, jobs, maintenance, runs, scopes, shared } = groups;
 const committed = new URL('../../packages/storage/workflow/postgres/statements.sql', import.meta.url);
 
 /** Sample values; `describe` never sends them. */
@@ -65,6 +65,11 @@ const helpers = new Set([
 	'jobs.row',
 	'maintenance.order',
 	'scopes.nodes',
+	'capacity.slot',
+	'capacity.node',
+	'capacity.borrow',
+	'capacity.session',
+	'capacity.room',
 ]);
 
 const catalog: sql.CatalogType = {
@@ -78,7 +83,6 @@ const catalog: sql.CatalogType = {
 	...Object.fromEntries(tables.prepare.map((item, index) => [`migration.prepare.${index}`, item])),
 	...Object.fromEntries(tables.install.map((item, index) => [`migration.install.${index}`, item])),
 	'shared.named': shared.named(ns, shared.keys.usage),
-	'shared.tryNamed': shared.tryNamed(ns, shared.keys.node),
 	'shared.history': shared.history(ns, id),
 	'shared.due': shared.due(at),
 	'shared.later': shared.later(1000),
@@ -121,7 +125,18 @@ const catalog: sql.CatalogType = {
 		affinity: null,
 	}),
 	'jobs.slots': jobs.slots(ns, 'h'),
-	'jobs.occupied': jobs.occupied(ns, { id: 'c', generation: 1 }),
+	'capacity.take': capacity.take(ns, 'compute:c', capacity.slot, 4, true),
+	'capacity.take.except': capacity.take(ns, 'compute:c', capacity.slot, 4, true, [0, 1]),
+	'capacity.take.wait': capacity.take(ns, 'compute:c', capacity.slot, 4, false),
+	'capacity.confirm': capacity.confirm(ns, 'compute:c', capacity.slot, [0, 1]),
+	'capacity.available': capacity.available(ns, 'compute:c', capacity.slot),
+	'capacity.hold': capacity.hold(ns, 'compute:c', capacity.slot, 0, { id, generation: 1 }),
+	'capacity.clear': capacity.clear(ns, 'compute:c'),
+	'capacity.shrink': capacity.shrink(ns, 'compute:c', capacity.slot, 2),
+	'capacity.grow': capacity.grow(ns, 'compute:c', capacity.slot, 0, 2),
+	'capacity.take.under': capacity.take(ns, 'session:s', capacity.borrow, 1, true, [], 2),
+	'capacity.confirm.under': capacity.confirm(ns, 'session:s', capacity.borrow, [0], 2),
+	'capacity.present': capacity.present(ns, 'session:s', capacity.borrow, 2),
 	'jobs.candidates': jobs.candidates(ns, { definitions: [definition], lineage: [], affinity: {} }),
 	'jobs.candidates.finalizer': jobs.candidates(ns, { definitions: [], lineage: [], affinity: {}, finalizer: true }),
 	'jobs.due': jobs.due(ns, id),

@@ -15,3 +15,4 @@ export * as runs from './runs.ts';
 export * as shared from './shared.ts';
 export * as inspect from './inspect.ts';
 export * as scopes from './scopes.ts';
+export * as capacity from './capacity.ts';
