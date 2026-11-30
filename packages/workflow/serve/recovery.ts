@@ -9,8 +9,8 @@ import { repeat } from './renewal.ts';
 export const RecoveryBatch = 64;
 
 /**
- * Recover once at start, then every `everyMs`. After each scan it calls `recovered()`, so the claim loop scans for
- * the work that recovery made ready.
+ * Recover once at start, then every `everyMs`, and call `recovered()` after each scan. Rows that recovery makes
+ * ready send store notices, which wake the claim loop; without notices, the loop's idle scan finds them.
  */
 export function recovery(input: {
 	readonly recover: (limit: number) => Promise<void>;
