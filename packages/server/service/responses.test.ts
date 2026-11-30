@@ -139,7 +139,7 @@ describe('service response materialization', () => {
 		const structured = await runtime.fetch(
 			new Request('http://localhost/json', {
 				method: 'POST',
-				headers: { 'Content-Type': 'application/vnd.kaiju+json', Accept: 'application/json' },
+				headers: { 'Content-Type': 'application/vnd.example+json', Accept: 'application/json' },
 				body: '{"message":"hello"}',
 			}),
 		);
