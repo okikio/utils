@@ -11,6 +11,7 @@
 		"./effect": "./effect/mod.ts",
 		"./effect/types": "./effect/types.ts",
 		"./effect/observe": "./effect/observe.ts",
+		"./effect/export": "./effect/export.ts",
 		"./effect/meter": "./effect/meter/mod.ts",
 		"./effect/meter/types": "./effect/meter/types.ts",
 		"./effect/meter/schema": "./effect/meter/schema.ts",
@@ -26,7 +27,8 @@
 		".": "./mod.ts",
 		"./resilience/attempt": "./resilience/attempt.ts",
 		"./resource/session": "./resource/session/mod.ts",
-		"./types": "./types.ts"
+		"./types": "./types.ts",
+		"./effect/meter/standard": "./effect/meter/standard.ts"
 	},
 	"dependencies": {
 		"@okikio/collection": "workspace:^1.0.0",
@@ -38,7 +40,8 @@
 		"@okikio/telemetry": "workspace:^0.1.0",
 		"@okikio/duration": "workspace:^0.1.0",
 		"@okikio/env": "workspace:^1.0.0",
-		"@okikio/dispose": "workspace:^0.1.0"
+		"@okikio/dispose": "workspace:^0.1.0",
+		"@okikio/runtime": "workspace:^1.0.0"
 	},
 	"devDependencies": {
 		"@okikio/authz": "workspace:^0.1.0",

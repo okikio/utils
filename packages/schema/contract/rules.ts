@@ -22,6 +22,7 @@ import { build } from '../reader.ts';
 import { marking } from '../marks.ts';
 import { reject } from '../validation.ts';
 import type { JsonReader } from '../validation.ts';
+import type { Options as JsonOptions, Value as JsonValue } from '@okikio/collection/record/json';
 
 /** Names of the rules that every contract runtime implements. */
 export type RuleNameType = 'rfc3339-instant' | 'safe-integer' | 'decimal-string' | 'length' | 'json';
@@ -244,4 +245,6 @@ export function open<const Values extends readonly [string, ...string[]]>(
 }
 
 /** Read a JSON value inside depth, node and UTF-16 unit limits. Same as `schema.json()`, named here for contracts. */
-export const json: typeof schema.json = schema.json;
+export function json(options: JsonOptions = {}): JsonReader<JsonValue, JsonValue> {
+	return schema.json(options);
+}

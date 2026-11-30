@@ -1,0 +1,137 @@
+{
+	"id": "capability.effect.envelope",
+	"version": 1,
+	"area": "capability/effect",
+	"description": "A stored effect occurrence: the effect id, the retry-stable key and the JSON value.",
+	"profile": "portable",
+	"read": "preserve",
+	"write": "exact",
+	"directions": {
+		"input": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"x-rule": {
+						"name": "length",
+						"minimum": 1,
+						"maximum": 256
+					}
+				},
+				"key": {
+					"type": "string",
+					"x-rule": {
+						"name": "length",
+						"minimum": 1,
+						"maximum": 512
+					}
+				},
+				"value": {
+					"x-rule": {
+						"name": "json",
+						"depth": 64,
+						"nodes": 100000,
+						"units": 16777216
+					}
+				}
+			},
+			"required": [
+				"id",
+				"key",
+				"value"
+			],
+			"additionalProperties": true
+		},
+		"output": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"x-rule": {
+						"name": "length",
+						"minimum": 1,
+						"maximum": 256
+					}
+				},
+				"key": {
+					"type": "string",
+					"x-rule": {
+						"name": "length",
+						"minimum": 1,
+						"maximum": 512
+					}
+				},
+				"value": {
+					"x-rule": {
+						"name": "json",
+						"depth": 64,
+						"nodes": 100000,
+						"units": 16777216
+					}
+				}
+			},
+			"required": [
+				"id",
+				"key",
+				"value"
+			],
+			"additionalProperties": true
+		}
+	},
+	"rules": [
+		"length",
+		"json"
+	],
+	"limits": {
+		"bytes": 1048576,
+		"depth": 66
+	},
+	"fixtures": {
+		"accept": [
+			{
+				"name": "object value",
+				"input": {
+					"id": "file.saved",
+					"key": "run-1/save",
+					"value": {
+						"path": "/a.txt"
+					}
+				}
+			},
+			{
+				"name": "null value",
+				"input": {
+					"id": "heartbeat",
+					"key": "k",
+					"value": null
+				}
+			}
+		],
+		"reject": [
+			{
+				"name": "empty id",
+				"input": {
+					"id": "",
+					"key": "k",
+					"value": 1
+				}
+			},
+			{
+				"name": "missing value",
+				"input": {
+					"id": "heartbeat",
+					"key": "k"
+				}
+			},
+			{
+				"name": "number key",
+				"input": {
+					"id": "heartbeat",
+					"key": 1,
+					"value": 1
+				}
+			}
+		]
+	},
+	"opaque": []
+}

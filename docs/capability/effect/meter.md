@@ -190,6 +190,59 @@ instead of reading a wrong number. A meter defined without a kind keeps `number`
 Use `meter.readingSchema(kind, scale)` to check a stored reading of any kind, and `meter.value(definition, reading)` to
 get its exact value.
 
+## Declare reading attributes
+
+Two writers can name one dimension in two ways, such as `region` and `zone`. Declare the attributes of a meter to give
+each one a single name and type:
+
+```ts
+const Requests = meter.define({
+	id: 'request.count',
+	value: 'integer',
+	attributes: {
+		region: { type: 'string', required: true },
+		zone: { type: 'string', deprecated: { since: '1.2.0', use: 'region' } },
+		operation: { type: 'string', cardinality: 'high' },
+	},
+});
+```
+
+| Case | Result |
+| --- | --- |
+| A required attribute is missing, or a value has the wrong type | `record()` rejects |
+| The reading has an attribute the meter does not declare | The attribute stays; one `meter.attribute.unknown` warning per name |
+| A `low` attribute gets more than `limit` (default 64) distinct values in one hour | Later new values become `other`; one `meter.attribute.overflow` warning per hour |
+| A stored reading has a deprecated attribute with `use` | `meter.readAttributes()` copies its value to the new name |
+
+Warnings go to the context instrument, so they are telemetry, not part of the reading. Use `meter.groupAttributes()`
+to get the attributes a rollup may group by: the current `low` attributes. `high` attributes, such as an operation id,
+stay on the raw reading.
+
+## Record standard usage
+
+`@okikio/capability/effect/meter/standard` defines the usage meters once, so every product names them the same way.
+
+| Meter | Unit | Aggregation |
+| --- | --- | --- |
+| `usage.cpu.user`, `usage.cpu.system`, `usage.cpu.throttled` | `ns` | sum |
+| `usage.memory.peak` | `byte` | max |
+| `usage.io.read`, `usage.io.write` | `byte` | sum |
+| `usage.net.rx`, `usage.net.tx` | `byte` | sum |
+| `usage.wall` | `ns` | sum |
+| `usage.queue.wait` | `ns` | histogram, with `low` attributes `scope.1` and `scope.2` |
+
+All of them have exact `integer` values. `standard.usage(ctx, delta, { key })` records one reading per available
+counter of a delta from [`@okikio/runtime/usage`](../../../packages/runtime/usage/README.md). An unavailable counter
+gives no reading, because a missing value is not zero usage.
+
+```ts
+import * as usage from '@okikio/runtime/usage';
+import * as standard from '@okikio/capability/effect/meter/standard';
+
+const { usage: used } = await usage.measure(ctx, { pid: 'self' }, () => resize(image));
+await standard.usage(ctx, used, { key: `resize:${image.id}`, attributes: { kind: 'resize' } });
+```
+
 ## Catalogs
 
 Use `catalog()`, `select()`, and `compose()` to list, choose, and combine named meters. They use the same rules
