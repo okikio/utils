@@ -19,6 +19,7 @@ import { prefixes } from './fairness.ts';
 import * as fair from '@okikio/scheduler/fair';
 import { exec, one, rows, type Tx } from './queries.ts';
 import { lineage, paths, Tree } from './pick.ts';
+import { admitKeys, admitPath, held, type PolicyType, scopePolicies, spend } from './limits.ts';
 
 /** One candidate row of `jobs.candidates`. */
 export type CandidateType = Awaited<ReturnType<typeof readCandidates>>[number];
@@ -45,31 +46,57 @@ function readCandidates(tx: Tx, namespace: string, filter: Parameters<typeof job
 	return rows(tx, jobs.candidates(namespace, filter));
 }
 
-/** The leaves with ready work and the tree above them, or `undefined` when no leaf has ready work. */
+/** The tree of one claim and the policies of the scopes in it. */
+export interface FrontierType {
+	readonly tree: Tree;
+	readonly policies: ReadonlyMap<string, PolicyType>;
+}
+
+/**
+ * The leaves with ready work, the tree above them and the policies of their scopes, or `undefined` when no leaf has
+ * ready work. A scope that is paused or whose rate has no start due holds its whole subtree for this batch.
+ */
 export async function frontier(
 	tx: Tx,
 	namespace: string,
 	lanes: readonly string[],
 	finalizer: boolean | undefined,
-): Promise<Tree | undefined> {
+): Promise<FrontierType | undefined> {
 	const ready = await rows(tx, claim.ready(namespace, lanes, finalizer));
 	if (ready.length === 0) return undefined;
 	const { nodes, scopes } = paths(ready.map((entry) => entry.leaf));
 	const states = await rows(tx, claim.states(namespace, nodes));
-	const weights = scopes.length === 0 ? [] : await rows(tx, claim.weights(namespace, scopes));
-	return new Tree(ready, states, new Map(weights.map((row) => [row.path, row.weight])));
+	const policies = await scopePolicies(tx, namespace, scopes);
+	const tree = new Tree(ready, states, new Map([...policies].map(([path, row]) => [path, row.weight])));
+	for (const [path, policy] of policies) if (held(policy)) hold(tree, path);
+	return { tree, policies };
+}
+
+/** Pass over a scope's node in every band for the rest of the batch. */
+function hold(tree: Tree, scope: string): void {
+	for (const band of [1, 2, 3, 4, 5]) {
+		const node = tree.nodes.get(`band:${band}/${scope}`);
+		if (node !== undefined && node.ready > 0) tree.exhaust(node);
+	}
+}
+
+/** The run scope of a leaf: `band:3/acme/op/42` is under `acme/op/42`. */
+function scopeOf(leaf: string): string {
+	return leaf.slice(leaf.indexOf('/') + 1);
 }
 
 /**
- * Take up to `room` jobs in fair order from `tree`, then write the pass changes. Returns the jobs taken. A leaf whose
- * jobs this host cannot take now (another host holds their runs, a session is busy, the location does not match) is
- * marked exhausted for this batch, so the walk moves on to the next leaf.
+ * Take up to `room` jobs in fair order, then write the pass changes. Returns the jobs taken. A leaf whose jobs this
+ * host cannot take now (another host holds their runs, a session is busy, the location does not match, a constraint
+ * key holds each of them) is marked exhausted for this batch, so the walk moves on to the next leaf. A scope on the
+ * path at `maxActive`, or locked by another claim now, is passed over for the batch in every band.
  *
  * Each leaf's candidates are read once, as many as the batch can still use, and taken in order. A leaf is read again
- * only when its list runs out, so a batch of 16 from one leaf costs one candidate query, not 16.
+ * only when its list runs out or a take fails, so a batch of 16 from one leaf costs one candidate query, not 16.
  */
-export async function fairBatch(batch: FairBatchType, tree: Tree): Promise<JobType[]> {
+export async function fairBatch(batch: FairBatchType, found: FrontierType): Promise<JobType[]> {
 	const { tx, namespace, filter, sweep } = batch;
+	const { tree, policies } = found;
 	const taken: JobType[] = [];
 	/** Jobs this batch took or tried, so a later read of the same leaf skips them. */
 	const tried = new Set<string>();
@@ -77,6 +104,20 @@ export async function fairBatch(batch: FairBatchType, tree: Tree): Promise<JobTy
 	const queued = new Map<string, CandidateType[]>();
 	/** Jobs taken, by the cost charged for them, saved in one statement per cost at the end. */
 	const charged = new Map<number, string[]>();
+	/** Take one candidate if its scope path and its keys allow it, and record the starts on their rates. */
+	const attempt = async (candidate: CandidateType, scopes?: readonly string[]) => {
+		let rated = scopes;
+		if (rated === undefined) {
+			const path = await admitPath(tx, namespace, scopeOf(candidate.leaf ?? ''), policies);
+			if ('blocked' in path) return undefined;
+			rated = path.spend;
+		}
+		const keys = await admitKeys(tx, namespace, candidate.constraints);
+		if (keys === undefined) return undefined;
+		const job = await batch.take(candidate);
+		if (job !== undefined) await spend(tx, namespace, { scopes: rated, keys }, policies);
+		return job;
+	};
 	const charge = (leaf: string | null, cost: number, id: string, head?: number) => {
 		const node = leaf === null ? undefined : tree.nodes.get(`${leaf}/.`);
 		if (node !== undefined) tree.charge(node, cost, head);
@@ -106,7 +147,7 @@ export async function fairBatch(batch: FairBatchType, tree: Tree): Promise<JobTy
 			for (const candidate of old) {
 				if (tried.has(candidate.id)) continue;
 				tried.add(candidate.id);
-				swept = await batch.take(candidate);
+				swept = await attempt(candidate);
 				if (swept === undefined) continue;
 				taken.push(swept);
 				charge(candidate.leaf, candidate.cost, candidate.id);
@@ -116,11 +157,16 @@ export async function fairBatch(batch: FairBatchType, tree: Tree): Promise<JobTy
 		}
 		const node = tree.choose();
 		if (node === undefined) break;
+		const path = await admitPath(tx, namespace, scopeOf(node.leaf!), policies);
+		if ('blocked' in path) {
+			hold(tree, path.blocked);
+			continue;
+		}
 		let job: JobType | undefined, candidate: CandidateType | undefined;
-		for (let attempt = 0; attempt < 4 && job === undefined; attempt++) {
+		for (let index = 0; index < 4 && job === undefined; index++) {
 			candidate = await next(node.leaf!);
 			if (candidate === undefined) break;
-			job = await batch.take(candidate);
+			job = await attempt(candidate, path.spend);
 			// A failed take can mean the read is stale (a session borrow this batch took, a run another host locked since):
 			// read the leaf again, which leaves those jobs out.
 			if (job === undefined) queued.delete(node.leaf!);
