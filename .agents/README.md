@@ -3,7 +3,7 @@
 Start with the [repository rules](../AGENTS.md), [programming model](../README.md) and
 [workflow owner](../tools/README.md). Use [START.md](START.md) to select a capability and
 [GUIDANCE.md](GUIDANCE.md) to understand the roles of skills, guides, references, the playbook and the handbook.
-This directory adopts the complete connected collection from [okikio/skills](https://github.com/okikio/skills).
+This directory adopts the complete skills, guides and handbook collection, release 1.5.0 (26 November 2026).
 
 ## Bind the method to this repository
 
@@ -23,7 +23,7 @@ container checks when the changed contract requires them. Examples in this colle
 provider or runtime for a package. The project-specific rules and commands above govern implementation.
 
 Use `build-libraries` for public contracts, `build-devtools` for repository tooling and `deno-software` for Deno or JSR
-decisions. Add the relevant domain owner, such as `build-data` or `build-apis`, when its decisions change. A `use-utils`
+decisions. Add the relevant domain owner, such as `build-data` or `build-apis`, when its decisions change. A `use-okikio`
 reference helps locate an API; inspect current source and the exact installed release before relying on that API.
 
 ## Choose a command for the changed contract
@@ -48,13 +48,12 @@ missing prerequisites separately; source, installed-artifact and browser checks 
 
 ## Keep the collection reproducible
 
-[source.json](source.json) records the upstream commit, copied paths, sizes and SHA-256 values. It covers `START.md`,
+[source.json](source.json) records the collection release, copied paths, sizes and SHA-256 values. It covers `START.md`,
 `GUIDANCE.md`, `LICENSE`, `guides/`, `references/`, `skills/` and `handbook/`. This local profile and provenance record
 belong to Utils. Change reusable guidance in its upstream owner, then refresh the connected collection and manifest
-from a verified commit. Compare the old manifest before removing retired files and preserve other local agent work.
+from a verified release. Compare the old manifest before removing retired files and preserve other local agent work.
 
-Run the collection's `deno task check`, `deno task validate`, `deno task test` and `deno task bundle` in an upstream
-skills checkout. Those maintenance commands are not Utils tasks. Check copied hashes and links, review the local
+Check copied hashes and links, review the local
 profile, and exercise a fresh task through `AGENTS.md` and `START.md` after an update. Copied examples retain upstream
 formatting and validation ownership; local agent programs keep the repository's checks.
 
