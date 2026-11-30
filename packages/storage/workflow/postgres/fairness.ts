@@ -17,7 +17,7 @@
  */
 import { ExecutionError, partition } from '@okikio/workflow';
 import type { IdentityType } from '@okikio/workflow';
-import { scopes } from './statements/mod.ts';
+import { claim, scopes } from './statements/mod.ts';
 import { exec, one, type RunType, type Tx } from './queries.ts';
 
 /** Where a new job waits and what a claim charges for it. These are the fairness columns of `jobs`. */
@@ -79,7 +79,8 @@ export async function place(
 	const top = (await one(tx, scopes.topBand(namespace, prefixes(run.scope))))?.band ?? partition.DefaultBand;
 	const band = Math.max(run.priority, top);
 	const leaf = `band:${band}/${path}`;
-	await exec(tx, scopes.ensure(namespace, scopes.nodes(leaf)));
+	// The queue node `<leaf>/.` holds the jobs, so a scope with child scopes competes with them as one more child.
+	await exec(tx, scopes.ensure(namespace, scopes.nodes(claim.queue(leaf))));
 	return Object.freeze({
 		leaf,
 		lane: lane(definition),

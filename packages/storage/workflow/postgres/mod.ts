@@ -4,6 +4,7 @@
  */
 export { begin, migrate, migrationStatus, open, planMigrations } from './postgresjs.ts';
 export type {
+	FairnessOptionsType,
 	MigrationPlanType,
 	MigrationStatusType,
 	OpenOptions,

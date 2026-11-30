@@ -373,6 +373,7 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 			{ path: '', parent: null, depth: 0, pass: '0', vtime: '0' },
 			{ path: 'band:3', parent: '', depth: 1, pass: '0', vtime: '0' },
 			{ path: 'band:3/a%2F%2Fb', parent: 'band:3', depth: 2, pass: '0', vtime: '0' },
+			{ path: 'band:3/a%2F%2Fb/.', parent: 'band:3/a%2F%2Fb', depth: 3, pass: '0', vtime: '0' },
 		]);
 	});
 	it('stops the revision-four upgrade on a stored scope with no valid path and changes nothing', async (t) => {

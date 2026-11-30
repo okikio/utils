@@ -69,7 +69,7 @@ describe('fair-scheduling options on submit', { concurrency: false, timeout: 30_
 			cost: 1,
 			constraints: ['host:example.com'],
 		}]);
-		expect(await nodesOf(namespace)).toEqual(['', 'band:3', 'band:3/acme', 'band:3/acme/sales']);
+		expect(await nodesOf(namespace)).toEqual(['', 'band:3', 'band:3/acme', 'band:3/acme/sales', 'band:3/acme/sales/.']);
 		expect(await sql`select priority from utils_workflow.runs where namespace=${namespace} and id=${ref.id}`)
 			.toEqual([{ priority: 3 }]);
 	});

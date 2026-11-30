@@ -46,6 +46,7 @@ import { type Source } from './connection.ts';
 import { cleanups, history, hosts, jobs, maintenance, runs, shared } from './statements/mod.ts';
 import * as continuation from './continuation.ts';
 import {
+	type FairnessOptionsType,
 	type OpenOptions,
 	type PruneResult,
 	type Receipt,
@@ -86,10 +87,21 @@ import {
 } from './admission.ts';
 import { applyOutcome, exitRun, finishCleanup, recordOutcome, settleRun, startCleanup } from './finish.ts';
 import { saveInstruction } from './instructions.ts';
+import { type CandidateType, fairBatch, frontier, refund, settle } from './claim.ts';
+import { lane } from './fairness.ts';
 export { migrate, migrationStatus, planMigrations } from './migrations.ts';
 export type { MigrationPlanType, MigrationStatusType } from './migrations.ts';
 export { begin } from './queries.ts';
-export type { OpenOptions, PruneResult, Receipt, ReceiptType, Store, Transaction, WriteOptions } from './store.ts';
+export type {
+	FairnessOptionsType,
+	OpenOptions,
+	PruneResult,
+	Receipt,
+	ReceiptType,
+	Store,
+	Transaction,
+	WriteOptions,
+} from './store.ts';
 
 /**
 
@@ -112,7 +124,21 @@ export function open(options: OpenOptions<Source>): Store<Tx> {
 	if (options.notifications && !pool) {
 		throw new TypeError('Notifications need a Postgres.js pool; other databases poll.');
 	}
-	return new PostgresStore(options.database, options.namespace, options.notifications ?? pool, telemetry.get(options));
+	const every = options.fairness?.every ?? 16;
+	const ageLimitMs = options.fairness?.ageLimitMs ?? 60_000;
+	if (!Number.isSafeInteger(every) || every < 0) {
+		throw new RangeError('fairness.every must be a whole number of 0 or more.');
+	}
+	if (!Number.isSafeInteger(ageLimitMs) || ageLimitMs < 0) {
+		throw new RangeError('fairness.ageLimitMs must be a whole number of 0 or more.');
+	}
+	return new PostgresStore(
+		options.database,
+		options.namespace,
+		options.notifications ?? pool,
+		telemetry.get(options),
+		Object.freeze({ every, ageLimitMs }),
+	);
 }
 
 /** Save queue and progress changes. Closing this adapter view never closes the borrowed SQL pool. */
@@ -147,7 +173,20 @@ class PostgresStore implements Store<Tx> {
 	#claims = new WeakSet<Claim>();
 	/** The namespace and instrument that the shared store functions use. */
 	readonly #scope: StoreScopeType;
-	constructor(database: Source, namespace: string, notifications: boolean, instrument: telemetry.Instrument) {
+	/** Age sweep settings of the fair claim. */
+	readonly #fairness: Required<FairnessOptionsType>;
+	/** Picks this view has made, for the age sweep. */
+	#picks = 0;
+	/** Moving average held time per lane, for the settle correction. */
+	readonly #expected = new Map<string, number>();
+	constructor(
+		database: Source,
+		namespace: string,
+		notifications: boolean,
+		instrument: telemetry.Instrument,
+		fairness: Required<FairnessOptionsType>,
+	) {
+		this.#fairness = fairness;
 		this.#instrument = instrument;
 		this.#database = database;
 		this.#notifications = notifications;
@@ -571,75 +610,89 @@ class PostgresStore implements Store<Tx> {
 			if (room <= 0) return taken;
 			const registered = (await one(tx, hosts.placement(this.namespace, host.id)))!;
 			const lineage = registered.compute as placement.BoundaryType[];
-			// Exclude locked owners before the bounded scan, then take each job under its owner lock.
-			const candidates = await rows(
-				tx,
-				jobs.candidates(this.namespace, {
-					definitions: [...definitions],
-					lineage,
-					affinity: registered.affinity,
-					...(finalizer === undefined ? {} : { finalizer }),
-				}),
-			);
-			room = Math.min(room, candidates.length);
-			if (room <= 0) return taken;
+			const filter = {
+				definitions: [...definitions],
+				lineage,
+				affinity: registered.affinity,
+				...(finalizer === undefined ? {} : { finalizer }),
+			};
+			// Leaves with ready work in this host's lanes, and the tree above them. Capacity is locked only for as many
+			// jobs as the leaves hold, so an idle namespace locks nothing.
+			const tree = await frontier(tx, this.namespace, definitions.map(lane), finalizer);
+			if (tree === undefined) return taken;
+			room = Math.min(room, tree.root.ready);
 			const units = await lockUnits(this.#scope, tx, lineage, room, options.wait === false);
 			for (const held of units.values()) room = Math.min(room, held.length);
 			if (room <= 0) return taken;
-			for (const candidate of candidates) {
-				if (taken.length >= room) break;
-				const locked = await one(tx, runs.run(this.namespace, candidate.run).for({ skipLocked: true }));
-				if (!locked) continue;
-				const run = RunSchema.parse(locked);
-				const job = await one(tx, jobs.due(this.namespace, candidate.id));
-				if (
-					!job || !['waiting', 'ready', 'advancing', 'settling'].includes(run.state) ||
-					(run.control.paused && !job.finalizer)
-				) continue;
-				const location = job.location == null ? undefined : placement.SelectionSchema.parse(job.location);
-				// A session that is busy now passes this job over; its run lock is dropped at commit.
-				const borrow = location?.session === undefined
-					? undefined
-					: await lockBorrow(this.#scope, tx, location.session);
-				if (location?.session !== undefined && borrow === undefined) continue;
-				const originPath = job.path.startsWith('cleanup:') ? job.path.slice(8) : job.path;
-				// A job's admission fingerprint is its instruction's, or the run's own for a root activity.
-				const origin = await one(tx, history.instruction(this.namespace, run.id, originPath));
-				const admission = origin?.fingerprint ?? (await one(tx, runs.run(this.namespace, run.id)))!.fingerprint;
-				const rules = job.rules as AttemptType;
-				const generation = job.generation + 1;
-				const sequence = job.sequence + 1;
-				await exec(
+			const picks = { count: this.#picks };
+			taken.push(
+				...await fairBatch({
+					namespace: this.namespace,
 					tx,
-					jobs.claim(this.namespace, job.id, {
-						generation,
-						sequence,
-						host: host.id,
-						hostGeneration: host.generation,
-						lease: run.policy.claims.leaseMs,
-						deadline: rules.deadlineMs,
-					}),
-				);
-				await exec(tx, jobs.start(this.namespace, job.id, generation, sequence));
-				const claim = this.#claim(run, job.id, generation, sequence, host);
-				if (borrow !== undefined) await holdBorrow(this.#scope, tx, location!.session!, borrow, claim);
-				taken.push({
-					claim,
-					ref: referenceOf(this.#scope, run),
-					trace: run.trace,
-					input: job.input as ReturnType<typeof encode>,
-					// Preserve the activity-specific intersection, which can be narrower than its parent run.
-					...(location === undefined ? {} : { location }),
-					policy: run.policy,
-					definition: identity(job.definition as IdentityType),
-					attempt: rules,
-					path: job.path,
-					fingerprint: admission,
-				});
-			}
+					lanes: definitions.map(lane),
+					filter,
+					room,
+					sweep: this.#fairness,
+					picks,
+					take: (candidate) => this.#takeOne(tx, host, candidate),
+				}, tree),
+			);
+			this.#picks = picks.count;
 			await holdUnits(this.#scope, tx, units, taken.map((job) => job.claim));
 			return taken;
 		});
+	}
+	/**
+	 * Take one candidate under its run lock: claim the job, start its attempt and hold its session borrow. Returns
+	 * `undefined` when another claim holds the run, the run cannot work now, or the job's session has no free borrow.
+	 */
+	async #takeOne(tx: Tx, host: HostType, candidate: CandidateType): Promise<JobType | undefined> {
+		const locked = await one(tx, runs.run(this.namespace, candidate.run).for({ skipLocked: true }));
+		if (!locked) return;
+		const run = RunSchema.parse(locked);
+		const job = await one(tx, jobs.due(this.namespace, candidate.id));
+		if (
+			!job || !['waiting', 'ready', 'advancing', 'settling'].includes(run.state) ||
+			(run.control.paused && !job.finalizer)
+		) return;
+		const location = job.location == null ? undefined : placement.SelectionSchema.parse(job.location);
+		// A session that is busy now passes this job over; its run lock is dropped at commit.
+		const borrow = location?.session === undefined ? undefined : await lockBorrow(this.#scope, tx, location.session);
+		if (location?.session !== undefined && borrow === undefined) return;
+		const originPath = job.path.startsWith('cleanup:') ? job.path.slice(8) : job.path;
+		// A job's admission fingerprint is its instruction's, or the run's own for a root activity.
+		const origin = await one(tx, history.instruction(this.namespace, run.id, originPath));
+		const admission = origin?.fingerprint ?? (await one(tx, runs.run(this.namespace, run.id)))!.fingerprint;
+		const rules = job.rules as AttemptType;
+		const generation = job.generation + 1;
+		const sequence = job.sequence + 1;
+		await exec(
+			tx,
+			jobs.claim(this.namespace, job.id, {
+				generation,
+				sequence,
+				host: host.id,
+				hostGeneration: host.generation,
+				lease: run.policy.claims.leaseMs,
+				deadline: rules.deadlineMs,
+			}),
+		);
+		await exec(tx, jobs.start(this.namespace, job.id, generation, sequence));
+		const claim = this.#claim(run, job.id, generation, sequence, host);
+		if (borrow !== undefined) await holdBorrow(this.#scope, tx, location!.session!, borrow, claim);
+		return {
+			claim,
+			ref: referenceOf(this.#scope, run),
+			trace: run.trace,
+			input: job.input as ReturnType<typeof encode>,
+			// Preserve the activity-specific intersection, which can be narrower than its parent run.
+			...(location === undefined ? {} : { location }),
+			policy: run.policy,
+			definition: identity(job.definition as IdentityType),
+			attempt: rules,
+			path: job.path,
+			fingerprint: admission,
+		};
 	}
 	/**
 	 * Check that this attempt still has permission before any application row can change.
@@ -812,6 +865,8 @@ class PostgresStore implements Store<Tx> {
 	): Promise<void> {
 		await this.#transaction(async (tx) => {
 			const { run, job: current } = await this.#guard(tx, job.claim);
+			// Correct the job's fairness charge toward the time it really held its units, before the job row changes.
+			await settle(tx, this.namespace, current!, this.#expected);
 			await applyOutcome(this.#scope, tx, run, current!, OutcomeSchema.parse(outcome), disposition);
 		});
 	}
@@ -839,6 +894,7 @@ class PostgresStore implements Store<Tx> {
 					message: 'Attempt lost its execution authority.',
 				}, rules.recovery === 'retry' ? 'transient' : 'unknown');
 				await exec(tx, jobs.abandon(this.namespace, job.id, job.generation));
+				await refund(tx, this.namespace, job.id);
 			});
 		}
 		await this.#transaction(async (tx) => {

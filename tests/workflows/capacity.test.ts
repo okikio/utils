@@ -218,10 +218,11 @@ describe('session borrows', () => {
 		await borrowing(store, 40, 1);
 		await admit(store, 1);
 		const host = await onOwner(store, 'a');
-		expect((await store.takeBatch(host, [identity(Work)], { limit: 4 })).length).toBe(1);
-		const next = await store.takeBatch(host, [identity(Work)], { limit: 4 });
-		expect(next.length).toBe(1);
-		expect(next[0]!.location?.session).toBeUndefined();
+		// The batch takes one session job, then reads the leaf again and finds the job with no session.
+		const taken = await store.takeBatch(host, [identity(Work)], { limit: 4 });
+		expect(taken.length).toBe(2);
+		expect(taken.filter((job) => job.location?.session === undefined).length).toBe(1);
+		expect((await store.takeBatch(host, [identity(Work)], { limit: 4 })).length).toBe(0);
 	});
 
 	it('uses a lower limit at once and keeps the higher unit rows idle', async () => {

@@ -311,6 +311,31 @@ one free borrow with `SKIP LOCKED` after it locks the job's run, and never waits
 the candidate scan leaves the session's jobs out, so they cannot fill the scan and hold up other work. A lower
 `borrows` on later jobs applies at once; the higher unit rows stay but no longer admit work.
 
+### Fair order between tenants
+
+A run's `scope`, such as `acme/sales/emea`, is a path in a tree, and every prefix of it is a tenant. A claim does not
+take the oldest job of the namespace. It walks the tree from the root and, at each level, enters the child with the
+smallest stride pass, so each child gets a share of the claims in proportion to its weight among the children that
+have work. One tenant that queued 10,000 jobs first does not make another tenant's one job wait behind them.
+
+```text
+''                      root
+└─ band:3               the priority band (1 to 5)
+   ├─ acme              weight from the scopes table, 1000 when it has no row
+   │  ├─ .              acme's own jobs compete with its child scopes as one more child
+   │  └─ sales/.        the jobs of acme/sales
+   └─ zed/.
+```
+
+Each claim reads which leaves have ready jobs in the host's lanes and the passes of the nodes above them, picks in
+memory, and then adds each node's pass change in path order. Ready counts come from `jobs` on every claim, so nothing
+can drift. A leaf whose jobs this host cannot take now (another host holds their runs, a session borrow is busy, the
+placement does not match) is passed over for the rest of the batch. Every 16th pick of a store view takes the oldest
+job that waited longer than 60 s, from any scope; `open({ fairness: { every, ageLimitMs } })` changes both, and
+`every: 0` turns the sweep off. When a job settles, its charge moves toward the time it really ran, within bounds. When
+recovery makes a lost claim's job ready again, the claim's charge is returned, so the job is charged once. The order
+matches `@okikio/scheduler/fair` on the same input; a test checks this.
+
 Locks are taken in one fixed order (policy, then key; host, then node units from root to leaf), so these operations do not
 deadlock each other. One caller transaction that submits several runs takes their locks in call order. Two such transactions that submit
 the same keys in opposite orders can deadlock. PostgreSQL then rolls one back with SQLSTATE `40P01`. Submit keys in a

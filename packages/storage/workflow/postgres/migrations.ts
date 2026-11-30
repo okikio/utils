@@ -4,7 +4,7 @@ import * as sql from '@okikio/sql/postgres';
 import { toDatabase } from '@okikio/sql/postgres/postgresjs';
 import { escapeScope, isScope, ScopeError } from '@okikio/scheduler/fair';
 import * as tables from './schema/mod.ts';
-import { scopes } from './statements/mod.ts';
+import { claim, scopes } from './statements/mod.ts';
 import { readOnly, type Source } from './connection.ts';
 
 /** Read-only migration evidence. It can become stale before migrate() obtains its lock. */
@@ -164,7 +164,7 @@ async function saveNodes(tx: sql.Executor): Promise<void> {
 		const byNamespace = new Map<string, Map<string, scopes.NodeType>>();
 		for (const { namespace, leaf } of found) {
 			const list = byNamespace.get(namespace) ?? new Map<string, scopes.NodeType>();
-			for (const node of scopes.nodes(leaf!)) list.set(node.path, node);
+			for (const node of scopes.nodes(claim.queue(leaf!))) list.set(node.path, node);
 			byNamespace.set(namespace, list);
 		}
 		for (const [namespace, list] of byNamespace) await sql.execute(tx, scopes.ensure(namespace, [...list.values()]));
