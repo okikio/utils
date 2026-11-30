@@ -2,7 +2,7 @@
  * CRC-32 on the host's built-in `zlib.crc32()`, and nothing else.
  *
  * `node:zlib` uses the CPU's carry-less multiply, so it runs at 5 to 90 GB/s, against about 2.5 GB/s for the
- * WebAssembly module. Node.js 22.2 and later, Deno and Bun have it. Calls throw `UnsupportedError` where the host has
+ * WebAssembly module. Node.js, Deno and Bun have it. Calls throw `UnsupportedError` where the host has
  * no `zlib.crc32`, such as a browser. `ready()` resolves at once.
  *
  * ```ts

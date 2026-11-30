@@ -2,6 +2,9 @@
 	"name": "@okikio/sql",
 	"version": "0.1.0",
 	"type": "module",
+	"engines": {
+		"node": ">=26"
+	},
 	"sideEffects": false,
 	"license": "MIT",
 	"exports": {

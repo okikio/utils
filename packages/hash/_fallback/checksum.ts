@@ -1,7 +1,7 @@
 /**
  * How the `checksum` family runs outside WebAssembly: native CRC-32 through `node:zlib`, and pure JavaScript states.
  *
- * `zlib.crc32()` (Node 22.2 and later, Deno and Bun) uses the CPU's carry-less multiply and runs at 5 to 90 GB/s,
+ * `zlib.crc32()` (Node.js, Deno and Bun) uses the CPU's carry-less multiply and runs at 5 to 90 GB/s,
  * against about 2.5 GB/s for the WebAssembly module, which has no such instruction. It is looked up on first use
  * through `process.getBuiltinModule()`, so importing this file loads nothing and a browser simply has no native path.
  *

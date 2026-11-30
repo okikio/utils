@@ -2,6 +2,9 @@
 	"name": "@okikio/activity",
 	"version": "1.0.0",
 	"type": "module",
+	"engines": {
+		"node": ">=26"
+	},
 	"sideEffects": false,
 	"license": "MIT",
 	"exports": {

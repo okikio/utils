@@ -2,7 +2,7 @@
  * Strict Base64 and Base64url on their own entry point, so a page that only encodes does not load any hash.
  *
  * Encoding uses the host's `Uint8Array.prototype.toBase64` and decoding `Uint8Array.fromBase64` where they
- * exist (Chrome 140+, Firefox 133+, Safari 18.2+, Deno, Bun), and `@std/encoding` elsewhere (Node.js 22).
+ * exist (Chrome 140+, Firefox 133+, Safari 18.2+, Deno, Bun), and `@std/encoding` elsewhere (older browsers).
  * Both paths accept only the canonical form: `base64` is padded with the standard alphabet, `base64url` is
  * unpadded with the URL alphabet, and neither allows whitespace or nonzero unused bits. A decoder that
  * accepted several spellings of the same bytes would let two different strings compare unequal.
