@@ -3,11 +3,11 @@
 A customer requests research on a URL. They need one published result, even if a worker stops and another retries
 the work. The service can publish the result before it deletes the captured page data, so it saves deletion as a
 separate job that can finish later. This fixture tests those rules without calling paid services or requiring
-Intelligence, the separate application that inspired it.
+the separate private application that inspired it.
 
 The [connected consumer guide](./14-consumers.md) has a smaller example that follows submission, progress, and cleanup.
 
-Read [intelligence.ts](../../tests/workflows/scenarios/intelligence.ts) for all definitions, implementations, and
+Read [research.ts](../../tests/workflows/scenarios/research.ts) for all definitions, implementations, and
 policy. The [receiver](../../tests/workflows/scenarios/provider.ts) is an actual HTTP process with persistent capture
 receipts. The [host](../../tests/workflows/scenarios/host.ts) supplies each resource binding.
 
@@ -19,7 +19,7 @@ checks `GET /research?id=...&scope=...` for the saved result. Completion returns
 required finalization. At that point the customer can use the published result. If you need to confirm that the
 captured page data was deleted, check Expire separately. Publication can finish before the deletion deadline.
 
-The fixture creates a simple grant record for trusted test callers. It does not reproduce Intelligence's authorization
+The fixture creates a simple grant record for trusted test callers. It does not reproduce a real application's authorization
 service, evidence storage, browser fleet, models, or publication stores. Those remain application-owned concerns.
 
 ## Follow the saved steps
@@ -115,6 +115,6 @@ bytes, cancellation of independent children, deferred deletion, and interruption
 
 ## Keep the production scheduler choice explicit
 
-Actual Intelligence uses native Inngest functions for some work. This PostgreSQL fixture is a test of utils' own
-saved-work profile. It does not migrate or deploy Intelligence. Read
+A real application can use native Inngest functions for some work. This PostgreSQL fixture is a test of utils' own
+saved-work profile. It does not migrate or deploy an application. Read
 [where Inngest fits](./09-design.md#where-inngest-fits) before choosing the durable owner for application work.

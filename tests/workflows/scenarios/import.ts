@@ -1,4 +1,4 @@
-/** Core-style immutable import, correction-safe batches, and successor admission. @module */
+/** the import application-style immutable import, correction-safe batches, and successor admission. @module */
 import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
 import * as csv from '@okikio/format/csv';
@@ -16,14 +16,14 @@ import {
 } from './contracts.ts';
 
 /** Allowed environment for fixture database work. This value starts no worker. */
-export const CoreEngine = engine.define({ id: 'fixture.core' });
+export const ImportEngine = engine.define({ id: 'fixture.import' });
 /** Save the intended exit before a run is reported as finished. */
 export const RecordExit = activity.define({
 	id: 'fixture.record-exit',
 	version: '1',
 	input: workflow.FinalizationSchema,
 	result: ExitResultSchema,
-	placement: engine.require(CoreEngine),
+	placement: engine.require(ImportEngine),
 	resources: [Store, Gate],
 });
 export const RecordExitLive = activity.implement(RecordExit, {
@@ -50,11 +50,11 @@ export const RecordExitLive = activity.implement(RecordExit, {
 });
 /** Resolve at most 1,000 source rows using the current revision and any customer correction. */
 export const Resolve = activity.define({
-	id: 'fixture.core.resolve-batch',
+	id: 'fixture.import.resolve-batch',
 	version: '1',
 	input: BatchInputSchema,
 	result: BatchResultSchema,
-	placement: engine.require(CoreEngine),
+	placement: engine.require(ImportEngine),
 	resources: [Store, Gate],
 });
 export const ResolveLive = activity.implement(Resolve, {
@@ -62,7 +62,7 @@ export const ResolveLive = activity.implement(Resolve, {
 		const store = await ctx.get(Store);
 		const gate = await ctx.get(Gate);
 		const input = ctx.input;
-		await gate.reach('core.batch.before-write', { job: ctx.jobId, after: input.after });
+		await gate.reach('import.batch.before-write', { job: ctx.jobId, after: input.after });
 		const saved = await store.transaction(ctx.claim, {
 			key: 'batch-v1',
 			input,
@@ -91,13 +91,13 @@ export const ResolveLive = activity.implement(Resolve, {
 				complete: rows.length < 1000,
 			});
 		});
-		await gate.reach('core.batch.committed', { job: ctx.jobId, after: saved.value.after });
+		await gate.reach('import.batch.committed', { job: ctx.jobId, after: saved.value.after });
 		return saved.value;
 	},
 });
 /** Request bounded Resolve batches until all source rows have been considered. */
 export const Resolution = workflow.define({
-	id: 'fixture.core.resolve',
+	id: 'fixture.import.resolve',
 	version: '1',
 	input: IdentitySchema,
 	result: BatchResultSchema,
@@ -115,11 +115,11 @@ export const ResolutionLive = workflow.implement(Resolution, function* (ctx) {
 });
 /** Verify original source bytes independently, including after malformed CSV input. */
 export const Verify = activity.define({
-	id: 'fixture.core.verify',
+	id: 'fixture.import.verify',
 	version: '1',
 	input: IdentitySchema,
 	result: SourceResultSchema,
-	placement: engine.require(CoreEngine),
+	placement: engine.require(ImportEngine),
 	resources: [Database, Store],
 });
 export const VerifyLive = activity.implement(Verify, {
@@ -150,22 +150,22 @@ export const VerifyLive = activity.implement(Verify, {
 });
 /** Read one immutable source and save original rows without assigning customer corrections. */
 export const Parse = activity.define({
-	id: 'fixture.core.parse',
+	id: 'fixture.import.parse',
 	version: '1',
 	input: IdentitySchema,
 	result: SourceResultSchema,
-	placement: engine.require(CoreEngine),
+	placement: engine.require(ImportEngine),
 	resources: [Database, Store, Gate],
 });
 
 /** Bind the client used to accept resolution or verification inside the final source transaction. */
-export function bindParse(coreClient: workflow.ClientType) {
+export function bindParse(importClient: workflow.ClientType) {
 	return activity.implement(Parse, {
 		async run(ctx) {
 			const { sql } = await ctx.get(Database);
 			const store = await ctx.get(Store);
 			const gate = await ctx.get(Gate);
-			ctx.defer(() => gate.reach('core.cleanup', { job: ctx.jobId }));
+			ctx.defer(() => gate.reach('import.cleanup', { job: ctx.jobId }));
 			const input = ctx.input;
 			const publication = { key: 'source-v1', input, result: SourceResultSchema };
 			const completed = await store.getReceipt(ctx.claim, publication);
@@ -210,7 +210,7 @@ export function bindParse(coreClient: workflow.ClientType) {
             on conflict (scope, source, position) do update set original = excluded.original
               where source_rows.original = excluded.original`;
 					if (inserted.count !== batch.length) throw new Error('invariant: immutable parsed row differs');
-					await gate.reach('core.rows.before-commit', { job: ctx.jobId, after: start + batch.length });
+					await gate.reach('import.rows.before-commit', { job: ctx.jobId, after: start + batch.length });
 					// correction is deliberately absent from the insert/update assignments.
 					return await receipt.save({
 						status: 'current',
@@ -220,7 +220,7 @@ export function bindParse(coreClient: workflow.ClientType) {
 					});
 				});
 				if (saved.value.status === 'superseded') return { status: 'superseded' as const, rows: start, next: null };
-				await gate.reach('core.rows.committed', { job: ctx.jobId, after: saved.value.after });
+				await gate.reach('import.rows.committed', { job: ctx.jobId, after: saved.value.after });
 			}
 			const saved = await store.transaction(ctx.claim, publication, async (tx, receipt) => {
 				const prior = await receipt.get();
@@ -232,7 +232,7 @@ export function bindParse(coreClient: workflow.ClientType) {
 				}
 				await tx`update sources set parsed = ${document !== undefined}, rejected = ${document === undefined},
           verified = ${document !== undefined} where scope = ${input.scope} and id = ${input.source}`;
-				const next = await coreClient.in(tx, { claim: ctx.claim }).submit(
+				const next = await importClient.in(tx, { claim: ctx.claim }).submit(
 					document === undefined ? Verify : Resolution,
 					input,
 					{
@@ -246,7 +246,7 @@ export function bindParse(coreClient: workflow.ClientType) {
 					next,
 				});
 			});
-			await gate.reach('core.source.committed', { job: ctx.jobId, rows: saved.value.rows });
+			await gate.reach('import.source.committed', { job: ctx.jobId, rows: saved.value.rows });
 			return saved.value;
 		},
 	});
@@ -261,8 +261,8 @@ const WriteAttempt = {
 	requires: ['postgres.transactions', 'postgres.receipts'],
 };
 /** Explicit test bounds and retry rules. The short renewal timings accelerate crash tests. */
-export const CorePolicy = workflow.PolicySchema.parse({
-	id: 'fixture.core.policy',
+export const ImportPolicy = workflow.PolicySchema.parse({
+	id: 'fixture.import.policy',
 	version: '1',
 	limits: {
 		inputBytes: 65_536,

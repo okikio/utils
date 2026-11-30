@@ -464,5 +464,5 @@ All E1–E13 source links use released commit `bc492f0965dc0f6a83cefd141071c5ead
   `utils-regression-candidate.log`, `utils-candidate-execution.log`, `utils-checks-baseline.json`,
   `utils-checks-candidate.json`.
 
-No Utils, Crawl, or remote repository source was changed for this comparison. No competitor SDK, service, or cluster was
+No Utils, consumer, or remote repository source was changed for this comparison. No competitor SDK, service, or cluster was
 executed. Source inspection, existing Utils runtime evidence, and proposed acceptance gates remain explicitly separate.

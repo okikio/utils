@@ -1,4 +1,4 @@
-/** Small Core/Intelligence consumers. They share real process and thread providers. @module */
+/** Small the import application/the research application consumers. They share real process and thread providers. @module */
 import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
 import * as task from '@okikio/task';

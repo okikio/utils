@@ -2,12 +2,12 @@
 
 The customer needs usable accounts from an uploaded CSV. The customer may correct a row while background work is
 interrupted. A worker restart must preserve both the uploaded values and those corrections. This fixture tests that
-contract. Core is the separate application that inspired this scenario; the fixture runs without changing or installing it.
+contract. A separate private application inspired this scenario; the fixture runs without changing or installing it.
 
 For a smaller import example that follows one request from submission through approval and cleanup, see
 [connected consumers](./14-consumers.md).
 
-Read [core.ts](../../tests/workflows/scenarios/core.ts) for the complete definitions, implementations, and policy. Read
+Read [import.ts](../../tests/workflows/scenarios/import.ts) for the complete definitions, implementations, and policy. Read
 [service.ts](../../tests/workflows/scenarios/service.ts) for the complete HTTP admission path. The
 [domain schema](../../tests/workflows/scenarios/schema.sql) defines the application tables.
 
@@ -24,7 +24,7 @@ checks resolved account rows separately. If the page promises usable accounts, k
 import-status endpoint.
 
 A repeated matching command key returns the same run. A changed input under that key conflicts. The fixture trusts its
-isolated callers. Core would still own user authentication and authorization for the source and scope.
+isolated callers. A real application would still own user authentication and authorization for the source and scope.
 
 ## Follow Parse and resolution
 
@@ -90,7 +90,7 @@ commit points shown above. It also checks a rolled-back write, changed source by
 
 ## Keep business rules in the application
 
-Utils owns saved jobs, attempts, retry timing, worker permission, recorded steps, and receipts. Core still owns source
+Utils owns saved jobs, attempts, retry timing, worker permission, recorded steps, and receipts. The application still owns source
 storage, CSV interpretation, row corrections, mapping revisions, and account publication rules. The service and worker
 still own their SQL pools, resources, probes, signals, and deployment. The policy remains explicit application
 configuration.

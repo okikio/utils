@@ -121,7 +121,7 @@ no telemetry collection or logger argument. The library observes its own operati
 The [container service](../../tests/workflows/scenarios/service.ts) and
 [container worker](../../tests/workflows/scenarios/host.ts) show the full assembly with database connections, resource
 bindings, policy selection, readiness, drain, and cleanup. Their telemetry setup is visible at the top of each file.
-These are test consumers of utils. They do not change Core or Intelligence.
+These are test consumers of utils. They do not change any application.
 
 To shut down a worker, stop taking new jobs and wait for work already in progress to finish. Then close
 the resources and database. Reset LogTape afterward so the cleanup messages still have somewhere to go. Close the

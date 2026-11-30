@@ -1,4 +1,4 @@
-/** Intelligence-style acquisition, publication, independent child, and retention. @module */
+/** the research application-style acquisition, publication, independent child, and retention. @module */
 import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
 import * as workflow from '@okikio/workflow';
@@ -17,7 +17,7 @@ import {
 	ResearchInputSchema,
 	Store,
 } from './contracts.ts';
-import { CoreEngine, RecordExit } from './core.ts';
+import { ImportEngine, RecordExit } from './import.ts';
 
 export const ExtractionSchema = schemaCore.extend(KnowledgeInputSchema, {
 	claimDigest: schemaCore.refine(
@@ -53,11 +53,11 @@ export const CommitInputSchema = schemaCore.extend(AnalysisSchema, {
 });
 /** Check business permission before accepting raw-data expiry and capture work. */
 export const Authorize = activity.define({
-	id: 'fixture.intelligence.verify',
+	id: 'fixture.research.verify',
 	version: '1',
 	input: ResearchInputSchema,
 	result: ResearchInputSchema,
-	placement: engine.require(CoreEngine),
+	placement: engine.require(ImportEngine),
 	resources: [Database],
 });
 export const AuthorizeLive = activity.implement(Authorize, {
@@ -75,12 +75,12 @@ export const AuthorizeLive = activity.implement(Authorize, {
 export const CaptureEngine = engine.define({ id: 'fixture.capture' });
 /** Call the receiver with one stable research key, then save its manifest under current attempt permission. */
 export const Capture = activity.define({
-	id: 'fixture.intelligence.capture',
+	id: 'fixture.research.capture',
 	version: '1',
 	input: ResearchInputSchema,
 	result: ManifestSchema,
 	failures: [CaptureUnavailable, CaptureRejected],
-	placement: engine.oneOf(engine.allow(CoreEngine), engine.allow(CaptureEngine)),
+	placement: engine.oneOf(engine.allow(ImportEngine), engine.allow(CaptureEngine)),
 	resources: [Provider, Store, Gate],
 });
 export const CaptureLive = activity.implement(Capture, {
@@ -92,10 +92,10 @@ export const CaptureLive = activity.implement(Capture, {
 		const write = { key: 'capture-v1', input, result: ManifestSchema };
 		const prior = await store.getReceipt(ctx.claim, write);
 		if (prior !== undefined) return prior.value;
-		await gate.reach('intelligence.capture.before-call', { job: ctx.jobId });
+		await gate.reach('research.capture.before-call', { job: ctx.jobId });
 		// No database transaction is held while HTTP is in flight.
 		const manifest = await provider.capture(input, ctx.signal);
-		await gate.reach('intelligence.remote.committed', { job: ctx.jobId, version: manifest.version });
+		await gate.reach('research.remote.committed', { job: ctx.jobId, version: manifest.version });
 		const saved = await store.transaction(ctx.claim, write, async (tx, receipt) => {
 			const existing = await receipt.get();
 			if (existing !== undefined) return existing;
@@ -116,16 +116,16 @@ export const CaptureLive = activity.implement(Capture, {
 });
 /** Read the accepted capture version. Missing bytes fail rather than triggering a new capture. */
 export const Extract = activity.define({
-	id: 'fixture.intelligence.extract',
+	id: 'fixture.research.extract',
 	version: '1',
 	input: KnowledgeInputSchema,
 	result: ExtractionSchema,
-	placement: engine.require(CoreEngine),
+	placement: engine.require(ImportEngine),
 	resources: [Database, Gate],
 });
 export const ExtractLive = activity.implement(Extract, {
 	async run(ctx) {
-		await (await ctx.get(Gate)).reach('intelligence.extract.before-read', { job: ctx.jobId });
+		await (await ctx.get(Gate)).reach('research.extract.before-read', { job: ctx.jobId });
 		const { sql } = await ctx.get(Database);
 		const { request, manifest } = ctx.input;
 		const rows = await sql`select c.body from captures c join research r
@@ -138,11 +138,11 @@ export const ExtractLive = activity.implement(Extract, {
 });
 /** Produce a small checked analysis result without calling an external model in this fixture. */
 export const Analyze = activity.define({
-	id: 'fixture.intelligence.analyze',
+	id: 'fixture.research.analyze',
 	version: '1',
 	input: ExtractionSchema,
 	result: AnalysisSchema,
-	placement: engine.require(CoreEngine),
+	placement: engine.require(ImportEngine),
 	resources: [Database],
 });
 export const AnalyzeLive = activity.implement(Analyze, {
@@ -161,16 +161,16 @@ export const AnalyzeLive = activity.implement(Analyze, {
 });
 /** Save the unpublished contribution once while the research grant remains valid. */
 export const Stage = activity.define({
-	id: 'fixture.intelligence.stage',
+	id: 'fixture.research.stage',
 	version: '1',
 	input: AnalysisSchema,
 	result: StageResultSchema,
-	placement: engine.require(CoreEngine),
+	placement: engine.require(ImportEngine),
 	resources: [Store, Gate],
 });
 export const StageLive = activity.implement(Stage, {
 	async run(ctx) {
-		await (await ctx.get(Gate)).reach('intelligence.stage.before-write', { job: ctx.jobId });
+		await (await ctx.get(Gate)).reach('research.stage.before-write', { job: ctx.jobId });
 		const store = await ctx.get(Store);
 		const { request, manifest } = ctx.input;
 		const saved = await store.transaction(ctx.claim, {
@@ -195,11 +195,11 @@ export const StageLive = activity.implement(Stage, {
 });
 /** Publish the staged contribution once and return its stable commit ID. */
 export const Commit = activity.define({
-	id: 'fixture.intelligence.commit',
+	id: 'fixture.research.commit',
 	version: '1',
 	input: CommitInputSchema,
 	result: KnowledgeResultSchema,
-	placement: engine.require(CoreEngine),
+	placement: engine.require(ImportEngine),
 	resources: [Store, Gate],
 });
 export const CommitLive = activity.implement(Commit, {
@@ -223,13 +223,13 @@ export const CommitLive = activity.implement(Commit, {
 			if (rows.length !== 1) throw new Error('invariant: staged contribution unavailable');
 			return await receipt.save({ commit: rows[0]!.commit });
 		});
-		await gate.reach('intelligence.publication.committed', { job: ctx.jobId, commit: saved.value.commit });
+		await gate.reach('research.publication.committed', { job: ctx.jobId, commit: saved.value.commit });
 		return saved.value;
 	},
 });
 /** Stage then publish one contribution. Acquire waits for this child to finish. */
 export const Knowledge = workflow.define({
-	id: 'fixture.intelligence.knowledge',
+	id: 'fixture.research.knowledge',
 	version: '1',
 	input: AnalysisSchema,
 	result: KnowledgeResultSchema,
@@ -241,11 +241,11 @@ export const KnowledgeLive = workflow.implement(Knowledge, function* (ctx) {
 });
 /** Close the raw-data scope and remove bodies while preserving duplicate-request metadata. */
 export const Delete = activity.define({
-	id: 'fixture.intelligence.delete',
+	id: 'fixture.research.delete',
 	version: '1',
 	input: ResearchInputSchema,
 	result: ExpiryResultSchema,
-	placement: engine.require(CoreEngine),
+	placement: engine.require(ImportEngine),
 	resources: [Store, Gate],
 });
 export const DeleteLive = activity.implement(Delete, {
@@ -275,13 +275,13 @@ export const DeleteLive = activity.implement(Delete, {
 			// Keep the receiver receipt, digest and version. Retrying capture cannot recreate deleted raw bytes.
 			return await receipt.save({ deleted: true, nextEligibleAt: null });
 		});
-		await gate.reach('intelligence.expiry.committed', { job: ctx.jobId, deleted: Number(saved.value.deleted) });
+		await gate.reach('research.expiry.committed', { job: ctx.jobId, deleted: Number(saved.value.deleted) });
 		return saved.value;
 	},
 });
 /** Keep a deletion obligation that can wait without an active worker or in-memory timer. */
 export const Expire = workflow.define({
-	id: 'fixture.intelligence.expire',
+	id: 'fixture.research.expire',
 	version: '1',
 	input: ResearchInputSchema,
 	result: ExpiryResultSchema,
@@ -300,7 +300,7 @@ export const ExpireLive = workflow.implement(Expire, function* (ctx) {
 });
 /** Accept expiry before capture, then wait for extraction, analysis, and publication. */
 export const Acquire = workflow.define({
-	id: 'fixture.intelligence.acquire',
+	id: 'fixture.research.acquire',
 	version: '1',
 	input: ResearchInputSchema,
 	result: KnowledgeResultSchema,
@@ -334,8 +334,8 @@ const WriteAttempt = {
 	requires: ['postgres.transactions', 'postgres.receipts'],
 };
 /** Explicit test bounds, receiver guarantees, and child limits. The timings are not production defaults. */
-export const IntelligencePolicy = workflow.PolicySchema.parse({
-	id: 'fixture.intelligence.policy',
+export const ResearchPolicy = workflow.PolicySchema.parse({
+	id: 'fixture.research.policy',
 	version: '1',
 	limits: {
 		inputBytes: 65_536,

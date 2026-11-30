@@ -131,8 +131,8 @@ configured OpenTelemetry APIs. Do not assume identical profiling or export behav
 
 `packages/telemetry/node.test.ts` uses a real local OTLP receiver. It checks native LogTape correlation, nested/saved
 parents, metric labels, provider ownership, repeated close, invalid policy, and export failure isolation. The container
-scenarios configure independent service and worker collections. They kill a worker after a Core write, start a
-replacement, and compare exported attempt identity with the parent saved in PostgreSQL. The Intelligence scenario also
+scenarios configure independent service and worker collections. They kill a worker after an import write, start a
+replacement, and compare exported attempt identity with the parent saved in PostgreSQL. The research scenario also
 runs with telemetry enabled across separate worker roles and crash recovery.
 
 These tests establish the exercised behavior. They do not establish production throughput, automatic distributed queue

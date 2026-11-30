@@ -11,7 +11,15 @@ import * as resource from '@okikio/capability/resource';
 import * as workflow from '@okikio/workflow';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import { CaptureRejected, CaptureUnavailable, Database, Gate, ManifestSchema, Provider, Store } from './contracts.ts';
-import { bindParse, CoreEngine, CorePolicy, RecordExitLive, ResolutionLive, ResolveLive, VerifyLive } from './core.ts';
+import {
+	bindParse,
+	ImportEngine,
+	ImportPolicy,
+	RecordExitLive,
+	ResolutionLive,
+	ResolveLive,
+	VerifyLive,
+} from './import.ts';
 import {
 	AcquireLive,
 	AnalyzeLive,
@@ -22,10 +30,10 @@ import {
 	DeleteLive,
 	ExpireLive,
 	ExtractLive,
-	IntelligencePolicy,
 	KnowledgeLive,
+	ResearchPolicy,
 	StageLive,
-} from './intelligence.ts';
+} from './research.ts';
 
 import { configure, reset } from '@logtape/logtape';
 import * as telemetry from '@okikio/telemetry/node';
@@ -72,11 +80,11 @@ const sql = postgresjs(databaseUrl, {
 });
 try {
 	await using store = postgres.open({ database: sql, namespace, instrument: collection?.instrument });
-	const corePolicy = workflow.PolicySchema.parse(
-		process.env.CORE_POLICY ? JSON.parse(process.env.CORE_POLICY) : CorePolicy,
+	const importPolicy = workflow.PolicySchema.parse(
+		process.env.CORE_POLICY ? JSON.parse(process.env.CORE_POLICY) : ImportPolicy,
 	);
-	const coreClient = workflow.client({ store, instrument: collection?.instrument, policy: corePolicy });
-	const ParseLive = bindParse(coreClient);
+	const importClient = workflow.client({ store, instrument: collection?.instrument, policy: importPolicy });
+	const ParseLive = bindParse(importClient);
 	let workflows: workflow.ServeOptions['workflows'];
 	let activities: workflow.ServeOptions['activities'];
 	switch (role) {
@@ -112,7 +120,7 @@ try {
 				DeleteLive,
 			];
 	}
-	// No submission client is needed for Intelligence's child instructions.
+	// No submission client is needed for the research application's child instructions.
 	const DatabaseLive = resource.implement(Database, { create: () => ({ sql }) });
 	const StoreLive = resource.implement(Store, {
 		// Returning store itself would let the collection adopt its disposal. This is a borrowed, non-disposable view.
@@ -259,13 +267,13 @@ try {
 		await using execution = await workflow.serve({
 			instrument: collection?.instrument,
 			store,
-			policies: [corePolicy, IntelligencePolicy],
+			policies: [importPolicy, ResearchPolicy],
 			classify(reason) {
 				if (reason instanceof Error && reason.message === 'fixture transient failure') return 'transient';
 				const code = typeof reason === 'object' && reason !== null ? (reason as { code?: unknown }).code : undefined;
 				return ['40001', '40P01', '53300', '57P01'].includes(String(code)) ? 'transient' : 'permanent';
 			},
-			engine: role === 'capture' ? CaptureEngine : CoreEngine,
+			engine: role === 'capture' ? CaptureEngine : ImportEngine,
 			capabilities: ['provider.idempotency'],
 			workflows,
 			activities,

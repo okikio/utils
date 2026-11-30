@@ -104,7 +104,7 @@ async function post(host: ChildProcess, path: string, body: unknown): Promise<Re
 	});
 }
 
-describe('Core and Intelligence consumer recovery', () => {
+describe('the import and research applications consumer recovery', () => {
 	before(async () => {
 		const supplied = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 		if (supplied !== undefined) databaseUrl = supplied;
@@ -127,11 +127,11 @@ describe('Core and Intelligence consumer recovery', () => {
 	after(async () => {
 		await cleanup.disposeAsync();
 	});
-	it('restarts a Core import at saved batches, accepts background work, and runs cleanup in reverse order', async () => {
+	it('restarts a the import application import at saved batches, accepts background work, and runs cleanup in reverse order', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const client = workflow.client({ store, policy: Policy });
-		const ref = await client.trigger(Import, { source: 'core' }, { scope: 'workspace', key: 'import' });
+		const ref = await client.trigger(Import, { source: 'import' }, { scope: 'workspace', key: 'import' });
 		let host = await start(namespace);
 		await until(async () =>
 			(await sql`select path from utils_workflow.instructions where namespace=${namespace} and run=${ref.id} and type='wait-event'`)
@@ -158,13 +158,13 @@ describe('Core and Intelligence consumer recovery', () => {
 		expect(rows.find((row) => row.label === 'rows')!.pid).not.toBe(host.pid);
 		await stop(host, false);
 	});
-	it('runs Intelligence branches on real threads, closes branch cleanup, and observes a publication child', async () => {
+	it('runs the research application branches on real threads, closes branch cleanup, and observes a publication child', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const client = workflow.client({ store, policy: Policy });
 		const host = await start(namespace);
 		expect((await fetch(`http://127.0.0.1:${ports.get(host)}/ready`)).status).toBe(200);
-		const accepted = await post(host, '/research', { source: 'intelligence' });
+		const accepted = await post(host, '/research', { source: 'research' });
 		expect(accepted.status).toBe(202);
 		const ref = workflow.ReferenceSchema.parse(await accepted.json());
 		expect(await client.wait(Research, ref, { signal: AbortSignal.timeout(30_000) })).toEqual({ value: 3 });

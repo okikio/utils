@@ -27,8 +27,8 @@ check three different failures: work waiting for a connection, a paused server, 
 
 Start with [the background-work walkthrough](../../../../docs/workflows/01-basics.md). Then read the complete
 [HTTP service](../../../../tests/workflows/scenarios/service.ts),
-[worker](../../../../tests/workflows/scenarios/host.ts), [Core import](../../../../tests/workflows/scenarios/core.ts),
-and [Intelligence research](../../../../tests/workflows/scenarios/intelligence.ts) consumers. The
+[worker](../../../../tests/workflows/scenarios/host.ts), [import](../../../../tests/workflows/scenarios/import.ts),
+and [research](../../../../tests/workflows/scenarios/research.ts) consumers. The
 [test guide](../../../../docs/workflows/07-tests.md) explains both process recovery and actual service/worker
 containers.
 
