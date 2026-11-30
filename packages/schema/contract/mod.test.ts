@@ -28,6 +28,12 @@ describe('@okikio/schema/contract rules', () => {
 		expect(contract.safeInteger({ minimum: 1 }).parse(3)).toBe(3);
 		expect(() => contract.safeInteger({ minimum: 1 }).parse(0)).toThrow(schema.SchemaValidationError);
 		expect(contract.decimal().parse('-1.25')).toBe('-1.25');
+		expect(contract.decimal({ digits: 4, scale: 2 }).parse('12.34')).toBe('12.34');
+		expect(() => contract.decimal({ digits: 4, scale: 2 }).parse('1.234')).toThrow(schema.SchemaValidationError);
+		expect(() => contract.decimal({ digits: 2, scale: 3 })).toThrow(RangeError);
+		expect(() => contract.decimal({ digits: -1 })).toThrow(RangeError);
+		expect(contract.integer().parse('9007199254740993')).toBe('9007199254740993');
+		expect(() => contract.integer().parse('1.0')).toThrow(schema.SchemaValidationError);
 		expect(contract.length({ maximum: 2 }).parse('😀')).toBe('😀');
 		expect(() => contract.length({ maximum: 1 }).parse('😀')).toThrow(schema.SchemaValidationError);
 		expect(contract.open(['a', 'b']).parse('c')).toBe('c');

@@ -48,7 +48,8 @@ The `portable` profile (the default) fails the export at each place that another
 | `schema.defaults(x, () => value)` | `schema.defaults(x, value)`: a constant JSON value, written as `default` |
 | `schema.refine(...)` on a timestamp | `contract.instant()` (`rfc3339-instant`) |
 | `schema.number({ integer: true })` that must stay exact | `contract.safeInteger()` (`safe-integer`) |
-| A decimal amount | `contract.decimal()` (`decimal-string`) |
+| An integer above 2^53 as text | `contract.integer()` (`integer-string`) |
+| A decimal amount | `contract.decimal({ digits, scale })` (`decimal-string`): optional limits on all digits and on digits after the point |
 | A length limit in UTF-16 units | `contract.length()` (`length`) |
 | `schema.unknown()` | `contract.json({ maximumDepth, maximumNodes })` (`json`) |
 | `schema.oneOf([...])` that can grow | `contract.open([...])`: known values, other strings stay readable |
@@ -115,10 +116,21 @@ const { compatible, changes } = contract.diff(before, after);
 ## Contracts of this repository
 
 `mise run contracts` exports the catalog in `tools/contracts/mod.ts` to `contracts/`. Today that is the package list
-`contracts` of `@okikio/capability/effect/export`: the effect envelope, the meter reading, and the session reference and
-policy. `mise run check:contracts` fails when `contracts/` differs from a fresh export, and lists the class of each
-contract change. CI runs it in the source lane. After a contract changes, run `mise run contracts` and commit the
-result.
+`contracts` of `@okikio/capability/effect/export`: the effect envelope, the meter readings of the number, integer and
+decimal kinds, and the session reference and policy. After a contract changes, run `mise run contracts` and commit
+the result.
+
+`mise run check:contracts` does two checks. CI runs it in the source lane.
+
+1. It fails when `contracts/` differs from a fresh export, and lists the class of each contract change.
+2. It compares `contracts/` with a base revision through `diff()`, and fails on a breaking change that keeps the same
+   major version, on a removed contract and on a lower version. Additive and deprecating changes, new contracts and new
+   major versions are notices. In a pull request, the base is the pull request's base branch; locally, pass
+   `mise run check:contracts -- --base origin/main`. Without a base, this check is skipped.
+
+To make a breaking change, raise the version in `define()` and keep the old version for old readers when they still
+need it.
 
 `effects(definitions)` in the same module builds one envelope contract per effect, whose `value` is that effect's own
-schema. A package that owns effects adds them to the catalog to export them.
+schema. `meters(definitions)` builds one reading contract per meter, with the value kind and scale of that meter. A
+package that owns effects or meters adds them to the catalog to export them.

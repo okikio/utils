@@ -66,30 +66,25 @@ export const INTEGER_PATTERN: RegExp = /^-?(?:0|[1-9]\d*)$/u;
 /** Base-10 decimal text without a plus sign, an exponent or leading zeros. */
 export const DECIMAL_PATTERN: RegExp = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u;
 
-/** An integer value: a safe JSON integer, or base-10 text for a value of any size. */
+/**
+ * An integer value: a safe JSON integer, or base-10 text for a value of any size.
+ *
+ * Both branches are named rules (`safe-integer` and `integer-string`), so a reader in another language runs the same
+ * checks.
+ */
 export const IntegerValueSchema: schema.JsonReader<number | string, number | string> = schema.union([
-	schema.number({ integer: true, minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER }),
-	schema.string({ pattern: INTEGER_PATTERN }),
+	contract.safeInteger(),
+	contract.integer(),
 ]);
 
-/** Count the digits of decimal text that already matches DECIMAL_PATTERN. */
-function digits(value: string): { readonly total: number; readonly fraction: number } {
-	const unsigned = value.startsWith('-') ? value.slice(1) : value;
-	const [whole = '', fraction = ''] = unsigned.split('.');
-	return { total: whole.length + fraction.length, fraction: fraction.length };
-}
-
-/** Return the decimal value schema for one fixed scale. */
+/**
+ * Return the decimal value schema for one fixed scale: at most 38 digits in all and `scale` digits after the point.
+ *
+ * The limits are parameters of the named rule `decimal-string`, not a closure, so the schema exports as a contract.
+ */
 export function decimalValue(scale: number): schema.JsonReader<string, string> {
 	assertScale(scale);
-	return schema.refine(
-		schema.string({ pattern: DECIMAL_PATTERN, maxLength: DECIMAL_DIGITS + 2 }),
-		(value) => {
-			const count = digits(value);
-			return count.total <= DECIMAL_DIGITS && count.fraction <= scale;
-		},
-		`Decimal meter value must have at most ${DECIMAL_DIGITS} digits and ${scale} fraction digits.`,
-	);
+	return contract.decimal({ digits: DECIMAL_DIGITS, scale });
 }
 
 /** Reject a scale that is not an integer from 0 to 38. */

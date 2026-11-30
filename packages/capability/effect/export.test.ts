@@ -3,7 +3,16 @@ import { describe, it } from 'node:test';
 import * as schema from '@okikio/schema';
 import * as contract from '@okikio/schema/contract';
 import * as effects from './mod.ts';
-import { contracts, effects as effectContracts, policy, reading } from './export.ts';
+import {
+	contracts,
+	decimalReading,
+	effects as effectContracts,
+	integerReading,
+	meters,
+	policy,
+	reading,
+} from './export.ts';
+import * as meter from './meter/mod.ts';
 import { MeterReadingSchema } from './meter/schema.ts';
 import { PolicySchema } from '../resource/session/schema.ts';
 
@@ -20,6 +29,8 @@ describe('@okikio/capability/effect/export', () => {
 		expect(index.entries.map((entry) => entry.id)).toEqual([
 			'capability.effect.envelope',
 			'capability.meter.reading',
+			'capability.meter.reading.decimal',
+			'capability.meter.reading.integer',
 			'capability.session.policy',
 			'capability.session.reference',
 		]);
@@ -33,6 +44,34 @@ describe('@okikio/capability/effect/export', () => {
 		expect(() => MeterReadingSchema.parse({ value: 1, at: '2026-02-30T00:00:00Z' })).toThrow(
 			schema.SchemaValidationError,
 		);
+	});
+
+	it('exports the integer and decimal kinds with named rules and no closure', () => {
+		expect(integerReading.document().rules).toEqual(['safe-integer', 'integer-string', 'rfc3339-instant']);
+		expect(decimalReading.document().rules).toEqual(['decimal-string', 'rfc3339-instant']);
+		const value = (decimalReading.document().directions.input as { properties: { value: Record<string, unknown> } })
+			.properties.value;
+		expect(value['x-rule']).toEqual({ name: 'decimal-string', digits: 38, scale: 38 });
+		expect(integerReading.schema.parse({ value: '123456789012345678901', at: '2026-11-30T00:00:00Z', revision: 2 }))
+			.toMatchObject({ value: '123456789012345678901' });
+		expect(() => integerReading.schema.parse({ value: '00', at: '2026-11-30T00:00:00Z', revision: 2 })).toThrow(
+			schema.SchemaValidationError,
+		);
+	});
+
+	it('builds one reading contract per meter with its own kind and scale', () => {
+		const Cost = meter.define({ id: 'cost.usd', unit: 'USD', value: 'decimal', scale: 2 });
+		const Count = meter.define({ id: 'rows.read', value: 'integer' });
+		const [cost, count] = meters([Cost, Count]);
+		expect(cost!.id).toBe('capability.meter.cost.usd');
+		expect(cost!.issues()).toEqual([]);
+		expect(cost!.schema.parse({ value: '1.25', at: '2026-11-30T00:00:00Z', revision: 2 })).toMatchObject({
+			value: '1.25',
+		});
+		expect(() => cost!.schema.parse({ value: '1.255', at: '2026-11-30T00:00:00Z', revision: 2 })).toThrow(
+			schema.SchemaValidationError,
+		);
+		expect(count!.document().rules).toContain('integer-string');
 	});
 
 	it('gives the session policy a constant default that other languages apply', () => {
