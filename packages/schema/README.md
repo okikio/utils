@@ -417,6 +417,7 @@ options and types.
 | `@okikio/schema/zod`         | Adapt Zod schemas explicitly, including supported representation conversion. | [Contract](./zod.ts)         |
 | `@okikio/schema/codec`       | Keep application and wire values connected by directional codecs.            | [Contract](./codec/mod.ts)   |
 | `@okikio/schema/codec/types` | Import public types for this capability; this entry does not start work.     | [Contract](./codec/types.ts) |
+| `@okikio/schema/contract` | Export portable contracts with named rules, limits and shared cases ([guide](../../docs/schema/contract.md)). | [Contract](./contract/mod.ts) |
 | `@okikio/schema/wire` | Read stored data tolerantly, migrate revisions and write strictly ([guide](../../docs/schema/wire.md)). | [Contract](./wire/mod.ts) |
 
 ## Bound returned validation diagnostics
