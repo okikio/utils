@@ -6,7 +6,8 @@
  *
  * Run it through `mise run bench:claim`, which records provenance and starts fresh processes.
  *
- * Arguments: `<source-root> <jobs> <hosts> <topology> <namespace>`. `topology` is `flat` (no compute nodes),
+ * Arguments: `<source-root> <jobs> <hosts> <topology> <namespace> [batch]`. With `batch` above 1 each call takes up to
+ * that many jobs through `takeBatch()`, when the selected checkout has it. `topology` is `flat` (no compute nodes),
  * `shared` (every host under one compute node that declares a capacity) or `split` (one capacity node per host).
  * @module
  */
@@ -16,13 +17,14 @@ import { pathToFileURL } from 'node:url';
 import postgresjs from 'postgres';
 import type { Sql } from 'postgres';
 
-const [source, count, parallelism, topology, namespace] = process.argv.slice(2);
-const jobs = Number(count), hosts = Number(parallelism);
+const [source, count, parallelism, topology, namespace, size = '1'] = process.argv.slice(2);
+const jobs = Number(count), hosts = Number(parallelism), batch = Number(size);
 if (
 	!source || !/^utils-bench-claim-[0-9a-f-]{36}$/u.test(namespace ?? '') ||
 	!['flat', 'shared', 'split'].includes(topology ?? '') ||
 	!Number.isSafeInteger(jobs) || jobs < 1 || jobs > 10_000 ||
-	!Number.isSafeInteger(hosts) || hosts < 1 || hosts > Math.min(jobs, 64)
+	!Number.isSafeInteger(hosts) || hosts < 1 || hosts > Math.min(jobs, 64) ||
+	!Number.isSafeInteger(batch) || batch < 1 || batch > 64
 ) throw new TypeError('Claim workload requires source root, bounded jobs/hosts, a topology and an owned namespace.');
 const databaseUrl = process.env.UTILS_TEST_DATABASE_URL;
 if (!databaseUrl) {
@@ -35,6 +37,8 @@ const report = {
 	jobs,
 	hosts,
 	topology: topology as 'flat' | 'shared' | 'split',
+	/** Jobs one call asked for; 1 means `take()`. */
+	batch,
 	runtime: { version: process.version, flags: process.execArgv },
 	database: {} as Record<string, string>,
 	wallMilliseconds: null as number | null,
@@ -152,16 +156,24 @@ try {
 	let empty = 0;
 	const started = performance.now();
 	await Promise.all(registered.map(async (host, index) => {
+		// A checkout without takeBatch() is measured one take() at a time.
+		const batched = batch > 1 && typeof (store as { takeBatch?: unknown }).takeBatch === 'function';
 		while (true) {
 			const before = performance.now();
-			const job = await store.take(host, definitions);
-			report.latencies.push({ host: index, milliseconds: performance.now() - before, claimed: job !== undefined });
-			if (job === undefined) {
+			const taken = batched
+				? await (store as unknown as {
+					takeBatch(...args: unknown[]): Promise<readonly { claim: { jobId: string } }[]>;
+				}).takeBatch(host, definitions, { limit: batch })
+				: [await store.take(host, definitions)].filter((job) => job !== undefined);
+			report.latencies.push({ host: index, milliseconds: performance.now() - before, claimed: taken.length > 0 });
+			if (taken.length === 0) {
 				empty += 1;
 				return;
 			}
-			if (seen.has(job.claim.jobId)) throw new Error('A job was claimed twice.');
-			seen.add(job.claim.jobId);
+			for (const job of taken) {
+				if (seen.has(job.claim.jobId)) throw new Error('A job was claimed twice.');
+				seen.add(job.claim.jobId);
+			}
 		}
 	}));
 	report.wallMilliseconds = performance.now() - started;

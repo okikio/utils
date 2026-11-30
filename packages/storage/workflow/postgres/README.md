@@ -291,7 +291,7 @@ A claim or a submission locks only what it decides on, so unrelated work in one 
 
 | Operation | Waits for | Does not wait for |
 | --- | --- | --- |
-| `take()` | Other claims by the same host; claims by hosts that share a compute node with a `capacity` | Hosts under other nodes, or under nodes with no `capacity` |
+| `take()`, `takeBatch()` | Other claims by the same host; claims by hosts that share a compute node with a `capacity` | Hosts under other nodes, or under nodes with no `capacity` |
 | `accept()` | A submission with the same scope, definition and key; for a root run, other roots of the same policy | Submissions with other keys and other policies |
 | `register()` | Registrations that save one of the same compute nodes | Registrations on other nodes |
 

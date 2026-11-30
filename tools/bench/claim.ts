@@ -27,12 +27,14 @@ const { values, positionals } = parseArgs({
 		hosts: { type: 'string', default: '1,8' },
 		topology: { type: 'string', default: 'flat,shared,split' },
 		samples: { type: 'string', default: '3' },
+		// Jobs per call: 1 measures take(); above 1 uses takeBatch() where the checkout has it.
+		batch: { type: 'string', default: '1' },
 		help: { type: 'boolean' },
 	},
 });
 if (values.help) {
 	console.log(
-		'Usage: mise run bench:claim -- <fresh-output-directory> [--source-root=PATH --label=NAME]... [--jobs=400] [--hosts=1,8] [--topology=flat,shared,split] [--samples=3]',
+		'Usage: mise run bench:claim -- <fresh-output-directory> [--source-root=PATH --label=NAME]... [--jobs=400] [--hosts=1,8] [--topology=flat,shared,split] [--samples=3] [--batch=1]',
 	);
 	console.log('Requires explicit UTILS_TEST_DATABASE_URL for a disposable PostgreSQL database.');
 	Deno.exit(0);
@@ -40,6 +42,7 @@ if (values.help) {
 if (positionals.length !== 1) throw new TypeError('Select exactly one fresh benchmark output directory.');
 const jobs = count(values.jobs!, 'jobs', 10_000);
 const samples = count(values.samples!, 'samples', 20);
+const batch = count(values.batch!, 'batch', 64);
 const hostCounts = values.hosts!.split(',').map((value) => count(value, 'hosts', Math.min(jobs, 64)));
 const topologies = values.topology!.split(',');
 if (topologies.some((value) => !['flat', 'shared', 'split'].includes(value))) {
@@ -74,7 +77,7 @@ const metadata = {
 	question: 'How many workflow jobs per second can concurrent hosts claim, and how long does one take() wait?',
 	method:
 		'Fresh Node process per sample; jobs admitted and hosts registered before timing; each host calls take() until empty; every claim verified unique. Checkouts alternate per sample.',
-	configuration: { jobs, samples, hosts: hostCounts, topologies },
+	configuration: { jobs, samples, hosts: hostCounts, topologies, batch },
 	sources: sources.map((path, index) => ({ label: labels[index], path })),
 	platform: { ...Deno.build, release: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length },
 	cells,
@@ -138,7 +141,9 @@ if (cells.some((cell) => cell.status === 'fail')) {
 /** One row per checkout, topology and host count; the median of the samples. */
 function table(): string {
 	const lines = [
-		`Claims of ${jobs} jobs, median of ${samples} fresh processes per row.`,
+		`Claims of ${jobs} jobs, ${
+			batch === 1 ? 'one take() per call' : `up to ${batch} per takeBatch() call`
+		}, median of ${samples} fresh processes per row. Latency is per call.`,
 		'',
 		'| Source | Topology | Hosts | Claims/s | take() p50 ms | p95 ms | p99 ms |',
 		'| --- | --- | ---: | ---: | ---: | ---: | ---: |',

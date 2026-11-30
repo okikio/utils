@@ -83,6 +83,36 @@ describe('narrow claim and admission locks', () => {
 		expect(row!.count).toBe(5);
 	});
 
+	it('never lets claim batches take more than a shared node allows', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await admit(store, 64);
+		const hosts = await Promise.all(
+			Array.from(
+				{ length: 8 },
+				(_, index) =>
+					store.register(`b${index}`, [identity(Work)], Engine.id, { activations: 1, activities: 16 }, 60_000, {
+						compute: compute(`b${index}`, 'shared', 20),
+					}),
+			),
+		);
+		const batches = await Promise.all(hosts.map((host) => store.takeBatch(host, [identity(Work)], { limit: 16 })));
+		const ids = batches.flat().map((job) => job.claim.jobId);
+		expect(ids).toHaveLength(20);
+		expect(new Set(ids).size).toBe(20);
+		expect(Math.max(...batches.map((batch) => batch.length))).toBeLessThanOrEqual(16);
+	});
+
+	it('fills the free slots of a host in one batch and stops at its limit', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await admit(store, 10);
+		const host = await store.register('solo', [identity(Work)], Engine.id, { activations: 1, activities: 6 }, 60_000);
+		expect(await store.takeBatch(host, [identity(Work)], { limit: 16 })).toHaveLength(6);
+		expect(await store.takeBatch(host, [identity(Work)], { limit: 16 })).toHaveLength(0);
+		await expect(store.takeBatch(host, [identity(Work)], { limit: 65 })).rejects.toThrow(RangeError);
+	});
+
 	it('lets hosts under different nodes claim while another node is busy', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace, notifications: false });

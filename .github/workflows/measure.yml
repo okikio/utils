@@ -79,6 +79,12 @@ jobs:
             --source-root "$RUNNER_TEMP/base" --label base \
             --jobs 400 --hosts 1,8,32 --topology flat,shared,split --samples 3
           cat .tmp/artifacts/claim/report.md >> "$GITHUB_STEP_SUMMARY"
+          # The same workload with batches of 16; a base without takeBatch() still claims one at a time.
+          mise run bench:claim -- .tmp/artifacts/claim/batch \
+            --source-root . --label candidate \
+            --source-root "$RUNNER_TEMP/base" --label base \
+            --jobs 400 --hosts 1,8,32 --topology flat,shared,split --samples 3 --batch 16
+          cat .tmp/artifacts/claim/batch/report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Retain claim reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

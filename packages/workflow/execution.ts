@@ -758,6 +758,15 @@ export interface ExecutionStore extends AsyncDisposable {
 	activate(host: HostType, definitions: readonly IdentityType[]): Promise<ActivationType | undefined>;
 	/** Take one eligible queued activity and save its started attempt in the same transaction. */
 	take(host: HostType, definitions: readonly IdentityType[], finalizer?: boolean): Promise<JobType | undefined>;
+	/**
+	 * Take up to `limit` (1 to 64) eligible queued activities in one transaction, never more than the free slots of
+	 * the host and its compute ancestors. A store without it is served one `take()` at a time.
+	 */
+	takeBatch?(
+		host: HostType,
+		definitions: readonly IdentityType[],
+		options: { readonly limit: number; readonly finalizer?: boolean },
+	): Promise<readonly JobType[]>;
 	/** Renew current attempt permission up to its fixed deadline. Renewal does not mean the business work advanced. */
 	renew(claim: Claim): Promise<void>;
 	/** Compare replay identity or atomically admit one job/child/timer and its waiting condition. */
