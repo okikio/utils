@@ -5,8 +5,11 @@
  */
 import * as codec from '@okikio/schema/codec';
 import * as effects from '@okikio/capability/effect';
-import type { EffectEmitter } from '@okikio/capability/effect';
+import type { EffectEmitter, EffectEncoded } from '@okikio/capability/effect';
+import type { Value as JsonValue } from '@okikio/collection/record/json';
 import * as telemetry from '@okikio/telemetry/instrument';
+import { event } from '@okikio/telemetry';
+import * as progress from '@okikio/telemetry/progress';
 import * as context from '@okikio/context';
 import * as failures from '@okikio/result/failure';
 import { address, decode, encode, ExecutionError, fingerprint, identity } from './execution.ts';
@@ -58,13 +61,27 @@ async function attemptWork(
 			renewal = undefined;
 		});
 	}, job.policy.claims.renewEveryMs);
+	let sequence = 0;
+	// Progress is telemetry: the trace gets every report, and this sink stores only the newest one per effect.
+	const reports = progress.latest({
+		bytesPerRun: PROGRESS_BYTES,
+		async write(_key, snapshot) {
+			await options.store.report!(job.claim, snapshot.detail as unknown as EffectEncoded, ++sequence);
+		},
+	});
 	try {
-		let sequence = 0;
 		const emitter: EffectEmitter = {
 			async emit(ctx, occurrence) {
 				if (options.progress?.includes(occurrence.definition)) {
 					if (options.store.report === undefined) throw new ExecutionError('progress_binding');
-					await options.store.report(job.claim, await effects.encode(occurrence), ++sequence);
+					const encoded = await effects.encode(occurrence);
+					const counts = counters(encoded.value);
+					const key = { run: job.ref.id, job: `${job.claim.jobId}#${encoded.id}` };
+					progress.report(ctx, { ...counts, key });
+					reports.report(event({
+						name: progress.REPORT_EVENT,
+						fields: { ...key, ...counts, detail: encoded as unknown as JsonValue },
+					}));
 				} else {
 					if (options.effect === undefined) throw new effects.MissingEffectEmitterError();
 					await options.effect.emit(ctx, occurrence);
@@ -94,6 +111,8 @@ async function attemptWork(
 			},
 		});
 		cancellation.signal.throwIfAborted();
+		// Save the newest progress before the result, so a finished job never shows older progress afterwards.
+		await reports.flush();
 		await options.store.complete(
 			job,
 			{
@@ -123,8 +142,24 @@ async function attemptWork(
 	} finally {
 		clearTimeout(deadline);
 		clearInterval(timer);
+		await reports.flush();
 		await renewal;
 	}
+}
+
+/** Largest UTF-8 size of the stored progress snapshots of one attempt. One effect value is at most 64 KiB. */
+const PROGRESS_BYTES = 1_048_576;
+
+/** Read the counters of a progress value. A value without counts reports zero done. */
+function counters(value: unknown): { readonly done: number; readonly total?: number } {
+	const input = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+	const done = typeof input.completed === 'number' && Number.isFinite(input.completed) && input.completed >= 0
+		? input.completed
+		: 0;
+	const total = typeof input.total === 'number' && Number.isFinite(input.total) && input.total >= done
+		? input.total
+		: undefined;
+	return total === undefined ? { done } : { done, total };
 }
 /** Persist declared failure data and a bounded safe message; diagnostic causes remain local. */
 export async function failure(reason: unknown): Promise<OutcomeType> {
