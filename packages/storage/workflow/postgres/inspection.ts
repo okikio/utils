@@ -14,6 +14,7 @@ import {
 	object,
 	outcome,
 	sequence,
+	stored,
 	storedText,
 	text,
 	timestamp,
@@ -72,7 +73,7 @@ export const InspectedRunSchema: schema.Reader<
 	},
 	unknown
 > = schema.define((input) => {
-	const data = object(input, [
+	const data = stored(input, [
 		'ref',
 		'state',
 		'control',
@@ -91,8 +92,8 @@ export const InspectedRunSchema: schema.Reader<
 		'hasReason',
 		'policy',
 	]);
-	const chain = object(data.chain, ['root', 'index', 'continuedTo']);
-	const policy = object(data.policy, ['id', 'version']);
+	const chain = stored(data.chain, ['root', 'index', 'continuedTo']);
+	const policy = stored(data.policy, ['id', 'version']);
 	return {
 		ref: ReferenceSchema.parse(data.ref),
 		state: StateSchema.parse(data.state),
@@ -136,7 +137,7 @@ export const InspectedJobSchema: schema.Reader<{
 	hostGeneration: number | null;
 	outcomeType: 'cancelled' | 'success' | 'failure' | 'fault' | null;
 }, unknown> = schema.define((input) => {
-	const data = object(input, [
+	const data = stored(input, [
 		'id',
 		'operation',
 		'definition',
@@ -189,8 +190,8 @@ export const InspectionSchema: schema.Reader<{
 	jobs: schema.Output<typeof InspectedJobSchema>[];
 	next: string | null;
 }, unknown> = schema.define((input) => {
-	const data = object(input, ['observedAt', 'run', 'totals', 'jobs', 'next']);
-	const totals = object(data.totals, [
+	const data = stored(input, ['observedAt', 'run', 'totals', 'jobs', 'next']);
+	const totals = stored(data.totals, [
 		'jobs',
 		'readyJobs',
 		'claimedJobs',
@@ -239,11 +240,11 @@ export const AttemptsSchema: schema.Reader<{
 	}[];
 	next: string | null;
 }, unknown> = schema.define((input) => {
-	const data = object(input, ['observedAt', 'items', 'next']);
+	const data = stored(input, ['observedAt', 'items', 'next']);
 	return {
 		observedAt: timestamp(data.observedAt),
 		items: items(data.items, (input) => {
-			const row = object(input, [
+			const row = stored(input, [
 				'job',
 				'operation',
 				'generation',
@@ -285,11 +286,11 @@ export const WaitsSchema: schema.Reader<{
 	}[];
 	next: string | null;
 }, unknown> = schema.define((input) => {
-	const data = object(input, ['observedAt', 'items', 'next']);
+	const data = stored(input, ['observedAt', 'items', 'next']);
 	return {
 		observedAt: timestamp(data.observedAt),
 		items: items(data.items, (input) => {
-			const row = object(input, ['operation', 'type', 'dueAt', 'child', 'event', 'resolved', 'outcomeType']);
+			const row = stored(input, ['operation', 'type', 'dueAt', 'child', 'event', 'resolved', 'outcomeType']);
 			return {
 				operation: storedText(row.operation),
 				type: choice(row.type, ['sleep', 'sleep-until', 'wait-event', 'child-workflow']),
@@ -321,11 +322,11 @@ export const ProgressSchema: schema.Reader<{
 	}[];
 	next: string | null;
 }, unknown> = schema.define((input) => {
-	const data = object(input, ['observedAt', 'items', 'next']);
+	const data = stored(input, ['observedAt', 'items', 'next']);
 	return {
 		observedAt: timestamp(data.observedAt),
 		items: items(data.items, (input) => {
-			const row = object(input, [
+			const row = stored(input, [
 				'job',
 				'operation',
 				'effect',
@@ -410,7 +411,7 @@ export const HistorySchema: schema.Reader<{
 	}[];
 	next: string | null;
 }, unknown> = schema.define((input) => {
-	const data = object(input, [
+	const data = stored(input, [
 		'observedAt',
 		'coverage',
 		'availableFrom',
@@ -432,7 +433,7 @@ export const HistorySchema: schema.Reader<{
 		hasGaps: boolean(data.hasGaps),
 		hasMore: boolean(data.hasMore),
 		items: items(data.items, (input) => {
-			const row = object(input, [
+			const row = stored(input, [
 				'sequence',
 				'recordedAt',
 				'kind',
@@ -513,8 +514,8 @@ export const QueueSchema: schema.Reader<{
 	items: InspectedRunType[];
 	next: string | null;
 }, unknown> = schema.define((input) => {
-	const data = object(input, ['observedAt', 'scope', 'totals', 'items', 'next']);
-	const totals = object(data.totals, ['runs', 'paused', 'dueJobs', 'oldestRunAt', 'oldestDueAt']);
+	const data = stored(input, ['observedAt', 'scope', 'totals', 'items', 'next']);
+	const totals = stored(data.totals, ['runs', 'paused', 'dueJobs', 'oldestRunAt', 'oldestDueAt']);
 	return {
 		observedAt: timestamp(data.observedAt),
 		scope: text(data.scope, 256),
@@ -562,11 +563,11 @@ export const HostsSchema: schema.Reader<{
 	}[];
 	next: string | null;
 }, unknown> = schema.define((input) => {
-	const data = object(input, ['observedAt', 'items', 'next']);
+	const data = stored(input, ['observedAt', 'items', 'next']);
 	return {
 		observedAt: timestamp(data.observedAt),
 		items: items(data.items, (input) => {
-			const row = object(input, [
+			const row = stored(input, [
 				'id',
 				'generation',
 				'engine',
@@ -578,7 +579,7 @@ export const HostsSchema: schema.Reader<{
 				'activities',
 			]);
 			const capacity = (input: unknown) => {
-				const data = object(input, ['limit', 'active', 'free', 'expired']);
+				const data = stored(input, ['limit', 'active', 'free', 'expired']);
 				return {
 					limit: integer(data.limit),
 					active: integer(data.active),

@@ -69,6 +69,16 @@ describe('meter value kinds', () => {
 	});
 });
 
+describe('meter readings from a newer writer', () => {
+	it('keeps fields this release does not know', () => {
+		const reading = meter.MeterReadingSchema.parse({ value: 1, at: '2026-01-01T00:00:00Z', source: 'agent' });
+		expect(reading.value).toBe(1);
+		expect((reading as Record<string, unknown>).source).toBe('agent');
+		expect(meter.readingSchema('integer').parse({ value: '1', at: '2026-01-01T00:00:00Z', revision: 2, x: 1 }).value)
+			.toBe('1');
+	});
+});
+
 describe('reported meter observations', () => {
 	it('retains exact integer totals when a required dimension is missing', async () => {
 		const bytes = meter.define({
