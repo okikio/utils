@@ -173,7 +173,7 @@ function securityOpenApi(
 		if (!isRecord(original)) continue;
 		const operation: Record<string, unknown> = { ...original };
 		const activeRequirements = requirement.document(effective.requirements);
-		if (activeRequirements.length > 0) operation['x-kaiju-requirements'] = activeRequirements;
+		if (activeRequirements.length > 0) operation['x-okikio-requirements'] = activeRequirements;
 		const projected = security?.operation(effective);
 		if (projected !== undefined) operation.security = projected;
 		paths[path] = { ...pathItem, [effective.method]: operation };

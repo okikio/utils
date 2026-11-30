@@ -162,6 +162,10 @@ describe('service compiler', () => {
 		const document = await service.openapi(compiled, { title: 'Widgets', version: '1.0.0' });
 		const operation = document.paths['/api/dashboard/v1/widgets/{widgetId}']?.get as Record<string, unknown>;
 		expect(operation.operationId).toBe('widgetsGet');
+		// The policy requirement is projected under the package-owned extension key.
+		expect(Array.isArray(operation['x-okikio-requirements'])).toBe(true);
+		expect((operation['x-okikio-requirements'] as readonly unknown[]).length).toBe(1);
+		expect(Object.keys(operation).filter((key) => key.startsWith('x-'))).toEqual(['x-okikio-requirements']);
 		expect(Object.keys(operation.responses as Record<string, unknown>)).toContain('503');
 		expect(Object.keys(operation.responses as Record<string, unknown>)).toContain('406');
 		const responses = operation.responses as Readonly<Record<string, Readonly<Record<string, unknown>>>>;
