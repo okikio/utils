@@ -1,0 +1,27 @@
+[package]
+name = "okikio-effect"
+version = "0.1.0"
+description = "Rust producers of @okikio/capability effects, meter readings and session contracts"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = ["frame"]
+# JSON frames to a host channel: the TypeScript host owns the transaction, the lease and the fence.
+frame = []
+# Named outbox statements, for a producer that stages envelopes in its own PostgreSQL transaction.
+postgres = []
+
+[dependencies]
+okikio-contract.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+okikio-contract-gen = { path = "../contract-gen" }
+
+[lints]
+workspace = true

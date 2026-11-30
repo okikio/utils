@@ -31,7 +31,7 @@ export const PlanSchema = z.strictObject({
 /** Validated lane decisions and source owners for one exact candidate. */
 export type PlanType = z.infer<typeof PlanSchema>;
 
-/** Paths whose change can alter a Rust build: the hash WebAssembly modules, or the contract crates and their cases. */
+/** Paths whose change can alter a Rust build: the hash WebAssembly modules, or the contract crates, their cases, the exported contracts and the outbox statements of crates/effect. */
 export const rustInputs = [
 	'rust-toolchain.toml',
 	'packages/hash/rust/',
@@ -40,6 +40,8 @@ export const rustInputs = [
 	'Cargo.lock',
 	'crates/',
 	'packages/schema/contract/fixtures/',
+	'contracts/',
+	'packages/storage/outbox/statements.sql',
 ] as const;
 
 /** Unknown source ownership selects all lanes; documentation only selects its runnable examples. */
