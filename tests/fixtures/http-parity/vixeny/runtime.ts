@@ -45,7 +45,7 @@ function record(value: unknown): value is Record<string, unknown> {
  * import caching reuses the module; each factory still compiles its own routes.
  */
 export async function loadVixeny(): Promise<Vixeny> {
-	const artifact = new URL('../../../.tmp/artifacts/challengers/vixeny.mjs', import.meta.url);
+	const artifact = new URL('../../../../.tmp/artifacts/challengers/vixeny.mjs', import.meta.url);
 	const loaded: unknown = await import(artifact.href);
 	if (
 		!record(loaded) || typeof loaded.composeResponse !== 'function' ||

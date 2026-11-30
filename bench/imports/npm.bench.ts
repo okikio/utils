@@ -5,7 +5,9 @@ import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '#tools/bench/run.ts';
 const index = Deno.args.indexOf('--consumer');
 const pointer = index < 0
-	? JSON.parse(await Deno.readTextFile(new URL('../.tmp/artifacts/npm/consumer-location.json', import.meta.url))) as {
+	? JSON.parse(
+		await Deno.readTextFile(new URL('../../.tmp/artifacts/npm/consumer-location.json', import.meta.url)),
+	) as {
 		directory: string;
 	}
 	: undefined;

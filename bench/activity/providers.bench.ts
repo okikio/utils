@@ -22,7 +22,7 @@ const control = { async heartbeat() {} };
 const start = {
 	command: Deno.execPath(),
 	arguments: ['run', '-A', new URL('../../tests/fixtures/provider/process.ts', import.meta.url).pathname],
-	cwd: new URL('../', import.meta.url),
+	cwd: new URL('../../', import.meta.url),
 	stderr: { type: 'capture' as const, maximumBytes: 8192 },
 	shutdown: { graceMs: 100, forceMs: 100 },
 };

@@ -22,12 +22,14 @@ let output: string;
 let network: StartedNetwork;
 let database: Sql;
 before(async () => {
-	await mkdir(new URL('../../.tmp/', import.meta.url), { recursive: true });
-	output = await mkdtemp(fileURLToPath(new URL('../../.tmp/session-', import.meta.url)));
+	await mkdir(new URL('../../../.tmp/', import.meta.url), { recursive: true });
+	output = await mkdtemp(fileURLToPath(new URL('../../../.tmp/session-', import.meta.url)));
 	const results = (await build({
 		config: false,
-		cwd: fileURLToPath(new URL('../../', import.meta.url)),
-		entry: ['session-coordinator', 'session-thread', 'session-process'].map((name) => `tests/fixtures/${name}.ts`),
+		cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+		entry: Object.fromEntries(
+			['coordinator', 'thread', 'process'].map((name) => [`session-${name}`, `tests/fixtures/session/${name}.ts`]),
+		),
 		outDir: output,
 		platform: 'node',
 		target: 'node26',

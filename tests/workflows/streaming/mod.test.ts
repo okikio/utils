@@ -27,7 +27,7 @@ async function until(read: () => Promise<boolean>, condition: string): Promise<v
 /** A restarted host gets only the database URL and feed identity, never an in-memory cursor. */
 async function start(): Promise<{ child: ChildProcess; origin: string }> {
 	const child = spawn(process.env.DENO_BIN ?? 'deno', ['run', '-A', 'tests/workflows/scenarios/streaming/mod.ts'], {
-		cwd: new URL('../../', import.meta.url),
+		cwd: new URL('../../../', import.meta.url),
 		stdio: ['ignore', 'pipe', 'pipe'],
 		env: { ...process.env, DATABASE_URL: fixture.url, STREAM_FEED: feed },
 	});

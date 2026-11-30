@@ -25,7 +25,7 @@ after(async () => {
 /** Own the process group; graceful stop proves finalization, failure cleanup kills only this fixture's group. */
 async function start(namespace: string, kind: string, selection = false, delayed = false) {
 	const child = spawn(process.execPath, [new URL('../../fixtures/session/coordinator.ts', import.meta.url).pathname], {
-		cwd: new URL('../../', import.meta.url),
+		cwd: new URL('../../../', import.meta.url),
 		detached: true,
 		stdio: ['ignore', 'pipe', 'pipe'],
 		env: {
