@@ -1,4 +1,4 @@
-/** Core and Intelligence scenario contracts. Live resources stay outside history. @module */
+/** the import and research applications scenario contracts. Live resources stay outside history. @module */
 import * as resource from '@okikio/capability/resource';
 import * as failures from '@okikio/result/failure';
 import * as workflow from '@okikio/workflow';

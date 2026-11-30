@@ -69,7 +69,7 @@ retain:
 
 The metadata's empirical p50/p95/p99 summaries use nearest-rank observations from that finite batch. A batch with 128
 jobs cannot establish production p99 latency or reliability. Independent process results, their variation and the
-unchanged settings matter more than the fastest individual sample. No retained-memory, Crawl-throughput or
+unchanged settings matter more than the fastest individual sample. No retained-memory, crawler-throughput or
 operating-cost claim follows from this experiment.
 
 Every sample owns a UUID namespace. Its `finally` block closes its queue view, deletes only that namespace's rows and

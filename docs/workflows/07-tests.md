@@ -53,8 +53,8 @@ case.
 | Failure or rule                                 | Evidence to read in the recovery suite                                                                 |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Service response or transaction lost            | Matching duplicate command, native transaction rollback, foreign and expired transaction rejection     |
-| Core batch or final source commit interrupted   | Named `core.rows.committed`, `core.source.committed`, and `core.batch.committed` kill cases            |
-| SQL write interrupted before commit             | `core.rows.before-commit` rollback case                                                                |
+| Import batch or final source commit interrupted   | Named `import.rows.committed`, `import.source.committed`, and `import.batch.committed` kill cases            |
+| SQL write interrupted before commit             | `import.rows.before-commit` rollback case                                                                |
 | Customer state changes                          | Correction preservation, changed immutable bytes, stale mapping revision                               |
 | Capture response or publication completion lost | Receiver-commit, Stage, and publication kill cases                                                     |
 | Worker returns after replacement                | SIGSTOP/continue, stale registration, stale claim, and old completion rejection                        |
@@ -72,7 +72,7 @@ case.
 ## Know what a pause point proves
 
 `Gate.reach(name, details)` is a test resource at a named boundary in application code. For example,
-`core.rows.committed` runs after both the rows and their receipt commit. The parent waits for that event before killing
+`import.rows.committed` runs after both the rows and their receipt commit. The parent waits for that event before killing
 the worker. The event establishes when to interrupt. It does not prove the business result. The test checks PostgreSQL
 rows, receipts, attempts, and public status for that proof.
 
@@ -132,5 +132,5 @@ answers, and checks cancellation and invalid option combinations. `defer()` rema
 [execution.test.ts](../../tests/workflows/execution.test.ts) runs relative and absolute waits locally and in separate
 worker processes. It kills each timer worker, starts a replacement, and checks that the saved deadline did not change.
 The event cases deliver to saved parallel branches while no worker is alive. These tests use the unified API. The
-Intelligence scenario uses `wait({ until })` for retention expiry. Core's receipt tests continue to cover interrupted
+research scenario uses `wait({ until })` for retention expiry. The import scenario's receipt tests continue to cover interrupted
 import writes. The application repositories are not test fixtures and are not modified by these suites.

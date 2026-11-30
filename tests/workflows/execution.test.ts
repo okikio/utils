@@ -345,7 +345,7 @@ describe('consistent execution and saved wake-ups', () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const client = workflow.client({ store, policy: Policy });
-		const ref = await client.submit(Program, { mode: 'events' }, { scope: 'intelligence', key: 'approval' });
+		const ref = await client.submit(Program, { mode: 'events' }, { scope: 'research', key: 'approval' });
 		const first = await start(namespace);
 		await until(async () => {
 			const rows =
@@ -385,7 +385,7 @@ describe('consistent execution and saved wake-ups', () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const client = workflow.client({ store, policy: Policy });
-		const ref = await client.submit(Program, { mode: 'capacity' }, { scope: 'intelligence', key: 'capacity' });
+		const ref = await client.submit(Program, { mode: 'capacity' }, { scope: 'research', key: 'capacity' });
 		const child = await start(namespace);
 		await until(async () => (await client.get(Program, ref)).state === 'waiting');
 		const initial =

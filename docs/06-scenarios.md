@@ -7,7 +7,7 @@ instead, start with the [composition guide](./03-composition.md).
 | What you want evidence for | Start here |
 | --- | --- |
 | Keep a contact file's original cells | [CRM import](#crm-import) |
-| Discover URLs or run a child process | [Crawl discovery](#crawl-discovery) or [crawl processes](#crawl-processes) |
+| Discover URLs or run a child process | [Sitemap discovery](#sitemap-discovery) or [process pools](#process-pools) |
 | Check that a replacement worker can finish saved work | [Workflow recovery](#workflow-recovery) |
 | Verify a signed request before using its contents | [Signed callback](#signed-callback) |
 
@@ -28,16 +28,12 @@ rows in memory so the user can edit the draft.
 Proof level: Reconstructed generic import composition and exact generated-cell oracles; no browser UI or IndexedDB
 recovery claim.
 
-Consumer source:
-
-- `okikio/kaiju-platform`: `apps/frontend/src/routes/(product)/_app/(import)/-csv.ts`
-
 Executable evidence:
 
 - [tests/discovery.test.ts](../tests/discovery.test.ts)
 - [packages/format/csv/properties.test.ts](../packages/format/csv/properties.test.ts)
 
-## crawl-discovery
+## sitemap-discovery
 
 Parse Sitemap records and collect page URLs before the application admits bounded crawl work.
 
@@ -50,10 +46,6 @@ use a browser, and how many pages it can start processing at once.
 Proof level: The tests use public imports to parse sitemap inputs and check the work limits. They do not crawl
 remote sites.
 
-Consumer source:
-
-- `okikio/kaiju-crawl`: `packages/discovery/src/sitemap.ts`
-
 Executable evidence:
 
 - [tests/discovery.test.ts](../tests/discovery.test.ts)
@@ -61,7 +53,7 @@ Executable evidence:
 - [packages/scheduler/concurrency/bounded.test.ts](../packages/scheduler/concurrency/bounded.test.ts)
 - [packages/scheduler/capacity/mod.test.ts](../packages/scheduler/capacity/mod.test.ts)
 
-## crawl-processes
+## process-pools
 
 Bound waiting archive/browser work, exchange framed requests, and replace invalid native providers before retry.
 
@@ -73,12 +65,6 @@ disposal.
 
 Proof level: Real Deno child replacement and native Node child/group tests plus deterministic coordination; no WACZ or
 Chrome implementation claim.
-
-Consumer source:
-
-- `okikio/kaiju-crawl`: `packages/archive/src/wacz/process/pool.ts`
-- `okikio/kaiju-crawl`: `packages/browser/src/process/pool.ts`
-- `okikio/kaiju-crawl`: `packages/browser/src/lighthouse/process/client.ts`
 
 Executable evidence:
 
@@ -101,12 +87,6 @@ observational application concerns.
 Proof level: Generic lifetime/cleanup contracts exercised through the public API. Media codecs, remote resume, and
 browser OPFS remain the consumer repos test.
 
-Consumer source:
-
-- `okikio/mediad`: `packages/media/download/download.ts`
-- `okikio/mediad`: `packages/media/convert/convert.ts`
-- `okikio/mediad`: `packages/media/storage/resource.ts`
-
 Executable evidence:
 
 - [packages/task/mod.test.ts](../packages/task/mod.test.ts)
@@ -128,13 +108,6 @@ and logging configuration.
 Proof level: Generic Fetch/Hono/gateway compositions and schema/query contracts; no PostgreSQL, deployed gateway, or
 application identity integration claim.
 
-Consumer source:
-
-- `okikio/kaiju-platform`: `services/reports/definition.ts`
-- `okikio/kaiju-platform`: `services/gateway/mod.ts`
-- `okikio/kaiju-platform`: `packages/db/postgres/src/collection.ts`
-- `okikio/kaiju-platform`: `packages/list/src/import.ts`
-
 Executable evidence:
 
 - [tests/host.test.ts](../tests/host.test.ts)
@@ -155,10 +128,6 @@ Ownership: Request runtime owns the body; application supplies signing configura
 Proof level: Published webhook vector and generic raw-byte service scenario; no production callback delivery or database
 commit claim.
 
-Consumer source:
-
-- `okikio/kaiju-platform`: `services/enrichment/endpoints/research/result.ts`
-
 Executable evidence:
 
 - [packages/http/webhook/mod.test.ts](../packages/http/webhook/mod.test.ts)
@@ -175,10 +144,6 @@ Ownership: Definition creation borrows metadata only; acquired values transfer d
 
 Proof level: Independent provider double tests acquisition isolation; physical OPFS providers are tested by their
 own library.
-
-Consumer source:
-
-- `okikio/mediad`: `packages/media/storage/resource.ts`
 
 Executable evidence:
 
@@ -197,13 +162,9 @@ replace terminal authority.
 Ownership: Scheduler/dispatch owns leases; provider owns host execution; external effect sink owns idempotent
 acceptance.
 
-Proof level: Core exposes the programming model, but no concrete deployed durable scheduler consumer was found.
+Proof level: the package exposes the programming model, but no concrete deployed durable scheduler consumer was found.
 Repository scenarios use real Worker/process hosts and an in-memory shared history/effect sink; they prove replica
 recovery, not persisted crash recovery.
-
-Consumer source:
-
-- `okikio/Core`: `tools/intelligence-runtime/entry.ts`
 
 Executable evidence:
 
@@ -227,13 +188,6 @@ and meters announce facts only.
 Proof level: Definition/batch/measurement composition tested with independent authority doubles; no live billing or
 identity-provider policy claim.
 
-Consumer source:
-
-- `okikio/Core`: `packages/identity/core/src/service.ts`
-- `okikio/Core`: `packages/identity/core/src/permissions.ts`
-- `okikio/Core`: `packages/billing/core/src/meters.ts`
-- `okikio/Core`: `packages/billing/core/src/entitlements.ts`
-
 Executable evidence:
 
 - [packages/authz/permission/mod.test.ts](../packages/authz/permission/mod.test.ts)
@@ -253,13 +207,6 @@ does not decide whether the operation succeeded or failed.
 
 Proof level: Focused public contracts and generic lifecycle projections are strongest current evidence; no historical
 deployment dependency is invented.
-
-Consumer source:
-
-- `okikio/utils`: `packages/result/failure/mod.ts`
-- `okikio/utils`: `packages/result/fault/mod.ts`
-- `okikio/utils`: `packages/schema/codec/mod.ts`
-- `okikio/utils`: `packages/telemetry/lifecycle.ts`
 
 Executable evidence:
 

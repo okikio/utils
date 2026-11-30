@@ -4,11 +4,11 @@ A customer starts an import. The service saves the request and returns a referen
 separate process. The customer can read progress and approve the import. If the worker stops, a replacement uses the
 saved results. It does not start the completed batches again.
 
-The Intelligence example uses the same request API. It analyzes two branches in threads, waits for both, and publishes
+The research example uses the same request API. It analyzes two branches in threads, waits for both, and publishes
 through a child workflow. Each branch can register cleanup. The parent continues only after the required branch cleanup
 finishes.
 
-These are small test scenarios inspired by Core and Intelligence. They do not change either application. Their SQL
+These are small test scenarios inspired by two private applications. They do not change either application. Their SQL
 writes stand in for imports, analysis, publication, and notifications. The older chapters retain deeper application
 examples with local guarded transactions and external receivers.
 

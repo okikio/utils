@@ -224,8 +224,8 @@ describe('HTTP service and background worker containers', { timeout: 240_000, co
 		await service.stop();
 		service = await start('service', namespace);
 		expect((await submit(service.origin, 'imports', input)).id).toBe(ref.id);
-		const worker = await start('host', namespace, { WORKER_ROLE: 'imports', PAUSE_AT: 'core.rows.committed' });
-		await worker.event('core.rows.committed');
+		const worker = await start('host', namespace, { WORKER_ROLE: 'imports', PAUSE_AT: 'import.rows.committed' });
+		await worker.event('import.rows.committed');
 		await worker.stop(); // Docker sends SIGKILL. JS cleanup cannot save progress.
 		await sql`update source_rows set correction='customer correction' where scope=${input.scope} and position=1`;
 		const replacement = await start('host', namespace, { WORKER_ROLE: 'imports' });
@@ -240,7 +240,7 @@ describe('HTTP service and background worker containers', { timeout: 240_000, co
 		expect(await sql`select position from source_rows where scope=${input.scope}`).toHaveLength(1005);
 		expect((await submit(service.origin, 'imports', input)).id).toBe(ref.id);
 		const attempts = await sql`select state from utils_workflow.attempts where namespace=${namespace} and job in
-      (select id from utils_workflow.jobs where namespace=${namespace} and definition->>'id'='fixture.core.parse')`;
+      (select id from utils_workflow.jobs where namespace=${namespace} and definition->>'id'='fixture.import.parse')`;
 		// The crash requires another attempt. A busy host can also miss a renewal before that crash.
 		expect(attempts.length).toBeGreaterThanOrEqual(2);
 		expect(attempts.filter((attempt) => attempt.state === 'success')).toHaveLength(1);
@@ -291,20 +291,20 @@ describe('HTTP service and background worker containers', { timeout: 240_000, co
 		const research = await start('host', namespace, { WORKER_ROLE: 'research' });
 		await until(async () => {
 			const jobs = await sql`select id from utils_workflow.jobs where namespace=${namespace}
-        and definition->>'id'='fixture.intelligence.capture' and state='ready'`;
+        and definition->>'id'='fixture.research.capture' and state='ready'`;
 			return jobs.length === 1;
 		});
 		expect(await sql`select effect from captures where scope=${input.scope}`).toHaveLength(0);
 		const capture = await start('host', namespace, {
 			WORKER_ROLE: 'capture',
-			PAUSE_AT: 'intelligence.remote.committed',
+			PAUSE_AT: 'research.remote.committed',
 		});
-		await capture.event('intelligence.remote.committed');
+		await capture.event('research.remote.committed');
 		await capture.stop(); // The receiver committed, but the activity has not saved its result.
 		const replacement = await start('host', namespace, { WORKER_ROLE: 'capture' });
 		await until(async () => {
 			const runs = await sql`select id from utils_workflow.runs where namespace=${namespace}
-        and definition='fixture.intelligence.knowledge' and state='ready'`;
+        and definition='fixture.research.knowledge' and state='ready'`;
 			return runs.length === 1;
 		});
 		expect(await sql`select stage from contributions where scope=${input.scope}`).toHaveLength(0);
@@ -315,7 +315,7 @@ describe('HTTP service and background worker containers', { timeout: 240_000, co
 			1,
 		);
 		const engines = await sql`select distinct engine from utils_workflow.hosts where namespace=${namespace}`;
-		expect(engines.map((row) => row.engine).sort()).toEqual(['fixture.capture', 'fixture.core']);
+		expect(engines.map((row) => row.engine).sort()).toEqual(['fixture.capture', 'fixture.import']);
 		expect((await sql`select body from captures where scope=${input.scope}`)[0]!.body).not.toBeNull();
 		expect(
 			await sql`select run from utils_workflow.instructions where namespace=${namespace}
