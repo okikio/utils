@@ -33,6 +33,7 @@ import type {
 	HistoryValueType,
 	MemoryDispatchOptions,
 } from './types.ts';
+import { DispatchCapacityError, DispatchClosedError, StaleActivityClaimError, StaleExecutorError } from './errors.ts';
 
 export type {
 	ActivityAddOptions,
@@ -53,61 +54,6 @@ export type {
 	HistoryValueType,
 	MemoryDispatchOptions,
 } from './types.ts';
-
-/** Raised after an activity dispatch owner has stopped permanently. */
-export class DispatchClosedError extends Error {
-	/** Original dispatch shutdown reason. */
-	readonly reason: unknown;
-
-	/** Create one lifecycle error for an operation attempted after dispatch shutdown. */
-	constructor(reason?: unknown) {
-		super('The activity dispatch owner is closed.', reason === undefined ? undefined : { cause: reason });
-		this.name = 'DispatchClosedError';
-		this.reason = reason;
-	}
-}
-
-/** Raised when process-local dispatch reaches its configured active-item bound. */
-export class DispatchCapacityError extends RangeError {
-	/** Maximum active logical items configured for the dispatch owner. */
-	readonly capacity: number;
-
-	/** Create one capacity error before another active item is retained. */
-	constructor(capacity: number) {
-		super(`Activity dispatch reached its configured capacity of ${capacity} active items.`);
-		this.name = 'DispatchCapacityError';
-		this.capacity = capacity;
-	}
-}
-
-/** Raised when an executor mutation uses a replaced, expired, or closed generation. */
-export class StaleExecutorError extends Error {
-	/** Replaced, expired, or closed executor registration identity. */
-	readonly executorId: string;
-
-	/** Create one stale-generation error for a rejected executor mutation. */
-	constructor(executorId: string) {
-		super(`Executor registration ${JSON.stringify(executorId)} no longer owns its generation.`);
-		this.name = 'StaleExecutorError';
-		this.executorId = executorId;
-	}
-}
-
-/** Raised when a late activity attempt tries to mutate work owned by another claim. */
-export class StaleActivityClaimError extends Error {
-	/** Stable logical item identity targeted by the stale claim. */
-	readonly itemId: string;
-	/** Attempt claim identity that no longer owns the item. */
-	readonly claimId: string;
-
-	/** Create one ownership error for a rejected late attempt mutation. */
-	constructor(itemId: string, claimId: string) {
-		super(`Activity claim ${JSON.stringify(claimId)} no longer owns item ${JSON.stringify(itemId)}.`);
-		this.name = 'StaleActivityClaimError';
-		this.itemId = itemId;
-		this.claimId = claimId;
-	}
-}
 
 type ItemStatus = 'queued' | 'claimed' | 'completed' | 'cancelled';
 
@@ -840,3 +786,5 @@ function nonNegativeDuration(
 	if (duration.sign < 0) throw new TypeError(`${label} must not be negative.`);
 	return duration;
 }
+
+export { DispatchCapacityError, DispatchClosedError, StaleActivityClaimError, StaleExecutorError } from './errors.ts';

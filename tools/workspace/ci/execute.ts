@@ -90,8 +90,9 @@ if (values.help) {
 					'run',
 					`test:${runtime}`,
 				]);
-				// Non-package compositions can combine any changed owner and remain required.
-				task(`test:${runtime}`, ['tests', 'tools', 'bench']);
+				// Non-package compositions can combine any changed owner and remain required. `bench/` holds no
+				// tests, and the test runner rejects a directory without tests, so the benchmark lane owns it.
+				task(`test:${runtime}`, ['tests', 'tools']);
 			}
 			task('test:comparisons', [runtime]);
 			break;

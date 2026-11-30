@@ -1,0 +1,290 @@
+/**
+ * Advance one claimed run: replay its history, apply the next instruction, and record the completion.
+ *
+ * @module
+ */
+import * as placement from './placement.ts';
+import * as codec from '@okikio/schema/codec';
+import { TriggerEffect, TriggerSchema } from './trigger.ts';
+import * as telemetry from '@okikio/telemetry/instrument';
+import * as context from '@okikio/context';
+import * as failures from '@okikio/result/failure';
+import { elapsed } from '@okikio/duration';
+import { temporal } from '@okikio/duration/temporal';
+import { replay } from './replay/rebuild.ts';
+import { address, decode, encode, ExecutionError, fingerprint, identity } from './execution.ts';
+import type { ActivationType, ExecutionStore, IntentType, OutcomeType } from './execution.ts';
+import { context as workflowContext } from './context.ts';
+import { identify } from './instructions.ts';
+import type { WorkflowCompletionAny, WorkflowImplementation, WorkflowInstruction } from './types.ts';
+import { failure } from './attempt.ts';
+/**
+ * Rebuild one workflow from saved step results, then stop at its first unfinished step.
+ * Only activities perform external work. The generator must request the same steps during replay.
+ * A saved wait releases this local advance without calling generator return/catch/finally.
+ */
+async function advanceWork(
+	activation: ActivationType,
+	workflows: ReadonlyMap<string, WorkflowImplementation>,
+	capabilities: ReadonlySet<string>,
+	policies: ReadonlySet<string>,
+	store: ExecutionStore,
+	instrument: telemetry.Instrument,
+	observation: telemetry.Observation,
+): Promise<void> {
+	if (!policies.has(await fingerprint(activation.policy))) {
+		await store.block(activation, 'policy_binding');
+		return;
+	}
+	const implementation = workflows.get(address(activation.ref.definition));
+	if (implementation === undefined) {
+		await store.block(activation, 'missing_version');
+		return;
+	}
+	const rules = activation.policy.workflows.find((entry) =>
+		address(entry.definition) === address(activation.ref.definition)
+	);
+	if (rules === undefined || rules.requires.some((entry) => !capabilities.has(entry))) {
+		await store.block(activation, 'capability_binding');
+		return;
+	}
+	await using parent = context.create({ id: activation.ref.id, instrument });
+	await using ctx = await workflowContext({
+		definition: implementation.definition,
+		input: decode(activation.input),
+		runId: activation.ref.id,
+		ctx: parent,
+	});
+	const program = implementation.program(ctx);
+	const iterator = (activation.location === undefined ? program : placement.scope(activation.location, program))
+		[Symbol.iterator]();
+	// Only this activation can produce this sentinel, after its continuation has durably committed.
+	const continued = new Error('The root workflow segment continued.');
+	let count = 0;
+	let renewal: Promise<void> | undefined;
+	let lost: unknown;
+	// Keep permission while rebuilding this turn, including slow storage calls.
+	// Coalesce renewals so a delayed database cannot create overlapping renew requests.
+	const timer = setInterval(() => {
+		if (renewal !== undefined) return;
+		renewal = store.renew(activation.claim).catch((error: unknown) => {
+			lost = error;
+		}).finally(() => {
+			renewal = undefined;
+		});
+	}, activation.policy.claims.renewEveryMs);
+	try {
+		const result = await replay(iterator, {
+			/**
+			 * Save or reuse this instruction under the current activation claim. A missing completion leaves a
+			 * saved wait for a later worker turn.
+			 */
+			async step(command, path, parent) {
+				if (lost !== undefined) throw lost;
+				if (parent === undefined && ++count > rules.maxInstructions) throw new ExecutionError('instruction_limit');
+				if (command.type === 'continue') {
+					if (parent !== undefined) {
+						throw new ExecutionError(
+							'continuation_scope',
+							'Continue only from the root sequence after joining branches.',
+						);
+					}
+					if (store.continue === undefined) throw new ExecutionError('continuation_binding');
+					await store.continue(activation, {
+						path,
+						fingerprint: (await identify(command, path)).fingerprint,
+						input: encode(
+							await codec.write(
+								implementation.definition.input,
+								await codec.read(implementation.definition.input, command.input),
+							),
+							activation.policy.limits.inputBytes,
+						),
+					}, count);
+					throw continued;
+				}
+				const intent = {
+					...await plan(command, path, activation, implementation),
+					...(parent === undefined ? {} : { parent }),
+				};
+				const outcome = await store.instruction(activation, intent, { park: false });
+				return outcome === undefined ? undefined : await completion(command, outcome);
+			},
+			async close(parent) {
+				return store.cleanupScope === undefined || await store.cleanupScope(activation, parent);
+			},
+			async verify(parent, instructions) {
+				await store.verify!(activation, parent, instructions);
+			},
+			async choose(path, key) {
+				if (!store.choose) throw new ExecutionError('unsupported_instruction');
+				return await store.choose(activation, path, key);
+			},
+		});
+		if (!result.done) {
+			if (!store.park) throw new ExecutionError('unsupported_instruction');
+			await store.park(activation, result.pending);
+			return;
+		}
+		const value = await codec.write(implementation.definition.result, result.value);
+		await store.finish(
+			activation,
+			{ type: 'success', value: encode(value, activation.policy.limits.resultBytes) },
+			count,
+		);
+	} catch (error) {
+		if (error === continued) return;
+		observation.fail(error);
+		if (error instanceof ExecutionError && error.code === 'stale_claim') return;
+		if (error instanceof ExecutionError) {
+			await store.block(activation, error.code);
+			return;
+		}
+		await store.finish(activation, await failure(error), count);
+	} finally {
+		clearInterval(timer);
+		await renewal;
+	}
+}
+/**
+
+ * Restore checked values and declared failures through the same public operation protocol as local
+
+ * execution.
+
+ */
+async function completion(command: WorkflowInstruction, outcome: OutcomeType): Promise<WorkflowCompletionAny> {
+	if (outcome.type === 'fault') return { type: 'fault', fault: outcome };
+	if (outcome.type === 'cancelled') return { type: 'cancelled', reason: outcome.reason };
+	if (outcome.type === 'failure') {
+		const definitions = command.type === 'activity'
+			? command.activity.failures
+			: command.type === 'child-workflow'
+			? command.workflow.failures
+			: [];
+		const definition = definitions.find((entry) => entry.id === outcome.id);
+		if (!definition) throw new ExecutionError('failure_binding');
+		return {
+			type: 'failure',
+			failure: await failures.create(definition, { data: outcome.data, message: outcome.message }),
+		};
+	}
+	let value = decode(outcome.value);
+	if (command.type === 'activity') value = await codec.read(command.activity.result, value);
+	if (command.type === 'child-workflow' && command.options.result !== 'discard') {
+		value = await codec.read(command.workflow.result, value);
+	}
+	if (command.type === 'sleep') value = temporal.Instant.from(value as string);
+	if (command.type === 'wait-event') {
+		const event = value as { type: 'received'; value: unknown } | { type: 'timeout' };
+		if (event.type === 'received') {
+			value = { type: 'received', value: await codec.read(command.event.value, event.value) };
+		}
+	}
+	return { type: 'success', value };
+}
+/** Check that the program declared this step. Its implementation can live in another worker. */
+async function plan(
+	command: WorkflowInstruction,
+	path: string,
+	run: ActivationType,
+	owner: WorkflowImplementation,
+): Promise<IntentType> {
+	const base = { path, fingerprint: (await identify(command, path)).fingerprint };
+	if (command.category === 'control') {
+		return {
+			...base,
+			type: 'control',
+			...(command.type === 'race' ? { branches: Object.keys(command.operations) } : {}),
+		};
+	}
+	if (command.type === 'defer') {
+		if (
+			!run.policy.workflows.find((entry) => address(entry.definition) === address(run.ref.definition))?.requires
+				.includes('workflow.cleanup')
+		) {
+			throw new ExecutionError('cleanup_policy', 'Declare workflow.cleanup to reserve durable cleanup capacity.');
+		}
+		return { ...base, type: 'defer', cleanup: await plan(command.cleanup, `${path}/cleanup`, run, owner) };
+	}
+	if (command.type === 'activity') {
+		if (!owner.definition.activities.includes(command.activity)) throw new ExecutionError('activity_binding');
+		return {
+			...base,
+			type: 'activity',
+			...(command.options.location === undefined ? {} : { location: command.options.location }),
+			...(command.options.affinity === undefined ? {} : { affinity: command.options.affinity }),
+			definition: identity(command.activity),
+			input: encode(
+				await codec.write(command.activity.input, await codec.read(command.activity.input, command.input)),
+				run.policy.limits.inputBytes,
+			),
+		};
+	}
+	if (command.type === 'child-workflow') {
+		if (!owner.definition.workflows.includes(command.workflow)) throw new ExecutionError('workflow_binding');
+		return {
+			...base,
+			type: 'child-workflow',
+			...(command.options.location === undefined ? {} : { location: command.options.location }),
+			definition: identity(command.workflow),
+			input: encode(
+				await codec.write(command.workflow.input, await codec.read(command.workflow.input, command.input)),
+				run.policy.limits.inputBytes,
+			),
+			discard: command.options.result === 'discard',
+			cancellation: command.options.cancellation ?? 'follow-parent',
+		};
+	}
+	if (command.type === 'effect' && command.effect === TriggerEffect) {
+		const request = TriggerSchema.parse(command.value);
+		const declarations = request.definition.kind === 'activity'
+			? owner.definition.activities
+			: owner.definition.workflows;
+		const definition = declarations.find((entry) => address(identity(entry)) === address(request.definition));
+		if (!definition) throw new ExecutionError('trigger_binding');
+		return {
+			...base,
+			type: 'child-workflow',
+			definition: request.definition,
+			input: encode(
+				await codec.write(definition.input, await codec.read(definition.input, request.input)),
+				run.policy.limits.inputBytes,
+			),
+			discard: true,
+			cancellation: 'independent',
+		};
+	}
+	if (command.type === 'wait-event') {
+		return {
+			...base,
+			type: 'wait-event',
+			event: command.event.id,
+			eventKey: command.eventKey,
+			...(command.until === undefined ? {} : { due: command.until }),
+		};
+	}
+	if (command.type === 'sleep') {
+		const delay = elapsed(command.duration);
+		if (!Number.isFinite(delay) || delay < 0) throw new ExecutionError('timer_duration');
+		return { ...base, type: 'sleep', delay };
+	}
+	if (command.type === 'sleep-until') return { ...base, type: 'sleep-until', due: command.until };
+	throw new ExecutionError('unsupported_instruction', `Durable PostgreSQL execution does not support ${command.type}.`);
+}
+/** Correlate one short replay advance. Dormant waits end this span and release worker capacity. */
+export async function advance(
+	activation: ActivationType,
+	workflows: ReadonlyMap<string, WorkflowImplementation>,
+	capabilities: ReadonlySet<string>,
+	policies: ReadonlySet<string>,
+	store: ExecutionStore,
+	instrument: telemetry.Instrument,
+): Promise<void> {
+	await instrument.span(
+		'workflow.advance',
+		{ run_id: activation.ref.id, definition: activation.ref.definition.id },
+		(observation) => advanceWork(activation, workflows, capabilities, policies, store, instrument, observation),
+		activation.trace,
+	);
+}

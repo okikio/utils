@@ -36,62 +36,13 @@ import { EventBus } from '@okikio/observables/events';
 import { observe } from '@okikio/telemetry/observe';
 import * as context from '@okikio/context';
 import * as duration from '@okikio/duration';
-import { type Temporal, temporal } from '@okikio/duration/temporal';
+import { type Temporal } from '@okikio/duration/temporal';
 import type { Context, Owned } from '@okikio/context';
 import { AsyncDisposableStack, SuppressedError } from '@okikio/dispose';
 
 import type { CreateOptions, Event, Lease, Pool, Stats } from './types.ts';
-
-/** Acquisition attempted while a pool is draining or disposed. */
-export class PoolUnavailableError extends Error {
-	/** Lifecycle state that rejected the acquisition. */
-	readonly state: 'draining' | 'disposed';
-	/** Original drain/disposal reason when the owner supplied one. */
-	readonly reason: unknown;
-
-	/** Create one unavailable error without losing the owner-supplied stop reason. */
-	constructor(state: 'draining' | 'disposed', reason?: unknown) {
-		super(`Pool is ${state}.`, reason === undefined ? undefined : { cause: reason });
-		this.name = 'PoolUnavailableError';
-		this.state = state;
-		this.reason = reason;
-	}
-}
-
-/** Pool acquisition exceeded its configured timeout. */
-export class PoolAcquireTimeoutError extends Error {
-	/** Configured timeout that elapsed before a value became available. */
-	readonly duration: Temporal.Duration;
-
-	/** Create one acquisition-timeout error with the normalized configured duration. */
-	constructor(duration: Temporal.Duration) {
-		super(`Pool acquisition exceeded ${duration.toString()}.`);
-		this.name = 'PoolAcquireTimeoutError';
-		this.duration = duration;
-	}
-}
-
-/** Acquisition rejected before enqueue because all waiting slots are occupied. */
-export class PoolWaitLimitError extends Error {
-	/** Configured waiting admission bound; zero disables queueing. */
-	readonly maximumWaiting: number;
-	constructor(maximumWaiting: number) {
-		super(`Pool waiting limit of ${maximumWaiting} reached.`);
-		this.name = 'PoolWaitLimitError';
-		this.maximumWaiting = maximumWaiting;
-	}
-}
-
-/** Exact-value selection cannot silently create a replacement or wait behind unrelated work. */
-export class PoolSelectionError extends Error {
-	/** Busy includes acquisition/return transitions; missing includes retired or unknown values. */
-	readonly code: 'busy' | 'missing';
-	constructor(code: 'busy' | 'missing') {
-		super(`Pool value is ${code}.`);
-		this.name = 'PoolSelectionError';
-		this.code = code;
-	}
-}
+import { PoolAcquireTimeoutError, PoolSelectionError, PoolUnavailableError, PoolWaitLimitError } from './errors.ts';
+import { type Limits, resolve } from './limits.ts';
 
 /** Identity of one acquisition, independent from its possibly equal or undefined value. */
 interface Slot<Value> {
@@ -145,26 +96,6 @@ interface Acquisition {
 	readonly ctx: Context;
 	/** Normalized timeout used to map a deadline failure into the pool error type. */
 	readonly timeout?: Temporal.Duration;
-}
-
-/** Validated immutable limits captured before the pool starts provider work. */
-interface Limits {
-	/** Minimum number of retained reusable values. */
-	readonly minimum: number;
-	/** Maximum number of values owned, leased, or being created. */
-	readonly maximum: number;
-	/** Queued continuations count until wake, abort, timeout or drain removes them. */
-	readonly maximumWaiting: number;
-	/** Maximum number of returned values retained while idle. */
-	readonly maximumIdle: number;
-	/** Maximum idle age before a reusable value is retired. */
-	readonly maximumIdleAge?: Temporal.Duration;
-	/** Absolute creation age checked before reuse and during maintenance. */
-	readonly maximumAge?: Temporal.Duration;
-	/** Maximum completed/granted leases before the value must retire. */
-	readonly maximumUses?: number;
-	/** Optional upper bound for one acquisition wait. */
-	readonly acquireTimeout?: Temporal.Duration;
 }
 
 /**
@@ -826,80 +757,6 @@ class Runtime<Value> {
 	}
 }
 
-/** Validate and freeze pool limits before creating contexts or provider values. */
-function resolve<Value>(options: CreateOptions<Value>): Limits {
-	const minimum = nonNegativeInteger(options.minimum ?? 0, 'pool minimum');
-	const maximum = positiveInteger(options.maximum, 'pool maximum');
-	const maximumWaiting = nonNegativeInteger(options.maximumWaiting, 'pool maximumWaiting');
-	if (minimum > maximum) throw new TypeError('Pool minimum must not exceed maximum.');
-	const maximumIdle = nonNegativeInteger(options.maximumIdle ?? maximum, 'pool maximumIdle');
-	if (maximumIdle > maximum) throw new TypeError('Pool maximumIdle must not exceed maximum.');
-	if (maximumIdle < minimum) throw new TypeError('Pool maximumIdle must not be less than minimum.');
-	const maximumIdleAge = options.maximumIdleAge === undefined
-		? undefined
-		: nonNegativeDuration(options.maximumIdleAge, 'pool maximumIdleAge');
-	const acquireTimeout = options.acquireTimeout === undefined
-		? undefined
-		: positiveDuration(options.acquireTimeout, 'pool acquireTimeout');
-	const maximumAge = options.maximumAge === undefined
-		? undefined
-		: positiveDuration(options.maximumAge, 'pool maximumAge');
-	const maximumUses = options.maximumUses === undefined
-		? undefined
-		: positiveInteger(options.maximumUses, 'pool maximumUses');
-	return Object.freeze({
-		minimum,
-		maximum,
-		maximumWaiting,
-		maximumIdle,
-		maximumIdleAge,
-		maximumAge,
-		maximumUses,
-		acquireTimeout,
-	});
-}
-
-/** Validate one positive integer before it becomes a capacity limit. */
-function positiveInteger(value: number, label: string): number {
-	if (!Number.isSafeInteger(value) || value < 1) throw new TypeError(`${label} must be a positive safe integer.`);
-	return value;
-}
-
-/** Validate one non-negative integer before it becomes a capacity limit. */
-function nonNegativeInteger(value: number, label: string): number {
-	if (!Number.isSafeInteger(value) || value < 0) throw new TypeError(`${label} must be a non-negative safe integer.`);
-	return value;
-}
-
-/** Normalize a positive duration before it becomes an acquisition timing rule. */
-function positiveDuration(value: Temporal.Duration | Temporal.DurationLike | string, label: string): Temporal.Duration {
-	let parsed: Temporal.Duration;
-	try {
-		parsed = temporal.Duration.from(value);
-	} catch {
-		throw new TypeError(`${label} must be positive.`);
-	}
-	if (duration.compare(parsed, temporal.Duration.from('PT0S')) <= 0) throw new TypeError(`${label} must be positive.`);
-	return parsed;
-}
-
-/** Normalize a non-negative duration before it becomes an idle-retirement timing rule. */
-function nonNegativeDuration(
-	value: Temporal.Duration | Temporal.DurationLike | string,
-	label: string,
-): Temporal.Duration {
-	let parsed: Temporal.Duration;
-	try {
-		parsed = temporal.Duration.from(value);
-	} catch {
-		throw new TypeError(`${label} must not be negative.`);
-	}
-	if (duration.compare(parsed, temporal.Duration.from('PT0S')) < 0) {
-		throw new TypeError(`${label} must not be negative.`);
-	}
-	return parsed;
-}
-
 export type { CreateOptions, Event, Lease, Pool, Stats } from './types.ts';
 
 /**
@@ -915,3 +772,7 @@ export async function withLease<Value, Output>(
 	await using lease = await pool.acquire(ctx);
 	return await action(lease.value, lease);
 }
+
+export { PoolAcquireTimeoutError, PoolSelectionError, PoolUnavailableError, PoolWaitLimitError } from './errors.ts';
+
+export { nonNegativeDuration, nonNegativeInteger, positiveDuration, positiveInteger } from './limits.ts';
