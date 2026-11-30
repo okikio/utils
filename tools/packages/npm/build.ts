@@ -71,7 +71,6 @@ export async function member(workspace: SourceType, memberName: string | undefin
 			...source,
 			exports: exports as Manifest['exports'],
 			files: ['dist', 'README.md', 'LICENSE', ...documents],
-			engines: { node: '>=26.10.0' },
 		};
 		delete manifest.devDependencies;
 		// The staged package is the publication root, not another redirect to source staging.

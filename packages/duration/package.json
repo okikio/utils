@@ -2,6 +2,9 @@
 	"name": "@okikio/duration",
 	"version": "0.1.0",
 	"type": "module",
+	"engines": {
+		"node": ">=26"
+	},
 	"sideEffects": [
 		"./polyfill.ts"
 	],

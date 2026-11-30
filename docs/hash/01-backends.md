@@ -20,7 +20,7 @@ So no single backend is best. The package offers five, and the default entry poi
 | -------- | -------------------------------------------------------------------------- | ------------------------------------------------ | ---- |
 | packed   | WASM bytes compressed with deflate, stored as a Base64 string inside the JS | Every host with `WebAssembly` and `DecompressionStream` | yes, after `ready()` |
 | wasm     | The same WASM as a separate `.wasm` file, loaded with `fetch` or a file read | Every host with `WebAssembly` and file or URL access | yes, after `ready()` |
-| native   | `node:crypto` through `process.getBuiltinModule`                           | Node.js 22.3+, Deno, Bun                         | yes  |
+| native   | `node:crypto` through `process.getBuiltinModule`                           | Node.js, Deno, Bun                               | yes  |
 | web      | `crypto.subtle.digest`                                                     | Browsers, Deno, Bun, Node.js, workers            | no   |
 | portable | Pure JavaScript from `@noble/hashes` and the package's own CRC code       | Every host, including QuickJS                    | yes  |
 

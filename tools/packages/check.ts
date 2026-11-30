@@ -34,6 +34,16 @@ export function packageProblems(npm: unknown, deno: unknown, files: ReadonlySet<
 	return errors;
 }
 
+/** The one Node.js floor every published package and the workspace root declare. */
+export const NODE_ENGINE = '>=26';
+
+/** Each manifest declares the supported Node.js range, so npm and package managers can refuse older hosts. */
+export function engineProblems(npm: unknown): readonly string[] {
+	if (!record(npm)) return ['The package manifest must be an object.'];
+	const engines = record(npm.engines) ? npm.engines : {};
+	return engines.node === NODE_ENGINE ? [] : [`engines.node must be "${NODE_ENGINE}".`];
+}
+
 /** A broad native workspace run may skip a missing script; reject absent owners before CI selects work. */
 export function taskProblems(npm: unknown, deno: unknown): readonly string[] {
 	if (!record(npm) || !record(deno)) return ['Both package manifests must be objects.'];
@@ -107,7 +117,10 @@ if (import.meta.main) {
 		}
 		failures.push(...packageProblems(npm, deno, targets).map((failure) => `${member.name}: ${failure}`));
 		failures.push(...taskProblems(npm, deno).map((failure) => `${member.name}: ${failure}`));
+		failures.push(...engineProblems(npm).map((failure) => `${member.name}: ${failure}`));
 	}
+	const workspace = await readJson(new URL('package.json', root));
+	failures.push(...engineProblems(workspace).map((failure) => `workspace root: ${failure}`));
 	if (failures.length > 0) throw new Error(`Package validation failed:\n${failures.join('\n')}`);
-	console.log('Source export parity, physical targets, and explicit setup retention metadata are valid.');
+	console.log('Source export parity, physical targets, setup retention metadata and Node.js engines are valid.');
 }
