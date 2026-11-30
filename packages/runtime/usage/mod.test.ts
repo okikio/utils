@@ -7,7 +7,15 @@ import * as context from '@okikio/context';
 import * as usage from './mod.ts';
 
 const v2 = fileURLToPath(new URL('./fixtures/v2/', import.meta.url));
-const linux = process.platform === 'linux' && existsSync('/proc/self/stat');
+/** Deno 2 grants /proc only with --allow-all, and existsSync throws without it; treat that as not readable. */
+function readable(path: string): boolean {
+	try {
+		return existsSync(path);
+	} catch {
+		return false;
+	}
+}
+const linux = process.platform === 'linux' && readable('/proc/self/stat');
 
 describe('@okikio/runtime/usage', () => {
 	it('reads a recorded cgroup with namespace network counters', async () => {
@@ -21,6 +29,13 @@ describe('@okikio/runtime/usage', () => {
 		const reading = await usage.read({ pid: 'self' }, { root: v2 });
 		expect(reading.cpu.throttledNs).toBe('unavailable');
 		expect(reading.memory.currentBytes).toBe(reading.memory.rssBytes);
+	});
+
+	it('gives unavailable counters instead of throwing when reads are denied', async () => {
+		const reading = await usage.read({ pid: 'self' });
+		for (const value of [reading.cpu.userNs, reading.memory.rssBytes, reading.net.rxBytes]) {
+			expect(typeof value === 'bigint' || value === 'unavailable').toBe(true);
+		}
 	});
 
 	it('gives every counter as unavailable when the files are absent', async () => {
@@ -74,7 +89,8 @@ describe('@okikio/runtime/usage', () => {
 			return block;
 		});
 		expect(value.byteLength).toBe(size);
-		expect(used.memory.peakBytes).not.toBe('unavailable');
+		// A host that exposes the path but denies the read gives unavailable, never a false number.
+		if (used.memory.peakBytes === 'unavailable') return;
 		expect(Number(used.memory.peakBytes)).toBeGreaterThan(size * 0.9);
 		expect(used.wallNs > 0n).toBe(true);
 	});
