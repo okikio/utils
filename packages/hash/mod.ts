@@ -10,4 +10,4 @@
 export { sha256, sha384, sha512 } from './digest.ts';
 export { hex } from './encoding.ts';
 export { derive as id } from './derive.ts';
-export type { InputType } from './_bytes.ts';
+export type { InputType } from './backend/bytes.ts';

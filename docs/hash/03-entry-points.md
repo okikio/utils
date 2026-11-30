@@ -1,6 +1,6 @@
 # Entry points
 
-Status: proposed. Read [Backends](01-backends.md) first.
+Status: implemented in 0.x. Read [Backends](01-backends.md) first.
 
 An import path selects two things: which algorithms you can call (the **family**) and how they run (the **backend**).
 Most code imports a family and lets the default choose the backend.
@@ -46,7 +46,7 @@ Add a backend after the family to force it. The default is the automatic choice.
 | `/native`    | `@okikio/hash/sha2/native`        | `node:crypto` only; throws `UnsupportedError` without it    |
 | `/web`       | `@okikio/hash/sha2/web`           | Web Crypto only; asynchronous functions only               |
 | `/portable`  | `@okikio/hash/sha3/portable`      | Pure JavaScript only: `@noble/hashes`, and the package's own CRC-32 |
-| `/shared`    | `@okikio/hash/blake/shared`       | WASM with shared memory and a worker pool; see below       |
+| `/pool`    | `@okikio/hash/blake/pool`       | WASM with shared memory and a worker pool; see below       |
 
 A forced backend never falls back. That is the point of forcing it: a test or an audit can prove which code ran.
 
@@ -117,9 +117,9 @@ hash('sha3-256', 'hello');
 What `/static` guarantees, checked by `static.test.ts` over each entry's import graph:
 
 - no `import()`, no `import.meta`, no `fetch` and no `WebAssembly.compile` or `instantiateStreaming`;
-- no embedded module (`_wasm/packed/`), no full loader (`_wasm/load.ts`) and no `node:crypto` lookup.
+- no embedded module (`wasm/packed/`), no full loader (`wasm/load.ts`) and no `node:crypto` lookup.
 
-It uses `_runtime.ts` with the compiled-only loader `_wasm/attach.ts`; every other entry uses `_family.ts`, which
+It uses `backend/runtime.ts` with the compiled-only loader `wasm/attach.ts`; every other entry uses `backend/family.ts`, which
 adds the full loader. `ready()` takes a `WebAssembly.Module`, an instance, a WASM ESM import's exports or a namespace
 whose `default` is one of these, and refuses bytes and URLs. Nothing falls back.
 
@@ -129,7 +129,7 @@ an experimental feature, but esbuild cannot bundle that form. Pick the form your
 
 For `fast`, import `fast.wasm` (any host) or `fast-wide.wasm` (hosts with wide arithmetic); both give the same
 digests. `digest` loads families by name with `import()`, which bundlers handle when the specifier is a literal; on a
-static host, import the family's `/static` path instead. `/shared` needs `Worker`, which Workers do not have.
+static host, import the family's `/static` path instead. `/pool` needs `Worker`, which Workers do not have.
 
 The default paths still run on Workers: the packed compile fails once, the failure is recorded, and calls move to
 `node:crypto` (with `nodejs_compat`) or pure JavaScript. Algorithms with neither, such as Streebog, need `/static`.
@@ -151,12 +151,12 @@ paths enforce the same strict rules as today: canonical padding, no whitespace, 
 
 ## Shared memory and workers
 
-`/shared` runs a family on a pool of workers. Each worker loads the family entry point, so it runs the same WASM module
+`/pool` runs a family on a pool of workers. Each worker loads the family entry point, so it runs the same WASM module
 and, for SHA-1 and SHA-2, the same `node:crypto` choice as the calling thread.
 
 ```ts
 import * as context from '@okikio/context';
-import { open } from '@okikio/hash/blake/shared';
+import { open } from '@okikio/hash/blake/pool';
 
 await using ctx = context.create({ id: 'hashes' });
 await using pool = open(ctx, { workers: 4 });
@@ -210,7 +210,7 @@ show rapidhash 5–7 times faster on large inputs and XXH3 up to 2.6 times faste
 Firefox 155 and Bun ship the feature. V8 (Chrome, Node.js, Deno) has it behind a flag. Playwright's WebKit 27.2
 accepts it; shipping Safari did not when this was written. So the
 `fast` family ships two modules, `fast.wasm` and `fast-wide.wasm`. `ready()` calls `WebAssembly.validate` on a 34-byte
-probe module once (`_wasm/wide.ts`) and loads the wide module only when the host accepts it. `@okikio/hash/fast`,
+probe module once (`wasm/wide.ts`) and loads the wide module only when the host accepts it. `@okikio/hash/fast`,
 `/fast/packed` and `/fast/wasm` all choose this way; the packed text of the other build is never loaded. Both modules
 give the same results, which `wasm.test.ts` checks on every host that has the feature.
 

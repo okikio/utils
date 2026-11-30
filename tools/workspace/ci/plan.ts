@@ -32,7 +32,7 @@ export const PlanSchema = z.strictObject({
 export type PlanType = z.infer<typeof PlanSchema>;
 
 /** Paths whose change can alter the Rust build of the hash WebAssembly modules. */
-export const rustInputs = ['rust-toolchain.toml', 'packages/hash/wasm/', 'tools/packages/wasm'] as const;
+export const rustInputs = ['rust-toolchain.toml', 'packages/hash/rust/', 'tools/packages/wasm'] as const;
 
 /** Unknown source ownership selects all lanes; documentation only selects its runnable examples. */
 export function plan(

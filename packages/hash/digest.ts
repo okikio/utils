@@ -1,8 +1,8 @@
 /** Native asynchronous SHA-2 hashing. @module */
-import type { InputType } from './_bytes.ts';
-import * as native from './_native.ts';
-import { web } from './_web.ts';
-export type { InputType } from './_bytes.ts';
+import type { InputType } from './backend/bytes.ts';
+import * as native from './backend/native.ts';
+import { web } from './backend/web.ts';
+export type { InputType } from './backend/bytes.ts';
 /** Algorithms supported by native Web Crypto in every supported runtime. */
 export type AlgorithmType = 'sha256' | 'sha384' | 'sha512';
 /** Explicit output spelling avoids ambiguous strings at call sites. */

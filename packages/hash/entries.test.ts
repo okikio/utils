@@ -1,17 +1,17 @@
 import { describe, it } from 'node:test';
 import { createHash, createHmac } from 'node:crypto';
 import { expect } from '@std/expect';
-import * as sha2 from './sha2.ts';
-import * as sha3 from './sha3.ts';
-import * as blake from './blake.ts';
-import * as legacy from './legacy.ts';
-import * as mac from './mac.ts';
-import * as checksum from './checksum.ts';
-import * as sha3Wasm from './_entry/wasm/sha3.ts';
-import * as fastWasm from './_entry/wasm/fast.ts';
-import { NotReadyError } from './_family.ts';
-import { unpack } from './_wasm/load.ts';
-import { text as fastText } from './_wasm/packed/fast.ts';
+import * as sha2 from './sha2/mod.ts';
+import * as sha3 from './sha3/mod.ts';
+import * as blake from './blake/mod.ts';
+import * as legacy from './legacy/mod.ts';
+import * as mac from './mac/mod.ts';
+import * as checksum from './checksum/mod.ts';
+import * as sha3Wasm from './sha3/wasm.ts';
+import * as fastWasm from './fast/wasm.ts';
+import { NotReadyError } from './backend/family.ts';
+import { unpack } from './wasm/load.ts';
+import { text as fastText } from './wasm/packed/fast.ts';
 import fixture from './fixtures/vectors.json' with { type: 'json' };
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');

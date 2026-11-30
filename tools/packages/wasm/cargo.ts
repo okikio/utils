@@ -11,11 +11,11 @@ import { fileURLToPath } from 'node:url';
 /** The repository root. */
 export const root = fileURLToPath(new URL('../../../', import.meta.url));
 /** The Rust workspace that is the source of every module. */
-export const source = join(root, 'packages/hash/wasm');
+export const source = join(root, 'packages/hash/rust');
 /** Optimized modules, the `/wasm` entry. */
-export const raw = join(root, 'packages/hash/_wasm/raw');
+export const raw = join(root, 'packages/hash/wasm/raw');
 /** Generated TypeScript modules that carry each module as Base64 text. */
-export const packed = join(root, 'packages/hash/_wasm/packed');
+export const packed = join(root, 'packages/hash/wasm/packed');
 /** Cargo output for the wasm32 target. */
 export const target = join(root, '.tmp/cargo/hash/wasm32-unknown-unknown/release');
 

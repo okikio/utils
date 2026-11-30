@@ -146,16 +146,16 @@ options and types.
 | `@okikio/hash/random`    | Allocate secure random bytes or choose unbiased integers.                            | [Contract](./random.ts)    |
 | `@okikio/hash/id`        | Create secure random IDs or derive stable IDs from an ordered tuple.                 | [Contract](./id.ts)        |
 | `@okikio/hash/uuid`      | Create UUIDv4 or UUIDv7 and validate, parse, format, or inspect UUID values.         | [Contract](./uuid.ts)      |
-| `@okikio/hash/sha2`      | Use every SHA-2 variant, plain or HMAC, on WASM or `node:crypto`.                    | [Contract](./sha2.ts)      |
-| `@okikio/hash/sha3`      | Use SHA-3, Keccak, SHAKE, cSHAKE, TurboSHAKE, KangarooTwelve and KMAC, with HMAC.    | [Contract](./sha3.ts)      |
-| `@okikio/hash/blake`     | Use BLAKE2b, BLAKE2s and BLAKE3, keyed or with any BLAKE3 output length.             | [Contract](./blake.ts)     |
-| `@okikio/hash/legacy`    | Read old data with MD2–MD5, SHA-1 (also collision-checked), RIPEMD or Tiger.         | [Contract](./legacy.ts)    |
-| `@okikio/hash/national`  | Use Streebog, GOST R 34.11-94, SM3, Kupyna, BelT, bash-hash or Ascon.                | [Contract](./national.ts)  |
-| `@okikio/hash/contest`   | Use Grøstl, JH, Skein, Shabal or Whirlpool.                                          | [Contract](./contest.ts)   |
-| `@okikio/hash/fsb`       | Use FSB; its module is 322 KB.                                                       | [Contract](./fsb.ts)       |
-| `@okikio/hash/mac`       | Key hash-table and short-input hashes with SipHash or HighwayHash.                   | [Contract](./mac.ts)       |
-| `@okikio/hash/fast`      | Hash trusted data quickly with xxHash, rapidhash, SeaHash or FNV-1a.                 | [Contract](./fast.ts)      |
-| `@okikio/hash/checksum`  | Detect accidental corruption with any RevEng CRC, Adler-32 or Fletcher-16.           | [Contract](./checksum.ts)  |
+| `@okikio/hash/sha2`      | Use every SHA-2 variant, plain or HMAC, on WASM or `node:crypto`.                    | [Contract](./sha2/mod.ts)      |
+| `@okikio/hash/sha3`      | Use SHA-3, Keccak, SHAKE, cSHAKE, TurboSHAKE, KangarooTwelve and KMAC, with HMAC.    | [Contract](./sha3/mod.ts)      |
+| `@okikio/hash/blake`     | Use BLAKE2b, BLAKE2s and BLAKE3, keyed or with any BLAKE3 output length.             | [Contract](./blake/mod.ts)     |
+| `@okikio/hash/legacy`    | Read old data with MD2–MD5, SHA-1 (also collision-checked), RIPEMD or Tiger.         | [Contract](./legacy/mod.ts)    |
+| `@okikio/hash/national`  | Use Streebog, GOST R 34.11-94, SM3, Kupyna, BelT, bash-hash or Ascon.                | [Contract](./national/mod.ts)  |
+| `@okikio/hash/contest`   | Use Grøstl, JH, Skein, Shabal or Whirlpool.                                          | [Contract](./contest/mod.ts)   |
+| `@okikio/hash/fsb`       | Use FSB; its module is 322 KB.                                                       | [Contract](./fsb/mod.ts)       |
+| `@okikio/hash/mac`       | Key hash-table and short-input hashes with SipHash or HighwayHash.                   | [Contract](./mac/mod.ts)       |
+| `@okikio/hash/fast`      | Hash trusted data quickly with xxHash, rapidhash, SeaHash or FNV-1a.                 | [Contract](./fast/mod.ts)      |
+| `@okikio/hash/checksum`  | Detect accidental corruption with any RevEng CRC, Adler-32 or Fletcher-16.           | [Contract](./checksum/mod.ts)  |
 | `@okikio/hash/hmac`      | Sign and verify complete message tags using native HMAC-SHA-2 and owned keys.        | [Contract](./hmac/mod.ts)  |
 | `@okikio/hash/hmac/sync` | Use synchronous HMAC-SHA-2; destroy reusable copied keys when finished.              | [Contract](./hmac/sync.ts) |
 
@@ -172,7 +172,7 @@ to test one implementation, to audit what runs, or to keep a bundle small.
 | `/native`   | `node:crypto` only (`zlib.crc32` for checksums). Throws `UnsupportedError` in a browser or for an algorithm it lacks. | Resolves at once.                    |
 | `/portable` | Pure JavaScript only. Runs where WASM is refused, as under a strict Content Security Policy. | Resolves at once.                    |
 | `/web`      | Web Crypto only. Asynchronous, with no incremental state.                                   | Not needed.                          |
-| `/shared`   | A pool of workers, each with the family's WASM module, for many inputs at once.             | Each worker loads its own module.    |
+| `/pool`   | A pool of workers, each with the family's WASM module, for many inputs at once.             | Each worker loads its own module.    |
 
 Before `ready()` resolves, the `/wasm` and `/packed` paths throw `NotReadyError`. Pass `/wasm` the module in the form you
 already have: the exports of a WASM ESM import, a `WebAssembly.Module` from `import source`, an instance, a `Response`,
@@ -217,7 +217,7 @@ The pinned paths are:
 - `/native`: `@okikio/hash/sha2/native`, `@okikio/hash/sha3/native`, `@okikio/hash/blake/native`, `@okikio/hash/legacy/native`, `@okikio/hash/national/native`, `@okikio/hash/checksum/native` (CRC-32/ISO-HDLC)
 - `/portable`: `@okikio/hash/sha2/portable`, `@okikio/hash/sha3/portable`, `@okikio/hash/blake/portable`, `@okikio/hash/legacy/portable`, `@okikio/hash/checksum/portable`
 - `/web`: `@okikio/hash/sha2/web`, `@okikio/hash/legacy/web`
-- `/shared`: `@okikio/hash/sha2/shared`, `@okikio/hash/sha3/shared`, `@okikio/hash/blake/shared`, `@okikio/hash/legacy/shared`, `@okikio/hash/national/shared`, `@okikio/hash/contest/shared`, `@okikio/hash/fsb/shared`, `@okikio/hash/mac/shared`, `@okikio/hash/fast/shared`, `@okikio/hash/checksum/shared`
+- `/pool`: `@okikio/hash/sha2/pool`, `@okikio/hash/sha3/pool`, `@okikio/hash/blake/pool`, `@okikio/hash/legacy/pool`, `@okikio/hash/national/pool`, `@okikio/hash/contest/pool`, `@okikio/hash/fsb/pool`, `@okikio/hash/mac/pool`, `@okikio/hash/fast/pool`, `@okikio/hash/checksum/pool`
 - raw modules: `@okikio/hash/wasm/sha2.wasm`, `@okikio/hash/wasm/sha3.wasm`, `@okikio/hash/wasm/blake.wasm`, `@okikio/hash/wasm/legacy.wasm`, `@okikio/hash/wasm/national.wasm`, `@okikio/hash/wasm/contest.wasm`, `@okikio/hash/wasm/fsb.wasm`, `@okikio/hash/wasm/mac.wasm`, `@okikio/hash/wasm/fast.wasm`, `@okikio/hash/wasm/fast-wide.wasm`, `@okikio/hash/wasm/checksum.wasm`
 
 Import a raw module as a WASM module where the host supports it, or fetch it, and pass the result to the matching
@@ -238,7 +238,7 @@ These results do not compare different hash algorithms or establish a memory cei
 
 Tests are organized beside the submodule they protect: [encoding](./encoding.test.ts), [random](./random.test.ts), [IDs](./id.test.ts),
 [UUID](./uuid.test.ts), [HMAC](./hmac.test.ts), [optional families and checksums](./families.test.ts),
-[WASM families against upstream vectors](./wasm.test.ts), [entry points and backend choice](./entries.test.ts), and
+[WASM families against upstream vectors](./wasm/mod.test.ts), [entry points and backend choice](./entries.test.ts), and
 [stream ownership](./stream.test.ts). [SHA-2 admission](./capabilities.test.ts) names each algorithm and padding-boundary
 length separately, so one failed vector does not hide the remaining cases.
 
