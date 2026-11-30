@@ -79,6 +79,10 @@ export interface PruneResult {
 export interface Store<T = Transaction> extends ExecutionStore {
 	/** Take up to `limit` (1 to 64) jobs in one transaction. Always present on this store. */
 	takeBatch: NonNullable<ExecutionStore['takeBatch']>;
+	/** Pause future admissions of one run. Always present on this store. */
+	pause: NonNullable<ExecutionStore['pause']>;
+	/** Resume future admissions of one run. Always present on this store. */
+	resume: NonNullable<ExecutionStore['resume']>;
 	/**
 	 * Set the fairness policy of one scope path, or of the namespace with `''`: its weight among siblings, `maxActive`,
 	 * a start `rate`, `topBand` and `paused`. Fields left out go back to their defaults. A limit applies to the whole

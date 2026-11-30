@@ -77,6 +77,7 @@ Persist Context state, Scheduler queues, and Workflow execution through explicit
 | `@okikio/storage/queue/postgres`    | PostgreSQL-backed claimed work, delays, retries, renewal, fenced completion and bounded retention. |
 | `@okikio/storage/workflow`          | Type-only execution/client store contracts.                                                        |
 | `@okikio/storage/workflow/postgres` | PostgreSQL workflow history, receipts, outbox, inspection and recovery.                            |
+| `@okikio/storage/workflow/postgres/admin` | Admin routes for a workflow UI: read views and audited controls, served as a Web Fetch handler. |
 | `@okikio/storage/outbox/postgres` | Bounded transactional messages, leased delivery and renewal, metadata inspection, audited redrive and retention. |
 | `@okikio/storage/outbox/effect` | Stage an effect in that transaction and deliver a bounded batch through trusted, idempotent handlers. |
 
@@ -215,6 +216,7 @@ options and types.
 | ----------------------------------- | -------------------------------------------------------------------------- | -------------------------------------- |
 | `@okikio/storage`                   | Import type-only persistence contracts without a database driver.                | [Contract](./mod.ts)                   |
 | `@okikio/storage/workflow/postgres` | Persist workflow jobs, progress, and receipts through a borrowed SQL pool. | [Contract](./workflow/postgres/mod.ts) |
+| `@okikio/storage/workflow/postgres/admin` | Serve inspector views and operator controls to a workflow UI. | [Contract](./workflow/postgres/admin/mod.ts) |
 | `@okikio/storage/queue`             | Select persistent implementations of the Scheduler Queue contract.         | [Contract](./queue/mod.ts)             |
 | `@okikio/storage/queue/postgres`    | Persist claims and results in PostgreSQL; migrate explicitly before use.   | [Contract](./queue/postgres.ts)        |
 | `@okikio/storage/workflow`          | Use portable workflow-storage contracts without choosing a database.       | [Contract](./workflow/mod.ts)          |
