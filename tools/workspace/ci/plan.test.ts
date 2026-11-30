@@ -59,10 +59,10 @@ describe('affected CI work', () => {
 
 	it('runs the Rust lane only for the hash crates, the toolchain file or the WebAssembly build program', () => {
 		const hash = ['hash', ...projects];
-		expect(plan(['packages/hash/wasm/sha2/src/lib.rs'], hash).lanes.rust).toBe(true);
+		expect(plan(['packages/hash/rust/sha2/src/lib.rs'], hash).lanes.rust).toBe(true);
 		expect(plan(['rust-toolchain.toml'], hash).lanes.rust).toBe(true);
 		expect(plan(['tools/packages/wasm/cargo.ts'], hash).lanes.rust).toBe(true);
-		expect(plan(['packages/hash/sha2.ts'], hash).lanes.rust).toBe(false);
+		expect(plan(['packages/hash/sha2/mod.ts'], hash).lanes.rust).toBe(false);
 		expect(plan(['docs/hash/01-backends.md'], hash).lanes.rust).toBe(false);
 	});
 	it('selects native example checks and rejects unrecognized serialized plan fields', () => {

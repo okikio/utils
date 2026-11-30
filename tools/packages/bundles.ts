@@ -29,14 +29,14 @@ const treeShakeCases = [
 	},
 	{
 		name: 'hash-sha3',
-		leaf: 'packages/hash/sha3.ts',
+		leaf: 'packages/hash/sha3/mod.ts',
 		umbrella: 'packages/utils/hash/sha3.ts',
 		owner: 'packages/hash/',
 		source: "import { sha3_256 } from SOURCE; if (sha3_256('').length !== 32) throw new Error('SHA-3 changed');",
 	},
 	{
 		name: 'hash-blake',
-		leaf: 'packages/hash/blake.ts',
+		leaf: 'packages/hash/blake/mod.ts',
 		umbrella: 'packages/utils/hash/blake.ts',
 		owner: 'packages/hash/',
 		source: "import { blake3 } from SOURCE; if (blake3('')[0] !== 175) throw new Error('BLAKE3 changed');",
@@ -83,7 +83,7 @@ const treeShakeCases = [
 	},
 	{
 		name: 'hash-checksum',
-		leaf: 'packages/hash/checksum.ts',
+		leaf: 'packages/hash/checksum/mod.ts',
 		umbrella: 'packages/utils/hash/checksum.ts',
 		owner: 'packages/hash/',
 		source:
@@ -273,7 +273,7 @@ async function bundle(
 				}
 			}
 			if (name.startsWith('hash-native') || name.startsWith('hash-hmac-') && !name.startsWith('hash-hmac-sync')) {
-				if (provenance.some(([file]) => /(?:@noble|std__crypto|_wasm)/.test(file))) {
+				if (provenance.some(([file]) => /(?:@noble|std__crypto|hash\/wasm\/)/.test(file))) {
 					throw new Error(`${name}: native hashing retained an optional hash provider.`);
 				}
 			}

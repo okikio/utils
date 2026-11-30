@@ -2,7 +2,7 @@
 import { digest } from './digest.ts';
 import { digest as sync } from './sync.ts';
 import { read } from './stream.ts';
-import { create } from './blake.ts';
+import { create } from './blake/mod.ts';
 
 const bytes: Promise<Uint8Array> = digest('sha256', 'abc');
 const hex: Promise<string> = digest('sha256', 'abc', 'hex');

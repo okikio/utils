@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as sync from './sync.ts';
-import * as blake from './blake.ts';
+import * as blake from './blake/mod.ts';
 import { read } from './stream.ts';
 
 /** Encode literal vectors without obscuring their published text. */

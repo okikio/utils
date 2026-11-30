@@ -1,7 +1,7 @@
 /** Native asynchronous HMAC-SHA-2 with explicit key ownership. @module */
-import { copy } from '../_bytes.ts';
-import type { InputType } from '../_bytes.ts';
-import { algorithm } from '../_output.ts';
+import { copy } from '../backend/bytes.ts';
+import type { InputType } from '../backend/bytes.ts';
+import { algorithm } from '../backend/output.ts';
 import type { AlgorithmType } from '../digest.ts';
 export type { AlgorithmType, InputType } from '../digest.ts';
 /** A reusable non-extractable native key, owned by this signer rather than a global cache. */

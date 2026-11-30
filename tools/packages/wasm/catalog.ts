@@ -112,6 +112,6 @@ export function catalog(): void {
 		'};',
 		'',
 	].join('\n');
-	writeFileSync(join(root, 'packages/hash/_wasm/crc.ts'), ts);
+	writeFileSync(join(root, 'packages/hash/wasm/crc.ts'), ts);
 	console.log(`generated ${entries.length} CRC catalogue entries`);
 }

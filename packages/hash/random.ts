@@ -1,5 +1,5 @@
 /** Cryptographically secure random bytes and unbiased integers. @module */
-import { size } from './_size.ts';
+import { size } from './backend/size.ts';
 /** Maximum one-shot allocation prevents accidental multi-gigabyte requests. */
 export const MAX_BYTES = 16 * 1024 * 1024;
 /** Fill an existing visible byte range, splitting Web Crypto's 65,536-byte quota. */

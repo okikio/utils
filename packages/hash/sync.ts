@@ -6,15 +6,15 @@
  *
  * @module
  */
-import { view } from './_bytes.ts';
-import type { InputType } from './_bytes.ts';
-import * as native from './_native.ts';
-import { algorithm, output } from './_output.ts';
+import { view } from './backend/bytes.ts';
+import type { InputType } from './backend/bytes.ts';
+import * as native from './backend/native.ts';
+import { algorithm, output } from './backend/output.ts';
 import type { AlgorithmType, EncodingType } from './digest.ts';
-import { wrap } from './_hasher.ts';
-import { portable } from './_portable.ts';
-import type { HasherType } from './_hasher.ts';
-export type { HasherType } from './_hasher.ts';
+import { wrap } from './backend/hasher.ts';
+import { portable } from './backend/portable.ts';
+import type { HasherType } from './backend/hasher.ts';
+export type { HasherType } from './backend/hasher.ts';
 export type { AlgorithmType, EncodingType, InputType } from './digest.ts';
 /** Allocate one incremental state; the owner must finalize or destroy it. */
 export function create(name: AlgorithmType = 'sha256'): HasherType {

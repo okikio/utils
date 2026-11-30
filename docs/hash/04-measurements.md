@@ -163,7 +163,7 @@ What the table shows:
 1. **Deno allocated each output for 800 ns.** Deno keeps every typed array's bytes off the JavaScript heap, so
    `new Uint8Array(32)` took about 800 ns, against 25 ns in Node.js and Bun, which keep arrays of up to 64 bytes on the
    heap. That allocation was most of a short call. Outputs of up to 64 bytes are now views into an 8 KiB slab
-   (`_wasm/slab.ts`), as Node.js `Buffer` pools do. The family runtime also stopped copying the key on each call; every
+   (`wasm/slab.ts`), as Node.js `Buffer` pools do. The family runtime also stopped copying the key on each call; every
    backend copies it anyway. A 64-byte SHA-256 call in Deno went from 1,838 to 547 ns, and keyed SipHash from about
    950 to 270 ns. The cost: a short output's `buffer` is shared and larger than the output, so `slice()` it before
    transferring its buffer.
@@ -219,7 +219,7 @@ Browser rows other than Chrome 153 come from caniuse and the browser vendors' re
 
 ## The committed modules
 
-Built by `mise run build:wasm -- --write` from the crates in `packages/hash/wasm/`. Time per call in
+Built by `mise run build:wasm -- --write` from the crates in `packages/hash/rust/`. Time per call in
 microseconds on Node.js 22.23 (before the Node.js 26 floor), through the package's own engine (window copy included).
 
 | Family | Module   | Packed text | Algorithm   | 64 B | 1 MiB |
@@ -257,7 +257,7 @@ SHA-3 and BLAKE use `-Oz`.
 ## Browsers
 
 Chromium 158, Firefox 159 and WebKit 27.2 (Playwright builds, headless, same 2-core sandbox), through the package's
-engine. The page and its runner are kept out of the repository; they bundle `_wasm/load.ts` with `deno bundle` and
+engine. The page and its runner are kept out of the repository; they bundle `wasm/load.ts` with `deno bundle` and
 serve the raw modules as `application/wasm`.
 
 First load in milliseconds, once per page: decode and compile the packed text, then fetch and compile the raw file.
