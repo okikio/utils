@@ -1,14 +1,13 @@
 import { expect } from '@std/expect';
 import { describe, it } from 'node:test';
-import { readFile } from 'node:fs/promises';
 import * as schema from '@okikio/schema';
 import * as wire from './mod.ts';
 import { Job } from './fixtures/job.ts';
+import revisionOne from './fixtures/revisions/job/1.json' with { type: 'json' };
+import revisionTwo from './fixtures/revisions/job/2.json' with { type: 'json' };
 
-/** Read the stored examples of one published revision. These files are never edited. */
-async function fixtures(revision: number): Promise<readonly Record<string, unknown>[]> {
-	return JSON.parse(await readFile(new URL(`./fixtures/revisions/job/${revision}.json`, import.meta.url), 'utf8'));
-}
+/** Stored examples of each published revision. These files are never edited; a new revision adds a file. */
+const fixtures: Readonly<Record<number, readonly Record<string, unknown>[]>> = { 1: revisionOne, 2: revisionTwo };
 
 describe('@okikio/schema/wire', () => {
 	it('keeps unknown fields that a strict object rejects', () => {
@@ -18,7 +17,7 @@ describe('@okikio/schema/wire', () => {
 	});
 
 	it('reads every stored revision with the latest reader', async () => {
-		for (const record of [...await fixtures(1), ...await fixtures(2)]) {
+		for (const record of [...fixtures[1]!, ...fixtures[2]!]) {
 			const job = Job.parse(record);
 			expect(job.name).toBe(record.name);
 			expect(job.priority).toBeGreaterThanOrEqual(1);

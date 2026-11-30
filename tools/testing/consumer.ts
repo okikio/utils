@@ -166,7 +166,7 @@ async function copyPackage(
 					// make an installed-package test pass: those imports must be public.
 					if (
 						!relativeTarget.startsWith('../') && relativeTarget.split('/').includes('fixtures') &&
-						relativeTarget.endsWith('.ts')
+						(relativeTarget.endsWith('.ts') || relativeTarget.endsWith('.json'))
 					) {
 						if (!fixtures.has(relativeTarget)) {
 							fixtures.add(relativeTarget);
