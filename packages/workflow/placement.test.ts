@@ -159,6 +159,26 @@ it('keeps exact physical identity through nested intersections and rejects confl
 	expect(() => placement.SelectionSchema.parse({ within: [], host })).toThrow();
 });
 
+it('saves a session borrow limit only with the session id and keeps it through intersections', () => {
+	const owner = { id: 'browser-pool', generation: 1 };
+	const reference = { id: 'session-a', owner, host: { pool: 'p', id: 'h' } };
+	// Without a limit this is only a destination, as before.
+	expect(placement.session(reference).session).toBeUndefined();
+	const limited = placement.session({ ...reference, borrows: 2 });
+	expect(limited.session).toEqual({ id: 'session-a', borrows: 2 });
+	expect(limited.on).toEqual(owner);
+	expect(placement.intersect(placement.within({ id: 'region', generation: 1 }), limited).session).toEqual(
+		limited.session,
+	);
+	expect(placement.SelectionSchema.parse(JSON.parse(JSON.stringify(limited)))).toEqual(limited);
+	expect(() => placement.session({ owner, borrows: 2 })).toThrow(TypeError);
+	expect(() => placement.intersect(limited, placement.session({ ...reference, borrows: 3 }))).toThrow(TypeError);
+	expect(() => placement.SelectionSchema.parse({ within: [], session: { id: 's', borrows: 1 } })).toThrow();
+	expect(() => placement.SelectionSchema.parse({ within: [], on: owner, session: { id: 's', borrows: 0 } })).toThrow();
+	expect(() => placement.SelectionSchema.parse({ within: [], on: owner, session: { id: 's', borrows: 129 } }))
+		.toThrow();
+});
+
 describe('stored placement selection', () => {
 	it('ignores unknown fields that caller input rejects', () => {
 		const saved = {
@@ -171,6 +191,15 @@ describe('stored placement selection', () => {
 		const read = placement.StoredSelectionSchema.parse(saved);
 		expect(read.within).toEqual([{ id: 'rack', generation: 1 }]);
 		expect(read.host).toEqual({ pool: 'p', id: 'h' });
+	});
+
+	it('retains session capacity while ignoring new stored fields only', () => {
+		const on = { id: 'node', generation: 1 };
+		const session = { id: 's', borrows: 2, extra: true };
+		const saved = { within: [], on, session };
+		expect(() => placement.SelectionSchema.parse(saved)).toThrow();
+		expect(placement.StoredSelectionSchema.parse(saved).session).toEqual({ id: 's', borrows: 2 });
+		expect(() => placement.StoredSelectionSchema.parse({ ...saved, session: { ...session, borrows: 0 } })).toThrow();
 	});
 
 	it('keeps every other rule of the strict reader', () => {

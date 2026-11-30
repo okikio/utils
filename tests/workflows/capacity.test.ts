@@ -159,3 +159,99 @@ describe('compute capacity units', () => {
 		expect(await units(namespace, 'right')).toEqual({ total: 9, held: 0 });
 	});
 });
+
+/** A host process on the leaf `owner`, which a session's placement names as its exact executor. */
+async function onOwner(store: postgres.Store, id: string) {
+	return await store.register(id, [identity(Work)], Engine.id, { activations: 1, activities: 16 }, 60_000, {
+		compute: { id: 'owner', generation: 1 },
+	});
+}
+
+/** Admit `count` root activities that borrow one session with the given limit. */
+async function borrowing(store: postgres.Store, count: number, borrows: number, from = 0): Promise<void> {
+	const location = workflow.placement.session({ id: 's1', owner: { id: 'owner', generation: 1 }, borrows });
+	for (let index = from; index < from + count; index++) {
+		await store.accept({
+			definition: identity(Work),
+			input: encode({ value: index }, 1024),
+			policy,
+			scope: 'capacity',
+			key: `s${index}`,
+			location,
+		});
+	}
+}
+
+/** How many claimed jobs hold a borrow of session `s1`. */
+async function borrowed(namespace: string): Promise<number> {
+	const [row] = await sql<{ held: number }[]>`
+		select count(*)::int as held from utils_workflow.capacity c
+		where c.namespace = ${namespace} and c.owner = 'session:s1' and c.dimension = 'borrow'
+			and exists (
+				select 1 from utils_workflow.jobs j
+				where j.namespace = c.namespace and j.id = c.job and j.generation = c.generation
+					and j.state = 'claimed' and j.expires > clock_timestamp()
+			)`;
+	return row!.held;
+}
+
+describe('session borrows', () => {
+	it('claims at most maximumBorrows jobs of one session, then frees a borrow on settle', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await borrowing(store, 6, 2);
+		const hosts = await Promise.all(['a', 'b', 'c'].map((id) => onOwner(store, id)));
+		const claimed = (await Promise.all(hosts.map((host) => store.takeBatch(host, [identity(Work)], { limit: 4 }))))
+			.flat();
+		expect(claimed.length).toBe(2);
+		expect(claimed.every((job) => job.location?.session?.id === 's1')).toBe(true);
+		expect(await borrowed(namespace)).toBe(2);
+		await store.complete(claimed[0]!, done, 'permanent');
+		expect((await store.takeBatch(hosts[0]!, [identity(Work)], { limit: 4 })).length).toBe(1);
+		expect(await borrowed(namespace)).toBe(2);
+	});
+
+	it('claims other work while every borrow of a session is held', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		// More session jobs than one candidate scan reads, then one job with no session.
+		await borrowing(store, 40, 1);
+		await admit(store, 1);
+		const host = await onOwner(store, 'a');
+		expect((await store.takeBatch(host, [identity(Work)], { limit: 4 })).length).toBe(1);
+		const next = await store.takeBatch(host, [identity(Work)], { limit: 4 });
+		expect(next.length).toBe(1);
+		expect(next[0]!.location?.session).toBeUndefined();
+	});
+
+	it('uses a lower limit at once and keeps the higher unit rows idle', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await borrowing(store, 3, 3);
+		await borrowing(store, 3, 1, 3);
+		const host = await onOwner(store, 'a');
+		const claimed = await store.takeBatch(host, [identity(Work)], { limit: 8 });
+		// The first three jobs borrow below 3; the last three borrow below 1, which those claims already hold.
+		expect(claimed.length).toBe(3);
+		expect(await borrowed(namespace)).toBe(3);
+	});
+
+	it('never lets racing hosts hold more borrows than the limit', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await borrowing(store, 200, 3);
+		const hosts = await Promise.all(Array.from({ length: 12 }, (_, index) => onOwner(store, `h${index}`)));
+		const running: workflow.JobType[] = [];
+		for (let round = 0; round < 20; round++) {
+			const batches = await Promise.all(
+				hosts.map((host, index) => store.takeBatch(host, [identity(Work)], { limit: 1 + ((round + index) % 4) })),
+			);
+			running.push(...batches.flat());
+			expect(running.length).toBeLessThanOrEqual(3);
+			expect(await borrowed(namespace)).toBe(running.length);
+			await Promise.all(
+				running.splice(0, Math.ceil(running.length / 2)).map((job) => store.complete(job, done, 'permanent')),
+			);
+		}
+	});
+});

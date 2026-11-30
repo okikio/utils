@@ -305,6 +305,12 @@ A worker calls `takeBatch()` with `wait: false`. When every free unit of a share
 call rejects with `ExecutionError('capacity_busy')` at once, and the worker retries after 5 to 25 ms instead of
 queueing behind a whole batch. `take()` waits for the lowest free unit instead.
 
+A session borrow is a unit too. When a job's placement comes from `placement.session({ ...reference, borrows })`, the
+session `session:<id>` gets one `borrow` unit row for each of its `borrows` when the job is saved. A claim locks
+one free borrow with `SKIP LOCKED` after it locks the job's run, and never waits for one: when every borrow is held,
+the candidate scan leaves the session's jobs out, so they cannot fill the scan and hold up other work. A lower
+`borrows` on later jobs applies at once; the higher unit rows stay but no longer admit work.
+
 Locks are taken in one fixed order (policy, then key; host, then node units from root to leaf), so these operations do not
 deadlock each other. One caller transaction that submits several runs takes their locks in call order. Two such transactions that submit
 the same keys in opposite orders can deadlock. PostgreSQL then rolls one back with SQLSTATE `40P01`. Submit keys in a
