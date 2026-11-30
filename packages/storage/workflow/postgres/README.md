@@ -374,7 +374,8 @@ and each level of it is a node of a fairness tree:
 
 | Added | What it holds |
 | --- | --- |
-| `scopes` | One row per tree node: weight, limits and stride passes. Ready and active counts are read from `jobs`. |
+| `nodes` | One row per tree node (`band:3/acme/sales`): stride passes. Ready and active counts are read from `jobs`. |
+| `scopes` | The policy of one scope path (`acme/sales`) in every band: weight and limits. No row means the defaults. |
 | `constraints` | Shared limits that are not tenants, such as one target host. |
 | `runs.priority` | The requested band, 1 to 5. Older runs read as band 3. |
 | `jobs.leaf`, `lane`, `class`, `demand`, `cost`, `charged`, `constraints` | Where a job waits in the tree and what a claim charges for it. |

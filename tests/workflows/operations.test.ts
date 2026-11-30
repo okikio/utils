@@ -50,6 +50,7 @@ const success = (value: unknown): workflow.OutcomeType => ({
  */
 async function revisionThree() {
 	await sql`update utils_workflow.hosts set draining=true`;
+	await sql`drop table utils_workflow.nodes`;
 	await sql`drop table utils_workflow.scopes`;
 	await sql`drop table utils_workflow.constraints`;
 	await sql`alter table utils_workflow.runs drop column priority`;
@@ -365,11 +366,11 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 			constraints: [],
 		}]);
 		expect(
-			await sql`select path,parent,depth,weight,pass from utils_workflow.scopes where namespace=${namespace} order by depth`,
+			await sql`select path,parent,depth,pass,vtime from utils_workflow.nodes where namespace=${namespace} order by depth`,
 		).toEqual([
-			{ path: '', parent: null, depth: 0, weight: 1000, pass: '0' },
-			{ path: 'band:3', parent: '', depth: 1, weight: 1000, pass: '0' },
-			{ path: 'band:3/a%2F%2Fb', parent: 'band:3', depth: 2, weight: 1000, pass: '0' },
+			{ path: '', parent: null, depth: 0, pass: '0', vtime: '0' },
+			{ path: 'band:3', parent: '', depth: 1, pass: '0', vtime: '0' },
+			{ path: 'band:3/a%2F%2Fb', parent: 'band:3', depth: 2, pass: '0', vtime: '0' },
 		]);
 	});
 	it('stops the revision-four upgrade on a stored scope with no valid path and changes nothing', async (t) => {

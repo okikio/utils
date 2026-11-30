@@ -156,7 +156,7 @@ async function escapeScopes(tx: sql.Executor): Promise<void> {
 	}
 }
 
-/** Save the tree rows of every leaf that still has a job that can run, so a fair claim finds each node it walks. */
+/** Save the tree nodes of every leaf that still has a job that can run, so a fair claim finds each node it walks. */
 async function saveNodes(tx: sql.Executor): Promise<void> {
 	let after = { namespace: '', leaf: '' };
 	for (;;) {
