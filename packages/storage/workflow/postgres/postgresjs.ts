@@ -575,7 +575,7 @@ class PostgresStore implements Store<Tx> {
 					trace: run.trace,
 					input: job.input as ReturnType<typeof encode>,
 					// Preserve the activity-specific intersection, which can be narrower than its parent run.
-					...(job.location == null ? {} : { location: placement.SelectionSchema.parse(job.location) }),
+					...(job.location == null ? {} : { location: placement.StoredSelectionSchema.parse(job.location) }),
 					policy: run.policy,
 					definition: identity(job.definition as IdentityType),
 					attempt: rules,

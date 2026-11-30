@@ -301,3 +301,14 @@ describe('@okikio/effect handlers and outbox', () => {
 		expect(calls).toBe(2);
 	});
 });
+
+describe('stored effect envelopes from a newer writer', () => {
+	it('decodes an envelope that carries a field this release does not know', async () => {
+		const Saved = effect.define({ id: 'asset.saved', value: schema.object({ id: schema.string() }) });
+		const encoded = await effect.encode(await effect.create(Saved, { id: 'a1' }, { key: 'k' }));
+		expect(Object.keys(encoded).sort()).toEqual(['id', 'key', 'value']);
+		const occurrence = await effect.decode({ ...encoded, trace: { version: 1 } }, [Saved]);
+		expect(occurrence.value).toEqual({ id: 'a1' });
+		expect(effect.EffectEncodedSchema.parse({ ...encoded, trace: 1 })).toMatchObject({ key: 'k', trace: 1 });
+	});
+});

@@ -39,6 +39,7 @@ import type { DefinitionInput as CatalogDefinitionInput } from '@okikio/collecti
 import * as contextCore from '@okikio/context';
 import type { Context } from '@okikio/context';
 import * as schema from '@okikio/schema';
+import * as wire from '@okikio/schema/wire';
 import type { Queue, QueueClaim } from '@okikio/scheduler/queue';
 import type {
 	EffectCatalog,
@@ -229,6 +230,25 @@ export async function encode(value: EffectOccurrence): Promise<EffectEncoded> {
 	return Object.freeze({ id: value.definition.id, key: value.key, value: parsed });
 }
 
+/**
+ * Stored form of one occurrence: the envelope an outbox or queue keeps.
+ *
+ * The envelope is stored data, so the reader keeps fields it does not know. A newer writer that adds a field, such as
+ * a trace reference, does not make an older reader fail. `encode()` writes only `id`, `key` and `value`.
+ */
+export const EffectEncodedSchema: schema.ObjectReader<
+	{
+		readonly id: schema.JsonReader<string, string>;
+		readonly key: schema.JsonReader<string, string>;
+		readonly value: schema.JsonReader<unknown, unknown>;
+	},
+	'preserve'
+> = wire.object({
+	id: schema.string(),
+	key: schema.string(),
+	value: schema.unknown(),
+});
+
 /** Decode and validate a durable occurrence through trusted exact definitions. */
 export async function decode<Entry extends EffectDefinition>(
 	value: unknown,
@@ -292,10 +312,8 @@ function assertDefinition(value: EffectDefinition): void {
  * @internal
  */
 function isEncoded(value: unknown): value is EffectEncoded {
-	return record.is(value) &&
-		Object.hasOwn(value, 'id') && typeof value.id === 'string' &&
-		Object.hasOwn(value, 'key') && typeof value.key === 'string' &&
-		Object.hasOwn(value, 'value');
+	return record.is(value) && Object.hasOwn(value, 'value') &&
+		!('issues' in EffectEncodedSchema['~standard'].validate(value));
 }
 
 /** Validate the caller-owned idempotency key. */

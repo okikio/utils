@@ -209,7 +209,9 @@ console.log(declared.map((entry) => entry.id).join(','));
 ## Reading contract
 
 `MeterReadingSchema` is the executable schema for the value emitted by `record()`. Use it when a store needs
-to validate the exact measurement envelope without invoking the meter runtime.
+to validate the exact measurement envelope without invoking the meter runtime. It reads stored data, so it keeps fields
+it does not know: a newer writer that adds a field does not break an older reader. `record()` writes only the declared
+fields.
 
 ## Decide which bookkeeping to keep in your application
 
