@@ -71,13 +71,16 @@ import {
 	acceptQueued,
 	checkBudget,
 	checkCapacity,
+	holdUnits,
 	lockHost,
-	lockNodes,
 	lockPlacement,
+	lockUnits,
+	MaximumUnits,
 	readReceipt,
 	readRun,
 	referenceOf,
 	type StoreScopeType,
+	syncUnits,
 } from './admission.ts';
 import { applyOutcome, exitRun, finishCleanup, recordOutcome, settleRun, startCleanup } from './finish.ts';
 import { saveInstruction } from './instructions.ts';
@@ -409,6 +412,11 @@ class PostgresStore implements Store<Tx> {
 		registration?: { readonly compute?: ComputeType; readonly affinity?: EngineAffinityType },
 	): Promise<HostType> {
 		const lineage = placement.path(registration?.compute);
+		for (const node of lineage) {
+			if (node.capacity !== undefined && node.capacity > MaximumUnits) {
+				throw new RangeError(`This store supports a compute capacity of at most ${MaximumUnits}.`);
+			}
+		}
 		const supplied = registration?.affinity ?? {};
 		record.assert(supplied, 'host affinity');
 		const affinity = Object.freeze({ ...supplied });
@@ -435,6 +443,8 @@ class PostgresStore implements Store<Tx> {
 					throw new ExecutionError('compute_conflict');
 				}
 				await exec(tx, hosts.saveNode(this.namespace, { id: node.id, generation: node.generation, value: node }));
+				// saveNode waited for every claim that holds a share lock on this node, so its units are not in use here.
+				await syncUnits(this.#scope, tx, node, saved !== undefined && saved.generation !== node.generation);
 			}
 			const registered = await one(
 				tx,
@@ -536,9 +546,10 @@ class PostgresStore implements Store<Tx> {
 	 * one round trip of locks and checks instead of one per job.
 	 *
 	 * Locks, in this order: share locks on the host's compute ancestors and host row (lockHost), the host's
-	 * slot check, then the capacity check of each ancestor that declares a capacity, root first (lockNodes).
-	 * Hosts that share no capacity-bearing ancestor claim in parallel. Free slots on the host and on every
-	 * capacity-bearing ancestor are counted once, and the batch never takes more than the smallest of them.
+	 * slot check, the candidate runs (skipping runs another claim holds), then free capacity units of each ancestor
+	 * that declares a capacity, root first (lockUnits). Units are separate rows, so hosts under one shared node lock
+	 * different units and claim at the same time. The batch never takes more jobs than the host's free slots or the
+	 * units it locked on any ancestor.
 	 */
 	async takeBatch(
 		host: HostType,
@@ -558,13 +569,6 @@ class PostgresStore implements Store<Tx> {
 			if (room <= 0) return taken;
 			const registered = (await one(tx, hosts.placement(this.namespace, host.id)))!;
 			const lineage = registered.compute as placement.BoundaryType[];
-			await lockNodes(this.#scope, tx, lineage, options.wait ?? true);
-			for (const node of lineage) {
-				if (node.capacity === undefined) continue;
-				const occupied = (await one(tx, jobs.occupied(this.namespace, { id: node.id, generation: node.generation })))!;
-				room = Math.min(room, node.capacity - occupied.active);
-			}
-			if (room <= 0) return taken;
 			// Exclude locked owners before the bounded scan, then take each job under its owner lock.
 			const candidates = await rows(
 				tx,
@@ -575,6 +579,11 @@ class PostgresStore implements Store<Tx> {
 					...(finalizer === undefined ? {} : { finalizer }),
 				}),
 			);
+			room = Math.min(room, candidates.length);
+			if (room <= 0) return taken;
+			const units = await lockUnits(this.#scope, tx, lineage, room, options.wait === false);
+			for (const held of units.values()) room = Math.min(room, held.length);
+			if (room <= 0) return taken;
 			for (const candidate of candidates) {
 				if (taken.length >= room) break;
 				const locked = await one(tx, runs.run(this.namespace, candidate.run).for({ skipLocked: true }));
@@ -618,6 +627,7 @@ class PostgresStore implements Store<Tx> {
 					fingerprint: admission,
 				});
 			}
+			await holdUnits(this.#scope, tx, units, taken.map((job) => job.claim));
 			return taken;
 		});
 	}
