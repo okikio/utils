@@ -120,12 +120,6 @@ try {
 	);
 	for (const [key, value] of Object.entries(settings[0]!)) report.database[key] = String(value);
 	phase = 'migrate';
-	// Compared checkouts can install different schema revisions into the one disposable database. Samples run one at a
-	// time, so a sample whose checkout expects another revision installs its own schema from scratch.
-	const status = await storage.migrationStatus({ database });
-	if (status.state === 'incompatible' || status.state === 'upgrade') {
-		await database.unsafe('drop schema if exists utils_workflow cascade');
-	}
 	await storage.migrate({ database });
 	const store = storage.open({ database, namespace: namespace!, notifications: false });
 	const client = workflow.client({ store, policy: Policy });
