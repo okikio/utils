@@ -3,4 +3,4 @@
 #MISE hide=true
 #MISE depends=[]
 set -euo pipefail
-exec deno run --frozen --no-check --allow-read --allow-run bench/npm-imports.bench.ts "$@"
+exec deno run --frozen --no-check --allow-read --allow-run bench/imports/npm.bench.ts "$@"

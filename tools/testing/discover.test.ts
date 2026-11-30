@@ -4,7 +4,7 @@ import { expect } from '@std/expect';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classify, discover, select, shard, supports } from '#tools/testing/discover.ts';
+import { classify, discover, select, shard, supports, usesBrowser } from '#tools/testing/discover.ts';
 
 describe('test discovery', () => {
 	it('automatically admits a new package test without executing fixtures or following dependency links', async () => {
@@ -53,10 +53,12 @@ describe('test discovery', () => {
 			'packages/storage/state/postgres.test.ts',
 			'tests/workflows/recovery.test.ts',
 			'tests/workflows/containers.test.ts',
-			'tests/workflows/streaming-load.test.ts',
-			'tests/workflows/postgres-failover.test.ts',
-			'tests/workflows/postgres-leases.test.ts',
-			'tests/workflows/postgres-soak.test.ts',
+			'tests/workflows/streaming/load.containers.test.ts',
+			'tests/workflows/postgres/failover.containers.test.ts',
+			'tests/workflows/postgres/leases.containers.test.ts',
+			'tests/workflows/postgres/soak.test.ts',
+			'tests/sql/mod.postgres.test.ts',
+			'tests/workflows/duplex/browser.test.ts',
 			'packages/input/types.test.ts',
 		].map(classify);
 		expect(files.map((file) => file.family)).toEqual([
@@ -68,11 +70,22 @@ describe('test discovery', () => {
 			'containers',
 			'containers',
 			'soak',
+			'postgres',
+			'containers',
 			'types',
 		]);
 		for (const runtime of ['deno', 'node', 'bun'] as const) {
 			expect(files.some((file) => supports(file, runtime))).toBe(false);
 		}
+	});
+
+	it('reads the resource from the file name, not from a list', () => {
+		expect(classify('packages/example/store.postgres.test.ts').family).toBe('postgres');
+		expect(classify('tests/example/proxy.containers.test.ts').family).toBe('containers');
+		expect(usesBrowser('tests/example/browser.test.ts')).toBe(true);
+		// A module named after the resource is not a resource test unless the name ends in that token.
+		expect(classify('packages/query/postgres.compile.test.ts').family).toBe('portable');
+		expect(classify('packages/example/postgresql.test.ts').family).toBe('portable');
 	});
 
 	it('rejects a mistyped or escaping selection while preserving deterministic directory selection', () => {

@@ -204,7 +204,7 @@ public name. Deno resolves the named workspace member through its `deno.jsonc` e
 | Another utility's public behavior           | `@okikio/format/csv`                                     | The provider's exports and consumer's package dependencies            |
 | A nearby implementation in the same package | `./reader.ts` or `../types.ts`                           | The relative module graph                                             |
 | Repository benchmark and test machinery     | `#tools/bench/run.ts`, `#fixtures/http-parity/corpus.ts` | Root `package.json` imports and root `deno.jsonc` import-map prefixes |
-| Another root benchmark fixture              | `#bench/fixtures/http-profile.ts`                        | The same root-only private mappings                                   |
+| Another root benchmark fixture              | `#bench/http/fixtures/profile.ts`                        | The same root-only private mappings                                   |
 | An artifact or document on disk             | A URL relative to `import.meta.url`                      | The code that owns the filesystem operation                           |
 
 The private names identify their owner. They do not expose a utility API or replace a declared package dependency. Node

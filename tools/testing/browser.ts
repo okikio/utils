@@ -88,10 +88,10 @@ try {
 	let collection = join(root, 'packages/collection/fixtures/browser.ts');
 	let duration = join(root, 'packages/duration/fixtures/browser.ts');
 	let lifetimes = join(root, 'tests/browser/lifetimes.ts');
-	let byteThread = join(root, 'tests/browser/byte-thread.ts');
+	let byteThread = join(root, 'tests/browser/stream.ts');
 	let protocolBrowser = join(root, 'tests/browser/protocol.ts');
 	let usability = join(root, 'tests/browser/usability.ts');
-	let contextState = join(root, 'tests/browser/context-state.ts');
+	let contextState = join(root, 'tests/browser/state.ts');
 	let thread = join(root, 'packages/runtime/fixtures/thread.ts');
 	let protocol = join(root, 'packages/runtime/node/fixtures/protocol.ts');
 	if (consumer !== undefined) {

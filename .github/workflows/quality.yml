@@ -758,9 +758,9 @@ jobs:
             printf 'os=%s-%s\n' "$ID" "$VERSION_ID"
             node --input-type=module -e 'import playwright from "playwright/package.json" with { type: "json" }; console.log("version=" + playwright.version)'
             node --input-type=module -e '
-              import { BrowserFiles, discover, shard } from "./tools/testing/discover.ts";
+              import { discover, shard, usesBrowser } from "./tools/testing/discover.ts";
               const files = shard((await discover(process.cwd())).filter((file) => file.family === "containers"), Number(process.env.SHARD), 3);
-              console.log("needed=" + files.some((file) => BrowserFiles.has(file.path)));
+              console.log("needed=" + files.some((file) => usesBrowser(file.path)));
             '
           } >> "$GITHUB_OUTPUT"
       - name: Restore native Playwright downloads

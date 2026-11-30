@@ -122,7 +122,7 @@ if (values.help) {
 		case 'postgres':
 		case 'containers': {
 			// Resource suites serialize their files locally; CI distributes those files across native jobs.
-			const { BrowserFiles, discover, shard } = await import('../../testing/discover.ts');
+			const { discover, shard, usesBrowser } = await import('../../testing/discover.ts');
 			let files: readonly TestFile[] = (await discover(root)).filter((file) => file.family === values.lane);
 			if (values.shard !== undefined) {
 				const match = /^(\d+)\/(\d+)$/u.exec(values.shard);
@@ -134,7 +134,7 @@ if (values.help) {
 				break;
 			}
 			// Only the shard that drives a real browser through its reverse proxy installs browser engines.
-			if (files.some((file) => BrowserFiles.has(file.path))) {
+			if (files.some((file) => usesBrowser(file.path))) {
 				task('prepare:browser', ['chromium', 'firefox', 'webkit', '--with-deps']);
 			}
 			task(`test:${values.lane}`, files.map((file) => file.path));

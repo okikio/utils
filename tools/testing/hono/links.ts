@@ -14,9 +14,9 @@ export async function links(
 	registrations: ReadonlyMap<string, readonly RegistrationType[]>,
 ): Promise<Readonly<{ links: readonly LinkType[]; audit: readonly ReviewType[] }>> {
 	const paths = [
-		join(Root, 'tests/fixtures/hono-contracts/coverage.json'),
-		join(Root, 'tests/fixtures/hono-proxy/coverage.json'),
-		join(Root, 'tests/fixtures/hono-compose/coverage.json'),
+		join(Root, 'tests/fixtures/hono/contracts/coverage.json'),
+		join(Root, 'tests/fixtures/hono/proxy/coverage.json'),
+		join(Root, 'tests/fixtures/hono/compose/coverage.json'),
 	];
 	const result: LinkType[] = [];
 	const audit: ReviewType[] = [];
@@ -119,7 +119,7 @@ export async function links(
 				coverageSource: relative(Root, path).replaceAll('\\', '/'),
 			});
 		}
-		if (path === join(Root, 'tests/fixtures/hono-compose/coverage.json') && !reviewed.has('src/compose.test.ts')) {
+		if (path === join(Root, 'tests/fixtures/hono/compose/coverage.json') && !reviewed.has('src/compose.test.ts')) {
 			throw new Error('The complete compose applicability audit is required.');
 		}
 		for (const [upstreamPath, lines] of reviewed) {

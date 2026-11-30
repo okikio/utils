@@ -69,7 +69,7 @@ Chrome implementation claim.
 Executable evidence:
 
 - [tests/coordination.test.ts](../tests/coordination.test.ts)
-- [tests/process-orchestration.test.ts](../tests/process-orchestration.test.ts)
+- [tests/worker/orchestration.test.ts](../tests/worker/orchestration.test.ts)
 - [packages/worker/process/mod.test.ts](../packages/worker/process/mod.test.ts)
 - [packages/worker/process/node.test.ts](../packages/worker/process/node.test.ts)
 - [packages/worker/process/channel/mod.test.ts](../packages/worker/process/channel/mod.test.ts)
@@ -110,7 +110,7 @@ application identity integration claim.
 
 Executable evidence:
 
-- [tests/host.test.ts](../tests/host.test.ts)
+- [tests/hosts/mod.test.ts](../tests/hosts/mod.test.ts)
 - [packages/server/service/compile.test.ts](../packages/server/service/compile.test.ts)
 - [packages/server/service/runtime.test.ts](../packages/server/service/runtime.test.ts)
 - [packages/server/gateway/mod.test.ts](../packages/server/gateway/mod.test.ts)
@@ -168,8 +168,8 @@ recovery, not persisted crash recovery.
 
 Executable evidence:
 
-- [tests/restartable-worker.test.ts](../tests/restartable-worker.test.ts)
-- [tests/process-orchestration.test.ts](../tests/process-orchestration.test.ts)
+- [tests/worker/restart.test.ts](../tests/worker/restart.test.ts)
+- [tests/worker/orchestration.test.ts](../tests/worker/orchestration.test.ts)
 - [tests/workflow.test.ts](../tests/workflow.test.ts)
 - [packages/workflow/scheduler.test.ts](../packages/workflow/scheduler.test.ts)
 - [packages/workflow/dispatch.test.ts](../packages/workflow/dispatch.test.ts)

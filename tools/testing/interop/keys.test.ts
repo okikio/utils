@@ -24,14 +24,14 @@ describe('interop cell keys', () => {
 
 	it("holds a client's own module and the package entry points it imports, not other clients'", () => {
 		const postgresjs = cell('postgres-18', 'postgresjs').files;
-		expect(postgresjs).toContain('tests/interop/clients/postgresjs.ts');
+		expect(postgresjs).toContain('tests/interop/clients/postgresjs/mod.ts');
 		expect(postgresjs).toContain('packages/sql/postgres/postgresjs.ts');
-		expect(postgresjs).not.toContain('tests/interop/clients/drizzle.ts');
+		expect(postgresjs).not.toContain('tests/interop/clients/drizzle/mod.ts');
 		expect(postgresjs).not.toContain('packages/sql/postgres/pg.ts');
 		expect(postgresjs).not.toContain('packages/sql/postgres/drizzle/run.ts');
 		const drizzle = cell('postgres-18', 'drizzle').files;
 		expect(drizzle).toContain('packages/sql/postgres/drizzle/run.ts');
-		expect(drizzle).not.toContain('tests/interop/clients/postgresjs.ts');
+		expect(drizzle).not.toContain('tests/interop/clients/postgresjs/mod.ts');
 	});
 
 	it("follows only a cell's own runtime client from runtime.ts", () => {

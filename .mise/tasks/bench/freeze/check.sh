@@ -4,4 +4,4 @@
 #MISE depends=[]
 set -euo pipefail
 node tools/bench/freeze/verify.ts
-exec node bench/freeze/freeze.bench.ts --validate-only
+exec node bench/freeze/mod.bench.ts --validate-only

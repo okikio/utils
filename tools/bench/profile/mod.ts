@@ -56,8 +56,8 @@ if (arguments_.includes('--list')) {
 	delete environment.FORCE_COLOR;
 	const executable = runtime === 'node' ? process.execPath : 'deno';
 	const args = runtime === 'node'
-		? ['bench/profile-http.ts', '--list']
-		: ['run', '--no-check', '-A', 'bench/profile-http.ts', '--list'];
+		? ['bench/http/profile.ts', '--list']
+		: ['run', '--no-check', '-A', 'bench/http/profile.ts', '--list'];
 	const list = select(JSON.parse(execFileSync(executable, args, { env: environment, timeout: 120_000 }).toString()));
 	await new Promise<void>((settle, reject) => {
 		process.stdout.write(`${JSON.stringify(list)}\n`, (error) => error ? reject(error) : settle());
@@ -138,7 +138,7 @@ function select(list: WorkloadType[]): WorkloadType[] {
 async function record(id: string, args: string[]) {
 	if (
 		(args[0]!.includes('http-challengers.bench.ts') ||
-			args[0] === 'bench/profile-http.ts' && args[1]!.startsWith('challenger-')) &&
+			args[0] === 'bench/http/profile.ts' && args[1]!.startsWith('challenger-')) &&
 		challengerArtifacts.some((name) => hashes[name] === undefined)
 	) throw new Error('Prepare the portable challenger artifact and build receipt before profiling challengers.');
 	const executable = runtime === 'node' ? process.execPath : 'deno';
@@ -301,7 +301,7 @@ async function record(id: string, args: string[]) {
 					: { units: done.units, batches: done.batches },
 			});
 			await save();
-			if (args[0] === 'bench/profile-http.ts') {
+			if (args[0] === 'bench/http/profile.ts') {
 				child.stdin.end('stop\n');
 				websocket.close();
 				await joined;
@@ -322,8 +322,8 @@ try {
 	if (selector === undefined || selector === 'http') {
 		const executable = runtime === 'node' ? process.execPath : 'deno';
 		const args = runtime === 'node'
-			? ['bench/profile-http.ts', '--list']
-			: ['run', '--no-check', '-A', 'bench/profile-http.ts', '--list'];
+			? ['bench/http/profile.ts', '--list']
+			: ['run', '--no-check', '-A', 'bench/http/profile.ts', '--list'];
 		const list = select(JSON.parse(
 			execFileSync(executable, args, { env: policy }).toString(),
 		));
@@ -333,13 +333,13 @@ try {
 				const id = `${workload.id}-${candidate}`;
 				metadata.planned.push({ ...workload, id, candidate, runtime });
 				await save();
-				await record(id, ['bench/profile-http.ts', workload.id, candidate, duration]);
+				await record(id, ['bench/http/profile.ts', workload.id, candidate, duration]);
 				console.log(`Recorded ${id}`);
 			}
 		}
 	}
 	if (selector === undefined || selector === 'suite') {
-		const selected = [...programs, ...(process.argv.includes('--npm') ? ['bench/npm-imports.bench.ts'] : [])];
+		const selected = [...programs, ...(process.argv.includes('--npm') ? ['bench/imports/npm.bench.ts'] : [])];
 		for (const [index, program] of selected.entries()) {
 			if (filter && !program.includes(filter)) continue;
 			const id = `program-${index}`;

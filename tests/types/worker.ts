@@ -1,7 +1,7 @@
 import * as events from '@okikio/context/events';
 import * as webState from '@okikio/storage/state/web';
 import type { RawWorkerScope, WorkerTransferable } from '@okikio/worker/thread';
-import './core.ts';
+import './portable.ts';
 
 /** A worker can coordinate a supplied synchronous storage mock without acquiring Window's Storage globals. */
 export function workerState(storage: webState.WebStorage, locks: LockManager): void {

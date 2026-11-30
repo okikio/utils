@@ -3,4 +3,4 @@
 #MISE hide=true
 #MISE depends=[]
 set -euo pipefail
-exec node bench/freeze/freeze.bench.ts "$@"
+exec node bench/freeze/mod.bench.ts "$@"
