@@ -1,5 +1,5 @@
 /** Plan validators after ordinary authentication/routing/existence checks; never apply writes or read a body. @module */
-import { date } from '../_date.ts';
+import { date } from '../date.ts';
 /** Metadata belongs to the selected representation, not an untrusted incoming request. */
 export interface RepresentationType {
 	/** Whether a current representation exists, independently of whether an ETag is available. */

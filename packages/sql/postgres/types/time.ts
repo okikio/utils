@@ -13,7 +13,7 @@ import { Temporal, temporal } from '@okikio/duration/temporal';
 import { type Fragment, group, join, keyword, once } from '../../fragment.ts';
 import { expect, type SqlType } from '../../type.ts';
 import { cast } from '../dialect.ts';
-import { era, textOf, textual } from './shared.ts';
+import { era, textOf, textual } from './textual.ts';
 
 const whole = /^-?\d+$/u;
 

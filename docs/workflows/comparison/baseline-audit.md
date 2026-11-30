@@ -57,7 +57,7 @@ system.
 ### Specific source anchors
 
 - Durable save/park/release: `packages/workflow/serve.ts::advanceWork`, `serve::launch`,
-  `packages/workflow/replay.ts::replay`, `packages/storage/workflow/postgres/postgresjs.ts::Store.park`.
+  `packages/workflow/replay/rebuild.ts::replay`, `packages/storage/workflow/postgres/postgresjs.ts::Store.park`.
 - Capacity and fairness: `serve::eligible/loop`, `packages/workflow/engines.ts::bind`,
   `Store.#capacity/activate/take/recover`, `packages/activity/worker.ts::create`,
   `packages/activity/process.ts::create`.

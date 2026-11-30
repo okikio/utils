@@ -1,7 +1,7 @@
 import { inspectExpression } from './expression.ts';
 import type { QueryBooleanExpression, QueryExpression } from './expression.ts';
 import type { QueryFields, QueryFilter, QueryInspection, QueryValue } from './types.ts';
-import { encodeValue } from './value-codec.ts';
+import { encodeValue } from './url/value.ts';
 
 /** Distinguish a validated field condition from a Boolean node by its field discriminant. */
 export function isFilter<Fields extends QueryFields>(

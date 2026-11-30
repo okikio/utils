@@ -19,7 +19,7 @@ import type {
 	GatewayRedirectPolicy,
 	GatewaySelection,
 } from './types.ts';
-import { normalizeOrigin } from './_origin.ts';
+import { normalizeOrigin } from './origin.ts';
 
 /** Mount an exact service definition or selection at one origin. */
 export function mount<Target extends ServiceDefinition | ServiceSelection>(
@@ -289,4 +289,4 @@ function assertIdentifier(value: string, label: string): void {
 	if (!/^[a-z0-9][a-z0-9._:-]*$/i.test(value)) throw new TypeError(`Invalid ${label} id ${JSON.stringify(value)}.`);
 }
 
-export { normalizeOrigin } from './_origin.ts';
+export { normalizeOrigin } from './origin.ts';

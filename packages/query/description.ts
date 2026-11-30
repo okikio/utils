@@ -11,8 +11,8 @@ import type {
 	QueryRequirements,
 } from './types.ts';
 
-import { enabledPaginationModes, paginationDefinitions, paginationWireExamples } from './pagination.ts';
-import { wireOperator } from './values.ts';
+import { enabledPaginationModes, paginationDefinitions, paginationWireExamples } from './pagination/definition.ts';
+import { wireOperator } from './url/operators.ts';
 
 /** Create JSON-safe documentation for a query definition. */
 export function document<Fields extends QueryFields>(definition: QueryPolicy<Fields>): QueryDocument {

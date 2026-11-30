@@ -2,6 +2,9 @@
 	"name": "@okikio/tools",
 	"private": true,
 	"type": "module",
+	"exports": {
+		"./bench/package": "./bench/package.ts"
+	},
 	"imports": {
 		"#tools/*": "./*"
 	},

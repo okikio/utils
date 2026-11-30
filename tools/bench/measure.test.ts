@@ -28,7 +28,7 @@ describe('benchmark report ownership', () => {
 				'pnpm-lock.yaml': 'lockfileVersion: 9\n',
 				'mise.toml': '',
 				'.mise/tasks/bench/run.sh': '',
-				'.mise/tasks/fixture/bench.sh': '',
+				'.mise/tasks/prepare/challengers.sh': '',
 				'packages/example/report.bench.ts': `
 import { writeFileSync } from 'node:fs';
 import process from 'node:process';

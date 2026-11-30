@@ -13,7 +13,7 @@ import * as activity from '../mod.ts';
 import * as engine from '../engine.ts';
 import * as duplex from './duplex.ts';
 import { listen } from '../fixtures/http.ts';
-import { run } from '../fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 
 const Engine = engine.define({ id: 'duplex.bench' });
 const Ping = activity.define({

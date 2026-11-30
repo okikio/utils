@@ -105,7 +105,7 @@ if (values.help) {
 			for (const name of ['bench:check', 'bench:freeze:prepare', 'bench:freeze:check']) task(name);
 			break;
 		case 'browser':
-			task('fixture:browser', ['chromium', '--with-deps']);
+			task('prepare:browser', ['chromium', '--with-deps']);
 			task('test:browser');
 			break;
 		case 'docs':
@@ -135,7 +135,7 @@ if (values.help) {
 			}
 			// Only the shard that drives a real browser through its reverse proxy installs browser engines.
 			if (files.some((file) => BrowserFiles.has(file.path))) {
-				task('fixture:browser', ['chromium', 'firefox', 'webkit', '--with-deps']);
+				task('prepare:browser', ['chromium', 'firefox', 'webkit', '--with-deps']);
 			}
 			task(`test:${values.lane}`, files.map((file) => file.path));
 			break;

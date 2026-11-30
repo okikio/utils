@@ -2,10 +2,10 @@ import { withFilter } from './normalize.ts';
 import type { QueryFields, QueryIssue, QueryParseResult, QueryPolicy, QueryValue } from './types.ts';
 import { parseFields } from './fields.ts';
 import { parseSorts } from './sort.ts';
-import { parsePagination } from './pagination.ts';
+import { parsePagination } from './pagination/definition.ts';
 import { failure, issue } from './validation.ts';
 import { parseFilters } from './filters.ts';
-import { normalizeInput } from './wire.ts';
+import { normalizeInput } from './url/wire.ts';
 
 /**
  * Validate one wire request, applying the definition's field schemas and budgets.

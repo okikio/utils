@@ -12,7 +12,7 @@
  * @module
  */
 import { type Dialect, same } from './dialect.ts';
-import { type AnyExpr, Column, type OwnersOf, reads, union, type ValueOf } from './expr.ts';
+import { type AnyExpr, Column, type OwnersOf, reads, union, type ValueOf } from './expression.ts';
 import { alias, compile, type CompiledType, type Fragment, group, identifier, join, keyword } from './fragment.ts';
 import type { Aliased, Columns, Table } from './table.ts';
 import type { SqlType } from './type.ts';

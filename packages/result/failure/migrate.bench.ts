@@ -4,7 +4,7 @@ import { bench, do_not_optimize } from 'mitata';
 import * as schema from '@okikio/schema';
 import * as failure from './mod.ts';
 import { migrate } from './migrate.ts';
-import { run } from '../fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 
 const Previous = failure.define({
 	id: 'asset.v1',

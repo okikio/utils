@@ -14,8 +14,8 @@ import type {
 	ActivityAttemptType,
 	EngineProvider,
 } from '@okikio/workflow';
-import type { ClientOptions, HandlerOptions } from '../http.ts';
-import { HttpActivityError } from '../http.ts';
+import type { ClientOptions, HandlerOptions } from './mod.ts';
+import { HttpActivityError } from './mod.ts';
 import * as remote from '../remote.ts';
 import * as transport from '../transport.ts';
 

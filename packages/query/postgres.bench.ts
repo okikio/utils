@@ -4,7 +4,7 @@ import { bench, do_not_optimize, group } from 'mitata';
 import * as schema from '@okikio/schema';
 import * as query from './mod.ts';
 import { compile } from './postgres.ts';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 
 const Search = query.define({
 	fields: { id: query.field(schema.number(), { sortable: true }) },

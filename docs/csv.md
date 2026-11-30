@@ -289,7 +289,7 @@ Choose the test that covers the behavior you changed:
   and ignores changes to options after reading begins.
 - `types.test.ts` checks namespace imports and rejects obsolete abbreviated option names.
 
-The [CSV benchmark](../packages/format/csv.bench.ts) uses 10,000 rows to compare parsing with `@std/csv` and
+The [CSV benchmark](../packages/format/csv/mod.bench.ts) uses 10,000 rows to compare parsing with `@std/csv` and
 measures the streaming path with 64 KiB chunks. Compare the times with the extra work Utils does in mind,
 including its limits, header processing, and diagnostics.
 

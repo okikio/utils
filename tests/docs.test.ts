@@ -122,6 +122,10 @@ describe('package documentation', () => {
 		const directories = await packageDirectories();
 		const definitions = await Promise.all(directories.map(manifest));
 		const names = new Set(definitions.map((value) => value.name));
+		const tools = JSON.parse(await Deno.readTextFile(new URL('../tools/package.json', import.meta.url))) as {
+			readonly name: string;
+		};
+		names.add(tools.name);
 		const paths = [
 			new URL('../package.json', import.meta.url),
 			...directories.map((name) => new URL(`${name}/package.json`, packageRoot)),

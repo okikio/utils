@@ -1,4 +1,4 @@
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import { bench, do_not_optimize, group } from 'mitata';
 
 import * as context from '@okikio/context';

@@ -1,6 +1,6 @@
 /** Whole-chunk throughput and host progress are separate from raw microtask cost. */
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import * as scheduler from './mod.ts';
 
 /** Fixed arithmetic work and result oracle, with optional host turns between chunks. */

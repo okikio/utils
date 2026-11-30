@@ -2,7 +2,7 @@ import { joinPath, pathParameters } from './path.ts';
 import * as catalog from '@okikio/collection/catalog';
 import * as record from '@okikio/collection/record';
 import * as codec from '@okikio/schema/codec';
-import { freeze as freezeOpenApi } from '../openapi/value.ts';
+import { freeze as freezeOpenApi } from '../openapi.ts';
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import type { ProblemDefinition } from '@okikio/http/problem';
 import type { ResponseDefinition, ResponseExample } from '@okikio/http/response';

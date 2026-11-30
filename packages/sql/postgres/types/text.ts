@@ -6,7 +6,7 @@
 import { compile, type Fragment, join, keyword, param, qualified } from '../../fragment.ts';
 import { expect, type SqlType } from '../../type.ts';
 import { cast, dialect } from '../dialect.ts';
-import { checkJson, isString, storable, textOf, textual } from './shared.ts';
+import { checkJson, isString, storable, textOf, textual } from './textual.ts';
 
 /** Text, optionally limited to a fixed set of values. NUL and a lone UTF-16 surrogate are refused before sending. */
 export function text<const T extends string = string>(values?: readonly T[]): SqlType<T> {

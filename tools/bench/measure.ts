@@ -168,7 +168,7 @@ async function identity(): Promise<Record<string, string>> {
 		'pnpm-lock.yaml',
 		'mise.toml',
 		'.mise/tasks/bench/run.sh',
-		'.mise/tasks/fixture/bench.sh',
+		'.mise/tasks/prepare/challengers.sh',
 	];
 	await visit(new URL('packages/', root), paths);
 	await visit(new URL('bench/', root), paths);

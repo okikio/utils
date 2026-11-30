@@ -29,11 +29,11 @@
 export { define, is } from './definition.ts';
 export { field } from './fields.ts';
 export { asc, desc } from './sort.ts';
-export { cursor, offset, pagination, paginationParameters } from './pagination.ts';
+export { cursor, offset, pagination, paginationParameters } from './pagination/definition.ts';
 export { document, requirements, validateAdapter } from './description.ts';
 export { QueryValidationError } from './validation.ts';
 export { conjunction, inspect, normalize } from './normalize.ts';
-export { stringify } from './url.ts';
+export { stringify } from './url/encode.ts';
 export { all, and, any, inspectExpression, nand, none, nor, not, or, xnor, xor } from './expression.ts';
 export {
 	between,

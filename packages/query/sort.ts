@@ -8,8 +8,8 @@ import type {
 	QuerySortDirection,
 } from './types.ts';
 import { assertFieldName } from './fields.ts';
-import { enabledPaginationModes } from './pagination.ts';
-import { listValues } from './values.ts';
+import { enabledPaginationModes } from './pagination/definition.ts';
+import { listValues } from './url/operators.ts';
 import { issue } from './validation.ts';
 
 const fieldNamePattern = /^[A-Za-z_][A-Za-z0-9_.-]*$/;

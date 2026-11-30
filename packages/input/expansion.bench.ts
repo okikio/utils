@@ -1,7 +1,7 @@
 /** Pure transforms and injected host costs; this does not measure native DOM rendering or permission dialogs. @module */
 import { deepStrictEqual, strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import { clipboard, files, gamepad, pointer, text } from './mod.ts';
 
 const wheel = { deltaX: 1, deltaY: 2, deltaZ: 0, deltaMode: 1 };

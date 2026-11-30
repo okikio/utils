@@ -208,9 +208,9 @@ await copyPackage('result', ['fault/mod.test.ts']);
 await copyPackage('query', [
 	'authoring.test.ts',
 	'authoring.types.test.ts',
-	'boolean.test.ts',
-	'boolean.types.test.ts',
-	'pagination.test.ts',
+	'expression.boolean.test.ts',
+	'expression.boolean.types.test.ts',
+	'pagination/mod.test.ts',
 	'expression.test.ts',
 ]);
 await copyPackage('collection', [
@@ -221,14 +221,14 @@ await copyPackage('collection', [
 ]);
 await copyPackage('scheduler', [
 	'capacity/admission.test.ts',
-	'concurrency/admission.test.ts',
+	'concurrency/bounded.admission.test.ts',
 	'concurrency/channel.test.ts',
 ]);
 await copyPackage('activity', ['call.test.ts', 'types.test.ts']);
 await copyPackage('capability', [
 	'resource/open.test.ts',
 	'resource/session/open.test.ts',
-	'session.test.ts',
+	'resource/session/mod.test.ts',
 	'effect/meter/schema.test.ts',
 	'resource/lifetime.test.ts',
 	'execution.test.ts',
@@ -272,8 +272,8 @@ await copy('packages/runtime/node/fixtures/thread.ts', 'runtime/node/fixtures/th
 	["from '../worker.ts'", "from '@okikio/runtime/node/worker'"],
 ]);
 await copy('packages/runtime/node/fixtures/protocol.ts', 'runtime/node/fixtures/protocol.ts');
-await copy('packages/runtime/fixtures/web-thread.ts', 'runtime/fixtures/web-thread.ts');
-const bunWorker = await copy('packages/runtime/web.test.ts', 'runtime/web.test.ts', [
+await copy('packages/runtime/fixtures/thread.ts', 'runtime/fixtures/thread.ts');
+const bunWorker = await copy('packages/runtime/worker.test.ts', 'runtime/worker.test.ts', [
 	["import * as deno from '@okikio/runtime/deno/worker';\n", ''],
 	["from './bun/worker.ts'", "from '@okikio/runtime/bun/worker'"],
 	["const isDeno = 'Deno' in globalThis;\n", ''],

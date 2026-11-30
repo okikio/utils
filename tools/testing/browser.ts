@@ -92,7 +92,7 @@ try {
 	let protocolBrowser = join(root, 'tests/browser/protocol.ts');
 	let usability = join(root, 'tests/browser/usability.ts');
 	let contextState = join(root, 'tests/browser/context-state.ts');
-	let thread = join(root, 'packages/runtime/fixtures/web-thread.ts');
+	let thread = join(root, 'packages/runtime/fixtures/thread.ts');
 	let protocol = join(root, 'packages/runtime/node/fixtures/protocol.ts');
 	if (consumer !== undefined) {
 		const stateFixture = await readFile(contextState, 'utf8');
@@ -116,8 +116,8 @@ try {
 		input = join(temporary, 'browser.ts');
 		await writeFile(input, fixture.replace("from '../mod.ts'", "from '@okikio/input'"));
 		let contextFixture = await readFile(context, 'utf8');
-		for (const name of ['events', 'state']) {
-			const original = `from '../${name}.ts'`;
+		for (const [name, file] of [['events', 'events.ts'], ['state', 'state/mod.ts']]) {
+			const original = `from '../${file}'`;
 			if (!contextFixture.includes(original)) throw new Error(`Canonical Context ${name} import changed.`);
 			contextFixture = contextFixture.replace(original, `from '@okikio/context/${name}'`);
 		}

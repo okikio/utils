@@ -1,4 +1,8 @@
 {
+	"name": "@okikio/tools",
+	"exports": {
+		"./bench/package": "./bench/package.ts"
+	},
 	"imports": {
 		"#tools/": "./"
 	},

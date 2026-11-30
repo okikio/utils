@@ -17,7 +17,7 @@ import { temporal } from '@okikio/duration/temporal';
 import type { ResourceCollection } from '@okikio/capability/resource';
 import { observe, pause } from './client.ts';
 import { wake } from './wake.ts';
-import { replay } from './replay.ts';
+import { replay } from './replay/rebuild.ts';
 import { address, decode, encode, ExecutionError, fingerprint, identity, PolicySchema } from './execution.ts';
 import type {
 	ActivationType,
