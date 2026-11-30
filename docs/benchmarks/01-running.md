@@ -331,7 +331,7 @@ required evidence; their initial timings do not replace the matched sampling and
 `bench/outbox.bench.ts` is another optional SQL program, selected with `--program=bench/outbox.bench.ts`. It uses the
 same explicit `UTILS_BENCH_DATABASE_URL`. Each sample accepts sixteen messages with 4 KiB text payloads, claims batches
 of one or sixteen, acknowledges all messages and prunes the sample's retained rows. Startup and migration are outside
-timing. Its untimed oracle checks that no message remains. See the [outbox guide](../postgres/02-outbox.md) for the
+timing. Its untimed oracle checks that no message remains. See the [outbox guide](../storage/outbox.md) for the
 consumer contract and preflight command. This measures SQL coordination; it does not measure a sink or test crash
 recovery, production capacity or retained memory.
 

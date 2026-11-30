@@ -328,5 +328,5 @@ request correlation and native stop. See [Physical hosts](../../../docs/workflow
 
 ## Read further
 
-The [numbered guide](https://github.com/okikio/utils/blob/main/docs/worker.md) explains the model, manual alternatives,
+The [numbered guide](https://github.com/okikio/utils/blob/main/docs/worker/thread.md) explains the model, manual alternatives,
 and composition.

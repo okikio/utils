@@ -229,5 +229,5 @@ comparisons, raw report collection and the limits of local measurements.
 
 ## Read further
 
-The [Dispose guide](https://github.com/okikio/utils/blob/main/docs/dispose.md) explains the model, manual alternatives,
+The [Dispose guide](https://github.com/okikio/utils/blob/main/docs/packages/dispose.md) explains the model, manual alternatives,
 and composition.

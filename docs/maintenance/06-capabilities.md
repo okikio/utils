@@ -77,11 +77,11 @@ otherwise idle host. Untimed checks establish fixture correctness, not a new spe
 
 ## Follow one HTTP request through the harder cases
 
-The [POST/form/webhook workflow](../server/09-http-input.md) keeps the greeting result while checking malformed input,
+The [POST/form/webhook workflow](../server/http/input.md) keeps the greeting result while checking malformed input,
 byte overflow, repeated fields, File rejection, signature tampering and duplicate admission. Its liveness and readiness
 checks are separate, and readiness does not automatically reject traffic on other routes.
 
-The [streaming workflow](../server/10-http-streaming.md) reads a feed to completion, stops it early, waits for
+The [streaming workflow](../server/http/streaming.md) reads a feed to completion, stops it early, waits for
 cleanup, and resumes using a cursor for that feed. It rejects expired cursors, cursors ahead of the feed,
 and cursors from another feed before creating a body. SSE unit tests split UTF-8 text and line breaks across
 chunks, check event limits, and show what happens when cancellation stalls. JSONL tests check empty bodies,
@@ -93,7 +93,7 @@ Separate [fault drills](./07-recovery.md) sample memory, test a fixed load of re
 and promote a PostgreSQL standby. The documentation example still uses memory; these tests do not establish
 production capacity.
 
-The [MCP workflow](../server/11-mcp.md) uses pinned server/client SDK packages for actual discovery, a successful tool
+The [MCP workflow](../server/mcp.md) uses pinned server/client SDK packages for actual discovery, a successful tool
 call, schema rejection and host/origin rejection. It does not infer MCP sessions or transport replay from generic SSE
 support. A deployed AI workflow needs its own protocol/client version, authentication, tool authorization, body/connection
 admission, upstream cancellation and durable-job policy.

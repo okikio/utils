@@ -133,5 +133,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/http/06-response.md) for composition,
+Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/http/response.md) for composition,
 ownership, and failure behavior.

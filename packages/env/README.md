@@ -219,5 +219,5 @@ comparisons, raw report collection and the limits of local measurements.
 
 ## Read further
 
-The [Env guide](https://github.com/okikio/utils/blob/main/docs/env.md) explains the model, manual alternatives, and
+The [Env guide](https://github.com/okikio/utils/blob/main/docs/packages/env.md) explains the model, manual alternatives, and
 composition.

@@ -1,4 +1,4 @@
-# 16. Operate and test durable execution
+# Operate and test durable execution
 
 An import has stopped moving. First inspect the saved run and its attempts. A paused run, an overdue wait, and a
 failed worker may look the same to the customer, but they call for different actions:
@@ -95,7 +95,7 @@ const queue = await inspect.queue({ scope: authorizedScope });
 Each method reads one consistent view of the database in a read-only, repeatable-read transaction. The next page
 opens a new transaction, so changes between pages can affect what you see. A page contains up to 25 rows by default,
 or up to 100 if you ask for more. To use a cursor, keep the same operation, reference, and filters. See the
-[inspection guide](../postgres/03-inspection.md) for the exact method and cursor contracts.
+[inspection guide](../storage/inspection.md) for the exact method and cursor contracts.
 
 Run metadata includes creation, material-update, and completion times, current lease and host, control revision, policy
 identity, and continuation membership. Attempt metadata includes start, end, elapsed milliseconds, retry generation, and
