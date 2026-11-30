@@ -122,5 +122,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-The [numbered guide](https://github.com/okikio/utils/blob/main/docs/packages/08-failure.md) explains the model, manual
+The [numbered guide](https://github.com/okikio/utils/blob/main/docs/result/failure.md) explains the model, manual
 alternatives, and composition.

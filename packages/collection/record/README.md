@@ -13,8 +13,8 @@ before a utility lists or snapshots its fields. It checks the container, not the
 This is a shape decision table. It does not prove that `port` is a valid port number or that nested values are
 immutable.
 
-The source [operation contracts](./mod.ts) describe shape checks and key selection. The focused [JSON](./json.md) and
-[change](./change.md) guides explain copying and transformation.
+The source [operation contracts](./mod.ts) describe shape checks and key selection. The focused [JSON](../../../docs/collection/json.md) and
+[change](../../../docs/collection/change.md) guides explain copying and transformation.
 
 A **getter** is code that runs when a property is read. An **own** property belongs to the object itself, rather than
 being inherited from its prototype. Record distinguishes these cases before it enumerates fields.
@@ -112,5 +112,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-The [numbered guide](https://github.com/okikio/utils/blob/main/docs/packages/15-record.md) explains the model, manual
+The [numbered guide](https://github.com/okikio/utils/blob/main/docs/collection/record.md) explains the model, manual
 alternatives, and composition.

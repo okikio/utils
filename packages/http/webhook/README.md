@@ -178,5 +178,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/http/07-webhook.md) for composition,
+Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/http/webhook.md) for composition,
 ownership, and failure behavior.

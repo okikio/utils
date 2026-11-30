@@ -115,7 +115,7 @@ integrity.
 
 ## Use the expanded capabilities
 
-The [capabilities guide](./capabilities.md) contains complete examples and the output, ownership, limits, cancellation,
+The [capabilities guide](../../docs/hash/05-capabilities.md) contains complete examples and the output, ownership, limits, cancellation,
 UUID ordering and dependency contracts for every Hash submodule.
 
 ## Choose integrity, authentication, or identity
@@ -256,5 +256,5 @@ comparisons, raw report collection and the limits of local measurements.
 
 ## Read further
 
-The [Hash guide](https://github.com/okikio/utils/blob/main/docs/packages/10-hash.md) explains the model, manual
+The [Hash guide](https://github.com/okikio/utils/blob/main/docs/hash/README.md) explains the model, manual
 alternatives, and composition.

@@ -136,5 +136,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-The [numbered guide](https://github.com/okikio/utils/blob/main/docs/packages/16-requirement.md) explains the model,
+The [numbered guide](https://github.com/okikio/utils/blob/main/docs/capability/requirement.md) explains the model,
 manual alternatives, and composition.

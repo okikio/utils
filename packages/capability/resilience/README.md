@@ -122,7 +122,7 @@ asked for one operation's result. [poll.ts](./poll.ts) documents the precise loo
 Other policy constructors describe timeout, body size, idempotency, rate, concurrent admission, and circuit rules for
 hosts that implement them. Importing these values starts no timer, opens no store, and changes no circuit state.
 [policy.ts](./policy.ts) and [types.ts](./types.ts) document the policy fields. The
-[usage guide](../../../docs/resilience.md) connects these policies to services and workflows.
+[usage guide](../../../docs/capability/resilience.md) connects these policies to services and workflows.
 
 ## Choose adjacent capabilities
 

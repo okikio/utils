@@ -338,7 +338,7 @@ The operation table above is a reference. Use the complete programs when choosin
 | Replace selected text in a contact note | [Native textarea edit](../../docs/input/01-collection.md#edit-a-selected-contact-note-without-splitting-text) | Actual markup, selection, composition tracking, result budget, error display and listener removal. |
 | Choose plain text from a rich contact card | [Clipboard metadata then one body read](../../docs/input/01-collection.md#choose-rich-clipboard-content-before-reading-it) | Selection order and no eager Blob reads; the local item does not test browser permissions. |
 | Admit a folder of contact exports | [Bounded directory walk](../../docs/input/01-collection.md#walk-contact-exports-with-explicit-directory-budgets) | Lazy adapter traversal and independent entry/depth/file/byte limits, not native picker access. |
-| Move through reports with real keys | [Browser navigation](../../docs/packages/13-input.md) | Focused markup, mounted bindings and teardown. |
+| Move through reports with real keys | [Browser navigation](../../docs/input/README.md) | Focused markup, mounted bindings and teardown. |
 
 These examples retain native capabilities rather than introducing an application input runtime. Applications decide
 when user intent authorizes access and how selected data becomes saved state.

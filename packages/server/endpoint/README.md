@@ -86,5 +86,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/server/05-endpoint.md) for composition,
+Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/server/endpoint.md) for composition,
 ownership, and failure behavior.

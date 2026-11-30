@@ -71,7 +71,7 @@ failure.
 ## Add validation and recognizable failure reasons
 
 - Combine [Schema](../schema/README.md) validation with Result when a form or import should return an ordinary “please
-  fix this field” branch. The [complete port-validation example](../../docs/packages/17-result.md) in the Result guide shows accepted and rejected input.
+  fix this field” branch. The [complete port-validation example](../../docs/result/README.md) in the Result guide shows accepted and rejected input.
 - Put a [Failure](./failure/README.md) occurrence inside the failure branch when its reason needs a stable identity
   across services. Keep unexpected thrown exceptions on an explicit diagnostic path.
 
@@ -238,5 +238,5 @@ comparisons, raw report collection and the limits of local measurements.
 
 ## Read further
 
-The [Result guide](https://github.com/okikio/utils/blob/main/docs/packages/17-result.md) explains the model, manual
+The [Result guide](https://github.com/okikio/utils/blob/main/docs/result/README.md) explains the model, manual
 alternatives, and composition.

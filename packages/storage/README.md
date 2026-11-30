@@ -62,7 +62,7 @@ behavior.
 | Restore an editor draft or cursor | [State adapters](./state/README.md) | Memory preserves local owner changes; Web Storage or SQL can survive process loss. |
 | Recover an invoice another executor abandoned | [Queue contract](../scheduler/queue/README.md), then [PostgreSQL setup](./queue/postgres.ts) | SQL retains claims and results; business writes still need repeat-safety. |
 | Resume a multi-step accepted command | [Complete PostgreSQL workflow](./workflow/postgres/README.md) | Saved steps, timers, receipts and cleanup belong to Workflow's own queue. |
-| Publish a consequence of a business write | [Transactional outbox](../../docs/postgres/02-outbox.md) | The business row and message commit together; delivery can repeat until the sink acknowledges. |
+| Publish a consequence of a business write | [Transactional outbox](../../docs/storage/outbox.md) | The business row and message commit together; delivery can repeat until the sink acknowledges. |
 
 Persist Context state, Scheduler queues, and Workflow execution through explicitly selected adapters.
 
@@ -110,7 +110,7 @@ write requested
 For a snapshot, reload and compare the current value/version before choosing a replacement. For a queue or workflow,
 inspect its receipt and current claim authority: a previous worker's identity does not grant a new lease. A business
 side effect outside the transaction needs its own repeat-safe key or reconciliation. The
-[stored-state guide](../../docs/context/03-stored-state.md) explains save outcomes; the
+[stored-state guide](../../docs/context/state.md) explains save outcomes; the
 [PostgreSQL recovery guide](../../docs/maintenance/07-recovery.md) covers host loss and recovery drills.
 
 ## Queue ownership and persistence

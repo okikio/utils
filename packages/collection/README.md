@@ -89,8 +89,8 @@ Catalog keeps a fixed set of definitions so you can look them up again. If you a
 to collect the fields. Record can check and copy the data within limits. Use Schema to check what those fields mean
 for your application, such as whether an age is a whole number.
 
-Read the [Catalog guide](./catalog/README.md), [Record guide](./record/README.md), [JSON contract](./record/json.md),
-and [change contract](./record/change.md).
+Read the [Catalog guide](./catalog/README.md), [Record guide](./record/README.md), [JSON contract](../../docs/collection/json.md),
+and [change contract](../../docs/collection/change.md).
 
 ## Choose identity-preserving catalogs or copied data
 

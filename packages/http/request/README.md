@@ -112,10 +112,10 @@ values, so the caller must already own any resources it removes.
 
 ## Accept JSON, forms and signed provider messages
 
-The [complete greeting request workflow](../../../docs/server/09-http-input.md) uses this reader in POST routes and
+The [complete greeting request workflow](../../../docs/server/http/input.md) uses this reader in POST routes and
 checks malformed JSON, unsupported media, oversized bodies, repeated form names, uploaded files, forged signatures and
 duplicates. It also shows the difference between liveness, readiness and response-created observation. The parser reads
-a bounded complete body; it is not a large-file streaming upload API. Use [streamed responses](../../../docs/server/10-http-streaming.md)
+a bounded complete body; it is not a large-file streaming upload API. Use [streamed responses](../../../docs/server/http/streaming.md)
 when the caller should receive results progressively instead.
 
 ## Choose adjacent capabilities
@@ -127,5 +127,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/http/05-request.md) for composition,
+Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/http/request.md) for composition,
 ownership, and failure behavior.

@@ -10,7 +10,7 @@ policy saved with that job, even if its next deployment uses different defaults.
 
 The short snippets on this page are call-site excerpts, not standalone programs. `store` is an already opened workflow
 store, `ImportPolicy` is its checked policy, and `Parse` is the registered activity. The complete runnable assembly is
-linked from [the consumer guide](./02-consumers.md); keep that assembly when changing one setting below.
+linked from [the consumer guide](./02-setup.md); keep that assembly when changing one setting below.
 
 ## Accept and inspect work
 

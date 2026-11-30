@@ -46,7 +46,7 @@ export async function member(workspace: SourceType, memberName: string | undefin
 				!/(?:\.test\.ts|\.bench\.ts|\/\.example-[^/]+(?:\/|$)|\/fixtures(?:\/|$)|\/dist(?:\/|$)|\/node_modules(?:\/|$))/
 					.test(path),
 		});
-		// Package-local guides must accompany root README links, including focused pages such as record/json.md.
+		// Package-local guides must accompany root README links, including focused subpath README pages.
 		for await (const file of files(resolve(stage, 'src'))) {
 			const document = relative(resolve(stage, 'src'), file).replaceAll('\\', '/');
 			if (document.endsWith('.md') && document !== 'README.md') documents.push(document);

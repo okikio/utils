@@ -167,19 +167,20 @@ async function checkDocument(path: URL, temporary: URL): Promise<number> {
 		}
 		await command(['check', '--config', config, ...values.map((value) => `${directory}/${value.filename}`)], path);
 		for (const value of values.filter((value) => value.runnable)) {
-			const permissions = (path.pathname.endsWith('/process/README.md') || path.pathname.endsWith('/docs/process.md'))
-				// Deno's node:child_process reads NODE_V8_COVERAGE when the system group host runs /bin/kill.
-				? ['--allow-run', '--allow-env=NODE_V8_COVERAGE']
-				: (path.pathname.endsWith('/worker/thread/README.md') ||
-						path.pathname.endsWith('/packages/worker/README.md') ||
-						path.pathname.endsWith('/docs/worker.md'))
-				? ['--allow-read']
-				: (path.pathname.endsWith('/storage/workflow/postgres/README.md') ||
-						path.pathname.endsWith('/storage/README.md'))
-				? [
-					`--allow-env=${postgresDefaults.join(',')}`,
-				]
-				: [];
+			const permissions =
+				(path.pathname.endsWith('/process/README.md') || path.pathname.endsWith('/docs/worker/process.md'))
+					// Deno's node:child_process reads NODE_V8_COVERAGE when the system group host runs /bin/kill.
+					? ['--allow-run', '--allow-env=NODE_V8_COVERAGE']
+					: (path.pathname.endsWith('/worker/thread/README.md') ||
+							path.pathname.endsWith('/packages/worker/README.md') ||
+							path.pathname.endsWith('/docs/worker/thread.md'))
+					? ['--allow-read']
+					: (path.pathname.endsWith('/storage/workflow/postgres/README.md') ||
+							path.pathname.endsWith('/storage/README.md'))
+					? [
+						`--allow-env=${postgresDefaults.join(',')}`,
+					]
+					: [];
 			// Terminal colors describe presentation, not the example's returned values.
 			// A caller's FORCE_COLOR must not turn a correct numeric result into a failure.
 			const output = stripVTControlCharacters(

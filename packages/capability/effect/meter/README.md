@@ -136,5 +136,5 @@ The [package choice map](../../README.md#choose-an-entry-point) lists the other 
 
 ## Read further
 
-The [numbered guide](https://github.com/okikio/utils/blob/main/docs/effect/meter.md) explains the model, manual
+The [numbered guide](https://github.com/okikio/utils/blob/main/docs/capability/effect/meter.md) explains the model, manual
 alternatives, and composition.

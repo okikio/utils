@@ -58,11 +58,11 @@ application's dependency policy. Do not copy the checkout's workspace ranges
 into a standalone npm project.
 
 The Fetch application is the same on every runtime. The listener uses `Deno.serve` on Deno and Node's HTTP stream API on Node/Bun. Read the
-[walkthrough](../../docs/server/11-mcp.md) for the mental model, policy boundaries,
+[walkthrough](../../docs/server/mcp.md) for the mental model, policy boundaries,
 and the distinction between MCP transport progress and durable application work.
 
 Start with `server.ts` to see registration, then `check.ts` to see discovery and a
 call. `listen.ts` converts network traffic into Web Requests. SDK v2 is the library
 API, not a protocol called “MCP v2”; the server's `1.0.0` is this application's
-version. The [walkthrough](../../docs/server/11-mcp.md#keep-library-versions-separate-from-protocol-versions)
+version. The [walkthrough](../../docs/server/mcp.md#keep-library-versions-separate-from-protocol-versions)
 explains those versions, streaming, and authentication before you add private tools.

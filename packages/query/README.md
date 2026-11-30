@@ -131,7 +131,7 @@ second, `true`, checks that encoding and parsing preserve this request.
 
 A **tree** is a group containing other groups or conditions. This request has an OR group at the top, with two
 conditions beneath it. A **leaf** is a condition with no children; the tree describes a request and does not yet search
-people. See [the expression walkthrough](../../docs/query.md#read-an-expression-as-a-tree-of-decisions) for a nested
+people. See [the expression walkthrough](../../docs/packages/query.md#read-an-expression-as-a-tree-of-decisions) for a nested
 AND/OR/NOT rule and the difference between recognizing a leaf and comparing its value.
 
 ```mermaid
@@ -189,7 +189,7 @@ callers of `all()` and `any()` keep the same behavior; these names do not select
 
 `and(or(a, b), c)` means “(a or b) and c”; `or(a, and(b, c))` means “a or (b and c).”
 Each call creates one group, and the outer call combines its children's answers last. See the
-[typed authoring and URL example](../../docs/query.md#choose-which-conditions-belong-together).
+[typed authoring and URL example](../../docs/packages/query.md#choose-which-conditions-belong-together).
 
 | Builder | Meaning | Number of children |
 | --- | --- | --- |
@@ -203,7 +203,7 @@ Each call creates one group, and the outer call combines its children's answers 
 
 For example, XOR is useful when a notification rule must select email or SMS, but not both. XNOR accepts both enabled
 or both disabled. Binary arity avoids confusing “exactly one” with “an odd number” for three or more inputs. The
-[complete notification example and truth table](../../docs/query.md#choose-inclusive-exclusive-or-inverted-logic)
+[complete notification example and truth table](../../docs/packages/query.md#choose-inclusive-exclusive-or-inverted-logic)
 show every answer and a working evaluator.
 
 These builders construct rule data; `inspect()` measures it and `/expression`'s `evaluate()` combines your leaf
@@ -577,7 +577,7 @@ The consumer tests validate real parsed and authored results using strict Ajv in
 structural counterexamples. Revalidating normalized output as raw wire input is not the same operation; use `create()`
 for semantic authoring and `parse()` for wire input.
 
-Continue with the [model](../../docs/query.md) and [cookbook](../../docs/query.md) for complete standalone and composed
+Continue with the [model](../../docs/packages/query.md) and [cookbook](../../docs/packages/query.md) for complete standalone and composed
 examples, including a real array adapter, pages, URLs, transformed fields, and provider checks.
 
 ## Dates in typed URL values

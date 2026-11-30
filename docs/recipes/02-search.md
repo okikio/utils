@@ -22,7 +22,7 @@ Neither deletes the memory store, which is why reopening works.
 Parsing checks that the caller used the allowed field, comparison and page size. It does not search people.
 This definition allows only name equality joined by AND, meaning every supplied condition must match. The local
 provider reads all of those conditions with `conjunction()` and applies each one; it never treats an unsupported
-group as an absent filter. The [Query walkthrough](../query.md#read-an-expression-as-a-tree-of-decisions) explains
+group as an absent filter. The [Query walkthrough](../packages/query.md#read-an-expression-as-a-tree-of-decisions) explains
 trees and full expression evaluation when a provider also supports OR or NOT.
 
 ```ts runnable=search.ts
@@ -140,4 +140,4 @@ program rejects that request before it saves input or updates the result cell: t
 as a searchable field. In your own provider, apply each filter and page option you let callers request.
 
 See [Query](../../packages/query/README.md), [Input commands](../../packages/input/README.md#choose-an-entry-point), and
-[stored state](../context/03-stored-state.md) for focused options and conflict recovery.
+[stored state](../context/state.md) for focused options and conflict recovery.

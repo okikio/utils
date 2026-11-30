@@ -65,11 +65,11 @@ Expected output:
 `app.fetch()` calls the route locally. It does not connect to localhost. `await` obtains the eventual response, and
 `response.text()` reads its body separately. The array belongs to this application instance; restarting loses it. It is
 not a database. The transport parser and your field checks solve different jobs. Known format failures become 400, oversized bodies
-become 413 and unsupported media become 415. For forms, signed callbacks and rejection checks, use the [request workflows](../../docs/server/09-http-input.md).
+become 413 and unsupported media become 415. For forms, signed callbacks and rejection checks, use the [request workflows](../../docs/server/http/input.md).
 
 The [HTTP README](./http/README.md) shows a real listener and curl. For streaming and reconnect, continue with
-[streaming greetings](../../docs/server/10-http-streaming.md); for an AI tool, use the
-[MCP example](../../docs/server/11-mcp.md).
+[streaming greetings](../../docs/server/http/streaming.md); for an AI tool, use the
+[MCP example](../../docs/server/mcp.md).
 
 ## Declare the same operation once callers need a shared contract
 
@@ -325,5 +325,5 @@ one earlier rejection cannot stand in for another contract.
 
 ## Read further
 
-The [Server guide](https://github.com/okikio/utils/blob/main/docs/server/01-guide.md) explains the model, manual
+The [Server guide](https://github.com/okikio/utils/blob/main/docs/server/README.md) explains the model, manual
 alternatives, and composition.
