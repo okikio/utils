@@ -147,3 +147,4 @@ export interface ResilienceDocument {
 	/** JSON-safe policy settings projected for documentation; projection does not enforce them. */
 	readonly configuration: Readonly<Record<string, string | number | boolean | readonly string[]>>;
 }
+export type { Clock } from '@okikio/context/types';

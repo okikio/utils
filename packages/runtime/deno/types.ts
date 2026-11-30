@@ -6,3 +6,6 @@ export type PermissionGrant = boolean | readonly string[];
 
 /** Permission grants used when constructing one Deno subprocess command. */
 export type PermissionGrants = Readonly<Partial<Record<PermissionName, PermissionGrant>>>;
+export type { Owned } from '@okikio/context/types';
+export type { Adapter } from '@okikio/worker/process/types';
+export type { Context } from '@okikio/context/types';

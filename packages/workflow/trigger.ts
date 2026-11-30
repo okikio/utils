@@ -10,6 +10,7 @@ import type { WorkflowCommandOptions, WorkflowDefinition, WorkflowOperation } fr
 
 /** Await a result by default. Background work has an independent lifetime after acceptance. */
 export interface TriggerOptions extends WorkflowCommandOptions {
+	/** Whether the trigger options is background. */
 	readonly background?: boolean;
 }
 

@@ -57,6 +57,7 @@ export class RefusedError extends Error {
 export class UncertainRequestError extends Error {
 	/** Retain the generation so callers can reconcile with their own stable operation identity. */
 	readonly generation: number;
+	/** Create a uncertain request error. */
 	constructor(generation: number, reason: unknown) {
 		super('Worker generation ended before a request result; external completion is uncertain.', { cause: reason });
 		this.name = 'UncertainRequestError';

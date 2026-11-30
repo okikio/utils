@@ -20,7 +20,8 @@
 		"./csv/validate": "./csv/validate.ts",
 		"./csv/source": "./csv/source.ts",
 		"./sitemap": "./sitemap/mod.ts",
-		".": "./mod.ts"
+		".": "./mod.ts",
+		"./types": "./types.ts"
 	},
 	"dependencies": {
 		"@okikio/collection": "workspace:^1.0.0",

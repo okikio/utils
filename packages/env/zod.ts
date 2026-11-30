@@ -126,7 +126,7 @@ export function secret<const Schema extends ZodEnvironmentSchema>(
 }
 
 /** Compose Zod-authored definitions through the shared canonical field protocol. */
-export const compose = composeStandard;
+export const compose: typeof composeStandard = composeStandard;
 
 export {
 	ambient,

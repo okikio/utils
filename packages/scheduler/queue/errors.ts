@@ -30,6 +30,7 @@ export class QueueCapacityError extends Error {
 export class QueueWaitCapacityError extends RangeError {
 	/** Maximum waiting calls allowed by this queue view. */
 	readonly capacity: number;
+	/** Create a queue wait capacity error. */
 	constructor(capacity: number) {
 		super(`Queue reached its waiting-call capacity of ${capacity}.`);
 		this.name = 'QueueWaitCapacityError';

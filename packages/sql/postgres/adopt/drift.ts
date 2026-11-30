@@ -26,9 +26,13 @@ import { type ColumnInfoType, inspect } from './catalog.ts';
 
 /** One difference between a definition and the database. */
 export interface DriftType {
+	/** The table that this drift reads. */
 	readonly table: string;
+	/** The column of this drift. */
 	readonly column?: string;
+	/** The severity of this drift. */
 	readonly severity: 'error' | 'warning';
+	/** The problem of this drift. */
 	readonly problem: string;
 }
 

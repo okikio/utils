@@ -7,8 +7,12 @@
  *
  * @module
  */
+/** Run work in a module Worker thread. */
 export * as thread from './thread/mod.ts';
+/** Run work in a child process. */
 export * as process from './process/mod.ts';
+/** The checked request and response protocol that threads and processes share. */
 export * as protocol from './protocol.ts';
 
+/** Byte streams across a Worker or process boundary. */
 export * as stream from './stream/mod.ts';

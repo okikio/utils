@@ -17,7 +17,8 @@ export type MiddlewareResourceDefinition<Value = unknown> = ValuedCatalogEntry<'
 /** Runtime value represented by one middleware resource reference. */
 export type MiddlewareResourceValue<Definition extends MiddlewareResourceDefinition> = CatalogEntryValue<Definition>;
 
-const middlewareContextValue: unique symbol = Symbol('utils.server.middleware.context-value');
+/** The middleware context value. */
+export const middlewareContextValue: unique symbol = Symbol('utils.server.middleware.context-value');
 
 /** Typed request-context value that middleware may require or provide. */
 export interface MiddlewareContextDefinition<Value = unknown> extends CatalogEntryIdentity {
@@ -264,3 +265,17 @@ export interface MiddlewareDocument {
 	/** Author-supplied reference URL and notes retained alongside this middleware. */
 	readonly documentation?: Readonly<{ readonly url?: string; readonly notes?: string }>;
 }
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { ValuedCatalogEntry } from '@okikio/collection/catalog/types';
+export type { CatalogEntryValue } from '@okikio/collection/catalog/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { ProblemDefinition } from '@okikio/http/problem/types';
+export type { RequirementInput } from '@okikio/capability/requirement/types';
+export type { EffectDefinitions } from '@okikio/capability/effect/types';
+export type { ResilienceInput } from '@okikio/capability/resilience/types';
+export type { DefinitionEntry } from '@okikio/collection/catalog/types';
+export type { EffectContext } from '@okikio/capability/effect/types';
+export type { Context } from '@okikio/context/types';
+export type { RequirementDocument } from '@okikio/capability/requirement/types';

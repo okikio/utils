@@ -79,3 +79,5 @@ export interface Producer extends Observation, AsyncDisposable {
 }
 /** Lazy producer starts only after negotiated downstream demand. Bytes must remain stable until next() settles. */
 export type Source = (ctx: Owned) => AsyncIterable<Uint8Array>;
+export type { Owned } from '@okikio/context/types';
+export type { Context } from '@okikio/context/types';

@@ -28,9 +28,13 @@ export function toAsyncIterator<Value>(
 	};
 }
 
+/** Stream limits after validation: item count, byte count, and the size function that measures one item. */
 export interface NormalizedLimits<Value> {
+	/** The largest number of items to accept. */
 	readonly maximumItems?: number;
+	/** The largest number of bytes to accept, as `size` measures them. */
 	readonly maximumBytes?: number;
+	/** Measure the bytes of one item. */
 	readonly size?: (value: Value) => number;
 }
 

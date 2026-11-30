@@ -29,7 +29,8 @@
 		"./headers": "./headers.ts",
 		"./retry": "./retry.ts",
 		"./signature": "./signature.ts",
-		"./events": "./events.ts"
+		"./events": "./events.ts",
+		"./types": "./types.ts"
 	},
 	"imports": {
 		"@standard-schema/spec": "jsr:@standard-schema/spec@^1.1.0",

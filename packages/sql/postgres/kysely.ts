@@ -30,6 +30,7 @@ import type { BeginOptions, Database, Executor, IsolationType, RawRow, RunOption
 
 /** What Kysely's `sql` tag returns: a statement to run on an instance or transaction. */
 export interface Raw {
+	/** Execute for this raw. */
 	execute(session: never, options?: { signal?: AbortSignal; inflightQueryAbortStrategy?: string }): PromiseLike<{
 		readonly rows: readonly unknown[];
 	}>;
@@ -42,13 +43,16 @@ export type Tag = (strings: TemplateStringsArray, ...values: unknown[]) => Raw;
 export type Session = object;
 
 /** A Kysely transaction being configured. */
-interface TransactionBuilder {
+export interface TransactionBuilder {
+	/** Set isolation level for this transaction builder. */
 	setIsolationLevel(level: IsolationType): TransactionBuilder;
+	/** Execute for this transaction builder. */
 	execute<T>(work: (trx: Session) => Promise<T>): Promise<T>;
 }
 
 /** A Kysely instance, which can open transactions. */
 export interface KyselyDatabase {
+	/** Transaction for this kysely database. */
 	transaction(): TransactionBuilder;
 }
 

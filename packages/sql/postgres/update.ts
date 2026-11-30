@@ -47,8 +47,10 @@ export class Update<
 	Scope extends string = never,
 	Used extends string = never,
 > extends Write<S> {
+	/** Type-level marker that records what this update reads. */
 	declare readonly [reads]?: Exclude<Used, K | Scope>;
 	readonly #state: UpdateState<C>;
+	/** Create a update. */
 	constructor(state: UpdateState<C>) {
 		super();
 		this.#state = state;
@@ -75,9 +77,11 @@ export class Update<
 	returning<const R extends Shape>(shape: R): Update<C, K, R, Scope, Used | OwnersOfShape<R>> {
 		return new Update<C, K, R, Scope, Used | OwnersOfShape<R>>({ ...this.#state, returning: shape });
 	}
+	/** Returned for this update. */
 	protected returned(): Shape | undefined {
 		return this.#state.returning;
 	}
+	/** Names that this statement reads but does not bind. */
 	get free(): ReadonlySet<string> {
 		const state = this.#state;
 		const set = values(state.table, state.values).map(([, value]) => value);
@@ -86,6 +90,7 @@ export class Update<
 			[state.table.key, ...state.from.map((item) => item.key)],
 		);
 	}
+	/** The SQL fragment that renders this value. */
 	get fragment(): Fragment {
 		const state = this.#state;
 		return join([

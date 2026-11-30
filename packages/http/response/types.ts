@@ -368,3 +368,18 @@ export type ResponseResult<
 > = readonly [body: Body, status: Definition['status'], headers: Headers];
 
 export type { HeaderField, HeaderInput, HeaderValue, ResponseHeaders } from './headers.ts';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { CleanupOutcome } from '@okikio/streams/reader';
+export type { CreatedResponseBody } from './result.ts';
+export type { Contract } from '@okikio/schema/codec/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { Codec } from '@okikio/schema/codec/types';
+export type { EncodeInput } from '@okikio/schema/codec/types';
+export type { ContractInput } from '@okikio/schema/codec/types';
+export type { ContractEncoded } from '@okikio/schema/codec/types';
+export type { ContractOutput } from '@okikio/schema/codec/types';
+export type { ReaderOptions } from '@okikio/streams/reader';
+export type { Options } from '@okikio/collection/record/json';
+export type { htmlBodySchema } from './definition.ts';

@@ -107,3 +107,4 @@ export type ContractOutput<Definition extends Contract> = Definition extends Cod
 export type ContractEncoded<Definition extends Contract> = Definition extends Codec ? Encoded<Definition>
 	: Definition extends StandardSchemaV1<unknown, infer Output> ? Output
 	: never;
+export type { TupleType } from './mod.ts';

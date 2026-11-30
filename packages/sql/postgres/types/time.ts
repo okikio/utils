@@ -179,8 +179,11 @@ export const time: SqlType<Temporal.PlainTime> = textual(
  * so the three parts are never folded into each other.
  */
 export interface IntervalType {
+	/** The months of this interval. */
 	readonly months: number;
+	/** The days of this interval. */
 	readonly days: number;
+	/** The microseconds of this interval. */
 	readonly microseconds: bigint;
 }
 

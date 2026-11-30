@@ -10,25 +10,35 @@ import type {
 
 /** Named source with an optional inventory for get-only sources. Names must not contain credentials. */
 export interface SourceType {
+	/** The name of this source. */
 	readonly name: string;
+	/** The source of this source. */
 	readonly source: EnvironmentSourceInput;
 	/** Required for complete unknown-key inspection when source only exposes get(). No ambient enumeration occurs. */
 	readonly keys?: readonly string[];
 }
 /** Every source is read at most once for each declared key; explicit bounds protect both dimensions. */
 export interface ResolveOptionsType {
+	/** The maximum keys of this resolve options. */
 	readonly maximumKeys: number;
+	/** The maximum sources of this resolve options. */
 	readonly maximumSources: number;
 }
 /** Key-only selection evidence. Schema-owned defaults/coercions are deliberately not guessed. */
 export interface ProvenanceType {
+	/** The key that identifies this provenance. */
 	readonly key: string;
+	/** The selected of this provenance. */
 	readonly selected: 'source' | 'schema';
+	/** The source of this provenance. */
 	readonly source?: string;
+	/** The source index of this provenance. */
 	readonly sourceIndex?: number;
 	/** Lower-precedence sources that supplied concrete strings, in declaration order. */
 	readonly shadowed: readonly number[];
+	/** Whether the provenance is deprecated. */
 	readonly deprecated: boolean;
+	/** The replacement of this provenance. */
 	readonly replacement?: string;
 }
 /** A source failed to read a key. Cause/message are excluded because a source may include raw secret values. */

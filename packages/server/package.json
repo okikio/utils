@@ -30,7 +30,8 @@
 		"./gateway/artifact": "./gateway/artifact.ts",
 		"./gateway/openapi": "./gateway/openapi.ts",
 		"./service/route": "./service/route.ts",
-		"./client": "./client.ts"
+		"./client": "./client.ts",
+		"./types": "./types.ts"
 	},
 	"dependencies": {
 		"@okikio/capability": "workspace:^1.0.0",

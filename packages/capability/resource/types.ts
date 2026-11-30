@@ -15,9 +15,9 @@ import type {
 } from '@okikio/env';
 
 /** Private phantom key that preserves a resource definition's dependency type without runtime data. */
-const resourceDependenciesType: unique symbol = Symbol('utils.resource.dependencies-type');
+export const resourceDependenciesType: unique symbol = Symbol('utils.resource.dependencies-type');
 /** Private phantom key that preserves a resource definition's environment type without runtime data. */
-const resourceEnvironmentType: unique symbol = Symbol('utils.resource.environment-type');
+export const resourceEnvironmentType: unique symbol = Symbol('utils.resource.environment-type');
 
 /** A keyed record of direct resource dependencies. */
 export type ResourceDependencies = Readonly<Record<string, ResourceDefinition>>;
@@ -299,3 +299,25 @@ export interface ResourceDocument {
 	/** Optional external documentation metadata copied into deterministic documentation. */
 	readonly documentation?: ResourceDocumentation;
 }
+export type { EnvironmentRequirement } from '@okikio/env/types';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { Context } from '@okikio/context/types';
+export type { ValuedCatalogEntry } from '@okikio/collection/catalog/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { CatalogEntryValue } from '@okikio/collection/catalog/types';
+export type { EnvironmentFields } from '@okikio/env/types';
+export type { InferEnvironmentFields } from '@okikio/env/types';
+export type { Resources } from '@okikio/context/types';
+export type { EnvironmentSourceInput } from '@okikio/env/types';
+export type { Owned } from '@okikio/context/types';
+export type { ObjectReader } from '@okikio/schema/types';
+export type { JsonReader } from '@okikio/schema';
+export type { Output } from '@okikio/schema/types';
+export type { Input } from '@okikio/schema/types';
+export type { ObjectInput } from '@okikio/schema/types';
+export type { RecordType } from './session/schema.ts';
+export type { RecordSchema } from './session/schema.ts';
+export type { ReferenceSchema } from './session/schema.ts';
+export type { PolicySchema } from './session/schema.ts';

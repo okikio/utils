@@ -139,3 +139,5 @@ export interface MediaType {
 	/** Media type and subtype without parameters, suitable for content-type matching. */
 	readonly essence: string;
 }
+export type { CleanupOutcome } from '@okikio/streams/reader';
+export type { QueryInput } from './query.ts';

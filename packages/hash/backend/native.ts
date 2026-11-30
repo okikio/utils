@@ -2,7 +2,7 @@
  * The host's built-in `node:crypto` SHA-2, found without importing it.
  *
  * Deno, Node and Bun expose their built-in modules through `process.getBuiltinModule()`. A browser has no `process`,
- * so `provider` is `undefined` there and callers fall back to Web Crypto or Noble. Looking the module up at run time,
+ * so `provider()` gives `undefined` there and callers fall back to Web Crypto or Noble. Looking the module up at run time,
  * instead of importing `node:crypto`, keeps bundlers from pulling a Node polyfill into browser builds.
  *
  * The native hash consumes its input synchronously, so a caller that changes its buffer afterwards cannot change the
@@ -12,6 +12,7 @@
  */
 import type { InputType } from './bytes.ts';
 import type { StateType } from './hasher.ts';
+import { builtinCrypto } from './builtin.ts';
 import { algorithm } from './output.ts';
 import type { AlgorithmType, EncodingType } from '../digest.ts';
 
@@ -29,17 +30,9 @@ export interface ProviderType {
 }
 
 /** Built-in SHA-2 of this host, or `undefined` where the host has none. */
-export const provider: ProviderType | undefined = lookup();
-
-function lookup(): ProviderType | undefined {
-	try {
-		const host = (globalThis as { process?: { getBuiltinModule?(id: string): unknown } }).process;
-		const found = host?.getBuiltinModule?.('node:crypto') as Partial<ProviderType> | undefined;
-		return typeof found?.createHash === 'function' ? found as ProviderType : undefined;
-	} catch {
-		// A host that refuses built-in modules, such as a permission-limited runtime, uses the portable path.
-		return undefined;
-	}
+export function provider(): ProviderType | undefined {
+	const found = builtinCrypto() as Partial<ProviderType> | undefined;
+	return typeof found?.createHash === 'function' ? found as ProviderType : undefined;
 }
 
 /** Node accepts strings and views but not a bare ArrayBuffer; a view over it needs no copy. */
