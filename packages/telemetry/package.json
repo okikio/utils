@@ -19,7 +19,8 @@
 		"./instrument": "./instrument.ts",
 		"./otel/instrument": "./otel/instrument.ts",
 		"./observe": "./observe.ts",
-		"./events": "./events.ts"
+		"./events": "./events.ts",
+		"./progress": "./progress/mod.ts"
 	},
 	"dependencies": {
 		"@okikio/collection": "workspace:^1.0.0",
