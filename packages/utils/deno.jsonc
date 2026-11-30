@@ -332,6 +332,7 @@
 		"./telemetry/observe": "./telemetry/observe.ts",
 		"./telemetry/otel": "./telemetry/otel.ts",
 		"./telemetry/otel/instrument": "./telemetry/otel/instrument.ts",
+		"./telemetry/progress": "./telemetry/progress.ts",
 		"./telemetry/server": "./telemetry/server.ts",
 		"./telemetry/types": "./telemetry/types.ts",
 		"./worker": "./worker.ts",
