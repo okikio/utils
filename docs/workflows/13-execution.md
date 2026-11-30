@@ -168,7 +168,7 @@ A worker runs three parts side by side, so none waits behind another:
 | --- | --- | --- |
 | Claim loop | When notified, when work is due, or every `pollIntervalMs` | Takes a workflow turn, then activities and finalizers. A store with `takeBatch()` fills up to 16 free slots in one transaction |
 | Renewal | Every second, also while idle or draining | Renews the host registration |
-| Recovery | At start, then every `claims.recoverEveryMs` | Returns expired claims and due waits to the queue, then wakes the claim loop |
+| Recovery | At start, then every `claims.recoverEveryMs` | Returns expired claims and due waits to the queue. The rows it changes send notices that wake the claim loop |
 
 A notification wakes the claim loop after a further 5 ms, so a burst of inserts causes one scan. Renewing a lease and
 reporting progress do not send notifications. Neither action means new work became runnable. When the store reports

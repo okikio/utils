@@ -286,10 +286,11 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 		recover: (limit) => store.recover(limit),
 		everyMs: recoverEvery,
 		signal: control.signal,
+		// Recovered rows send their own store notices when notifications are on. Waking the loop after every
+		// scan would turn an idle worker's recovery interval into a busy claim loop.
 		recovered: () => {
 			recoveredAt = performance.now();
 			faults.delete('recovery');
-			changes.notify();
 		},
 		failed: (error, consecutive) => {
 			recoveredAt = performance.now();
