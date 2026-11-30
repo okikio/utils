@@ -38,7 +38,15 @@ function compute(host: string, node: string, capacity?: number): workflow.Comput
 	};
 }
 
-const policy = workflow.PolicySchema.parse({ ...Policy, limits: { ...Policy.limits, pendingRoots: 1000 } });
+/**
+ * The shared scenario policy leases a claim for 600 ms. Racing rounds can take longer than that, and an expired claim
+ * frees its node capacity by design. A long lease keeps every claim in these checks live until the count is read.
+ */
+const policy = workflow.PolicySchema.parse({
+	...Policy,
+	limits: { ...Policy.limits, pendingRoots: 1000 },
+	claims: { ...Policy.claims, leaseMs: 60_000 },
+});
 
 async function admit(store: postgres.Store, count: number, scope = 'locks'): Promise<void> {
 	for (let index = 0; index < count; index++) {
@@ -70,7 +78,8 @@ describe('narrow claim and admission locks', () => {
 			await Promise.all(hosts.map((host) => store.take(host, [identity(Work)])));
 		}
 		const [row] = await sql<{ count: number }[]>`
-			select count(*)::int as count from utils_workflow.jobs where namespace = ${namespace} and state = 'claimed'`;
+			select count(*)::int as count from utils_workflow.jobs
+			where namespace = ${namespace} and state = 'claimed' and expires > clock_timestamp()`;
 		expect(row!.count).toBe(5);
 	});
 
