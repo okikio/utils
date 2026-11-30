@@ -30,7 +30,11 @@ equal the job count. Topologies:
 | `shared` | All under one node that declares a capacity | Claims that must wait for each other |
 | `split` | Each under its own node with a capacity | Claims that need not wait for each other |
 
-The node capacity equals the job count, so it never refuses a claim. It only makes the capacity check run.
+The node capacity equals the job count, so it never refuses a claim. It only makes the claim lock its free units.
+
+Compared checkouts can use different schema revisions. Each sample therefore drops and installs the schema when the
+database holds a revision its checkout does not expect. Samples run one at a time, so this never affects a running
+sample.
 
 ## Output
 

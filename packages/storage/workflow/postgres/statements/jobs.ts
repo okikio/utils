@@ -39,19 +39,6 @@ export function slots(namespace: string, host: string) {
 	);
 }
 
-/** Running attempts on every host below one compute node. */
-export function occupied(namespace: string, node: { id: string; generation: number }) {
-	return sql.select({ active: sql.fn.count() }).from(jobs).join(
-		hosts,
-		sql.and(h.namespace.eq(j.namespace), h.id.eq(j.host), h.generation.eq(j.host_generation)),
-	).where(
-		j.namespace.eq(namespace),
-		j.state.eq('claimed'),
-		j.expires.gt(clock),
-		json.contains(h.compute, sql.value([node], types.jsonb())),
-	);
-}
-
 /**
  * Up to 32 ready jobs this host may take, finalizers first. Runs that other hosts hold are skipped before the limit,
  * then each candidate is taken under its own run lock.

@@ -35,13 +35,13 @@ export interface ClaimSourceType {
 export interface PassType {
 	/** Attempts started. */
 	readonly started: number;
-	/** A shared capacity check was held by another claim; retry soon instead of waiting for a notice. */
+	/** Other claims held a shared node's free capacity; retry soon instead of waiting for a notice. */
 	readonly busy: boolean;
 }
 
 /**
  * Take up to `limit` jobs, in one transaction when the store can. A batch does not queue behind another host's
- * batch on a shared capacity check: it returns `busy` and the loop retries after a short pause.
+ * batch for a shared node's free capacity: it returns `busy` and the loop retries after a short pause.
  */
 async function take(
 	store: ExecutionStore,
