@@ -5,6 +5,7 @@ import type {
 	DefinitionInput as CatalogDefinitionInput,
 } from '@okikio/collection/catalog';
 import type { EffectDefinition } from '@okikio/capability/effect';
+import type { MeterValueKindType } from './schema.ts';
 
 /** Options accepted by `meters.define()`. */
 export interface MeterOptions {
@@ -15,8 +16,18 @@ export interface MeterOptions {
 	/** Unit represented by one recorded measurement value. */
 	readonly unit?: string;
 	/** Suggested aggregation meaning for downstream metric consumers. */
-	readonly aggregation?: string;
+	readonly aggregation?: MeterAggregationType;
+	/**
+	 * How values stay exact. Omit it to keep `number`, the kind of every meter defined before value kinds existed.
+	 * Use `integer` for counts such as bytes or nanoseconds, and `decimal` for amounts such as credits.
+	 */
+	readonly value?: MeterValueKindType;
+	/** Largest count of fraction digits of a `decimal` meter, from 0 to 38. Required for `decimal` only. */
+	readonly scale?: number;
 }
+
+/** Common aggregation names. Other text stays allowed, so old definitions keep their meaning. */
+export type MeterAggregationType = 'sum' | 'max' | 'min' | 'last' | 'histogram' | (string & {});
 
 /** Immutable meter contract and its declared effect definition. */
 export interface MeterDefinition extends CatalogEntryIdentity {
@@ -27,7 +38,11 @@ export interface MeterDefinition extends CatalogEntryIdentity {
 	/** Unit represented by each fact recorded for this meter. */
 	readonly unit?: string;
 	/** Suggested downstream aggregation meaning retained as static metadata. */
-	readonly aggregation?: string;
+	readonly aggregation?: MeterAggregationType;
+	/** How values stay exact; `number` when the options declared no kind. */
+	readonly value: MeterValueKindType;
+	/** Largest count of fraction digits; present only for a `decimal` meter. */
+	readonly scale?: number;
 	/** Effect declared for runtimes that record one measurement. */
 	readonly effect: EffectDefinition;
 }
@@ -55,7 +70,15 @@ export type MeterSelection<
 /** Recursive input accepted where meter definitions are declared. */
 export type MeterDefinitions = CatalogDefinitionInput<MeterDefinition>;
 
-export type { MeterReadingType } from './schema.ts';
+/** Value accepted by `record()`: a number, an exact bigint, or base-10 text. */
+export type MeterInputValueType = number | bigint | string;
+
+/** Value returned by `value()`: a bigint for `integer`, text for `decimal`, a number for `number`. */
+export type MeterOutputValueType<Kind extends MeterValueKindType = MeterValueKindType> = Kind extends 'integer' ? bigint
+	: Kind extends 'decimal' ? string
+	: number;
+
+export type { MeterReadingType, MeterValueKindType, MeterValueReadingType, MeterValueType } from './schema.ts';
 export type { DefinitionInput } from '@okikio/collection/catalog/types';
 export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
 export type { Catalog } from '@okikio/collection/catalog/types';

@@ -107,7 +107,7 @@ export const RunSchema = schema.define((input) => {
 	const family = ReferenceSchema.parse({ ...id, id: input.family }).id;
 	return {
 		id: id.id,
-		location: input.location == null ? undefined : placement.SelectionSchema.parse(input.location),
+		location: input.location == null ? undefined : placement.StoredSelectionSchema.parse(input.location),
 		trace: telemetry.saved(input.trace),
 		scope: id.scope,
 		kind: id.definition.kind,

@@ -32,12 +32,14 @@ import * as catalogCore from '@okikio/collection/catalog';
 import type { DefinitionInput as CatalogDefinitionInput } from '@okikio/collection/catalog';
 import type { EffectContext, EffectOccurrence } from '../mod.ts';
 import * as effects from '../mod.ts';
-import { MeterReadingSchema } from './schema.ts';
+import { assertScale, MeterReadingSchema, readingSchema } from './schema.ts';
+import type { MeterValueReadingType } from './schema.ts';
+import { encodeValue } from './value.ts';
 import type {
 	MeterCatalog,
 	MeterDefinition,
+	MeterInputValueType,
 	MeterOptions,
-	MeterReadingType,
 	MeterRecordOptions,
 	MeterSelection,
 } from './types.ts';
@@ -45,12 +47,22 @@ import type {
 /** Define one immutable meter contract without starting a measurement sink. */
 export function define(input: MeterOptions): MeterDefinition {
 	assertIdentifier(input.id);
+	const kind = input.value ?? 'number';
+	if (kind !== 'number' && kind !== 'integer' && kind !== 'decimal') {
+		throw new TypeError(`Invalid meter value kind ${JSON.stringify(kind)}.`);
+	}
+	if (kind === 'decimal') {
+		if (input.scale === undefined) throw new TypeError('A decimal meter requires a scale.');
+		assertScale(input.scale);
+	} else if (input.scale !== undefined) {
+		throw new TypeError('Only a decimal meter accepts a scale.');
+	}
 	const effect = effects.define({
 		id: `meter:${input.id}`,
 		description: input.description === undefined ? `Records ${input.id}.` : `Records ${input.description}`,
-		value: MeterReadingSchema,
+		value: readingSchema(kind, input.scale),
 	});
-	return Object.freeze({ kind: 'meter', ...input, effect });
+	return Object.freeze({ kind: 'meter', ...input, value: kind, effect });
 }
 
 /** Create a named immutable meter catalog. */
@@ -95,22 +107,34 @@ export function effect(definition: MeterDefinition): import('@okikio/capability/
 export async function record(
 	ctx: EffectContext,
 	definition: MeterDefinition,
-	value: number,
+	value: MeterInputValueType,
 	options: MeterRecordOptions,
 ): Promise<EffectOccurrence> {
 	assertDefinition(definition);
-	const reading: MeterReadingType = {
-		value,
-		at: ctx.clock.now().toString(),
-		...(options.attributes === undefined ? {} : { attributes: options.attributes }),
-	};
+	const reading = build(definition, value, ctx.clock.now().toString(), options);
 	return await effects.emit(ctx, definition.effect, reading, { key: options.key });
+}
+
+/** Build one wire reading. Text values mark the reading as revision 2. */
+function build(
+	definition: MeterDefinition,
+	input: MeterInputValueType,
+	at: string,
+	options: MeterRecordOptions,
+): MeterValueReadingType {
+	const wire = encodeValue(definition, input);
+	return {
+		value: wire,
+		at,
+		...(options.attributes === undefined ? {} : { attributes: options.attributes }),
+		...(typeof wire === 'string' ? { revision: 2 as const } : {}),
+	};
 }
 
 /** One authored reading; unit must match the selected meter, including an absent unit. */
 export interface BatchReadingType extends MeterRecordOptions {
-	/** Finite measurement accepted by MeterReadingSchema. */
-	readonly value: number;
+	/** Measurement in a form the meter's value kind accepts. */
+	readonly value: MeterInputValueType;
 	/** Explicit measurement unit; never converted implicitly. */
 	readonly unit?: string;
 }
@@ -156,11 +180,11 @@ export async function recordBatch(
 		if (reading.unit !== definition.unit) {
 			throw new TypeError('Meter batch reading unit does not match its definition.');
 		}
-		const occurrence = await effects.create(definition.effect, {
-			value: reading.value,
-			at: ctx.clock.now().toString(),
-			...(reading.attributes === undefined ? {} : { attributes: reading.attributes }),
-		}, { key: reading.key });
+		const occurrence = await effects.create(
+			definition.effect,
+			build(definition, reading.value, ctx.clock.now().toString(), reading),
+			{ key: reading.key },
+		);
 		bytes += encoder.encode(JSON.stringify(await effects.encode(occurrence))).byteLength;
 		if (bytes > options.maximumBytes) throw new RangeError('Meter batch exceeds maximumBytes.');
 		occurrences.push(occurrence);
@@ -195,13 +219,20 @@ function assertIdentifier(id: string): void {
 }
 
 export type {
+	MeterAggregationType,
 	MeterCatalog,
 	MeterDefinition,
 	MeterDefinitions,
+	MeterInputValueType,
 	MeterOptions,
+	MeterOutputValueType,
 	MeterReadingType,
 	MeterRecordOptions,
 	MeterSelection,
+	MeterValueKindType,
+	MeterValueReadingType,
+	MeterValueType,
 } from './types.ts';
 
-export { MeterReadingSchema };
+export { MeterReadingSchema, readingSchema };
+export { encodeValue, value } from './value.ts';

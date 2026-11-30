@@ -20,6 +20,17 @@ export function object(input: unknown, keys: readonly string[]): Readonly<Record
 	if (Object.keys(input).some((key) => !keys.includes(key))) schema.reject('Unknown inspection field.');
 	return input;
 }
+/**
+ * Read a stored result record. Fields this release does not know are dropped, not rejected, so a newer writer that
+ * adds a field does not break an older inspector during a rolling deploy. Use `object()` for caller input.
+ */
+export function stored(input: unknown, keys: readonly string[]): Readonly<Record<string, unknown>> {
+	if (!record.is(input)) schema.reject('Inspection data must be an inert record.');
+	// Keep only the declared fields, so the result has the same shape on every release.
+	const output: Record<string, unknown> = {};
+	for (const key of keys) if (Object.hasOwn(input, key)) output[key] = input[key];
+	return output;
+}
 /** Wire text is never coerced from credentials, objects, or other arbitrary values. */
 export function text(input: unknown, maximum = Infinity, minimum = 1): string {
 	if (typeof input !== 'string' || input.length < minimum || input.length > maximum) {

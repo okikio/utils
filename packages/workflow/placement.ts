@@ -1,68 +1,89 @@
 /** Serializable nested placement and trusted compute registration contracts. @module */
 import * as schema from '@okikio/schema';
+import * as wire from '@okikio/schema/wire';
 import * as record from '@okikio/collection/record';
 import type { ComputeType, WorkflowInstruction, WorkflowOperation } from './types.ts';
 
+/**
+ * Read one compute reference.
+ *
+ * Caller input rejects unknown fields. A stored reference ignores them, so a newer writer that adds a field does not
+ * make older hosts fail on saved runs during a rolling deploy.
+ */
+function readReference(input: unknown, strict: boolean): Readonly<{ id: string; generation: number }> {
+	record.assert(input, 'compute reference');
+	const value = input as Record<string, unknown>;
+	if (strict && Object.keys(value).some((key) => !['id', 'generation'].includes(key))) {
+		schema.reject('Unknown compute reference field.');
+	}
+	if (typeof value.id !== 'string' || !value.id.trim() || value.id.length > 256) {
+		schema.reject('Expected compute id.');
+	}
+	if (!Number.isSafeInteger(value.generation) || (value.generation as number) < 1) {
+		schema.reject('Expected positive compute generation.');
+	}
+	return Object.freeze({ id: value.id, generation: value.generation as number });
+}
+
 /** An incarnation reference never aliases a replacement with the same name. */
 export const ReferenceSchema: schema.Reader<Readonly<{ id: string; generation: number }>, unknown> = schema.define(
-	(input) => {
-		record.assert(input, 'compute reference');
-		const value = input as Record<string, unknown>;
-		if (Object.keys(value).some((key) => !['id', 'generation'].includes(key))) {
-			schema.reject('Unknown compute reference field.');
-		}
-		if (typeof value.id !== 'string' || !value.id.trim() || value.id.length > 256) {
-			schema.reject('Expected compute id.');
-		}
-		if (!Number.isSafeInteger(value.generation) || (value.generation as number) < 1) {
-			schema.reject('Expected positive compute generation.');
-		}
-		return Object.freeze({ id: value.id, generation: value.generation as number });
-	},
+	(input) => readReference(input, true),
 );
-/** One native host within one provider lifetime. Neither identifier is reused after replacement. */
-export const HostSchema: schema.ObjectReader<
-	{ readonly pool: schema.JsonReader<string, string>; readonly id: schema.JsonReader<string, string> },
-	'reject'
-> = schema.object({
+
+/** Host fields shared by the strict and the stored reader. */
+const hostFields = {
 	/** Random provider incarnation; restarting even the same executor invalidates this reference. */
 	pool: schema.string({ minLength: 1, maxLength: 192 }),
 	/** Unique host lifetime, independent from OS PID or recyclable pool position. */
 	id: schema.string({ minLength: 1, maxLength: 192 }),
-});
+};
+
+/** One native host within one provider lifetime. Neither identifier is reused after replacement. */
+export const HostSchema: schema.ObjectReader<
+	{ readonly pool: schema.JsonReader<string, string>; readonly id: schema.JsonReader<string, string> },
+	'reject'
+> = schema.object(hostFields);
 /** Portable physical-host reference; deployment authorization remains separate. */
 export type HostType = schema.Output<typeof HostSchema>;
 
-/** Dense data-only references prevent accessor-backed arrays from running caller code. */
-const ReferencesSchema = schema.array(ReferenceSchema, { maxLength: 64 });
+/** A stored host reference: the same fields as `HostSchema`, read without rejecting unknown fields. */
+const StoredHostSchema = wire.object(hostFields);
 
 /** Exact identity of a registered compute incarnation. */
-export type ReferenceType = schema.Output<typeof ReferenceSchema>;
+export type ReferenceType = Readonly<{ id: string; generation: number }>;
 
-/** Intersected required ancestors and optional exact leaf. Preferences never weaken these requirements. */
-export const SelectionSchema: schema.Reader<
-	Readonly<
-		{
-			host?: Readonly<{ id: string; pool: string }> | undefined;
-			on?: Readonly<{ id: string; generation: number }> | undefined;
-			within: readonly Readonly<{ id: string; generation: number }>[];
-		}
-	>,
-	unknown
-> = schema.define((input) => {
+/** Dense data-only references prevent accessor-backed arrays from running caller code. */
+const ReferencesSchema = schema.array(schema.unknown(), { maxLength: 64 });
+
+/** Saved constraints, not an authorization grant or live reservation. */
+export type SelectionType = Readonly<
+	{
+		host?: Readonly<{ id: string; pool: string }> | undefined;
+		on?: Readonly<{ id: string; generation: number }> | undefined;
+		within: readonly Readonly<{ id: string; generation: number }>[];
+	}
+>;
+
+/** Read one placement selection; `strict` rejects unknown fields at every level. */
+function readSelection(input: unknown, strict: boolean): SelectionType {
 	record.assert(input, 'placement selection');
 	const value = input as Record<string, unknown>;
-	if (Object.keys(value).some((key) => !['within', 'on', 'host'].includes(key))) {
+	if (strict && Object.keys(value).some((key) => !['within', 'on', 'host'].includes(key))) {
 		schema.reject('Unknown placement field.');
 	}
-	const refs = ReferencesSchema.parse(value.within);
+	const refs = ReferencesSchema.parse(value.within).map((entry) => readReference(entry, strict));
 	const seen = new Map<string, number>();
 	for (const ref of refs) {
 		if (seen.has(ref.id) && seen.get(ref.id) !== ref.generation) schema.reject('Conflicting compute generations.');
 		seen.set(ref.id, ref.generation);
 	}
-	const on = value.on === undefined ? undefined : ReferenceSchema.parse(value.on);
-	const host = value.host === undefined ? undefined : Object.freeze(HostSchema.parse(value.host));
+	const on = value.on === undefined ? undefined : readReference(value.on, strict);
+	const parsed = value.host === undefined
+		? undefined
+		: strict
+		? HostSchema.parse(value.host)
+		: StoredHostSchema.parse(value.host);
+	const host = parsed === undefined ? undefined : Object.freeze({ pool: parsed.pool, id: parsed.id });
 	if (host && !on) schema.reject('A physical host requires an exact executor.');
 	if (on !== undefined && seen.has(on.id) && seen.get(on.id) !== on.generation) {
 		schema.reject('Conflicting exact compute generation.');
@@ -76,9 +97,20 @@ export const SelectionSchema: schema.Reader<
 		...(on === undefined ? {} : { on }),
 		...(host === undefined ? {} : { host }),
 	});
-});
-/** Saved constraints, not an authorization grant or live reservation. */
-export type SelectionType = schema.Output<typeof SelectionSchema>;
+}
+
+/** Intersected required ancestors and optional exact leaf. Preferences never weaken these requirements. */
+export const SelectionSchema: schema.Reader<SelectionType, unknown> = schema.define((input) =>
+	readSelection(input, true)
+);
+
+/**
+ * Read a selection saved by storage. It applies every rule of `SelectionSchema`, but ignores unknown fields, so a
+ * newer writer does not make older hosts fail on saved runs and jobs.
+ */
+export const StoredSelectionSchema: schema.Reader<SelectionType, unknown> = schema.define((input) =>
+	readSelection(input, false)
+);
 
 /** One trusted registration boundary with an optional shared whole-attempt budget. */
 export type BoundaryType = Readonly<{
