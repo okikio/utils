@@ -12,7 +12,7 @@
  */
 import * as sql from '@okikio/sql/postgres';
 import { trigger, types } from '@okikio/sql/postgres';
-import { audit, hosts, instructions, jobs, name, runEvents, runs, terminal } from './tables.ts';
+import { audit, hosts, instructions, jobs, name, runEvents, runs, terminal } from './tables/mod.ts';
 
 const notice = sql.declare('pg_notify', [types.text(), types.text()], types.empty);
 const clock = sql.fn.clockTimestamp();
