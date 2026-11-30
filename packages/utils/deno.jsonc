@@ -32,6 +32,7 @@
 		"./authz/types": "./authz/types.ts",
 		"./capability": "./capability.ts",
 		"./capability/effect": "./capability/effect.ts",
+		"./capability/effect/export": "./capability/effect/export.ts",
 		"./capability/effect/meter": "./capability/effect/meter.ts",
 		"./capability/effect/meter/schema": "./capability/effect/meter/schema.ts",
 		"./capability/effect/meter/standard": "./capability/effect/meter/standard.ts",

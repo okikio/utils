@@ -12,6 +12,7 @@
 		"./effect": "./effect/mod.ts",
 		"./effect/types": "./effect/types.ts",
 		"./effect/observe": "./effect/observe.ts",
+		"./effect/export": "./effect/export.ts",
 		"./effect/meter": "./effect/meter/mod.ts",
 		"./effect/meter/types": "./effect/meter/types.ts",
 		"./effect/meter/schema": "./effect/meter/schema.ts",

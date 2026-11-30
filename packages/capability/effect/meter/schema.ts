@@ -1,31 +1,16 @@
 /** Owned validation, inference and Standard JSON Schema projection for meter values. @module */
 import * as schema from '@okikio/schema';
 import * as wire from '@okikio/schema/wire';
-import { temporal } from '@okikio/duration/temporal';
+import * as contract from '@okikio/schema/contract';
 
 /**
  * A reading keeps its original RFC 3339 spelling and fractional precision.
- * The lexical profile requires seconds and an explicit offset. Temporal checks
- * the calendar and time without Date's rollover of impossible days or hour 24.
- * Leap-second spellings remain unsupported, matching the epoch-time contract.
+ *
+ * The named rule `rfc3339-instant` requires seconds, an explicit offset and a real calendar day, and refuses a leap
+ * second, matching the epoch-time contract. Because it is a named rule and not a closure, a reader in another language
+ * runs the same check.
  */
-const TimestampSchema: schema.JsonReader<string, string> = schema.refine(
-	schema.string({
-		pattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/u,
-	}),
-	(value) => {
-		// RFC 3339 permits more than Temporal's nine fractional digits. The
-		// fraction is already lexical text; omit it only for calendar validity.
-		const offset = value.endsWith('Z') ? 'Z' : value.slice(-6);
-		try {
-			temporal.Instant.from(value.slice(0, 19) + offset);
-			return true;
-		} catch {
-			return false;
-		}
-	},
-	'Meter timestamp must be an RFC 3339 date-time with an offset.',
-);
+const TimestampSchema: schema.JsonReader<string, string> = contract.instant();
 
 /**
  * One contract supplies runtime validation, TypeScript inference and portable JSON Schema.

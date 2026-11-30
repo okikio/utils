@@ -178,6 +178,7 @@ options and types.
 | ------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------- |
 | `@okikio/capability/effect`                 | Validate an occurrence and await acceptance by its declared recipient.              | [Contract](./effect/mod.ts)             |
 | `@okikio/capability/effect/types`           | Import public types for this capability; this entry does not start work.            | [Contract](./effect/types.ts)           |
+| `@okikio/capability/effect/export` | Export the envelope, meter reading and session contracts for other languages. | [Contract](./effect/export.ts) |
 | `@okikio/capability/effect/observe`         | Observe accepted occurrences; subscriptions do not own delivery or the work result. | [Contract](./effect/observe.ts)         |
 | `@okikio/capability/effect/meter`           | Record validated usage facts through an effect recipient.                           | [Contract](./effect/meter/mod.ts)       |
 | `@okikio/capability/effect/meter/types`     | Import public types for this capability; this entry does not start work.            | [Contract](./effect/meter/types.ts)     |
