@@ -10,6 +10,7 @@ For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-ru
 | --- | --- | --- |
 | Download many documents two at a time | `@okikio/scheduler/concurrency` | How many callbacks are in progress and which result comes next. |
 | Start an upload only when memory and a connection are free | `@okikio/scheduler/capacity` | Reserve all required local limits together. |
+| Share workers between tenants so one large backlog does not delay another tenant | `@okikio/scheduler/fair` | Who goes next, by weight, priority band and limits per `/` scope. |
 | Leave an invoice calculation for another executor | `@okikio/scheduler/queue` | Retain a logical item and give one attempt temporary permission to finish it. |
 
 Start with an ordinary function for one call. These modules do not create threads. A queue **claim** is temporary
@@ -119,6 +120,8 @@ options and types.
 | `@okikio/scheduler/capacity`            | Reserve several named local resources atomically.                        | [Contract](./capacity/mod.ts)        |
 | `@okikio/scheduler/capacity/standard`   | Describe and validate capacity relationships through Standard Schema.    | [Contract](./capacity/standard.ts)   |
 | `@okikio/scheduler/capacity/types`      | Import public types for this capability; this entry does not start work. | [Contract](./capacity/types.ts)      |
+| `@okikio/scheduler/fair`                | Pick work fairly across a tree of `/` scopes, with bands and limits.     | [Contract](./fair/mod.ts)            |
+| `@okikio/scheduler/fair/types`          | Import public types for this capability; this entry does not start work. | [Contract](./fair/types.ts)          |
 | `@okikio/scheduler/concurrency`         | Bound local asynchronous operations and choose result order.             | [Contract](./concurrency/mod.ts)     |
 | `@okikio/scheduler/concurrency/bounded` | Use the focused bounded-mapping implementation.                          | [Contract](./concurrency/bounded.ts) |
 | `@okikio/scheduler/concurrency/channel` | Coordinate producers and consumers with a bounded channel.               | [Contract](./concurrency/channel.ts) |
