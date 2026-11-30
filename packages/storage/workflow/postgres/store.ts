@@ -4,6 +4,7 @@ import type { TransactionSql } from 'postgres';
 import type { Contract } from '@okikio/schema/codec';
 import type { Claim, ExecutionStore } from '@okikio/workflow';
 import { type Source } from './connection.ts';
+import type { KeyPolicyType, ScopePolicyType } from './limits.ts';
 
 /** Native Postgres.js transaction. It remains usable by domain SQL, not just the adapter. */
 export type Transaction = TransactionSql;
@@ -76,6 +77,14 @@ export interface PruneResult {
 export interface Store<T = Transaction> extends ExecutionStore {
 	/** Take up to `limit` (1 to 64) jobs in one transaction. Always present on this store. */
 	takeBatch: NonNullable<ExecutionStore['takeBatch']>;
+	/**
+	 * Set the fairness policy of one scope path, or of the namespace with `''`: its weight among siblings, `maxActive`,
+	 * a start `rate`, `topBand` and `paused`. Fields left out go back to their defaults. A limit applies to the whole
+	 * subtree in every band from the next claim on.
+	 */
+	configureScope(scope: string, policy: ScopePolicyType): Promise<void>;
+	/** Set the limits of one constraint key, such as `host:example.com`: `maxActive`, a start `rate` and `paused`. */
+	configureConstraint(key: string, policy: KeyPolicyType): Promise<void>;
 	/** Explicitly delete expired, wholly terminal families using a total row budget of 1..1000. */
 	prune(options: { readonly limit: number }): Promise<PruneResult>;
 	/**
