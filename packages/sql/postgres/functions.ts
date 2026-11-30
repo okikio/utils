@@ -123,6 +123,9 @@ export const text = {
 		prefix: X,
 	): Expr<boolean, OwnersOf<I> | OwnersOf<X>> =>
 		call('starts_with', [input, lift(prefix as Input<string>, types.text())], types.boolean) as never,
+	/** Text values joined in order. A NULL input counts as empty text, so the result is never NULL. */
+	concat: <const L extends readonly Input<string | null>[]>(...items: L): Expr<string, OwnersOfAll<L>> =>
+		call('concat', items.map((item) => lift(item as Input<string>, types.text())), types.text()) as never,
 	/** The number of characters in a text value. */
 	charLength: <I extends Expr<string | null, string>>(input: I): Expr<number | null, OwnersOf<I>> =>
 		call('char_length', [input], nullable(types.integer)) as never,
