@@ -1,0 +1,28 @@
+{
+	"format": "okikio.contract.bundle.v1",
+	"source": {
+		"repository": "github.com/okikio/utils",
+		"commit": "sample"
+	},
+	"generator": {
+		"name": "crates/contract-gen/tests/sample/sample.ts",
+		"version": "1"
+	},
+	"entries": [
+		{
+			"id": "sample.policy",
+			"version": 1,
+			"area": "sample",
+			"path": "sample/sample.policy.json",
+			"digest": "sha256:57756a3efaf0dda5e28efc1bb9dd7da5d07e8c0c2e1d00232b4f979105c9f489"
+		},
+		{
+			"id": "sample.reading",
+			"version": 1,
+			"area": "sample",
+			"path": "sample/sample.reading.json",
+			"digest": "sha256:0a6fcbc2d83403fe42b8264c49058378f8c29322afb7059d8ab0c9213de0eb7a"
+		}
+	],
+	"digest": "sha256:b610d82c7cfa3a7acb8d8e46c28c0274e7e5ef3601fb6684f2c405791b8ff130"
+}

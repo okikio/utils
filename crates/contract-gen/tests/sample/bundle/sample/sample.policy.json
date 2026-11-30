@@ -1,0 +1,125 @@
+{
+	"id": "sample.policy",
+	"version": 1,
+	"area": "sample",
+	"profile": "portable",
+	"read": "exact",
+	"write": "exact",
+	"directions": {
+		"input": {
+			"type": "object",
+			"properties": {
+				"leaseMs": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991,
+					"x-rule": {
+						"name": "safe-integer",
+						"minimum": 1
+					}
+				},
+				"maximumBorrows": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991,
+					"x-rule": {
+						"name": "safe-integer",
+						"minimum": 1
+					},
+					"default": 1
+				},
+				"mode": {
+					"enum": [
+						"fast",
+						"safe"
+					]
+				}
+			},
+			"required": [
+				"leaseMs",
+				"mode"
+			],
+			"additionalProperties": false
+		},
+		"output": {
+			"type": "object",
+			"properties": {
+				"leaseMs": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991,
+					"x-rule": {
+						"name": "safe-integer",
+						"minimum": 1
+					}
+				},
+				"maximumBorrows": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991,
+					"x-rule": {
+						"name": "safe-integer",
+						"minimum": 1
+					}
+				},
+				"mode": {
+					"enum": [
+						"fast",
+						"safe"
+					]
+				}
+			},
+			"required": [
+				"leaseMs",
+				"maximumBorrows",
+				"mode"
+			],
+			"additionalProperties": false
+		}
+	},
+	"rules": [
+		"safe-integer"
+	],
+	"limits": {},
+	"fixtures": {
+		"accept": [
+			{
+				"name": "defaults",
+				"input": {
+					"leaseMs": 30,
+					"mode": "safe"
+				},
+				"output": {
+					"leaseMs": 30,
+					"maximumBorrows": 1,
+					"mode": "safe"
+				}
+			}
+		],
+		"reject": [
+			{
+				"name": "unknown field",
+				"input": {
+					"leaseMs": 30,
+					"mode": "safe",
+					"extra": 1
+				}
+			},
+			{
+				"name": "zero lease",
+				"input": {
+					"leaseMs": 0,
+					"mode": "safe"
+				}
+			},
+			{
+				"name": "unknown mode",
+				"input": {
+					"leaseMs": 30,
+					"mode": "slow"
+				}
+			}
+		]
+	},
+	"opaque": []
+}
