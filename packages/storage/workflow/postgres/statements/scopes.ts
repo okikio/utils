@@ -1,9 +1,9 @@
 /**
- * Statements of the fairness tree: scope node rows and the stored scope values they come from.
+ * Statements of the fairness tree: node rows and the stored scope values they come from.
  *
  * A job's leaf, such as `band:3/acme/sales`, is a path of tree nodes. {@link nodes} lists the leaf and every ancestor,
- * root first, and {@link ensure} saves the missing ones with default policy. A node row only holds policy and stride
- * state, so creating one early or twice is harmless.
+ * root first, and {@link ensure} saves the missing ones. A node row only holds stride state, so creating one early or
+ * twice is harmless. Scope policy is in the `scopes` table, keyed by the scope path without its band.
  *
  * ```ts
  * nodes('band:3/acme/sales');
@@ -14,7 +14,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { jobs, pending, runs, scopes } from '../schema/mod.ts';
+import { jobs, nodes as tree, pending, runs } from '../schema/mod.ts';
 
 const r = runs.c;
 const j = jobs.c;
@@ -40,9 +40,9 @@ export function nodes(leaf: string): NodeType[] {
 	return found;
 }
 
-/** Save the nodes that are missing, with default policy. Rows that exist keep their policy and passes. */
+/** Save the nodes that are missing. Rows that exist keep their passes. */
 export function ensure(namespace: string, list: readonly NodeType[]) {
-	return sql.insert(scopes, list.map((node) => ({ namespace, ...node }))).onConflict({ action: 'nothing' });
+	return sql.insert(tree, list.map((node) => ({ namespace, ...node }))).onConflict({ action: 'nothing' });
 }
 
 /** Up to `limit` distinct stored run scopes after `after`, in order, so a large table is read in pages. */
