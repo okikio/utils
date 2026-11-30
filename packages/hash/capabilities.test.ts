@@ -4,9 +4,9 @@ import { expect } from '@std/expect';
 import * as native from './digest.ts';
 import * as sync from './sync.ts';
 import * as encoding from './encoding.ts';
-import * as host from './_native.ts';
-import { portable } from './_portable.ts';
-import { web } from './_web.ts';
+import * as host from './backend/native.ts';
+import { portable } from './backend/portable.ts';
+import { web } from './backend/web.ts';
 
 /** Encode literal vectors without obscuring their published text. */
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);

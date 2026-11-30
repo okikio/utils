@@ -59,7 +59,7 @@ register the timed operations. `--check` returns before Mitata runs its callback
 generator therefore does not test that workload in CI. Verify every registered parameter combination before calling
 the runner.
 
-The [Hash workload](../../packages/hash/hash.bench.ts) demonstrates this order. It prepares four byte sizes, compares
+The [Hash workload](../../packages/hash/mod.bench.ts) demonstrates this order. It prepares four byte sizes, compares
 complete digests with Web Crypto, checks three stream chunk sizes at each size, and requires a `RangeError` for a
 one-byte-over-limit input. EOF and rejection must both release the stream lock. Only then does it register parameterized
 trials. Corpus allocation is excluded; native input copying and stream construction, reading and finalization remain

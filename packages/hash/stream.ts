@@ -3,10 +3,10 @@ import { open } from '@okikio/streams/reader';
 import type { ReaderOptions as ReaderOptionsType } from '@okikio/streams/reader';
 export type { CleanupOutcome as CleanupOutcomeType, ReaderOptions as ReaderOptionsType } from '@okikio/streams/reader';
 export type { AlgorithmType } from './digest.ts';
-export type { HasherType } from './_hasher.ts';
+export type { HasherType } from './backend/hasher.ts';
 import { create } from './sync.ts';
 import type { AlgorithmType } from './digest.ts';
-import type { HasherType } from './_hasher.ts';
+import type { HasherType } from './backend/hasher.ts';
 /** Resource and source cancellation policy for one streaming digest. */
 export interface OptionsType extends ReaderOptionsType {
 	/** Inclusive byte ceiling. Required, finite, nonnegative and a safe integer. */

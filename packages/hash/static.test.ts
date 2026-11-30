@@ -1,27 +1,27 @@
 import { describe, it } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { expect } from '@std/expect';
-import * as blake from './_entry/static/blake.ts';
-import * as checksum from './_entry/static/checksum.ts';
-import * as contest from './_entry/static/contest.ts';
-import * as fast from './_entry/static/fast.ts';
-import * as fsb from './_entry/static/fsb.ts';
-import * as legacy from './_entry/static/legacy.ts';
-import * as mac from './_entry/static/mac.ts';
-import * as national from './_entry/static/national.ts';
-import * as sha2 from './_entry/static/sha2.ts';
-import * as sha3 from './_entry/static/sha3.ts';
-import * as packedBlake from './_entry/packed/blake.ts';
-import * as packedChecksum from './_entry/packed/checksum.ts';
-import * as packedContest from './_entry/packed/contest.ts';
-import * as packedFast from './_entry/packed/fast.ts';
-import * as packedFsb from './_entry/packed/fsb.ts';
-import * as packedLegacy from './_entry/packed/legacy.ts';
-import * as packedMac from './_entry/packed/mac.ts';
-import * as packedNational from './_entry/packed/national.ts';
-import * as packedSha2 from './_entry/packed/sha2.ts';
-import * as packedSha3 from './_entry/packed/sha3.ts';
-import { NotReadyError } from './_runtime.ts';
+import * as blake from './blake/static.ts';
+import * as checksum from './checksum/static.ts';
+import * as contest from './contest/static.ts';
+import * as fast from './fast/static.ts';
+import * as fsb from './fsb/static.ts';
+import * as legacy from './legacy/static.ts';
+import * as mac from './mac/static.ts';
+import * as national from './national/static.ts';
+import * as sha2 from './sha2/static.ts';
+import * as sha3 from './sha3/static.ts';
+import * as packedBlake from './blake/packed.ts';
+import * as packedChecksum from './checksum/packed.ts';
+import * as packedContest from './contest/packed.ts';
+import * as packedFast from './fast/packed.ts';
+import * as packedFsb from './fsb/packed.ts';
+import * as packedLegacy from './legacy/packed.ts';
+import * as packedMac from './mac/packed.ts';
+import * as packedNational from './national/packed.ts';
+import * as packedSha2 from './sha2/packed.ts';
+import * as packedSha3 from './sha3/packed.ts';
+import { NotReadyError } from './backend/runtime.ts';
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 const data = Uint8Array.from({ length: 3000 }, (_, index) => (index * 31 + 7) & 0xff);
@@ -29,7 +29,7 @@ const key = data.subarray(0, 16);
 
 /** What a bundler's `.wasm` import gives: a compiled module, made here from the shipped file. */
 async function compiled(name: string): Promise<WebAssembly.Module> {
-	const bytes = await readFile(new URL(`./_wasm/raw/${name}.wasm`, import.meta.url));
+	const bytes = await readFile(new URL(`./wasm/raw/${name}.wasm`, import.meta.url));
 	return await WebAssembly.compile(new Uint8Array(bytes));
 }
 
@@ -58,9 +58,9 @@ describe('static entry points', () => {
 	});
 
 	it('refuse bytes and URLs, which would need a runtime compile', async () => {
-		const bytes = await readFile(new URL('./_wasm/raw/sha2.wasm', import.meta.url));
+		const bytes = await readFile(new URL('./wasm/raw/sha2.wasm', import.meta.url));
 		await expect(sha2.ready(new Uint8Array(bytes) as never)).rejects.toThrow(TypeError);
-		await expect(sha2.ready(new URL('./_wasm/raw/sha2.wasm', import.meta.url) as never)).rejects.toThrow(TypeError);
+		await expect(sha2.ready(new URL('./wasm/raw/sha2.wasm', import.meta.url) as never)).rejects.toThrow(TypeError);
 		await expect((sha2.ready as (source?: unknown) => Promise<void>)()).rejects.toThrow(TypeError);
 	});
 
@@ -115,15 +115,17 @@ describe('static import graph', () => {
 
 	for (const [family] of cases) {
 		it(`${family}: reaches no loader, embedded module or runtime lookup`, async () => {
-			const files = await graph(new URL(`./_entry/static/${family}.ts`, import.meta.url));
+			const files = await graph(new URL(`./${family}/static.ts`, import.meta.url));
 			for (const [href, text] of files) {
-				expect(href).not.toMatch(/_wasm\/(load|packed\/)|_family\.ts|_native\.ts/);
+				expect(href).not.toMatch(/wasm\/(load|packed\/)|backend\/(family|native)\.ts/);
 				const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
 				for (const pattern of forbidden) expect({ href, found: pattern.test(code) }).toEqual({ href, found: false });
 			}
 		});
 	}
 });
+
+const families = ['blake', 'checksum', 'contest', 'fast', 'fsb', 'legacy', 'mac', 'national', 'sha2', 'sha3'];
 
 describe('every entry point', () => {
 	// Cloudflare Workers bundles have no usable `import.meta.url` base, so a module-scope
@@ -133,9 +135,15 @@ describe('every entry point', () => {
 		const root = new URL('./', import.meta.url);
 		const files = [
 			...(await readdir(root)).filter((name) => /^[a-z0-9]+\.ts$/.test(name)).map((name) => new URL(name, root)),
-			...(await readdir(new URL('./_entry/', root), { recursive: true }))
-				.filter((name) => name.endsWith('.ts'))
-				.map((name) => new URL(`./_entry/${name}`, root)),
+			// Each family folder holds its backend entries; `pool/` holds the worker pool they share.
+			...(await Promise.all(
+				[...families, 'pool'].map(async (folder) =>
+					(await readdir(new URL(`./${folder}/`, root)))
+						.filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
+						.map((name) => new URL(`./${folder}/${name}`, root))
+				),
+			)).flat(),
+			new URL('./backend/subtle.ts', root),
 		];
 		for (const file of files) {
 			const code = (await readFile(file, 'utf8')).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
