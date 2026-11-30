@@ -14,7 +14,8 @@
 		"./time": "./time.ts",
 		"./zod": "./zod.ts",
 		"./codec": "./codec/mod.ts",
-		"./codec/types": "./codec/types.ts"
+		"./codec/types": "./codec/types.ts",
+		"./wire": "./wire/mod.ts"
 	},
 	"imports": {
 	},

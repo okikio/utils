@@ -1,0 +1,4 @@
+[
+	{ "revision": 2, "name": "resize", "priority": 1 },
+	{ "revision": 2, "name": "resize", "priority": 1, "region": "us", "zone": "eu", "owner": "team-a" }
+]

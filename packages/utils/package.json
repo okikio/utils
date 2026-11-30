@@ -266,6 +266,7 @@
 		"./schema/codec/types": "./schema/codec/types.ts",
 		"./schema/time": "./schema/time.ts",
 		"./schema/types": "./schema/types.ts",
+		"./schema/wire": "./schema/wire.ts",
 		"./schema/zod": "./schema/zod.ts",
 		"./server": "./server.ts",
 		"./server/client": "./server/client.ts",
