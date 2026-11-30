@@ -1,0 +1,318 @@
+{
+	"id": "sample.reading",
+	"version": 1,
+	"area": "sample",
+	"profile": "portable",
+	"read": "preserve",
+	"write": "exact",
+	"directions": {
+		"input": {
+			"type": "object",
+			"properties": {
+				"value": {
+					"type": "integer",
+					"minimum": -9007199254740991,
+					"maximum": 9007199254740991,
+					"x-rule": {
+						"name": "safe-integer"
+					}
+				},
+				"at": {
+					"type": "string",
+					"format": "date-time",
+					"x-rule": {
+						"name": "rfc3339-instant"
+					}
+				},
+				"unit": {
+					"type": "string",
+					"x-enum": [
+						"byte",
+						"second"
+					],
+					"default": "byte"
+				},
+				"amount": {
+					"type": "string",
+					"pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+					"x-rule": {
+						"name": "decimal-string"
+					}
+				},
+				"tags": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"name": {
+								"type": "string",
+								"x-rule": {
+									"name": "length",
+									"minimum": 1,
+									"maximum": 16
+								}
+							}
+						},
+						"required": [
+							"name"
+						],
+						"additionalProperties": true
+					}
+				},
+				"labels": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"type": "boolean"
+					}
+				},
+				"note": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"meta": {
+					"x-rule": {
+						"name": "json",
+						"depth": 4,
+						"nodes": 64,
+						"units": 16777216
+					}
+				}
+			},
+			"required": [
+				"value",
+				"at",
+				"note"
+			],
+			"additionalProperties": true
+		},
+		"output": {
+			"type": "object",
+			"properties": {
+				"value": {
+					"type": "integer",
+					"minimum": -9007199254740991,
+					"maximum": 9007199254740991,
+					"x-rule": {
+						"name": "safe-integer"
+					}
+				},
+				"at": {
+					"type": "string",
+					"format": "date-time",
+					"x-rule": {
+						"name": "rfc3339-instant"
+					}
+				},
+				"unit": {
+					"type": "string",
+					"x-enum": [
+						"byte",
+						"second"
+					]
+				},
+				"amount": {
+					"type": "string",
+					"pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+					"x-rule": {
+						"name": "decimal-string"
+					}
+				},
+				"tags": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"name": {
+								"type": "string",
+								"x-rule": {
+									"name": "length",
+									"minimum": 1,
+									"maximum": 16
+								}
+							}
+						},
+						"required": [
+							"name"
+						],
+						"additionalProperties": true
+					}
+				},
+				"labels": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"type": "boolean"
+					}
+				},
+				"note": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"meta": {
+					"x-rule": {
+						"name": "json",
+						"depth": 4,
+						"nodes": 64,
+						"units": 16777216
+					}
+				}
+			},
+			"required": [
+				"value",
+				"at",
+				"unit",
+				"note"
+			],
+			"additionalProperties": true
+		}
+	},
+	"rules": [
+		"safe-integer",
+		"rfc3339-instant",
+		"decimal-string",
+		"length",
+		"json"
+	],
+	"limits": {
+		"bytes": 65536,
+		"depth": 8
+	},
+	"fixtures": {
+		"accept": [
+			{
+				"name": "basic",
+				"input": {
+					"value": 1,
+					"at": "2026-11-30T00:00:00Z",
+					"note": null
+				},
+				"output": {
+					"value": 1,
+					"at": "2026-11-30T00:00:00Z",
+					"unit": "byte",
+					"note": null
+				}
+			},
+			{
+				"name": "full",
+				"input": {
+					"value": -9007199254740991,
+					"at": "2024-02-29T23:59:59.123456789123+14:00",
+					"unit": "second",
+					"amount": "-12.50",
+					"tags": [
+						{
+							"name": "a"
+						},
+						{
+							"name": "😀"
+						}
+					],
+					"labels": {
+						"hot": true
+					},
+					"note": "kept",
+					"meta": {
+						"nested": [
+							1,
+							"two",
+							null
+						]
+					}
+				}
+			}
+		],
+		"reject": [
+			{
+				"name": "bad day",
+				"input": {
+					"value": 1,
+					"at": "2026-02-29T00:00:00Z",
+					"note": null
+				}
+			},
+			{
+				"name": "float value",
+				"input": {
+					"value": 1.5,
+					"at": "2026-11-30T00:00:00Z",
+					"note": null
+				}
+			},
+			{
+				"name": "unsafe value",
+				"input": {
+					"value": 9007199254740992,
+					"at": "2026-11-30T00:00:00Z",
+					"note": null
+				}
+			},
+			{
+				"name": "long tag",
+				"input": {
+					"value": 1,
+					"at": "2026-11-30T00:00:00Z",
+					"note": null,
+					"tags": [
+						{
+							"name": "xxxxxxxxxxxxxxxxx"
+						}
+					]
+				}
+			},
+			{
+				"name": "null amount",
+				"input": {
+					"value": 1,
+					"at": "2026-11-30T00:00:00Z",
+					"note": null,
+					"amount": null
+				}
+			},
+			{
+				"name": "missing note",
+				"input": {
+					"value": 1,
+					"at": "2026-11-30T00:00:00Z"
+				}
+			},
+			{
+				"name": "deep meta",
+				"input": {
+					"value": 1,
+					"at": "2026-11-30T00:00:00Z",
+					"note": null,
+					"meta": [
+						[
+							[
+								[
+									[
+										1
+									]
+								]
+							]
+						]
+					]
+				}
+			}
+		]
+	},
+	"opaque": []
+}

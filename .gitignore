@@ -300,3 +300,6 @@ tests/interop/.prisma/
 !/.agents/handbook/
 !/.agents/README.md
 !/.agents/source.json
+
+# Rust build output of the root Cargo workspace (crates/).
+/target/
