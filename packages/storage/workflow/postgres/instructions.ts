@@ -1,0 +1,143 @@
+/** Save one workflow instruction, or return its outcome during replay. @module */
+import { ExecutionError } from '@okikio/workflow';
+import { address, decode, encode, OutcomeSchema } from '@okikio/workflow/execution';
+import type { IntentType, OutcomeType } from '@okikio/workflow';
+import { temporal } from '@okikio/duration/temporal';
+import { cleanups, history, runs, shared } from './statements/mod.ts';
+import { exec, iso, one, type RunType, type Tx } from './queries.ts';
+import { acceptQueued, referenceOf, saveJob, type StoreScopeType } from './admission.ts';
+
+/**
+ * Return a completed step during replay, or save its requested work and waiting state together. The caller holds
+ * the run lock through its claim guard, so a job cannot become visible without its instruction.
+ */
+export async function saveInstruction(
+	store: StoreScopeType,
+	tx: Tx,
+	run: RunType,
+	intent: IntentType,
+	options: { readonly park: boolean },
+): Promise<OutcomeType | undefined> {
+	const found = await one(tx, history.instruction(store.namespace, run.id, intent.path));
+	if (found) {
+		if (found.fingerprint !== intent.fingerprint) throw new ExecutionError('replay_conflict');
+		if (found.outcome !== null) return OutcomeSchema.parse(found.outcome);
+		if (options.park) await exec(tx, runs.rest(store.namespace, run.id, 'waiting'));
+		return;
+	}
+	const rule = run.policy.workflows.find((entry) =>
+		address(entry.definition) === address(referenceOf(store, run).definition)
+	);
+	const count = (await one(tx, history.count(store.namespace, run.id)))!.count;
+	if (rule && count >= rule.maxInstructions) throw new ExecutionError('instruction_limit');
+	let bytes = new TextEncoder().encode(JSON.stringify(intent)).byteLength;
+	const used = (await one(tx, shared.history(store.namespace, run.id)))!.bytes;
+	if (used + bytes > run.policy.limits.historyBytes) throw new ExecutionError('history_limit');
+	// A sleep's due time comes from the database clock; other timers carry a saved ISO time.
+	const due = intent.type === 'sleep' ? iso((await one(tx, shared.later(intent.delay!)))!.at) : intent.due;
+	let job: string | null = null;
+	let child: string | null = null;
+	let outcome: OutcomeType | null = null;
+	if (intent.type === 'defer') {
+		if (!intent.cleanup || !['activity', 'child-workflow'].includes(intent.cleanup.type)) {
+			throw new ExecutionError('cleanup_binding');
+		}
+		if (!rule?.requires.includes('workflow.cleanup')) throw new ExecutionError('cleanup_policy');
+		await exec(
+			tx,
+			cleanups.defer({
+				namespace: store.namespace,
+				run: run.id,
+				path: intent.path,
+				scope: intent.parent ?? null,
+				request: encode(intent.cleanup, run.policy.limits.historyBytes),
+			}),
+		);
+		outcome = { type: 'success', value: encode(undefined, run.policy.limits.resultBytes) };
+	} else if (intent.type === 'activity') {
+		const rules = run.policy.activities.find((entry) => address(entry.definition) === address(intent.definition!));
+		if (!rules) throw new ExecutionError('definition_policy');
+		job = await saveJob(
+			store,
+			tx,
+			run,
+			intent.path,
+			intent.definition!,
+			intent.input!,
+			rules,
+			false,
+			intent.location,
+			intent.affinity,
+		);
+	} else if (intent.type === 'child-workflow') {
+		const ref = await acceptQueued(
+			store,
+			tx,
+			{
+				definition: intent.definition!,
+				location: intent.location,
+				input: intent.input!,
+				policy: run.policy,
+				scope: run.scope,
+				key: `child:${run.id}:${intent.path}`,
+			},
+			run,
+			'child',
+			intent.cancellation,
+		);
+		child = ref.id;
+		if (intent.discard) outcome = { type: 'success', value: encode(undefined, run.policy.limits.resultBytes) };
+	} else if (intent.type === 'wait-event') {
+		const other = await one(tx, history.waiting(store.namespace, run.id, intent.event!, intent.eventKey!));
+		if (other) throw new ExecutionError('event_wait_conflict');
+		const delivered = await one(
+			tx,
+			history.received(
+				store.namespace,
+				run.id,
+				intent.event!,
+				intent.eventKey!,
+				intent.due === undefined ? undefined : temporal.Instant.from(intent.due),
+			),
+		);
+		if (delivered) {
+			outcome = {
+				type: 'success',
+				value: encode(
+					{ type: 'received', value: decode(delivered.value as ReturnType<typeof encode>) },
+					run.policy.limits.resultBytes,
+				),
+			};
+		} else if (
+			intent.due !== undefined && (await one(tx, shared.due(temporal.Instant.from(intent.due))))!.due
+		) outcome = { type: 'success', value: encode({ type: 'timeout' }, run.policy.limits.resultBytes) };
+	} else if (intent.type !== 'control') {
+		if ((await one(tx, shared.due(temporal.Instant.from(due!))))!.due) {
+			outcome = { type: 'success', value: encode(due, run.policy.limits.resultBytes) };
+		}
+	}
+	if (outcome !== null) bytes += new TextEncoder().encode(JSON.stringify(outcome)).byteLength;
+	if (used + bytes > run.policy.limits.historyBytes) throw new ExecutionError('history_limit');
+	await exec(
+		tx,
+		history.add({
+			namespace: store.namespace,
+			run: run.id,
+			path: intent.path,
+			fingerprint: intent.fingerprint,
+			type: intent.type,
+			job,
+			child,
+			due: due === undefined ? null : temporal.Instant.from(due),
+			discard: intent.discard ?? false,
+			outcome,
+			bytes,
+			event: intent.event ?? null,
+			event_key: intent.eventKey ?? null,
+			parent: intent.parent ?? null,
+			branches: intent.branches === undefined ? null : [...intent.branches],
+		}),
+	);
+	if (outcome !== null) return outcome;
+	if (options.park) await exec(tx, runs.rest(store.namespace, run.id, 'waiting'));
+}
