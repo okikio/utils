@@ -543,7 +543,7 @@ class PostgresStore implements Store<Tx> {
 	async takeBatch(
 		host: HostType,
 		definitions: readonly IdentityType[],
-		options: { readonly limit: number; readonly finalizer?: boolean },
+		options: { readonly limit: number; readonly finalizer?: boolean; readonly wait?: boolean },
 	): Promise<readonly JobType[]> {
 		if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 64) {
 			throw new RangeError('A claim batch takes 1 to 64 jobs.');
@@ -558,7 +558,7 @@ class PostgresStore implements Store<Tx> {
 			if (room <= 0) return taken;
 			const registered = (await one(tx, hosts.placement(this.namespace, host.id)))!;
 			const lineage = registered.compute as placement.BoundaryType[];
-			await lockNodes(this.#scope, tx, lineage);
+			await lockNodes(this.#scope, tx, lineage, options.wait ?? true);
 			for (const node of lineage) {
 				if (node.capacity === undefined) continue;
 				const occupied = (await one(tx, jobs.occupied(this.namespace, { id: node.id, generation: node.generation })))!;

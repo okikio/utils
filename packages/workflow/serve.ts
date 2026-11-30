@@ -300,7 +300,7 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 		signal: control.signal,
 		pollIntervalMs: pollInterval,
 		async claim() {
-			if (phase !== 'running') return 0;
+			if (phase !== 'running') return { started: 0, busy: false };
 			claiming++;
 			try {
 				return await claim(source);

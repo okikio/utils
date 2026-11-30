@@ -5,6 +5,12 @@
  */
 import { pause } from '../client.ts';
 import type { Wake } from '../wake.ts';
+import type { PassType } from './claims.ts';
+
+/** Pause before retrying a pass that found a shared capacity check busy: 5 to 25 ms, spread so hosts interleave. */
+export function busyDelay(): number {
+	return 5 + Math.random() * 20;
+}
 
 /** Consecutive failed scans before the worker stops claiming and drains. */
 export const MaximumScanErrors = 12;
@@ -14,8 +20,8 @@ export interface LoopType {
 	readonly changes: Wake;
 	readonly signal: AbortSignal;
 	readonly pollIntervalMs: number;
-	/** One claim pass; returns how many attempts it started. */
-	claim(): Promise<number>;
+	/** One claim pass. */
+	claim(): Promise<PassType>;
 	/** Milliseconds until queued work is due for the slots with room. */
 	due(): Promise<number | undefined>;
 	/**
@@ -40,10 +46,12 @@ export async function loop(input: LoopType): Promise<void> {
 		const version = input.changes.version;
 		let delay = 0;
 		try {
-			const started = await input.claim();
+			const pass = await input.claim();
 			const due = await input.due();
-			delay = started > 0
+			delay = pass.started > 0
 				? 0
+				: pass.busy
+				? busyDelay()
 				: Math.min(input.pollIntervalMs, due === 0 ? input.recoveryDelay() : due ?? input.pollIntervalMs);
 			errors = 0;
 			input.succeeded();

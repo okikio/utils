@@ -1,6 +1,7 @@
 /** One claim pass takes batches when the store can, and never more than local or remote room. @module */
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
+import { ExecutionError } from '../execution.ts';
 import type { ExecutionStore, HostType, IdentityType, JobType } from '../execution.ts';
 import { claim, type ClaimSourceType, MaximumBatch } from './claims.ts';
 
@@ -35,7 +36,7 @@ describe('claim pass', () => {
 				return Array.from({ length: options.limit }, (_, index) => job(index));
 			},
 		});
-		expect(await claim(value)).toBe(MaximumBatch + 2);
+		expect(await claim(value)).toEqual({ started: MaximumBatch + 2, busy: false });
 		expect(limits).toEqual([MaximumBatch, 2]);
 		expect(started.filter((entry) => entry.startsWith('finalizer'))).toHaveLength(2);
 	});
@@ -53,6 +54,24 @@ describe('claim pass', () => {
 		expect(limits).toEqual([3, 2]);
 	});
 
+	it('reports busy instead of queueing when a shared capacity check is held', async () => {
+		const { value } = source({
+			take: async () => undefined,
+			takeBatch: async (_host, _definitions, options) => {
+				expect(options.wait).toBe(false);
+				throw new ExecutionError('capacity_busy');
+			},
+		});
+		expect(await claim(value)).toEqual({ started: 0, busy: true });
+		const failing = source({
+			take: async () => undefined,
+			takeBatch: async () => {
+				throw new ExecutionError('stale_claim');
+			},
+		});
+		await expect(claim(failing.value)).rejects.toThrow('stale_claim');
+	});
+
 	it('falls back to one take() per pass without takeBatch, and takes nothing while draining', async () => {
 		let takes = 0;
 		const { value } = source({
@@ -61,8 +80,8 @@ describe('claim pass', () => {
 				return job(takes);
 			},
 		});
-		expect(await claim(value)).toBe(2);
+		expect(await claim(value)).toEqual({ started: 2, busy: false });
 		const draining = source({ take: async () => job(0) }, { running: () => false });
-		expect(await claim(draining.value)).toBe(0);
+		expect(await claim(draining.value)).toEqual({ started: 0, busy: false });
 	});
 });
