@@ -49,8 +49,13 @@ export async function readRun(store: StoreScopeType, tx: Native, id: string, loc
 }
 
 /**
- * Check queue limits and command keys one at a time in this namespace. Ordinary attempts do not take
- * this lock.
+ * Check queue limits and command keys. Two submissions wait for each other only when they share an
+ * idempotency key, or when both are roots of the same policy and must check its pending-root limits.
+ * Children and successors are counted on their parent row, which the caller locks.
+ *
+ * Lock order is `usage` (roots only), then `admission`. A transaction that admits several runs takes these in
+ * call order; two such transactions that admit the same keys in opposite orders can deadlock, and PostgreSQL
+ * then rolls one back with SQLSTATE 40P01.
  */
 export async function acceptQueued(
 	store: StoreScopeType,
@@ -73,7 +78,16 @@ export async function acceptQueued(
 		location === undefined ? decode(input.input) : { input: decode(input.input), location },
 	);
 	const policyhash = await fingerprint(policy);
-	await exec(tx, shared.named(store.namespace, shared.keys.admission));
+	if (!parent) {
+		await exec(tx, shared.named(JSON.stringify([store.namespace, policy.id, policy.version]), shared.keys.usage));
+	}
+	await exec(
+		tx,
+		shared.named(
+			JSON.stringify([store.namespace, input.scope, contract.kind, contract.id, input.key]),
+			shared.keys.admission,
+		),
+	);
 	const found = await one(
 		tx,
 		runs.keyed(store.namespace, { scope: input.scope, kind: contract.kind, definition: contract.id, key: input.key }),
@@ -183,9 +197,34 @@ export async function lockHost(
 	if ((await rows(tx, hosts.guard(store.namespace, host, mode))).length !== 1) throw new ExecutionError('stale_claim');
 }
 
-/** Serialize shared ancestor admission and topology replacement in this namespace. */
-export async function lockPlacement(store: StoreScopeType, tx: Tx): Promise<void> {
-	await exec(tx, shared.named(store.namespace, shared.keys.placement));
+/**
+ * Serialize registration and replacement of each compute node in `lineage`, root first. Two registrations
+ * that share no node do not wait for each other. Claims do not take this lock: they hold a share lock on each
+ * node row (see lockHost), which a replacing registration's row update waits for.
+ */
+export async function lockPlacement(
+	store: StoreScopeType,
+	tx: Tx,
+	lineage: readonly placement.BoundaryType[],
+): Promise<void> {
+	for (const node of lineage) {
+		await exec(tx, shared.named(JSON.stringify([store.namespace, node.id]), shared.keys.placement));
+	}
+}
+
+/**
+ * Serialize the shared capacity check of each compute node that declares a capacity, root first. Hosts under
+ * different nodes, or under nodes with no capacity, do not wait for each other. Take this after checkCapacity.
+ */
+export async function lockNodes(
+	store: StoreScopeType,
+	tx: Tx,
+	lineage: readonly placement.BoundaryType[],
+): Promise<void> {
+	for (const node of lineage) {
+		if (node.capacity === undefined) continue;
+		await exec(tx, shared.named(JSON.stringify([store.namespace, node.id]), shared.keys.node));
+	}
 }
 
 /** Check this worker's free slots one at a time. Release the slot-check lock before running activity code. */
