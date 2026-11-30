@@ -369,6 +369,22 @@ rather than treating an old `ready` result as authority. All calls borrow the ap
 
 Schema revision 3 persists required placement, activity affinity, and compute generations. Drain older workers before the explicit upgrade. The [placement guide](../../../../docs/workflows/17-placement.md) explains ancestor budgets, inherited child constraints, executor replacement, and the trusted registration boundary.
 
+Schema revision 4 adds the tables of fair scheduling. A run's `scope` is a partition path, such as `acme/sales/emea`,
+and each level of it is a node of a fairness tree:
+
+| Added | What it holds |
+| --- | --- |
+| `nodes` | One row per tree node (`band:3/acme/sales`): stride passes. Ready and active counts are read from `jobs`. |
+| `scopes` | The policy of one scope path (`acme/sales`) in every band: weight and limits. No row means the defaults. |
+| `constraints` | Shared limits that are not tenants, such as one target host. |
+| `runs.priority` | The requested band, 1 to 5. Older runs read as band 3. |
+| `jobs.leaf`, `lane`, `class`, `demand`, `cost`, `charged`, `constraints` | Where a job waits in the tree and what a claim charges for it. |
+
+The upgrade reads every stored scope. A scope with no `/` is already a valid path and does not change. A scope that
+breaks the path rules, such as `a//b`, becomes one percent-encoded segment (`a%2F%2Fb`). The upgrade stops and changes
+nothing when a scope has no valid form (`scope_invalid`, for example `..`) or when its escaped form is the scope of a
+run with the same dedupe key (`scope_conflict`). Rename that run's scope, then call `migrate()` again.
+
 ## Read further
 
 Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/storage/workflow.md) for

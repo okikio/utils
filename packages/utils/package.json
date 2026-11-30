@@ -256,6 +256,8 @@
 		"./scheduler/concurrency": "./scheduler/concurrency.ts",
 		"./scheduler/concurrency/bounded": "./scheduler/concurrency/bounded.ts",
 		"./scheduler/concurrency/channel": "./scheduler/concurrency/channel.ts",
+		"./scheduler/fair": "./scheduler/fair.ts",
+		"./scheduler/fair/types": "./scheduler/fair/types.ts",
 		"./scheduler/queue": "./scheduler/queue.ts",
 		"./scheduler/queue/fifo": "./scheduler/queue/fifo.ts",
 		"./scheduler/queue/policy": "./scheduler/queue/policy.ts",

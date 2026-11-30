@@ -2,7 +2,9 @@
 import { ExecutionError } from '@okikio/workflow';
 import * as sql from '@okikio/sql/postgres';
 import { toDatabase } from '@okikio/sql/postgres/postgresjs';
+import { escapeScope, isScope, ScopeError } from '@okikio/scheduler/fair';
 import * as tables from './schema/mod.ts';
+import { scopes } from './statements/mod.ts';
 import { readOnly, type Source } from './connection.ts';
 
 /** Read-only migration evidence. It can become stale before migrate() obtains its lock. */
@@ -97,7 +99,77 @@ export async function migrate(options: { readonly database: Source }): Promise<v
 		}
 		// Registration shares the migration lock. Old workers and unrelated database readers still need operational draining.
 		await sql.execute(tx, tables.lockTimeout);
-		for (const statement of [...tables.prepare, ...tables.install]) await sql.execute(tx, statement);
+		for (const statement of tables.prepare) await sql.execute(tx, statement);
+		// The leaf backfill in `install` reads run scopes, so they are escaped first.
+		if (present.version) await escapeScopes(tx);
+		for (const statement of tables.install) await sql.execute(tx, statement);
+		await saveNodes(tx);
 		if ((await sql.one(tx, tables.stored))?.version !== tables.revision) throw new ExecutionError('schema_version');
 	});
+}
+
+/** Rows read per page by the scope steps of an upgrade. */
+const page = 500;
+
+/**
+ * Make every stored run scope a valid scope path before revision 4 reads it as one.
+ *
+ * Most scopes are already valid: a value with no `/` is a one-segment path. A value that breaks a rule, such as `a//b`,
+ * becomes one segment with `%`, `/`, control characters and edge spaces percent-encoded (`a%2F%2Fb`), as
+ * `escapeScope()` defines. The migration stops, and changes nothing, when a value has no valid form (`.`, `..`, or a
+ * segment still over 64 characters) or when the escaped value is already the scope of a run with the same dedupe key.
+ */
+async function escapeScopes(tx: sql.Executor): Promise<void> {
+	let after = '';
+	const renamed: [string, string][] = [];
+	for (;;) {
+		const found = await sql.rows(tx, scopes.values(after, page));
+		for (const { scope } of found) {
+			if (isScope(scope)) continue;
+			try {
+				renamed.push([scope, escapeScope(scope).join('/')]);
+			} catch (error) {
+				if (!(error instanceof ScopeError)) throw error;
+				throw new ExecutionError(
+					'scope_invalid',
+					`Stored scope ${
+						JSON.stringify(scope.slice(0, 80))
+					} has no valid scope path (${error.reason}). Rename it, then migrate again.`,
+				);
+			}
+		}
+		if (found.length < page) break;
+		after = found.at(-1)!.scope;
+	}
+	for (const [from, to] of renamed) {
+		try {
+			await sql.execute(tx, scopes.rename(from, to));
+		} catch (error) {
+			if ((error as { code?: unknown }).code !== '23505') throw error;
+			throw new ExecutionError(
+				'scope_conflict',
+				`Stored scope ${JSON.stringify(from.slice(0, 80))} escapes to ${
+					JSON.stringify(to.slice(0, 80))
+				}, which a run with the same key already uses. Rename one of them, then migrate again.`,
+			);
+		}
+	}
+}
+
+/** Save the tree nodes of every leaf that still has a job that can run, so a fair claim finds each node it walks. */
+async function saveNodes(tx: sql.Executor): Promise<void> {
+	let after = { namespace: '', leaf: '' };
+	for (;;) {
+		const found = await sql.rows(tx, scopes.leaves(after, page));
+		const byNamespace = new Map<string, Map<string, scopes.NodeType>>();
+		for (const { namespace, leaf } of found) {
+			const list = byNamespace.get(namespace) ?? new Map<string, scopes.NodeType>();
+			for (const node of scopes.nodes(leaf!)) list.set(node.path, node);
+			byNamespace.set(namespace, list);
+		}
+		for (const [namespace, list] of byNamespace) await sql.execute(tx, scopes.ensure(namespace, [...list.values()]));
+		if (found.length < page) break;
+		const last = found.at(-1)!;
+		after = { namespace: last.namespace, leaf: last.leaf! };
+	}
 }
