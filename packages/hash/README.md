@@ -158,6 +158,7 @@ options and types.
 | `@okikio/hash/checksum`  | Detect accidental corruption with any RevEng CRC, Adler-32 or Fletcher-16.           | [Contract](./checksum/mod.ts)  |
 | `@okikio/hash/hmac`      | Sign and verify complete message tags using native HMAC-SHA-2 and owned keys.        | [Contract](./hmac/mod.ts)  |
 | `@okikio/hash/hmac/sync` | Use synchronous HMAC-SHA-2; destroy reusable copied keys when finished.              | [Contract](./hmac/sync.ts) |
+| `@okikio/hash/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 ## Pin one backend
 

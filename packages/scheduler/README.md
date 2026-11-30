@@ -127,6 +127,7 @@ options and types.
 | `@okikio/scheduler/queue/fifo`          | Use take/complete/retry operations over a claimed-work queue.            | [Contract](./queue/fifo.ts)          |
 | `@okikio/scheduler/queue/policy`        | Validate queue admission, retention, and lease policy.                   | [Contract](./queue/policy.ts)        |
 | `@okikio/scheduler`                     | Use the package entry shown in the complete examples above.              | [Contract](./mod.ts)                 |
+| `@okikio/scheduler/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 The concurrency entry has a short bounded-map API for consumers that need results:
 

@@ -111,6 +111,7 @@ options and types.
 | Import         | Use it to                                                   | Exact contract       |
 | -------------- | ----------------------------------------------------------- | -------------------- |
 | `@okikio/hono` | Use the package entry shown in the complete examples above. | [Contract](./mod.ts) |
+| `@okikio/hono/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 ## Measure the adapter around Hono
 

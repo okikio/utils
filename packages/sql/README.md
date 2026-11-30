@@ -21,6 +21,7 @@ on a shared core:
 | `@okikio/sql/postgres/postgresjs` | Run PostgreSQL statements through Postgres.js.                                |
 | `@okikio/sql/postgres/pg`         | Run PostgreSQL statements through node-postgres (`pg`), with cancellation.    |
 | `@okikio/sql/postgres/cockroach`  | The PostgreSQL types, with floats read the way CockroachDB can.               |
+| `@okikio/sql/types` | Import public types for this capability; this entry does not start work. |
 
 Application code imports one dialect's entry point. A library that only accepts an executor or a statement can depend
 on the core. Only PostgreSQL exists today. Other tabular dialects, such as ClickHouse, MySQL and T-SQL, would be sibling

@@ -107,6 +107,7 @@ options and types.
 | `@okikio/format/sitemap`      | Read URL sets and sitemap indexes from explicitly supplied sources.        | [Contract](./sitemap/mod.ts)  |
 | `@okikio/format`              | Use the package entry shown in the complete examples above.                | [Contract](./mod.ts)          |
 | `@okikio/format/csv/validate` | Validate explicitly mapped CSV columns with bounded row diagnostics.       | [Contract](./csv/validate.ts) |
+| `@okikio/format/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 Typed CSV import checks the text cells after CSV quoting has been resolved. This complete program reads one name
 from a local byte stream, so it needs neither a file nor a server.
