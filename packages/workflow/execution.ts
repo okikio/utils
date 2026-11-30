@@ -760,12 +760,14 @@ export interface ExecutionStore extends AsyncDisposable {
 	take(host: HostType, definitions: readonly IdentityType[], finalizer?: boolean): Promise<JobType | undefined>;
 	/**
 	 * Take up to `limit` (1 to 64) eligible queued activities in one transaction, never more than the free slots of
-	 * the host and its compute ancestors. A store without it is served one `take()` at a time.
+	 * the host and its compute ancestors. A store without it is served one `take()` at a time. With
+	 * `wait: false`, a shared capacity check that another claim holds now rejects with
+	 * `ExecutionError('capacity_busy')` instead of queueing behind it.
 	 */
 	takeBatch?(
 		host: HostType,
 		definitions: readonly IdentityType[],
-		options: { readonly limit: number; readonly finalizer?: boolean },
+		options: { readonly limit: number; readonly finalizer?: boolean; readonly wait?: boolean },
 	): Promise<readonly JobType[]>;
 	/** Renew current attempt permission up to its fixed deadline. Renewal does not mean the business work advanced. */
 	renew(claim: Claim): Promise<void>;

@@ -41,6 +41,8 @@ const report = {
 	batch,
 	/** Whether calls went through `takeBatch()`; false when the checkout has none. */
 	batched: false,
+	/** Batch calls that found a shared capacity check busy and retried. */
+	busy: 0,
 	runtime: { version: process.version, flags: process.execArgv },
 	database: {} as Record<string, string>,
 	wallMilliseconds: null as number | null,
@@ -163,11 +165,20 @@ try {
 		if (index === 0) report.batched = batched;
 		while (true) {
 			const before = performance.now();
-			const taken = batched
-				? await (store as unknown as {
-					takeBatch(...args: unknown[]): Promise<readonly { claim: { jobId: string } }[]>;
-				}).takeBatch(host, definitions, { limit: batch })
-				: [await store.take(host, definitions)].filter((job) => job !== undefined);
+			let taken: readonly { claim: { jobId: string } }[];
+			try {
+				taken = batched
+					? await (store as unknown as {
+						takeBatch(...args: unknown[]): Promise<readonly { claim: { jobId: string } }[]>;
+					}).takeBatch(host, definitions, { limit: batch, wait: false })
+					: [await store.take(host, definitions)].filter((job) => job !== undefined);
+			} catch (error) {
+				// Like a worker: a shared capacity check held by another batch means retry after a short pause.
+				if ((error as { code?: string }).code !== 'capacity_busy') throw error;
+				report.busy += 1;
+				await new Promise((resolve) => setTimeout(resolve, 5 + Math.random() * 20));
+				continue;
+			}
 			report.latencies.push({ host: index, milliseconds: performance.now() - before, claimed: taken.length > 0 });
 			if (taken.length === 0) {
 				empty += 1;

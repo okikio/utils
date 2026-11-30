@@ -4,6 +4,7 @@
  * transaction.
  * @module
  */
+import { ExecutionError } from '../execution.ts';
 import type { ActivationType, ExecutionStore, HostType, IdentityType, JobType } from '../execution.ts';
 
 /** Most jobs one claim transaction takes. */
@@ -30,22 +31,41 @@ export interface ClaimSourceType {
 	startJob(job: JobType, slot: 'activity' | 'finalizer'): void;
 }
 
-/** Take up to `limit` jobs, in one transaction when the store can. */
+/** The result of one claim pass. */
+export interface PassType {
+	/** Attempts started. */
+	readonly started: number;
+	/** A shared capacity check was held by another claim; retry soon instead of waiting for a notice. */
+	readonly busy: boolean;
+}
+
+/**
+ * Take up to `limit` jobs, in one transaction when the store can. A batch does not queue behind another host's
+ * batch on a shared capacity check: it returns `busy` and the loop retries after a short pause.
+ */
 async function take(
 	store: ExecutionStore,
 	host: HostType,
 	definitions: readonly IdentityType[],
 	finalizer: boolean,
 	limit: number,
-): Promise<readonly JobType[]> {
-	if (limit > 1 && store.takeBatch !== undefined) return await store.takeBatch(host, definitions, { limit, finalizer });
+): Promise<readonly JobType[] | 'busy'> {
+	if (limit > 1 && store.takeBatch !== undefined) {
+		try {
+			return await store.takeBatch(host, definitions, { limit, finalizer, wait: false });
+		} catch (error) {
+			if (error instanceof ExecutionError && error.code === 'capacity_busy') return 'busy';
+			throw error;
+		}
+	}
 	const job = await store.take(host, definitions, finalizer);
 	return job === undefined ? [] : [job];
 }
 
-/** Run one claim pass and return how many attempts it started. */
-export async function claim(source: ClaimSourceType): Promise<number> {
+/** Run one claim pass. */
+export async function claim(source: ClaimSourceType): Promise<PassType> {
 	let started = 0;
+	let busy = false;
 	if (source.running() && source.active('activation') < source.capacity.activations) {
 		const activation = await source.store.activate(source.host, source.workflows);
 		if (activation !== undefined) {
@@ -59,12 +79,17 @@ export async function claim(source: ClaimSourceType): Promise<number> {
 		const free = (cleanup ? source.capacity.finalizers : source.capacity.activities) - source.active(slot);
 		const limit = Math.min(free, MaximumBatch, source.room(cleanup));
 		if (limit < 1) continue;
-		for (const job of await take(source.store, source.host, source.eligible(cleanup), cleanup, limit)) {
+		const taken = await take(source.store, source.host, source.eligible(cleanup), cleanup, limit);
+		if (taken === 'busy') {
+			busy = true;
+			continue;
+		}
+		for (const job of taken) {
 			source.startJob(job, slot);
 			started++;
 		}
 	}
-	return started;
+	return { started, busy };
 }
 
 /** Milliseconds until the store expects work for the slots that have room, or undefined. */

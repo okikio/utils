@@ -132,6 +132,10 @@ describe('narrow claim and admission locks', () => {
 			const started = performance.now();
 			expect(await store.take(b, [identity(Work)])).toBeDefined();
 			expect(performance.now() - started).toBeLessThan(1500);
+			// A worker's batch does not queue: it learns at once that node A's check is busy.
+			await expect(store.takeBatch(a, [identity(Work)], { limit: 2, wait: false })).rejects.toMatchObject({
+				code: 'capacity_busy',
+			});
 			// Node A's host waits for the held check and gives up at the store's two-second lock timeout.
 			await expect(store.take(a, [identity(Work)])).rejects.toThrow();
 		} finally {

@@ -295,6 +295,10 @@ A claim or a submission locks only what it decides on, so unrelated work in one 
 | `accept()` | A submission with the same scope, definition and key; for a root run, other roots of the same policy | Submissions with other keys and other policies |
 | `register()` | Registrations that save one of the same compute nodes | Registrations on other nodes |
 
+A worker calls `takeBatch()` with `wait: false`. When another host holds a shared node's check, the call rejects with
+`ExecutionError('capacity_busy')` at once, and the worker retries after 5 to 25 ms instead of queueing behind a whole
+batch.
+
 Locks are taken in one fixed order (policy, then key; host, then nodes from root to leaf), so these operations do not
 deadlock each other. One caller transaction that submits several runs takes their locks in call order. Two such transactions that submit
 the same keys in opposite orders can deadlock. PostgreSQL then rolls one back with SQLSTATE `40P01`. Submit keys in a

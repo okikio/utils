@@ -21,6 +21,7 @@ export function after(milliseconds: number): sql.Expr<Temporal.Instant> {
 
 const hash = sql.declare('hashtextextended', [types.text(), types.bigint], types.bigint);
 const lock = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
+const tryLock = sql.declare('pg_try_advisory_xact_lock', [types.bigint], types.boolean);
 
 /**
  * Advisory lock keys. Each key names one kind of decision. The lock name adds the narrow subject, such as one
@@ -44,6 +45,11 @@ export const keys = {
 /** Hold a transaction lock named by text and a fixed key, until the transaction ends. */
 export function named(name: string, key: bigint): sql.Statement<{ locked: undefined }> {
 	return sql.select({ locked: lock(hash(name, key)) });
+}
+
+/** Take the same lock as `named()` only if it is free now; `locked` is false when another transaction holds it. */
+export function tryNamed(name: string, key: bigint): sql.Statement<{ locked: boolean }> {
+	return sql.select({ locked: tryLock(hash(name, key)) });
 }
 
 /** Bytes of retained history for a run: instructions, events and progress reports share one budget. */
