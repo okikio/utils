@@ -10,6 +10,7 @@
 	"exports": {
 		".": "./mod.ts",
 		"./workflow/postgres": "./workflow/postgres/mod.ts",
+		"./workflow/postgres/admin": "./workflow/postgres/admin/mod.ts",
 		"./queue": "./queue/mod.ts",
 		"./queue/postgres": "./queue/postgres.ts",
 		"./workflow": "./workflow/mod.ts",
