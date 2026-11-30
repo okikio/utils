@@ -38,8 +38,8 @@ The table explains which checks cover the source, the installed package, and fea
 | Browser                   | Pure parsing and Web API composition have selected bundle/source evidence. That does not test the entire suite in an actual browser or grant a global Worker, listener, filesystem, or process capability.                                           |
 | Bun                       | A separate Bun installed-consumer lane checks packed ESM imports and portable behavior. Native Worker behavior uses the explicit `@okikio/runtime/bun/worker` adapter; portable imports do not establish every native capability.                                                                                                                 |
 
-The npm package requires Node `>=26.10.0`. Tests install and run the built package on the pinned Node version.
-They do not establish support for older releases.
+Every package requires Node `>=26`; `check:packages` checks the `engines` field in each manifest. Tests install and
+run the built package on the pinned Node version.
 
 The ordinary Worker opener needs a standard module `Worker` constructor or a factory you supply. On Node, use
 `@okikio/runtime/node/worker` for a thread or `process/node` for a child process. Separate tests actually start and
@@ -114,7 +114,7 @@ dependencies using that application's package manager and dependency policy.
 | Node | `node example.ts` |
 | Bun | `bun example.ts` |
 
-The checkout pins Deno 2.9.7, Node 26.10.0, and Bun 1.4.2. Node strips the supported
+The checkout pins Deno 2.9.8, Node 26.13.1, and Bun 1.4.5. Node strips the supported
 TypeScript syntax directly. These commands do not grant missing Deno permissions
 or make a host-specific adapter portable. A Web Worker example needs its Web
 Worker host; a Node worker uses `@okikio/runtime/node/worker`; Deno filesystem and
