@@ -67,7 +67,7 @@ for (const concurrency of [1, 4]) {
 			start: {
 				command: Deno.execPath(),
 				arguments: ['run', '-A', new URL('../../tests/fixtures/provider/process.ts', import.meta.url).pathname],
-				cwd: new URL('../', import.meta.url),
+				cwd: new URL('../../', import.meta.url),
 				stderr: { type: 'capture', maximumBytes: 8192 },
 				shutdown: { graceMs: 100, forceMs: 100 },
 			},

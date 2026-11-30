@@ -64,7 +64,7 @@ test('parallel workflow fan-out survives a child-process crash and fans back in 
 		start: {
 			command: Deno.execPath(),
 			arguments: ['run', '-A', host.pathname],
-			cwd: new URL('../', import.meta.url),
+			cwd: new URL('../../', import.meta.url),
 			stderr: { type: 'capture', maximumBytes: 64 * 1024 },
 			shutdown: { graceMs: 200, forceMs: 200 },
 		},

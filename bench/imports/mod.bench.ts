@@ -2,7 +2,7 @@
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '#tools/bench/run.ts';
 import { parse } from '@std/jsonc';
-const root = new URL('../', import.meta.url);
+const root = new URL('../../', import.meta.url);
 const fixture = new URL('../fixtures/import.ts', import.meta.url);
 const entries: { name: string; url: URL }[] = [];
 for await (const entry of Deno.readDir(new URL('packages/', root))) {
