@@ -140,5 +140,5 @@ comparisons, raw report collection and the limits of local measurements.
 
 ## Read further
 
-The [Utils guide](https://github.com/okikio/utils/blob/main/docs/packages/22-utils.md) explains the model, manual
+The [Utils guide](https://github.com/okikio/utils/blob/main/docs/packages/utils.md) explains the model, manual
 alternatives, and composition.

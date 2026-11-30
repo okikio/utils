@@ -197,7 +197,7 @@ The same definitions come from `@okikio/context/state`. Contract names, versions
 formats are checked using that shared Schema. Browser keys and PostgreSQL keys permit 1 through 512 Unicode code points;
 PostgreSQL namespaces permit 1 through 128. Identity strings must not be blank.
 
-See the [stored-state guide](../../../docs/context/03-stored-state.md) for lazy creation, two-way codecs, finite pending
+See the [stored-state guide](../../../docs/context/state.md) for lazy creation, two-way codecs, finite pending
 work, exact commit error outcomes, conflict reconciliation, and disposal while a save is active.
 
 Host semantics follow the [HTML Web Storage standard](https://html.spec.whatwg.org/multipage/webstorage.html),

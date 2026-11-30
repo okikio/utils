@@ -14,7 +14,7 @@ inspecting, and repairing saved work.
 | Your task                         | Read these together                                                                                | Outcome                                                                            |
 | --------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Learn the service-to-worker model | [Basics](./01-basics.md), then [Recovery](./04-recovery.md)                                        | Understand acceptance, attempts, saved results, and repeatable writes.             |
-| Bind an application               | [Consumers](./02-consumers.md), [Policy](./03-policy.md), [Connected consumers](./14-consumers.md) | Locate complete setup and identify resources and policy your host supplies.        |
+| Bind an application               | [Consumers](./02-setup.md), [Policy](./03-policy.md), [Connected consumers](./14-consumers.md) | Locate complete setup and identify resources and policy your host supplies.        |
 | Implement a saved wait or report  | [Events](./11-events.md), [Progress](./12-progress.md), or [Execution](./13-execution.md)          | Select the instruction and its persistence/observation contract.                   |
 | Operate or repair saved work      | [Operations](./16-operations.md), with [Recovery](./04-recovery.md)                                | Inspect state and apply the documented maintenance procedure.                      |
 | Study a full domain example       | [CSV import](./05-import.md) or [research publication](./06-research.md)                                | Trace one application flow without treating it as a required utility architecture. |
@@ -23,7 +23,7 @@ The chapter list below is a reference map, not a requirement to read all ninetee
 
 1. [01 — Basics](./01-basics.md): start with an ordinary function, then add activities, a service, a saved queue, and
    workers.
-2. [02 — Consumers](./02-consumers.md): locate the complete executable examples and identify what the application
+2. [02 — Consumers](./02-setup.md): locate the complete executable examples and identify what the application
    supplies.
 3. [03 — Policy](./03-policy.md): bind resources and choose limits, retries, readiness, and shutdown behavior.
 4. [04 — Recovery](./04-recovery.md): follow a crash before or after a write and understand how a replacement continues.

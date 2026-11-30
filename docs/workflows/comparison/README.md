@@ -12,13 +12,13 @@ Workflow, test the workload that matters to the application.
 
 ## Read the complete maps
 
-- [Temporal](./temporal.md), with [52 primary sources](./temporal-sources.md): execution and placement, scheduling,
+- [Temporal](./temporal/README.md), with [52 primary sources](./temporal/sources.md): execution and placement, scheduling,
   priorities/fairness, retries, heartbeats, signals/queries/updates, children, continuation, versioning, progress,
   testing, cloud/self-hosted operations, security, recovery, and cost drivers.
 - [Inngest and Effect Workflow](./inngest-effect.md): durable steps and replay, concurrency/flow control, triggers,
   cancellation, realtime delivery, deployment/versioning, persistence, cluster placement, clocks/queues, and operating
   responsibilities. The map separates released primitives from a managed service product.
-- [Utils before these changes](./baseline-audit.md): AST trace, implemented contracts, missing features, and the
+- [Utils before these changes](./baseline.md): AST trace, implemented contracts, missing features, and the
   implementation decisions that led to this package. This baseline is historical evidence; the table below describes the
   delivered candidate.
 
@@ -72,7 +72,7 @@ the actual alternatives instead of treating a feature name as proof of an advant
 | Cost competitiveness               | Bounded payloads, explicit concurrency/retention, existing receipt reuse                                       | No comparative unit-cost result yet.                                                                             |
 
 The [operations guide](../16-operations.md), [continuation guide](../15-continuation.md), and
-[inspection guide](../../postgres/03-inspection.md) document usable APIs. Tests accompany every changed persisted
+[inspection guide](../../storage/inspection.md) document usable APIs. Tests accompany every changed persisted
 contract. The delivery report records executed results separately from source-only analysis and remaining gates.
 
 ## Remaining work, in dependency order

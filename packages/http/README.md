@@ -275,8 +275,8 @@ unused source remains caller-owned. Metadata is checked before acquiring ownersh
 Content-Length is removed. Serialization, source and limit errors remain on the native body and its completion record.
 
 For routes that cancel early and resume a retained event feed, use the complete
-[streaming greeting workflow](../../docs/server/10-http-streaming.md). For bounded POST/form input and signed callbacks,
-use [request workflows](../../docs/server/09-http-input.md). For an AI client, the [MCP example](../../docs/server/11-mcp.md)
+[streaming greeting workflow](../../docs/server/http/streaming.md). For bounded POST/form input and signed callbacks,
+use [request workflows](../../docs/server/http/input.md). For an AI client, the [MCP example](../../docs/server/mcp.md)
 hosts a real SDK handler; SSE serialization alone does not implement MCP.
 
 ## Measure HTTP data and ownership
@@ -366,5 +366,5 @@ cookie while retaining its identity and attributes.
 
 ## Read further
 
-The [Http guide](https://github.com/okikio/utils/blob/main/docs/http/01-guide.md) explains the model, manual
+The [Http guide](https://github.com/okikio/utils/blob/main/docs/http/README.md) explains the model, manual
 alternatives, and composition.

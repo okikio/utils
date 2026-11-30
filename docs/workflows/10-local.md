@@ -267,7 +267,7 @@ process exits.
 For work that must survive process loss, use `client()` and `serve()` with the optional PostgreSQL adapter. The adapter
 supplies a saved queue, step results, timers, and recovery. The application supplies service admission, business rules,
 live resources, worker processes, and deployment. The [background-work walkthrough](./01-basics.md) introduces each part
-in order. The [complete consumers](./02-consumers.md) show every binding and policy.
+in order. The [complete consumers](./02-setup.md) show every binding and policy.
 
 | Path                  | Start work        | Run work                                       | Progress lifetime                    |
 | --------------------- | ----------------- | ---------------------------------------------- | ------------------------------------ |

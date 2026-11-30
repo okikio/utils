@@ -265,13 +265,13 @@ and a trace does not prove a database commit.
 ## Export service diagnostics from Node
 
 For Node services and background workers, use
-[`@okikio/telemetry/node`](https://github.com/okikio/utils/blob/main/docs/telemetry/04-setup.md). Call
+[`@okikio/telemetry/node`](https://github.com/okikio/utils/blob/main/docs/telemetry/setup.md). Call
 `open({ service, endpoint })`, pass its `sink` and `storage` to native LogTape `configure()`, then start work. At
 shutdown, join application work, call LogTape `reset()`, and close the collection. This exports logs, traces, and
 operational metrics. Imports start no collection. Profiles remain runtime-specific.
 
-The [complete setup](https://github.com/okikio/utils/blob/main/docs/telemetry/04-setup.md) includes shutdown. The
-[signal guide](https://github.com/okikio/utils/blob/main/docs/telemetry/03-design.md) lists exactly which utility
+The [complete setup](https://github.com/okikio/utils/blob/main/docs/telemetry/setup.md) includes shutdown. The
+[signal guide](https://github.com/okikio/utils/blob/main/docs/telemetry/design.md) lists exactly which utility
 operations are observed automatically. The event reporters below remain useful for explicit destinations and bounded
 diagnostic history.
 
@@ -371,8 +371,8 @@ comparisons, raw report collection and the limits of local measurements.
 
 ## Read further
 
-The [Telemetry guide](https://github.com/okikio/utils/blob/main/docs/telemetry/01-guide.md) explains the model, manual
+The [Telemetry guide](https://github.com/okikio/utils/blob/main/docs/telemetry/README.md) explains the model, manual
 alternatives, and composition.
 
-The [observability design](https://github.com/okikio/utils/blob/main/docs/telemetry/03-design.md) explains current event
+The [observability design](https://github.com/okikio/utils/blob/main/docs/telemetry/design.md) explains current event
 reporting, tracing, metrics, and profiling limits.

@@ -145,13 +145,13 @@ commands. For example, `pnpm --filter ./packages/http --fail-if-no-match run tes
 native package names, globs and dependency selectors are also available. Use `--no-sort` for independent source checks
 across several packages because their development-only test imports form cycles.
 
-The [duplex browser/container matrix](../../packages/activity/http/duplex.md#exercise-a-browser-and-an-isolated-host)
+The [duplex browser/container matrix](../activity/duplex.md#exercise-a-browser-and-an-isolated-host)
 also needs the pinned Chromium, Firefox and WebKit binaries. Select its named files when checking only that capability;
 the container suite as a whole includes unrelated databases and fault scenarios. A browser launch failure is reported
 as a failed engine setup, not a passing transport test. Its optional root benchmarks stay outside ordinary benchmark
 selection and share the same owned host fixtures.
 
-The [TLS/nginx matrix](../../packages/activity/http/duplex.md#deploy-behind-a-tls-edge) is a separate container test.
+The [TLS/nginx matrix](../activity/duplex.md#deploy-behind-a-tls-edge) is a separate container test.
 It needs Docker and OpenSSL on the host. The fixture pulls its digest-pinned nginx and Node images when they are not
 already cached. Native Node caller processes receive a private CA
 at startup; the fixture never modifies the runner's global trust. It checks certificate rejection, incremental original

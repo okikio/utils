@@ -250,7 +250,7 @@ new acceptance can write again: production domain keys or retention policy must 
 Stop the disposable database after the example with `docker stop utils-docs-postgres`. No automatic retention loop or
 container lifecycle is installed by the library.
 
-The [transaction guide](../../../../docs/postgres/01-workflow.md) explains the same note's commit boundaries and exact
+The [transaction guide](../../../../docs/storage/workflow.md) explains the same note's commit boundaries and exact
 receipt calls. [Connected consumers](../../../../docs/workflows/14-consumers.md) extend this model with process/thread
 engines, standard progress and registered durable cleanup. The application remains responsible for authorization and
 remote-write safety.
@@ -312,7 +312,7 @@ await store.transaction(claim, write, async (tx, receipt) => {
 
 Schema revision 2 adds persisted admission pause/resume, a committed operational timeline, bounded terminal-family
 pruning, and bounded root continuation. Start with [operations](../../../../docs/workflows/16-operations.md), then the
-[inspector API](../../../../docs/postgres/03-inspection.md). `inspector({ database, namespace })` starts no background
+[inspector API](../../../../docs/storage/inspection.md). `inspector({ database, namespace })` starts no background
 work; each read is bounded and does not claim or renew a job. Run actual schema upgrades only after draining old
 workers.
 
@@ -352,5 +352,5 @@ Schema revision 3 persists required placement, activity affinity, and compute ge
 
 ## Read further
 
-Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/postgres/01-workflow.md) for
+Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/storage/workflow.md) for
 composition, ownership, and failure behavior.

@@ -204,5 +204,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-The [numbered guide](https://github.com/okikio/utils/blob/main/docs/queue.md) explains the model, manual alternatives,
+The [numbered guide](https://github.com/okikio/utils/blob/main/docs/scheduler/queue.md) explains the model, manual alternatives,
 and composition.

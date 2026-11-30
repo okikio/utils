@@ -180,7 +180,7 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-The [numbered guide](https://github.com/okikio/utils/blob/main/docs/process.md) explains the model, manual alternatives,
+The [numbered guide](https://github.com/okikio/utils/blob/main/docs/worker/process.md) explains the model, manual alternatives,
 and composition.
 
 Activity providers built on this process transport can select one child inside

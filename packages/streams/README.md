@@ -527,5 +527,5 @@ operators remain values.
 
 ## Read further
 
-The [Streams guide](https://github.com/okikio/utils/blob/main/docs/streams.md) explains the model, manual alternatives,
+The [Streams guide](https://github.com/okikio/utils/blob/main/docs/packages/streams.md) explains the model, manual alternatives,
 and composition.

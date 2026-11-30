@@ -89,7 +89,7 @@ order, so combine overlapping Hono and mounted routes deliberately. Read or canc
 service runtime through its own owner.
 
 [Choose related utilities by outcome](../../docs/07-outcomes.md). The
-[complete mounted service](../../docs/packages/11-hono.md#give-the-same-health-route-a-portable-contract) supplies the
+[complete mounted service](../../docs/packages/hono.md#give-the-same-health-route-a-portable-contract) supplies the
 response definition, endpoint, implementation and owned runtime before registering any service route.
 
 ## Share HTTP policy while keeping Hono routes
@@ -132,5 +132,5 @@ comparisons, raw report collection and the limits of local measurements.
 
 ## Read further
 
-The [Hono guide](https://github.com/okikio/utils/blob/main/docs/packages/11-hono.md) explains the model, manual
+The [Hono guide](https://github.com/okikio/utils/blob/main/docs/packages/hono.md) explains the model, manual
 alternatives, and composition.

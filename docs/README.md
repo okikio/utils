@@ -3,7 +3,7 @@
 Pick the page that answers your question. If you're writing your first program with Utils, start with a package README:
 it shows what to import, what to run, and what you should see. If you're deciding whether to use a utility at all,
 start with the problem it solves. For example, [read a contact file](./recipes/01-import.md) to learn by doing, or
-[follow a note through a retry](./postgres/02-outbox.md) to see why saving and sending need separate owners.
+[follow a note through a retry](./storage/outbox.md) to see why saving and sending need separate owners.
 
 | What you need now                                | Read                                                                         | What you should be able to do afterward                                       |
 | ------------------------------------------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -21,11 +21,11 @@ These are independent routes, not required chapters to finish before writing cod
 convention. Each larger recipe repeats the setup needed for its own task.
 
 For persistent background work, [Workflows](./workflows/README.md) separates learning, integration, recovery, and
-operations. For logs, traces, and metrics, [Telemetry design](./telemetry/03-design.md) explains what observations can
-establish, and [setup](./telemetry/04-setup.md) supplies application-owned configuration and shutdown.
+operations. For logs, traces, and metrics, [Telemetry design](./telemetry/design.md) explains what observations can
+establish, and [setup](./telemetry/setup.md) supplies application-owned configuration and shutdown.
 
-For HTTP beyond a single GET, keep one greeting application while adding [POST, forms and webhooks](./server/09-http-input.md),
-[streamed bodies and replay cursors](./server/10-http-streaming.md), a [real MCP tool](./server/11-mcp.md), or [two-way WebSocket messages](./server/12-websocket.md). Each workflow
+For HTTP beyond a single GET, keep one greeting application while adding [POST, forms and webhooks](./server/http/input.md),
+[streamed bodies and replay cursors](./server/http/streaming.md), a [real MCP tool](./server/mcp.md), or [two-way WebSocket messages](./server/websocket.md). Each workflow
 shows input, output, failure and ownership decisions before describing its deployment limits.
 
 Maintainers can go directly to [testing](./maintenance/01-testing.md), [packaging](./maintenance/02-packaging.md),

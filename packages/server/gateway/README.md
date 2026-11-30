@@ -120,7 +120,7 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/server/06-gateway.md) for composition,
+Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/server/gateway.md) for composition,
 ownership, and failure behavior.
 
 
@@ -128,6 +128,6 @@ The [real proxy drill](../../../docs/maintenance/07-recovery.md#follow-an-event-
 nginx → gateway → HTTP origin with mixed-speed readers, buffering, idle timeouts, heartbeats and caller cancellation.
 Its recorded plain-HTTP settings are a reproducible starting point for testing your own ingress.
 
-The [gateway lifetime sequence](../../../docs/server/06-gateway.md#follow-the-forwarded-body-to-completion) follows credentials, upstream headers,
+The [gateway lifetime sequence](../../../docs/server/gateway.md#follow-the-forwarded-body-to-completion) follows credentials, upstream headers,
 body consumption and cancellation separately. Read rejection can precede eventual source cleanup; a returned header is
 not a completed download.

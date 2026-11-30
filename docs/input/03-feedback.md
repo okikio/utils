@@ -180,7 +180,7 @@ mise exec -- deno run --allow-net --allow-read jsr:@std/http/file-server --port 
 
 Open `http://127.0.0.1:8000/save-feedback.html`. Edit the note, save it, then refresh: the input restores the saved text.
 A storage failure produces an error message and no success cue. This example uses one writing tab; see
-[stored state](../context/03-stored-state.md) for cooperating writers and storage conflicts. Browser storage can be
+[stored state](../context/state.md) for cooperating writers and storage conflicts. Browser storage can be
 cleared or evicted and is not a remote backup. Keep the server terminal open; stop it with Ctrl+C when finished.
 After TypeScript edits, rebuild the bundle and refresh the browser. The HTTP server serves only `feedback/`; do not
 expose it on a public address. The module requests cleanup on page exit. A browser does not wait for asynchronous
