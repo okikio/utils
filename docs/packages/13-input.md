@@ -58,7 +58,7 @@ Run these commands from the repository root:
 
 ```sh
 mise exec -- deno bundle --platform browser report-navigation.ts -o report-navigation.js
-python3 -m http.server 8000 --bind 127.0.0.1
+mise exec -- deno run --allow-net --allow-read jsr:@std/http/file-server --port 8000 --host 127.0.0.1
 ```
 
 Open `http://127.0.0.1:8000/report-navigation.html`. The status starts at Report 1. Focus the panel, press `j` twice,
