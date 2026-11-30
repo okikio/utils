@@ -26,6 +26,10 @@ The generator refuses what a Rust reader cannot check: a `typescript` profile, a
 `mise run contracts` exports `contracts/` and regenerates `effect/src/generated.rs`. A test in `effect` fails when the
 committed types differ from `contracts/`.
 
+The `postgres` feature of `effect` returns only the guard and insert statements of the outbox, as SQL text and
+text parameters, with no driver. The other checks of the TypeScript `append` stay with the caller: the policy, the
+count and byte limits, and the comparison of a repeated key. See the module docs in `effect/src/outbox.rs`.
+
 `mise run test:crates` checks formatting, runs Clippy with warnings denied and runs the tests. The CI `rust` lane runs
 it when `Cargo.toml`, `Cargo.lock`, `crates/`, `contracts/`, the outbox statements or the shared rule cases change.
 

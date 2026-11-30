@@ -1,0 +1,162 @@
+{
+	"id": "capability.meter.reading.decimal",
+	"version": 1,
+	"area": "capability/meter",
+	"description": "One reading of a decimal meter: base-10 text with at most 38 digits, and revision 2.",
+	"profile": "portable",
+	"read": "preserve",
+	"write": "exact",
+	"directions": {
+		"input": {
+			"type": "object",
+			"properties": {
+				"value": {
+					"type": "string",
+					"pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+					"x-rule": {
+						"name": "decimal-string",
+						"digits": 38,
+						"scale": 38
+					}
+				},
+				"at": {
+					"type": "string",
+					"format": "date-time",
+					"x-rule": {
+						"name": "rfc3339-instant"
+					}
+				},
+				"attributes": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "number"
+							},
+							{
+								"type": "boolean"
+							}
+						]
+					}
+				},
+				"revision": {
+					"const": 2
+				}
+			},
+			"required": [
+				"value",
+				"at"
+			],
+			"additionalProperties": true
+		},
+		"output": {
+			"type": "object",
+			"properties": {
+				"value": {
+					"type": "string",
+					"pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+					"x-rule": {
+						"name": "decimal-string",
+						"digits": 38,
+						"scale": 38
+					}
+				},
+				"at": {
+					"type": "string",
+					"format": "date-time",
+					"x-rule": {
+						"name": "rfc3339-instant"
+					}
+				},
+				"attributes": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "number"
+							},
+							{
+								"type": "boolean"
+							}
+						]
+					}
+				},
+				"revision": {
+					"const": 2
+				}
+			},
+			"required": [
+				"value",
+				"at"
+			],
+			"additionalProperties": true
+		}
+	},
+	"rules": [
+		"decimal-string",
+		"rfc3339-instant"
+	],
+	"limits": {
+		"bytes": 65536,
+		"depth": 4
+	},
+	"fixtures": {
+		"accept": [
+			{
+				"name": "fraction",
+				"input": {
+					"value": "-12.50",
+					"at": "2026-11-30T12:00:00Z",
+					"revision": 2
+				}
+			},
+			{
+				"name": "38 digits",
+				"input": {
+					"value": "1234567890123456789012345678.9012345678",
+					"at": "2026-11-30T12:00:00Z",
+					"revision": 2
+				}
+			}
+		],
+		"reject": [
+			{
+				"name": "number value",
+				"input": {
+					"value": 1.5,
+					"at": "2026-11-30T12:00:00Z",
+					"revision": 2
+				}
+			},
+			{
+				"name": "exponent",
+				"input": {
+					"value": "1e3",
+					"at": "2026-11-30T12:00:00Z",
+					"revision": 2
+				}
+			},
+			{
+				"name": "39 digits",
+				"input": {
+					"value": "123456789012345678901234567890123456789",
+					"at": "2026-11-30T12:00:00Z",
+					"revision": 2
+				}
+			}
+		]
+	},
+	"opaque": []
+}

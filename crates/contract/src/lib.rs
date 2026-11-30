@@ -9,7 +9,7 @@
 //! | [`Open`] | An enum value: a known variant, or text from a newer writer |
 //! | [`Absent`] | A field that is omitted, never written as `null` |
 //! | [`Nullable`] | A field whose value can be `null` |
-//! | [`rules`] | The named rules (`rfc3339-instant`, `safe-integer`, `decimal-string`, `length`, `json`) |
+//! | [`rules`] | The named rules (`rfc3339-instant`, `safe-integer`, `integer-string`, `decimal-string`, `length`, `json`) |
 //! | [`read`], [`parse`], [`write`] | Limits, schema checks, defaults and declared-field writes around serde |
 //! | [`conformance`] | Run the shared cases of a contract, derived newer-writer cases included |
 //!
