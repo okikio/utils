@@ -32,10 +32,6 @@ equal the job count. Topologies:
 
 The node capacity equals the job count, so it never refuses a claim. It only makes the claim lock its free units.
 
-Compared checkouts can use different schema revisions. Each sample therefore drops and installs the schema when the
-database holds a revision its checkout does not expect. Samples run one at a time, so this never affects a running
-sample.
-
 ## Output
 
 The directory keeps one raw JSON report and one stderr file per sample, `report.json` with all samples, and
