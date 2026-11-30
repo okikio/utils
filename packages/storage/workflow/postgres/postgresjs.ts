@@ -43,9 +43,10 @@ import { isClient } from '@okikio/sql/postgres/postgresjs';
 import * as tables from './schema/mod.ts';
 import type { Database, Executor } from '@okikio/sql/postgres';
 import { type Source } from './connection.ts';
-import { cleanups, history, hosts, jobs, limits, maintenance, operations, runs, shared } from './statements/mod.ts';
+import { cleanups, history, hosts, jobs, maintenance, operations, runs, shared } from './statements/mod.ts';
 import { days as aggregateDays } from './dispatches.ts';
 import * as continuation from './continuation.ts';
+import * as controls from './controls.ts';
 import {
 	type FairnessOptionsType,
 	type OpenOptions,
@@ -88,7 +89,7 @@ import {
 } from './admission.ts';
 import { applyOutcome, exitRun, finishCleanup, recordOutcome, settleRun, startCleanup } from './finish.ts';
 import { saveInstruction } from './instructions.ts';
-import { type KeyPolicyType, limitsOf, scopeOf, type ScopePolicyType } from './limits.ts';
+import type { KeyPolicyType, ScopePolicyType } from './limits.ts';
 import { type CandidateType, fairBatch, frontier, nextRun, refund, settle } from './claim.ts';
 import { lane } from './fairness.ts';
 export { migrate, migrationStatus, planMigrations } from './migrations.ts';
@@ -993,25 +994,60 @@ class PostgresStore implements Store<Tx> {
 			return { paused, revision };
 		});
 	}
+	/** The store parts the operator controls use. */
+	#controls(): controls.ControlHostType {
+		return {
+			scope: this.#scope,
+			transaction: (work) => this.#transaction(work),
+			reference: (ref) => this.#reference(ref),
+			matches: (run, ref) => this.#matches(run, ref),
+			cancel: (ref, reason) => this.cancel(ref, reason),
+		};
+	}
 	/** Set the fairness policy of one scope path, or of the namespace with `''`. See {@link Store.configureScope}. */
-	async configureScope(scope: string, policy: ScopePolicyType): Promise<void> {
+	async configureScope(
+		scope: string,
+		policy: ScopePolicyType,
+		audit?: controls.AuditType,
+	): Promise<{ revision: number }> {
 		this.#assert();
 		if (scope !== '') partition.scope(scope);
-		const row = scopeOf(policy);
-		await this.#transaction(async (tx) => {
-			await exec(tx, limits.configureScope(this.namespace, scope, row));
-		});
+		return await controls.configureScope(this.#controls(), scope, policy, audit);
 	}
 	/** Set the limits of one constraint key. See {@link Store.configureConstraint}. */
-	async configureConstraint(key: string, policy: KeyPolicyType): Promise<void> {
+	async configureConstraint(
+		key: string,
+		policy: KeyPolicyType,
+		audit?: controls.AuditType,
+	): Promise<{ revision: number }> {
 		this.#assert();
-		if (typeof key !== 'string' || key.length === 0 || key.length > 256) {
-			throw new RangeError('A constraint key has 1 to 256 characters.');
-		}
-		const row = limitsOf(policy);
-		await this.#transaction(async (tx) => {
-			await exec(tx, limits.configureKey(this.namespace, key, row));
-		});
+		return await controls.configureConstraint(this.#controls(), key, policy, audit);
+	}
+	/** Stop new claims on one host by ID. See {@link Store.drainHost}. */
+	async drainHost(id: string, audit: controls.AuditType): Promise<{ generation: number }> {
+		this.#assert();
+		return await controls.drainHost(this.#controls(), id, audit);
+	}
+	/** Run an ended root run again as a new run. See {@link Store.rerun}. */
+	async rerun(ref: ReferenceType, audit: controls.AuditType): Promise<ReferenceType> {
+		return await controls.rerun(this.#controls(), ref, audit);
+	}
+	/** Move one ready job to another band. See {@link Store.promote}. */
+	async promote(
+		ref: ReferenceType,
+		job: string,
+		band: 1 | 2 | 3 | 4 | 5,
+		audit: controls.AuditType,
+	): Promise<{ readonly leaf: string }> {
+		return await controls.promote(this.#controls(), ref, job, band, audit);
+	}
+	/** Cancel the unfinished runs that match a filter. See {@link Store.cancelWhere}. */
+	async cancelWhere(
+		filter: controls.CancelFilterType,
+		options: controls.AuditType & { readonly limit: number; readonly dryRun?: boolean },
+	): Promise<controls.CancelResultType> {
+		this.#assert();
+		return await controls.cancelWhere(this.#controls(), filter, options);
 	}
 	/** Preserve every member until the whole terminal family has outlived all promised retention windows. */
 	async prune(options: { readonly limit: number }): Promise<PruneResult> {
