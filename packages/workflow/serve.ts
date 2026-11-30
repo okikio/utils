@@ -203,7 +203,6 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 		throw error;
 	}
 	const recoverEvery = Math.min(...options.policies.map((entry) => entry.claims.recoverEveryMs), 60_000);
-	let recoveredAt = Number.NEGATIVE_INFINITY;
 	let activationCount = 0;
 	let activityCount = 0;
 	let finalizerCount = 0;
@@ -285,15 +284,12 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 	const recovering = recovery({
 		recover: (limit) => store.recover(limit),
 		everyMs: recoverEvery,
+		idleMs: Math.max(recoverEvery, pollInterval),
 		signal: control.signal,
 		// Recovered rows send their own store notices when notifications are on. Waking the loop after every
 		// scan would turn an idle worker's recovery interval into a busy claim loop.
-		recovered: () => {
-			recoveredAt = performance.now();
-			faults.delete('recovery');
-		},
+		recovered: () => faults.delete('recovery'),
 		failed: (error, consecutive) => {
-			recoveredAt = performance.now();
 			faults.set('recovery', error);
 			if (consecutive >= MaximumScanErrors) fail(error);
 		},
@@ -314,7 +310,10 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 			}
 		},
 		due: () => due(source),
-		recoveryDelay: () => Math.max(0, recoveredAt + recoverEvery - performance.now()),
+		recoveryDelay: () => {
+			recovering.kick();
+			return recovering.delay();
+		},
 		succeeded() {
 			checked = performance.now();
 			faults.delete('loop');
@@ -323,7 +322,7 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 			faults.set('loop', error);
 		},
 	}).catch(fail);
-	const background = Promise.all([scanning, renewing, recovering]);
+	const background = Promise.all([scanning, renewing, recovering.done]);
 	let closing: Promise<void> | undefined;
 	/** Continue registration renewal while draining; borrowed resources cannot be closed before this join. */
 	const close = (): Promise<void> => {
