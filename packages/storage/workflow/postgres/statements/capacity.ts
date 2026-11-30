@@ -4,6 +4,8 @@
  * holds a unit by writing its job and claim generation into the row; the unit is free again once that job is not
  * claimed with that generation by a live host lifetime. Nothing else has to release it.
  *
+ * `summary` reads the units of every owner for the inspector.
+ *
  * Lock order: a claim locks its compute ancestors' units root first, after the host row and before any run or job.
  * A session unit is locked after its job's run, and only with `SKIP LOCKED`, so a claim never waits for one.
  * Registration replaces a node's units only after it holds the node's row for update, which waits for every claim
@@ -186,4 +188,22 @@ export function room<X extends sql.Expr<unknown, string>>(location: X): sql.Expr
 		),
 	);
 	return sql.or(target.isNull(), busy.lt(borrows)) as never;
+}
+
+/**
+ * Units of each owner and dimension, with how many are held now, in owner and dimension order after the cursor. A unit
+ * counts as held only while the job it names is still claimed with the saved generation, so this matches what a claim
+ * sees.
+ */
+export function summary(namespace: string, after: { owner: string; dimension: string } | null, limit: number) {
+	return sql.select({
+		owner: c.owner,
+		dimension: c.dimension,
+		units: sql.fn.count(),
+		held: sql.fn.count(sql.and(c.job.isNotNull(), held())),
+		oldest: sql.fn.min(c.since),
+	}).from(capacity).where(
+		c.namespace.eq(namespace),
+		...(after === null ? [] : [sql.row(c.owner, c.dimension).gt([after.owner, after.dimension])]),
+	).groupBy(c.owner, c.dimension).orderBy(c.owner, c.dimension).limit(limit);
 }
