@@ -5,8 +5,9 @@
  * Revision 1 saved the queue and progress. Revision 2 added operator control, completion-based retention and run
  * history. Revision 3 added placement. Revision 4 added fair scheduling: the `nodes`, `scopes` and `constraints`
  * tables, the run's `priority`, and each job's leaf, lane, class, demand, cost and constraint keys. Revision 5 added
- * the `capacity` units of compute nodes. Every statement is idempotent, so a database at an older revision reaches
- * revision 5 by running {@link install} again, in the same order:
+ * the `capacity` units of compute nodes. Revision 6 added the `dispatches` claim aggregates and the `changes` audit of
+ * operator controls. Every statement is idempotent, so a database at an older revision reaches
+ * revision 6 by running {@link install} again, in the same order:
  *
  * ```text
  * create tables -> add newer columns -> backfill -> set not null -> replace the state check
@@ -43,7 +44,7 @@ import {
 export * from './tables/mod.ts';
 
 /** The revision this module installs. */
-export const revision = 5;
+export const revision = 6;
 
 const lock = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
 const share = sql.declare('pg_advisory_xact_lock_shared', [types.bigint], types.empty);

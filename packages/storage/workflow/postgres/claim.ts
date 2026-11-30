@@ -7,7 +7,7 @@
  *                                              ▲                                          │
  *                                              └──── charge its path, or mark it exhausted ◄┘
  * every 16th pick: take the oldest job that waited longer than the age limit, from any leaf
- * at the end: add each touched node's pass change, in path order
+ * at the end: add each touched node's pass change, in path order, then the batch's per-minute aggregates
  * ```
  *
  * @module
@@ -21,6 +21,7 @@ import * as fair from '@okikio/scheduler/fair';
 import { exec, one, rows, type Tx } from './queries.ts';
 import { lineage, paths, Tree } from './pick.ts';
 import { admitKeys, admitPath, held, type PolicyType, scopePolicies, spend } from './limits.ts';
+import { record, type TakenType } from './dispatches.ts';
 
 /** One candidate row of `jobs.candidates`. */
 export type CandidateType = Awaited<ReturnType<typeof readCandidates>>[number];
@@ -108,6 +109,8 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 	const queued = new Map<string, CandidateType[]>();
 	/** Jobs taken, by the cost charged for them, saved in one statement per cost at the end. */
 	const charged = new Map<number, string[]>();
+	/** The leaf, cost and wait of each job taken, for the per-minute aggregates. */
+	const done: TakenType[] = [];
 	/** Take one candidate if its scope path and its keys allow it, and record the starts on their rates. */
 	const attempt = async (candidate: CandidateType, scopes?: readonly string[]) => {
 		let rated = scopes;
@@ -158,6 +161,7 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 				swept = await attempt(candidate);
 				if (swept === undefined) continue;
 				taken.push(swept);
+				done.push(candidate);
 				charge(candidate.leaf, candidate.cost, candidate.id);
 				break;
 			}
@@ -184,6 +188,7 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 			continue;
 		}
 		taken.push(job);
+		done.push(candidate!);
 		charge(candidate!.leaf, candidate!.cost, candidate!.id, queued.get(node.leaf!)?.[0]?.head);
 	}
 	for (const [cost, ids] of charged) await exec(tx, claim.charged(namespace, ids, cost));
@@ -191,6 +196,7 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 	// waiting on the same band waits for all capacity writes in this batch too.
 	await holdUnits(store, tx, batch.units, taken.map((job) => job.claim));
 	for (const change of tree.changes()) await exec(tx, claim.charge(namespace, change.path, change));
+	await record(tx, namespace, done);
 	return taken;
 }
 
