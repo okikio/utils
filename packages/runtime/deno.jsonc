@@ -27,7 +27,8 @@
 		"./browser/worker": "./browser/worker.ts",
 		"./inspect": "./inspect.ts",
 		"./deno/inspect": "./deno/inspect.ts",
-		"./types": "./types.ts"
+		"./types": "./types.ts",
+		"./usage": "./usage/mod.ts"
 	},
 	"imports": {
 		"@std/path": "jsr:@std/path@^1.1.6"
