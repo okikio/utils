@@ -40,7 +40,7 @@ import type {
 	QueuePruneOptions,
 	QueuePruneResult,
 	QueueRedriveOptions,
-	QueueRef,
+	QueueReference,
 	QueueRetentionOptions,
 	QueueRetryOptions,
 	QueueStateType,
@@ -162,7 +162,7 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 	}
 
 	/** Encode before acquiring the admission lock; duplicate keys retain their original item. */
-	add(ctx: Context, input: ContractOutput<Input>, options: QueueAddOptions = {}): Promise<QueueRef> {
+	add(ctx: Context, input: ContractOutput<Input>, options: QueueAddOptions = {}): Promise<QueueReference> {
 		return this.#perform(ctx, async (signal) => {
 			const key = options.key;
 			if (key !== undefined) text(key, 'queue key', 512);
@@ -242,7 +242,7 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 	}
 
 	/** Serialize copy/deduplication/capacity under the namespace policy lock. The source remains terminal. */
-	redrive(ctx: Context, ref: QueueRef, options: QueueRedriveOptions): Promise<QueueRef> {
+	redrive(ctx: Context, ref: QueueReference, options: QueueRedriveOptions): Promise<QueueReference> {
 		return this.#perform(ctx, async (signal) => {
 			text(options.key, 'redrive key', 512);
 			const admitted = await this.#transaction(signal, async (tx) => {
@@ -322,7 +322,7 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 	}
 
 	/** Observe eligibility without reserving a scarce worker or taking a claim. */
-	wait(ctx: Context, ref: QueueRef): Promise<'claimable' | 'terminal'> {
+	wait(ctx: Context, ref: QueueReference): Promise<'claimable' | 'terminal'> {
 		return this.#perform(ctx, async (signal) => {
 			this.#admitWait('claims');
 			try {
@@ -390,7 +390,7 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 	}
 
 	/** Producer references can cancel work; consumer claims must still hold the live lease. */
-	cancel(ctx: Context, owner: QueueRef | QueueClaim<ContractOutput<Input>>, reason?: unknown): Promise<void> {
+	cancel(ctx: Context, owner: QueueReference | QueueClaim<ContractOutput<Input>>, reason?: unknown): Promise<void> {
 		return this.#perform(ctx, async (signal) => {
 			const message = reason === undefined ? null : fault.message(reason).slice(0, 2048);
 			const claim = 'itemId' in owner ? owner : undefined;
@@ -412,7 +412,7 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 	}
 
 	/** Read committed results. Retention can remove old references and deduplication keys. */
-	result(ctx: Context, ref: QueueRef): Promise<ContractOutput<Output>> {
+	result(ctx: Context, ref: QueueReference): Promise<ContractOutput<Output>> {
 		return this.#perform(ctx, async (signal) => {
 			this.#admitWait('results');
 			try {
@@ -617,7 +617,7 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 
 	/** Find one stable identity and compute eligibility using the database clock. */
 	async #item(
-		ref: QueueRef,
+		ref: QueueReference,
 		signal: AbortSignal,
 		cancellation: 'cancel-query' | 'join-read' = 'cancel-query',
 	): Promise<Row & { readonly claimable: boolean }> {

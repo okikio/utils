@@ -2,7 +2,7 @@ import * as recordCore from '@okikio/collection/record';
 import type { RequestParsingLimits, RequestParsingOptions } from './types.ts';
 
 /** These defaults allow common web requests and keep parsing work within a clear bound. */
-export const DefaultRequestParsingLimits = Object.freeze(
+export const DefaultLimits = Object.freeze(
 	{
 		// Allow common auth, trace, and forwarding fields. Reject very large header sets.
 		maximumHeaders: 128,
@@ -29,7 +29,7 @@ export const DefaultRequestParsingLimits = Object.freeze(
 
 /** Only snapshots created here can bypass repeated descriptor and numeric checks. Caller freezing is not validation. */
 const prepared = new WeakMap<RequestParsingOptions, RequestParsingLimits>([
-	[DefaultRequestParsingLimits, DefaultRequestParsingLimits],
+	[DefaultLimits, DefaultLimits],
 ]);
 
 /**
@@ -39,22 +39,22 @@ const prepared = new WeakMap<RequestParsingOptions, RequestParsingLimits>([
  * preparation. Later mutation of the authored options cannot alter that policy.
  * Caller-owned records, including frozen records, still receive full validation.
  */
-export function limits(options: RequestParsingOptions = DefaultRequestParsingLimits): RequestParsingLimits {
+export function limits(options: RequestParsingOptions = DefaultLimits): RequestParsingLimits {
 	const existing = prepared.get(options);
 	if (existing !== undefined) return existing;
 	recordCore.assert(options, 'request parsing options');
 	const value = Object.freeze(
 		{
-			maximumHeaders: options.maximumHeaders ?? DefaultRequestParsingLimits.maximumHeaders,
-			maximumHeaderBytes: options.maximumHeaderBytes ?? DefaultRequestParsingLimits.maximumHeaderBytes,
-			maximumHeaderValueBytes: options.maximumHeaderValueBytes ?? DefaultRequestParsingLimits.maximumHeaderValueBytes,
-			maximumQueryParameters: options.maximumQueryParameters ?? DefaultRequestParsingLimits.maximumQueryParameters,
-			maximumQueryValueLength: options.maximumQueryValueLength ?? DefaultRequestParsingLimits.maximumQueryValueLength,
-			maximumParameterLength: options.maximumParameterLength ?? DefaultRequestParsingLimits.maximumParameterLength,
-			maximumCookieBytes: options.maximumCookieBytes ?? DefaultRequestParsingLimits.maximumCookieBytes,
-			maximumCookies: options.maximumCookies ?? DefaultRequestParsingLimits.maximumCookies,
-			maximumBodyBytes: options.maximumBodyBytes ?? DefaultRequestParsingLimits.maximumBodyBytes,
-			maximumFormFields: options.maximumFormFields ?? DefaultRequestParsingLimits.maximumFormFields,
+			maximumHeaders: options.maximumHeaders ?? DefaultLimits.maximumHeaders,
+			maximumHeaderBytes: options.maximumHeaderBytes ?? DefaultLimits.maximumHeaderBytes,
+			maximumHeaderValueBytes: options.maximumHeaderValueBytes ?? DefaultLimits.maximumHeaderValueBytes,
+			maximumQueryParameters: options.maximumQueryParameters ?? DefaultLimits.maximumQueryParameters,
+			maximumQueryValueLength: options.maximumQueryValueLength ?? DefaultLimits.maximumQueryValueLength,
+			maximumParameterLength: options.maximumParameterLength ?? DefaultLimits.maximumParameterLength,
+			maximumCookieBytes: options.maximumCookieBytes ?? DefaultLimits.maximumCookieBytes,
+			maximumCookies: options.maximumCookies ?? DefaultLimits.maximumCookies,
+			maximumBodyBytes: options.maximumBodyBytes ?? DefaultLimits.maximumBodyBytes,
+			maximumFormFields: options.maximumFormFields ?? DefaultLimits.maximumFormFields,
 		} satisfies RequestParsingLimits,
 	);
 	for (const [name, amount] of Object.entries(value)) {

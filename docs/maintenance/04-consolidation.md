@@ -19,7 +19,7 @@ definitions, requirement catalogs, checker batching, denial errors, and limits n
 contains the generic mechanism. Application plan policy and persistence remain outside it. The private applications have not been migrated by
 this change.
 
-Use `env.define()` to create environment definitions. The redundant `env.environment()` spelling is removed, including
+Use `env.define()` to create environment definitions. The redundant `env.ambientironment()` spelling is removed, including
 from the Zod and Valibot adapters. Use `resource.document()`; its `manifest` alias is removed. Environment manifests
 remain `env.manifest()` because that operation projects deployment metadata and is not the removed resource alias.
 Catalog facades remain where they preserve definition types, literal IDs, selected keys, or useful domain vocabulary.

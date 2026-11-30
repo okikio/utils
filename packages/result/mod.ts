@@ -14,7 +14,7 @@
  * const found = result.ok('asset-1');
  * const missing = result.fail('missing');
  * console.log(result.match(found, { ok: (id) => `loaded ${id}`, failure: (reason) => `failed ${reason}` }));
- * console.log(result.getOr(missing as result.Result<string, string>, 'default'));
+ * console.log(result.unwrapOr(missing as result.Result<string, string>, 'default'));
  * ```
  *
  * @module
@@ -85,12 +85,12 @@ export function unwrap<Value, Reason>(value: Result<Value, Reason>): Value {
 }
 
 /** Return the success value or a caller-provided fallback value. */
-export function getOr<Value, Reason>(value: Result<Value, Reason>, fallback: NoInfer<Value>): Value {
+export function unwrapOr<Value, Reason>(value: Result<Value, Reason>, fallback: NoInfer<Value>): Value {
 	return value.ok ? value.value : fallback;
 }
 
 /** Return the success value or lazily create a fallback value. */
-export function getOrElse<Value, Reason>(
+export function unwrapOrElse<Value, Reason>(
 	value: Result<Value, Reason>,
 	fallback: () => NoInfer<Value>,
 ): Value {

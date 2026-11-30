@@ -9,12 +9,12 @@ export type { Encoded as EncodedFailure } from '@okikio/result/failure';
 /**
  * Stable reference to one logical queue item.
  *
- * `QueueRef` identifies one item across the whole lifecycle.
+ * `QueueReference` identifies one item across the whole lifecycle.
  * Retries, re-claims, and terminal result lookup all use the same id.
  * `QueueClaim` uses a different id because one item can have many ownership
  * attempts.
  */
-export interface QueueRef {
+export interface QueueReference {
 	/** Stable logical item identity returned from `add()`. */
 	readonly id: string;
 }
@@ -53,7 +53,7 @@ export interface QueueAddOptions {
 	/**
 	 * Optional stable key used for idempotent admission.
 	 *
-	 * If another item already owns the key, `add()` returns that item's `QueueRef`
+	 * If another item already owns the key, `add()` returns that item's `QueueReference`
 	 * instead of creating a duplicate logical item. The queue does not compare the
 	 * new input with the retained input. The caller must therefore derive the key
 	 * from the complete logical work identity, including an input/version
@@ -88,7 +88,7 @@ export interface QueueClaimOptions {
 	 * reattach to the same job instead of taking unrelated queued work. When
 	 * supplied, `limit` must be one.
 	 */
-	readonly ref?: QueueRef;
+	readonly ref?: QueueReference;
 	/**
 	 * Explicit owner identity for the claim.
 	 *
@@ -215,7 +215,7 @@ export interface Queue<Input, Output> extends AsyncDisposable {
 	/** Inspect bounded metadata pages; cursor identity is provider/queue/filter bound, never authorization. */
 	inspect(options: QueueInspectOptions): Promise<QueuePageType>;
 	/** Copy one retained failed/cancelled item into a new logical item. A key deduplicates the copy while retained. */
-	redrive(ctx: Context, ref: QueueRef, options: QueueRedriveOptions): Promise<QueueRef>;
+	redrive(ctx: Context, ref: QueueReference, options: QueueRedriveOptions): Promise<QueueReference>;
 	/**
 	 * QueueEventType stream that reports authoritative queue state changes.
 	 */
@@ -223,7 +223,7 @@ export interface Queue<Input, Output> extends AsyncDisposable {
 	/**
 	 * Add one logical work item and return its stable reference.
 	 */
-	add(ctx: Context, input: Input, options?: QueueAddOptions): Promise<QueueRef>;
+	add(ctx: Context, input: Input, options?: QueueAddOptions): Promise<QueueReference>;
 	/**
 	 * QueueClaim up to `limit` eligible items for temporary ownership.
 	 */
@@ -235,7 +235,7 @@ export interface Queue<Input, Output> extends AsyncDisposable {
 	 * provider capacity, then retry placement and claiming without holding a
 	 * process, Worker, or remote-host slot during queue backoff.
 	 */
-	wait(ctx: Context, ref: QueueRef): Promise<QueueWaitStateType>;
+	wait(ctx: Context, ref: QueueReference): Promise<QueueWaitStateType>;
 	/**
 	 * Commit successful output for the current claim owner.
 	 */
@@ -254,16 +254,16 @@ export interface Queue<Input, Output> extends AsyncDisposable {
 	/**
 	 * Cancel one logical item by producer reference or by the current live claim.
 	 *
-	 * A `QueueRef` is producer authority. It cancels the logical item regardless
+	 * A `QueueReference` is producer authority. It cancels the logical item regardless
 	 * of whether a consumer currently owns a claim. A `QueueClaim` is consumer
 	 * authority. It is validated before cancellation, so an expired consumer
 	 * cannot cancel a newer attempt after its lease is lost.
 	 */
-	cancel(ctx: Context, owner: QueueRef | QueueClaim<Input>, reason?: unknown): Promise<void>;
+	cancel(ctx: Context, owner: QueueReference | QueueClaim<Input>, reason?: unknown): Promise<void>;
 	/**
 	 * Wait for one item to reach terminal state without taking ownership.
 	 */
-	result(ctx: Context, ref: QueueRef): Promise<Output>;
+	result(ctx: Context, ref: QueueReference): Promise<Output>;
 	/**
 	 * Extend the expiry time of the current claim owner.
 	 */
@@ -328,13 +328,13 @@ export interface FifoQueue<Input, Output> extends AsyncDisposable {
 	/** Notifications after local transitions. Await result() or mutation methods for their authoritative outcomes. */
 	readonly events: EventBus<QueueEventType>['events'];
 	/** Add one logical work item and return its stable reference. */
-	add(input: Input, options?: QueueAddOptions): Promise<QueueRef>;
+	add(input: Input, options?: QueueAddOptions): Promise<QueueReference>;
 	/** Take the next eligible item or wait for one item when configured. */
 	take(options?: QueueTakeOptions): Promise<QueueClaimHandle<Input, Output> | undefined>;
 	/** Cancel the logical item by stable reference. */
-	cancel(ref: QueueRef, reason?: unknown): Promise<void>;
+	cancel(ref: QueueReference, reason?: unknown): Promise<void>;
 	/** Wait for one item to reach terminal state without taking ownership. */
-	result(ref: QueueRef): Promise<Output>;
+	result(ref: QueueReference): Promise<Output>;
 	/** Return an authoritative snapshot of queue counts and local waiter pressure. */
 	stats(): Promise<QueueStats>;
 	/** Remove expired terminal records within an explicit budget. Removed keys may be admitted again. */

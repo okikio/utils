@@ -10,7 +10,7 @@
 import { deepStrictEqual, strictEqual, throws } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
-import { all, and, any, evaluate, inspectExpression, nand, none, nor, or, xnor, xor } from './expression.ts';
+import { all, and, any, evaluate, inspect, nand, none, nor, or, xnor, xor } from './expression.ts';
 import type { QueryExpression } from './expression.ts';
 
 /** A policy-owned fact; its stored answer isolates traversal from external I/O and comparison costs. */
@@ -82,7 +82,7 @@ for (const left of [false, true]) {
 			});
 			strictEqual(result, builder === xor ? left !== right : left === right);
 			strictEqual(calls, left && !right ? 2 : 3);
-			strictEqual(inspectExpression(value, isFact).leafCount, 4);
+			strictEqual(inspect(value, isFact).leafCount, 4);
 
 			calls = 0;
 			throws(() =>
@@ -104,8 +104,8 @@ for (const width of [1, 8, 64]) {
 	deepStrictEqual(disjunction, any(...some));
 	strictEqual(evaluate(conjunction, isFact, matches), every.every(matches));
 	strictEqual(evaluate(disjunction, isFact, matches), some.some(matches));
-	strictEqual(inspectExpression(conjunction, isFact).leafCount, width);
-	strictEqual(inspectExpression(disjunction, isFact).leafCount, width);
+	strictEqual(inspect(conjunction, isFact).leafCount, width);
+	strictEqual(inspect(disjunction, isFact).leafCount, width);
 	for (const value of [conjunction, disjunction]) {
 		let calls = 0;
 		evaluate(value, isFact, (fact) => {
@@ -125,8 +125,8 @@ for (const width of [1, 8, 64]) {
 	});
 
 	group(`Boolean inspection only: ${width} facts; authored trees reused`, () => {
-		bench('AND shape, cycles and budgets', () => do_not_optimize(inspectExpression(conjunction, isFact)));
-		bench('OR shape, cycles and budgets', () => do_not_optimize(inspectExpression(disjunction, isFact)));
+		bench('AND shape, cycles and budgets', () => do_not_optimize(inspect(conjunction, isFact)));
+		bench('OR shape, cycles and budgets', () => do_not_optimize(inspect(disjunction, isFact)));
 	});
 
 	group(`Boolean evaluation: ${width} comparisons; trees reused; preflight included`, () => {
@@ -146,18 +146,18 @@ for (const depth of [1, 3, 6]) {
 	for (const exclusive of ['xor', 'xnor'] as const) {
 		const value = chain(values, exclusive);
 		const occurrences = 3 * 2 ** depth - 2;
-		const inspection = inspectExpression(value, isFact);
+		const inspection = inspect(value, isFact);
 		strictEqual(inspection.leafCount, occurrences);
 		strictEqual(evaluate(value, isFact, matches), nativeChain(values, exclusive));
-		throws(() => inspectExpression(value, isFact, undefined, { maximumLeaves: occurrences - 1 }), RangeError);
+		throws(() => inspect(value, isFact, undefined, { maximumLeaves: occurrences - 1 }), RangeError);
 		throws(
-			() => inspectExpression(value, isFact, undefined, { maximumDepth: inspection.maximumDepth - 1 }),
+			() => inspect(value, isFact, undefined, { maximumDepth: inspection.maximumDepth - 1 }),
 			RangeError,
 		);
 
 		group(`${exclusive.toUpperCase()} depth ${depth}: ${values.length} facts, ${occurrences} expanded visits`, () => {
 			bench('construction only: borrowed facts', () => do_not_optimize(chain(values, exclusive)));
-			bench('inspection only: reused expanded tree', () => do_not_optimize(inspectExpression(value, isFact)));
+			bench('inspection only: reused expanded tree', () => do_not_optimize(inspect(value, isFact)));
 			bench('evaluation and full structural preflight', () => do_not_optimize(evaluate(value, isFact, matches)));
 			bench('native fold: no tree or structural preflight', () => do_not_optimize(nativeChain(values, exclusive)));
 		});

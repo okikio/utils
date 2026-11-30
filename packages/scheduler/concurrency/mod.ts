@@ -5,8 +5,8 @@
  *
  * @example
  * ```ts
- * import { mapPooledOrdered } from '@okikio/scheduler/concurrency';
- * const values = mapPooledOrdered({
+ * import { mapOrdered } from '@okikio/scheduler/concurrency';
+ * const values = mapOrdered({
  *   items: ['first', 'second', 'third'], concurrency: 2,
  *   async map(value, { signal }) {
  *     signal.throwIfAborted();

@@ -1,6 +1,6 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { QueryExpression } from './expression.ts';
-import { inspectExpression } from './expression.ts';
+import { inspect } from './expression.ts';
 import { isFilter } from './normalize.ts';
 import type { QueryFields, QueryFilter, QueryIssue, QueryOperator, QueryOperatorName, QueryPolicy } from './types.ts';
 import { implicitOperator, listValues, scalarValues } from './url/operators.ts';
@@ -78,7 +78,7 @@ export async function parseFilters<Fields extends QueryFields>(
 		// A wire record can add an implicit AND at each level. Measure the lowered
 		// tree within the parser's construction bounds, then report policy issues
 		// instead of letting the standalone inspector throw on untrusted input.
-		const dimensions = inspectExpression(result, isFilter<Fields>, undefined, {
+		const dimensions = inspect(result, isFilter<Fields>, undefined, {
 			maximumDepth: Math.min(definition.maximumDepth * 2, Number.MAX_SAFE_INTEGER),
 			maximumLeaves: count,
 			maximumSiblings: count,

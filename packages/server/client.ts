@@ -20,13 +20,13 @@ import type { ResponseDefinition } from '@okikio/http/response';
 import type { ProblemBody, ProblemDefinition } from '@okikio/http/problem';
 
 /** A rejected response is a protocol defect, not a declared business problem. */
-export class ClientResponseError extends Error {
+export class ProtocolError extends Error {
 	/** HTTP status observed before body validation, if available. */
 	readonly status: number;
 	/** Retain the observed status without treating an undeclared response as a business outcome. */
 	constructor(status: number, message: string, options?: ErrorOptions) {
 		super(message, options);
-		this.name = 'ClientResponseError';
+		this.name = 'ProtocolError';
 		this.status = status;
 	}
 }
@@ -279,7 +279,7 @@ export function create<const Definition extends EndpointDefinition>(
 				const candidates = plan.successes.filter((entry) => entry.status === incoming.status);
 				if (candidates.length === 0 && !plan.problems.some((entry) => entry.status === incoming.status)) {
 					cancel(incoming);
-					throw new ClientResponseError(incoming.status, 'Undeclared response status.');
+					throw new ProtocolError(incoming.status, 'Undeclared response status.');
 				}
 				const media = incoming.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
 				const success = candidates.length === 1
@@ -287,7 +287,7 @@ export function create<const Definition extends EndpointDefinition>(
 					: candidates.find((entry) => response.mediaType(entry)?.split(';', 1)[0]?.trim().toLowerCase() === media);
 				if (candidates.length > 0 && success === undefined) {
 					cancel(incoming);
-					throw new ClientResponseError(incoming.status, 'Response media type differs from its declaration.');
+					throw new ProtocolError(incoming.status, 'Response media type differs from its declaration.');
 				}
 				// Status alone is insufficient: the media type and exact declared problem
 				// type determine whether the peer fulfilled the imported contract.
@@ -295,7 +295,7 @@ export function create<const Definition extends EndpointDefinition>(
 					const expected = response.mediaType(success)?.split(';', 1)[0]?.trim().toLowerCase();
 					if (operation.method !== 'head' && expected !== undefined && media !== expected) {
 						cancel(incoming);
-						throw new ClientResponseError(incoming.status, 'Response media type differs from its declaration.');
+						throw new ProtocolError(incoming.status, 'Response media type differs from its declaration.');
 					}
 					if (success.mode === 'empty' || success.mode === 'redirect' || operation.method === 'head') {
 						cancel(incoming);
@@ -315,7 +315,7 @@ export function create<const Definition extends EndpointDefinition>(
 				}
 				if (!success && media !== 'application/problem+json') {
 					cancel(incoming);
-					throw new ClientResponseError(incoming.status, 'Declared problem requires application/problem+json.');
+					throw new ProtocolError(incoming.status, 'Declared problem requires application/problem+json.');
 				}
 				let decoded: unknown;
 				try {
@@ -327,12 +327,12 @@ export function create<const Definition extends EndpointDefinition>(
 						: bytes;
 				} catch (cause) {
 					if (callOptions.signal?.aborted) throw callOptions.signal.reason;
-					throw new ClientResponseError(incoming.status, 'Response body is invalid or exceeds maximumResponseBytes.', {
+					throw new ProtocolError(incoming.status, 'Response body is invalid or exceeds maximumResponseBytes.', {
 						cause,
 					});
 				}
 				if (!success) {
-					if (!record.is(decoded)) throw new ClientResponseError(incoming.status, 'Invalid declared problem body.');
+					if (!record.is(decoded)) throw new ProtocolError(incoming.status, 'Invalid declared problem body.');
 					const document = decoded;
 					const problem = plan.problems.find((entry) =>
 						entry.status === incoming.status && entry.type === document.type
@@ -341,7 +341,7 @@ export function create<const Definition extends EndpointDefinition>(
 						!problem || decoded.status !== incoming.status || typeof decoded.title !== 'string' ||
 						(decoded.detail !== undefined && typeof decoded.detail !== 'string') ||
 						(decoded.instance !== undefined && typeof decoded.instance !== 'string')
-					) throw new ClientResponseError(incoming.status, 'Unknown or invalid problem declaration.');
+					) throw new ProtocolError(incoming.status, 'Unknown or invalid problem declaration.');
 					if (problem.extensions) {
 						try {
 							await schema.parse(
@@ -354,7 +354,7 @@ export function create<const Definition extends EndpointDefinition>(
 							);
 						} catch (cause) {
 							if (callOptions.signal?.aborted) throw callOptions.signal.reason;
-							throw new ClientResponseError(incoming.status, 'Problem extensions differ from their declaration.', {
+							throw new ProtocolError(incoming.status, 'Problem extensions differ from their declaration.', {
 								cause,
 							});
 						}
@@ -367,7 +367,7 @@ export function create<const Definition extends EndpointDefinition>(
 				const enveloped = success.envelope === 'data' || success.timestamp || success.mode === 'page';
 				if (enveloped) {
 					if (!record.is(decoded) || !Object.hasOwn(decoded, 'data')) {
-						throw new ClientResponseError(
+						throw new ProtocolError(
 							incoming.status,
 							'Missing success envelope.',
 						);
@@ -376,7 +376,7 @@ export function create<const Definition extends EndpointDefinition>(
 				}
 				let value: unknown = decoded;
 				if (success.mode === 'page' && !Array.isArray(decoded)) {
-					throw new ClientResponseError(incoming.status, 'Invalid page item array.');
+					throw new ProtocolError(incoming.status, 'Invalid page item array.');
 				}
 				try {
 					if (success.mode === 'page' && Array.isArray(decoded)) {
@@ -388,7 +388,7 @@ export function create<const Definition extends EndpointDefinition>(
 					} else if (success.schema !== undefined) value = await codec.read(success.schema, decoded);
 				} catch (cause) {
 					if (callOptions.signal?.aborted) throw callOptions.signal.reason;
-					throw new ClientResponseError(incoming.status, 'Response body differs from its declaration.', { cause });
+					throw new ProtocolError(incoming.status, 'Response body differs from its declaration.', { cause });
 				}
 				return { kind: 'success', definition: success, value, response: incoming } as OutcomeType<
 					typeof operation,

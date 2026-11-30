@@ -141,7 +141,7 @@ export const InspectionOptionsSchema: schema.Reader<{ after?: string | undefined
 		return { limit, ...(data.after === undefined ? {} : { after: text(data.after) }) };
 	});
 /** Callers may omit the default page size and initial cursor. */
-export type InspectionOptions = Partial<schema.Output<typeof InspectionOptionsSchema>>;
+export type InspectionOptionsType = Partial<schema.Output<typeof InspectionOptionsSchema>>;
 
 /** Safe run metadata, including durable operator control and continuation-chain membership. */
 export const InspectedRunSchema: schema.Reader<
@@ -222,7 +222,7 @@ export const InspectedRunSchema: schema.Reader<
 	};
 });
 /** A run summary contains no admission input, result, policy body, trace baggage, or free-form error. */
-export type InspectedRun = schema.Output<typeof InspectedRunSchema>;
+export type InspectedRunType = schema.Output<typeof InspectedRunSchema>;
 
 /** Saved activity metadata. A ready job is not necessarily dispatchable on a particular host. */
 export const InspectedJobSchema: schema.Reader<{
@@ -284,7 +284,7 @@ export const InspectedJobSchema: schema.Reader<{
  */
 export const InspectionSchema: schema.Reader<{
 	observedAt: string;
-	run: InspectedRun;
+	run: InspectedRunType;
 	totals: {
 		jobs: number;
 		readyJobs: number;
@@ -327,7 +327,7 @@ export const InspectionSchema: schema.Reader<{
 	};
 });
 /** One consistent run snapshot plus a bounded page of jobs. */
-export type Inspection = schema.Output<typeof InspectionSchema>;
+export type InspectionType = schema.Output<typeof InspectionSchema>;
 
 /**
  * Persisted attempt times and disposition, with no saved result or exception body.
@@ -380,7 +380,7 @@ export const AttemptsSchema: schema.Reader<{
 	};
 });
 /** Attempts are ordered by job ID and generation, not by wall-clock start time. */
-export type InspectedAttempts = schema.Output<typeof AttemptsSchema>;
+export type InspectedAttemptsType = schema.Output<typeof AttemptsSchema>;
 
 /** Saved durable waits. Event values and event correlation keys are deliberately omitted. */
 export const WaitsSchema: schema.Reader<{
@@ -415,7 +415,7 @@ export const WaitsSchema: schema.Reader<{
 	};
 });
 /** Saved wait state includes resolved waits until the run's retained data is pruned. */
-export type InspectedWaits = schema.Output<typeof WaitsSchema>;
+export type InspectedWaitsType = schema.Output<typeof WaitsSchema>;
 
 /** Latest accepted progress metadata per job and effect. This is not a replayable progress event stream. */
 export const ProgressSchema: schema.Reader<{
@@ -467,7 +467,7 @@ export const ProgressSchema: schema.Reader<{
  * Times and revision identities let an operator measure freshness without reading application progress
  * payloads.
  */
-export type InspectedProgress = schema.Output<typeof ProgressSchema>;
+export type InspectedProgressType = schema.Output<typeof ProgressSchema>;
 
 /**
  * Durable lifecycle transitions. Sequences are commit ordered within one run under the adapter's owning-run lock.
@@ -581,7 +581,7 @@ export const HistorySchema: schema.Reader<{
 	};
 });
 /** Lifecycle metadata has its own storage cost; it is not charged to the replay historyBytes policy limit. */
-export type InspectedHistory = schema.Output<typeof HistorySchema>;
+export type InspectedHistoryType = schema.Output<typeof HistorySchema>;
 
 /** Scope is mandatory. The application must authorize it before calling the inspector. */
 export const QueueOptionsSchema: schema.Reader<{
@@ -624,7 +624,7 @@ export const QueueSchema: schema.Reader<{
 		oldestRunAt: string | null;
 		oldestDueAt: string | null;
 	};
-	items: InspectedRun[];
+	items: InspectedRunType[];
 	next: string | null;
 }, unknown> = schema.define((input) => {
 	const data = object(input, ['observedAt', 'scope', 'totals', 'items', 'next']);
@@ -644,7 +644,7 @@ export const QueueSchema: schema.Reader<{
 	};
 });
 /** Queue ages can be derived from observedAt minus the explicit oldest timestamps. */
-export type InspectedQueue = schema.Output<typeof QueueSchema>;
+export type InspectedQueueType = schema.Output<typeof QueueSchema>;
 
 /**
  * Namespace-wide host capacity. Applications should expose this only to namespace operators.
@@ -717,7 +717,7 @@ export const HostsSchema: schema.Reader<{
 	};
 });
 /** Capacity counts only claims matching the host's current generation. */
-export type InspectedHosts = schema.Output<typeof HostsSchema>;
+export type InspectedHostsType = schema.Output<typeof HostsSchema>;
 
 /**
 
@@ -728,22 +728,25 @@ export type InspectedHosts = schema.Output<typeof HostsSchema>;
  */
 export interface Inspector {
 	/** Inspect one exact reference and a page of its activity jobs. */
-	inspect(ref: ReferenceType, options?: InspectionOptions): Promise<Inspection>;
+	inspect(ref: ReferenceType, options?: InspectionOptionsType): Promise<InspectionType>;
 	/** Read attempts, optionally for one job belonging to this exact run. */
-	attempts(ref: ReferenceType, options?: InspectionOptions & { readonly job?: string }): Promise<InspectedAttempts>;
+	attempts(
+		ref: ReferenceType,
+		options?: InspectionOptionsType & { readonly job?: string },
+	): Promise<InspectedAttemptsType>;
 	/** Read saved timer, event, and child waits, without their payloads. */
-	waits(ref: ReferenceType, options?: InspectionOptions): Promise<InspectedWaits>;
+	waits(ref: ReferenceType, options?: InspectionOptionsType): Promise<InspectedWaitsType>;
 	/** Read latest accepted progress metadata; use client.watch for current application progress values. */
-	progress(ref: ReferenceType, options?: InspectionOptions): Promise<InspectedProgress>;
+	progress(ref: ReferenceType, options?: InspectionOptionsType): Promise<InspectedProgressType>;
 	/**
 	 * Resume durable lifecycle history. A removed cursor prefix or interior hole raises
 	 * inspection_history_gap.
 	 */
-	history(ref: ReferenceType, options?: InspectionOptions): Promise<InspectedHistory>;
+	history(ref: ReferenceType, options?: InspectionOptionsType): Promise<InspectedHistoryType>;
 	/** List a caller-authorized scope; unfinished states are the default. */
-	queue(options: QueueOptions): Promise<InspectedQueue>;
+	queue(options: QueueOptions): Promise<InspectedQueueType>;
 	/** List namespace-level host registration and claim capacity. */
-	hosts(options?: InspectionOptions): Promise<InspectedHosts>;
+	hosts(options?: InspectionOptionsType): Promise<InspectedHostsType>;
 }
 
 /** Cursor bindings prevent accidental cross-view or cross-tenant reuse; they are not authentication tokens. */
@@ -789,7 +792,7 @@ function reference(namespace: string, input: ReferenceType): { ref: ReferenceTyp
 /** SQL rows are untrusted driver data; the published schema validates their serialized projection. */
 function run(
 	row: sql.RowOfShape<ReturnType<typeof statements.owner> extends sql.Select<infer S> ? S : never>,
-): InspectedRun {
+): InspectedRunType {
 	return InspectedRunSchema.parse({
 		ref: {
 			id: row.id,
@@ -816,7 +819,7 @@ function run(
 	});
 }
 /** Verify the entire saved identity in the same transaction as every run-specific read. */
-async function owner(tx: Executor, ref: ReferenceType): Promise<InspectedRun> {
+async function owner(tx: Executor, ref: ReferenceType): Promise<InspectedRunType> {
 	const rows = await sql.rows(tx, statements.owner(ref.namespace, ref));
 	if (rows.length !== 1) throw new ExecutionError('inspection_reference');
 	return run(rows[0]!);

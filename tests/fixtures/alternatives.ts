@@ -16,11 +16,11 @@ import { Hono } from 'hono';
 import { decode as decodeCodec, encode as encodeCodec } from '@okikio/schema/codec';
 import * as schema from '@okikio/schema';
 import { DateSchema } from '@okikio/schema/time';
-import { mapPooledOrdered } from '@okikio/scheduler/concurrency';
+import { mapOrdered } from '@okikio/scheduler/concurrency';
 import { parse as parseCsvUtility } from '@okikio/format/csv';
 import { define as defineEnvironment, record as environmentRecord, variable } from '@okikio/env';
 import { parseJson } from '@okikio/http/request';
-import { fail, getOr, match, ok as resultOk } from '@okikio/result';
+import { fail, match, ok as resultOk, unwrapOr } from '@okikio/result';
 import type { Result } from '@okikio/result';
 import { parse as parseSchema } from '@okikio/schema';
 import { create as createServer, route } from '@okikio/server/http';
@@ -75,7 +75,7 @@ export function csvStd(source = csvSource): string[][] {
 
 /** Both adapters materialize a finite ordered successful map; cancellation and stream admission remain distinct. */
 export async function mapUtility(values: readonly number[] = mapValues, maximum = 4): Promise<readonly number[]> {
-	return await Array.fromAsync(mapPooledOrdered({
+	return await Array.fromAsync(mapOrdered({
 		items: values,
 		concurrency: maximum,
 		async map(value) {
@@ -203,7 +203,7 @@ export const alternatives: readonly AlternativeCase[] = Object.freeze([
 				failure: (reason) => `reject:${reason}`,
 			}),
 			match(fail('missing'), { ok: (value) => `saved:${value}`, failure: (reason) => `reject:${reason}` }),
-			getOr(fail('missing') as Result<string, string>, 'default'),
+			unwrapOr(fail('missing') as Result<string, string>, 'default'),
 		],
 		alternative: () => [
 			ok('asset-1').match((value) => `saved:${value}`, (reason) => `reject:${reason}`),

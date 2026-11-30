@@ -104,7 +104,7 @@ export function copy(value: unknown, options: Options = {}): Value {
 }
 
 /** Bounded deterministic JSON profile. This is not RFC 8785 or a cryptographic canonicalization claim. */
-export interface StringifyOptionsType extends Options {
+export interface StringifyOptions extends Options {
 	/** Maximum encoded UTF-8 output bytes. Required because escaping can expand the validated text. */
 	readonly maximumBytes: number;
 }
@@ -114,7 +114,7 @@ export interface StringifyOptionsType extends Options {
  * Signed zero becomes zero; lone surrogates use JSON escaping. Arrays retain order and aliases expand by value.
  * The explicit byte cap covers punctuation and escaping as well as text. No caller object is mutated.
  */
-export function stringify(value: unknown, options: StringifyOptionsType): string {
+export function stringify(value: unknown, options: StringifyOptions): string {
 	if (!Number.isSafeInteger(options.maximumBytes) || options.maximumBytes < 0) {
 		throw new TypeError('maximumBytes must be a non-negative safe integer.');
 	}

@@ -6,7 +6,7 @@ import type { InputType } from '../backend/bytes.ts';
 import type { AlgorithmType } from '../digest.ts';
 export type { AlgorithmType, InputType } from '../digest.ts';
 /** A copied secret belongs to this signer until destroy(). */
-export interface SignerType {
+export interface Signer {
 	/** Return the complete tag of a synchronous message snapshot. */
 	sign(input: InputType): Uint8Array;
 	/** Compare complete tag bytes; wrong lengths return false. */
@@ -15,7 +15,7 @@ export interface SignerType {
 	destroy(): void;
 }
 /** Import a copied nonempty key for repeated signing; destroy it when finished. */
-export function create(name: AlgorithmType, secret: Uint8Array): SignerType {
+export function create(name: AlgorithmType, secret: Uint8Array): Signer {
 	const hash = name === 'sha256' ? sha256 : name === 'sha384' ? sha384 : name === 'sha512' ? sha512 : undefined;
 	if (hash === undefined) throw new TypeError('Unsupported HMAC SHA-2 algorithm.');
 	const raw = copy(secret);

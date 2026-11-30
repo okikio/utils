@@ -1,4 +1,4 @@
-import { DefaultRequestParsingLimits, limits } from './limits.ts';
+import { DefaultLimits, limits } from './limits.ts';
 import { requireContentType } from './content.ts';
 import { parseContentLength } from './length.ts';
 import type { FormWireRecord, RequestParsingOptions } from './types.ts';
@@ -38,7 +38,7 @@ export function bodyCleanup(request: Request): Promise<CleanupOutcome> {
  */
 export async function readBody(
 	request: Request,
-	options: RequestParsingOptions = DefaultRequestParsingLimits,
+	options: RequestParsingOptions = DefaultLimits,
 ): Promise<Uint8Array> {
 	request.signal.throwIfAborted();
 	const policy = limits(options);
@@ -98,7 +98,7 @@ async function readBytes(request: Request, maximum: number): Promise<Uint8Array>
  */
 export async function parseJson(
 	request: Request,
-	options: RequestParsingOptions = DefaultRequestParsingLimits,
+	options: RequestParsingOptions = DefaultLimits,
 ): Promise<unknown> {
 	const contentType = requireContentType(request, ['application/json', 'application/*+json']);
 	if (
@@ -132,7 +132,7 @@ export async function parseJson(
  */
 export async function parseForm(
 	request: Request,
-	options: RequestParsingOptions = DefaultRequestParsingLimits,
+	options: RequestParsingOptions = DefaultLimits,
 ): Promise<FormWireRecord> {
 	requireContentType(request, ['application/x-www-form-urlencoded', 'multipart/form-data']);
 	// One immutable policy owns the complete read and decode, even if the caller

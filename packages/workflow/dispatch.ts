@@ -24,9 +24,9 @@ import type {
 	ActivityClaimType,
 	ActivityDispatch,
 	ActivityDispatchStatsType,
+	ActivityItemReference,
 	ActivityJobResultType,
 	ActivityJobType,
-	ActivityRefType,
 	ActivityRetryOptions,
 	ExecutorJoinOptions,
 	ExecutorLeaseType,
@@ -40,9 +40,9 @@ export type {
 	ActivityClaimType,
 	ActivityDispatch,
 	ActivityDispatchStatsType,
+	ActivityItemReference,
 	ActivityJobResultType,
 	ActivityJobType,
-	ActivityRefType,
 	ActivityRetryOptions,
 	ComputeType,
 	EngineAffinityType,
@@ -222,13 +222,17 @@ class Runtime {
 	}
 
 	/** Retain a detached logical item once per key; duplicates reuse the existing item even after terminal completion. */
-	async #add(ctx: context.Context, value: ActivityJobType, options: ActivityAddOptions): Promise<ActivityRefType> {
+	async #add(
+		ctx: context.Context,
+		value: ActivityJobType,
+		options: ActivityAddOptions,
+	): Promise<ActivityItemReference> {
 		context.check(ctx);
 		this.#open();
 		record.assert(options, 'activity add options');
 		assert.id(options.key, 'activity item key');
 		const existing = this.#keys.get(options.key);
-		if (existing !== undefined) return Object.freeze({ id: existing } satisfies ActivityRefType);
+		if (existing !== undefined) return Object.freeze({ id: existing } satisfies ActivityItemReference);
 		if (this.#unfinished >= this.#capacity) throw new DispatchCapacityError(this.#capacity);
 		const id = unique(this.#id, this.#items);
 		const snapshot = durable.snapshot({
@@ -248,11 +252,11 @@ class Runtime {
 		this.#unfinished += 1;
 		this.#keys.set(options.key, id);
 		this.#wake(this.#claimWaiters);
-		return Object.freeze({ id } satisfies ActivityRefType);
+		return Object.freeze({ id } satisfies ActivityItemReference);
 	}
 
 	/** Recheck stored terminal state after each mutation or future lease boundary; ready work requires an executor, not a polling spin. */
-	async #result(ctx: context.Context, ref: ActivityRefType): Promise<ActivityJobResultType> {
+	async #result(ctx: context.Context, ref: ActivityItemReference): Promise<ActivityJobResultType> {
 		while (true) {
 			context.check(ctx);
 			const observed = this.#clock.now();
@@ -273,7 +277,7 @@ class Runtime {
 	}
 
 	/** Save cancellation and release occupancy before waking result consumers; remote work must stop cooperatively. */
-	async #cancel(ctx: context.Context, ref: ActivityRefType, reason?: HistoryValueType): Promise<void> {
+	async #cancel(ctx: context.Context, ref: ActivityItemReference, reason?: HistoryValueType): Promise<void> {
 		context.check(ctx);
 		const item = this.#item(ref.id);
 		if (terminal(item)) return;

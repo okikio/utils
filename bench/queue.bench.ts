@@ -11,7 +11,7 @@ import { resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import postgresjs from 'postgres';
 import type { Sql } from 'postgres';
-import type { Queue, QueueClaim, QueueRef } from '@okikio/scheduler/queue';
+import type { Queue, QueueClaim, QueueReference } from '@okikio/scheduler/queue';
 
 const [source, count, parallelism, namespace] = process.argv.slice(2);
 const jobs = Number(count), concurrency = Number(parallelism);
@@ -112,7 +112,7 @@ try {
 	});
 	await using ctx = context.create({ id: namespace!, signal: cancellation.signal });
 	phase = 'prepare';
-	const refs: QueueRef[] = [];
+	const refs: QueueReference[] = [];
 	for (let index = 0; index < jobs; index += 1) refs.push(await queue.add(ctx, `job-${index}`));
 	const claims: QueueClaim<string>[] = [];
 	phase = 'claim';

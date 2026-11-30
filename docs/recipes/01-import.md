@@ -42,7 +42,7 @@ import * as context from '@okikio/context';
 import { sec } from '@okikio/duration';
 import { parseStream } from '@okikio/format/csv';
 import { sha256 } from '@okikio/hash';
-import { mapPooledOrdered } from '@okikio/scheduler/concurrency';
+import { mapOrdered } from '@okikio/scheduler/concurrency';
 import * as schema from '@okikio/schema';
 import { batch } from '@okikio/streams';
 
@@ -63,7 +63,7 @@ await using document = await parseStream(new Response(input).body!, {
 const accepted: string[] = [];
 const rejected: string[] = [];
 for await (const rows of batch(document.rows, { maximumItems: 20, signal: owner.signal })) {
-	const checked = mapPooledOrdered({
+	const checked = mapOrdered({
 		items: rows,
 		concurrency: 2,
 		signal: owner.signal,
