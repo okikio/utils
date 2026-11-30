@@ -285,6 +285,21 @@ bounded fallback scan. `serve({ pollIntervalMs })` sets the maximum idle interva
 `postgres.open({ database, namespace, notifications: false })` selects polling for transaction-pooled connections. The
 worker owns its notification session. The application owns its query pool and closes it after worker drain.
 
+### Who waits for whom
+
+A claim or a submission locks only what it decides on, so unrelated work in one namespace runs in parallel:
+
+| Operation | Waits for | Does not wait for |
+| --- | --- | --- |
+| `take()` | Other claims by the same host; claims by hosts that share a compute node with a `capacity` | Hosts under other nodes, or under nodes with no `capacity` |
+| `accept()` | A submission with the same scope, definition and key; for a root run, other roots of the same policy | Submissions with other keys and other policies |
+| `register()` | Registrations that save one of the same compute nodes | Registrations on other nodes |
+
+Locks are taken in one fixed order (policy, then key; host, then nodes from root to leaf), so these operations do not
+deadlock each other. One caller transaction that submits several runs takes their locks in call order. Two such transactions that submit
+the same keys in opposite orders can deadlock. PostgreSQL then rolls one back with SQLSTATE `40P01`. Submit keys in a
+stable order to avoid this.
+
 ## Run on another PostgreSQL client
 
 `database` may also be any [`@okikio/sql`](../../../sql/README.md) database instead of a Postgres.js pool, such as
