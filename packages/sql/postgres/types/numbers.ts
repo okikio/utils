@@ -7,7 +7,7 @@
 import { type Fragment, group, join, keyword } from '../../fragment.ts';
 import { expect, type SqlType } from '../../type.ts';
 import { cast } from '../dialect.ts';
-import { textOf, textual } from './shared.ts';
+import { textOf, textual } from './textual.ts';
 
 const integral = /^-?\d+$/u;
 

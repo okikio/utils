@@ -1,6 +1,6 @@
 /** Compare complete lazy collection lifetimes; both variants create, borrow and close the same Map. @module */
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from '../fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import * as context from '@okikio/context';
 import * as resource from './mod.ts';
 

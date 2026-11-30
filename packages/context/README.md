@@ -194,7 +194,7 @@ registering. Observing a socket does not acquire ownership of the socket itself.
 
 Read the [usage guide](../../docs/context/01-guide.md) for ownership, exact time, observer failures, transport, and
 cancellation rules, and the [stored-state guide](../../docs/context/03-stored-state.md) for commits, codecs, and
-restart. Source contracts are in [types.ts](./types.ts), [state.ts](./state.ts), and [events.ts](./events.ts).
+restart. Source contracts are in [types.ts](./types.ts), [state.ts](./state/mod.ts), and [events.ts](./events.ts).
 
 ## Choose the owner for each operation
 
@@ -218,7 +218,7 @@ options and types.
 | `@okikio/context`        | Use the package entry shown in the complete examples above.                      | [Contract](./mod.ts)    |
 | `@okikio/context/testing` | Advance a logical clock within explicit step and microtask budgets. | [Contract](./testing.ts) |
 | `@okikio/context/types`  | Import public types for this capability; this entry does not start work.         | [Contract](./types.ts)  |
-| `@okikio/context/state`  | Own local or stored state and lend read-only observations.                       | [Contract](./state.ts)  |
+| `@okikio/context/state`  | Own local or stored state and lend read-only observations.                       | [Contract](./state/mod.ts)  |
 | `@okikio/context/events` | Observe a borrowed event target and remove listeners when the subscription ends. | [Contract](./events.ts) |
 
 ## Derive a percentage from the same progress

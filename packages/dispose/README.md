@@ -207,7 +207,7 @@ true
 `close()` and asynchronous disposal share that same promise, including after failure. Cleanup is lazy and starts in a
 microtask. Its callback may observe the receipt reentrantly but must not await its own completion. There is no forced
 cancellation or deadline: stopping a wait cannot stop cleanup. Standard disposal stacks retain their existing semantics.
-See the [contract](./once.ts) and [joiner benchmark](./dispose-once.bench.ts).
+See the [contract](./once.ts) and [joiner benchmark](./once.bench.ts).
 
 ## Measure complete cleanup lifetimes
 

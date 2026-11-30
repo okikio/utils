@@ -68,7 +68,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         with:
           stores: pnpm deno
       - run: mise run prepare:node
@@ -154,7 +154,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         with:
           stores: pnpm deno
       - run: mise run prepare:node
@@ -196,7 +196,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         with:
           stores: pnpm deno
       - run: mise run prepare:node
@@ -219,7 +219,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         with:
           stores: pnpm deno
       - run: mise run prepare:node

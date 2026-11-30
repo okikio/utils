@@ -1,6 +1,6 @@
 /** Request contracts and final cleanup receipts shared by thread and process transports. @module */
 import * as codec from '@okikio/schema/codec';
-import { descriptor } from './_session.ts';
+import { descriptor } from './session.ts';
 import type { Contract } from '@okikio/schema/codec';
 import * as context from '@okikio/context';
 import type { Context, Owned, Snapshot } from '@okikio/context';

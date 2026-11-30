@@ -14,7 +14,7 @@
 		"./types": "./types.ts",
 		"./execution": "./execution.ts",
 		"./testing": "./testing.ts",
-		"./replay": "./replay/check.ts"
+		"./replay": "./replay/mod.ts"
 	},
 	"dependencies": {
 		"@std/encoding": "npm:@jsr/std__encoding@^1.0.11",
@@ -30,13 +30,14 @@
 		"@okikio/authz": "workspace:^0.1.0"
 	},
 	"devDependencies": {
-		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
-		"zod": "^4.6.7",
-		"@standard-schema/spec": "^1.1.0",
+		"@okikio/activity": "workspace:^1.0.0",
 		"@okikio/dispose": "workspace:^0.1.0",
 		"@okikio/scheduler": "workspace:^1.0.0",
+		"@okikio/tools": "workspace:*",
+		"@standard-schema/spec": "^1.1.0",
+		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"mitata": "^1.0.34",
-		"@okikio/activity": "workspace:^1.0.0"
+		"zod": "^4.6.7"
 	},
 	"publishConfig": {
 		"access": "public",
@@ -49,7 +50,7 @@
 		"test:deno": "node ../../tools/testing/run.ts deno .",
 		"test:node": "node ../../tools/testing/run.ts node .",
 		"test:bun": "node ../../tools/testing/run.ts bun .",
-		"build": "node ../../tools/packages/npm.ts member workflow",
+		"build": "node ../../tools/packages/npm/mod.ts member workflow",
 		"bench": "deno run --frozen -A ../../tools/bench/measure.ts --suite=packages",
 		"bench:check": "deno run --frozen --allow-read --allow-env=__MINIMATCH_TESTING_PLATFORM__ --allow-run ../../tools/bench/check.ts --check --suite=packages"
 	}

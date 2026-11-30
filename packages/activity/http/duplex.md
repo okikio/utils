@@ -159,7 +159,7 @@ declared by [the container fixture](../../../tests/fixtures/duplex/container.ts)
 
 ```sh
 mise run prepare
-mise run fixture:browser -- firefox webkit
+mise run prepare:browser -- firefox webkit
 docker pull node:26.10.0-bookworm-slim@sha256:3ffc19ea878019d9e9ae8971732ad4a03cda44f167107173174b60ed7c65bed3
 mise run test:containers -- tests/workflows/duplex-containers.test.ts
 mise run test:containers -- tests/workflows/duplex-browser.test.ts

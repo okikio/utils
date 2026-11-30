@@ -42,7 +42,7 @@ const DenoFiles = new Set([
 	'packages/worker/process/mod.test.ts',
 ]);
 /** Module Workers are native in Deno and Bun; Node uses the explicit worker_threads adapter. */
-const WebWorkerFiles = new Set(['packages/runtime/web.test.ts', 'tests/restartable-worker.test.ts']);
+const WebWorkerFiles = new Set(['packages/runtime/worker.test.ts', 'tests/restartable-worker.test.ts']);
 
 /** Container tests that also drive Playwright browsers. Only a CI shard that runs one installs the engines. */
 export const BrowserFiles: ReadonlySet<string> = new Set(['tests/workflows/duplex-browser.test.ts']);

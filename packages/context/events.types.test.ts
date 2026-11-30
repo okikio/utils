@@ -1,6 +1,6 @@
 import type { Observable } from '@okikio/observables';
 import * as events from './events.ts';
-import * as state from './state.ts';
+import * as state from './state/mod.ts';
 
 /** Compile real DOM overloads and minimal typed mocks without executing a browser in a type test. */
 function eventTypes(

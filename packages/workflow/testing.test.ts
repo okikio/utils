@@ -4,7 +4,7 @@ import * as context from '@okikio/context';
 import * as schema from '@okikio/schema';
 import * as workflow from './mod.ts';
 import * as testing from './testing.ts';
-import * as replay from './replay/check.ts';
+import * as replay from './replay/mod.ts';
 import { ReplayError } from './history.ts';
 const Definition = workflow.define({
 	id: 'fixture.work',

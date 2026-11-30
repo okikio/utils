@@ -4,7 +4,7 @@ import type { Schema, ValidationResult } from '@okikio/schema';
 import type { BindingHandle, ErrorReporter, ListenerTarget, Native } from './types.ts';
 import type { FileValue } from './files.ts';
 import * as ownership from './ownership.ts';
-import * as callback from './callback.ts';
+import * as callback from './report.ts';
 import * as targets from './targets.ts';
 
 /** An ordered form entry; the referenced file is borrowed and its body is not read. */

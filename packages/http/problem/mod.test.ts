@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 import * as problem from './mod.ts';
-import * as problemTesting from './testing/mod.ts';
+import * as problemTesting from './testing.ts';
 
 describe('HTTP problem', () => {
 	it('creates RFC 9457 tuples and prevents canonical extension overrides', () => {

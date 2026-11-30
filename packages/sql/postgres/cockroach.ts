@@ -23,7 +23,7 @@
  * @module
  */
 import type { SqlType } from '../type.ts';
-import { textOf, textual } from './types/shared.ts';
+import { textOf, textual } from './types/textual.ts';
 import * as postgres from './types/mod.ts';
 import { expect } from '../type.ts';
 import { type Fragment, join, keyword } from '../fragment.ts';

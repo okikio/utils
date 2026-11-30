@@ -3,7 +3,7 @@ import * as schema from '@okikio/schema';
 import * as codec from '@okikio/schema/codec';
 import type { Contract, ContractOutput } from '@okikio/schema/codec';
 import { base64url, unbase64url } from '@okikio/hash/encoding';
-import { decodeValue, encodeValue } from './value-codec.ts';
+import { decodeValue, encodeValue } from './url/value.ts';
 import type { CursorCodec, QuerySort } from './types.ts';
 
 /** Borrowed signing capability. Use Hash HMAC or an application-owned signer; no keys are created or cached globally. */

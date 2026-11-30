@@ -99,7 +99,7 @@ it('splits the container lane into shards and installs browsers only where a bro
 	expect(second.stderr).toBe('');
 	expect(second.stdout.trim().split('\n')).toEqual([
 		'run',
-		'fixture:browser',
+		'prepare:browser',
 		'--',
 		'chromium',
 		'firefox',

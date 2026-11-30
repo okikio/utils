@@ -10,7 +10,7 @@
 import { compile, group, join, keyword, once, param, qualified } from '../../fragment.ts';
 import { allowsNull, expect, type SqlType } from '../../type.ts';
 import { dialect } from '../dialect.ts';
-import { checkJson, isString, textual } from './shared.ts';
+import { checkJson, isString, textual } from './textual.ts';
 
 /** The text form of a type, or an error naming the type that has none. */
 function encoder<T>(type: SqlType<T>, what: string): (value: T) => string {

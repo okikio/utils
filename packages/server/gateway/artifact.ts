@@ -5,7 +5,7 @@ import type { CatalogEntryIdentity, DefinitionInput } from '@okikio/collection/c
 import type { EndpointMethod } from '../endpoint/types.ts';
 import type { OpenApiDocument, OpenApiSecurityScheme } from '../endpoint/openapi.ts';
 import { normalizePathTemplate } from '../endpoint/path.ts';
-import { normalizeOrigin } from './_origin.ts';
+import { normalizeOrigin } from './origin.ts';
 import type { GatewayCachePolicy, GatewayCredentialPolicy, GatewayOrigin, GatewayRedirectPolicy } from './types.ts';
 
 /** The owner-normalized routing portion of a serialized service contract. */

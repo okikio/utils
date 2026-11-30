@@ -4,7 +4,7 @@
  * @module
  */
 import { same } from '../dialect.ts';
-import { type Expr, type OwnersOf, reads } from '../expr.ts';
+import { type Expr, type OwnersOf, reads } from '../expression.ts';
 import { type Fragment, join, keyword, qualified } from '../fragment.ts';
 import {
 	type CteType,

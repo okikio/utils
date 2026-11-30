@@ -1,5 +1,5 @@
 import * as record from '@okikio/collection/record';
-import { paginationDefinitions } from './pagination.ts';
+import { paginationDefinitions } from './pagination/definition.ts';
 import { safeParse } from './parse.ts';
 import { failure, issue } from './validation.ts';
 import type { QueryFields, QueryIssue, QueryParseResult, QueryPolicy, QueryValue } from './types.ts';

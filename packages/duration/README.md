@@ -214,7 +214,7 @@ ISO string when Intl.DurationFormat is absent; `reject` throws DurationFormatUns
 explicit rounding rules, including any required calendar reference. Invalid locales reject even for ISO fallback. Locale
 output follows the host's locale data and can differ across ICU versions; select ISO for a canonical wire format. See
 the [arithmetic source](./arithmetic.ts), [format contract](./format.ts) and
-[benchmark](./duration-arithmetic.bench.ts).
+[benchmark](./arithmetic.bench.ts).
 
 ## Measure numeric and calendar conversion
 

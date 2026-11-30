@@ -8,7 +8,7 @@
  */
 import { deepStrictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import * as sha2 from './sha2/packed.ts';
 import * as sha2Native from './sha2/native.ts';
 import * as sha2Portable from './sha2/portable.ts';

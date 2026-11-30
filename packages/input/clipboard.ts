@@ -3,7 +3,7 @@ import type { BindingHandle, ErrorReporter, HostEvent, ListenerTarget, Native, N
 import type { FileValue, Options as FileOptions } from './files.ts';
 import * as files from './files.ts';
 import * as ownership from './ownership.ts';
-import * as callback from './callback.ts';
+import * as callback from './report.ts';
 import * as pending from './pending.ts';
 import * as targets from './targets.ts';
 

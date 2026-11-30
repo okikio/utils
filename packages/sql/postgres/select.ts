@@ -12,7 +12,7 @@
  * @module
  */
 import { type Dialect, same } from '../dialect.ts';
-import { type AnyExpr, Expr, type Input, lift, type OrderType, type OwnersOf, reads } from '../expr.ts';
+import { type AnyExpr, Expr, type Input, lift, type OrderType, type OwnersOf, reads } from '../expression.ts';
 import { type Fragment, group, join, keyword, param } from '../fragment.ts';
 import { and } from '../logic.ts';
 import {

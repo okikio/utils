@@ -25,7 +25,7 @@
  * @module
  */
 import { type Dialect, same } from './dialect.ts';
-import { Column, type Expr, type Input, key, lift, type OrderType } from './expr.ts';
+import { Column, type Expr, type Input, key, lift, type OrderType } from './expression.ts';
 import { identifier, qualified } from './fragment.ts';
 import { nullable, type SqlType } from './type.ts';
 
