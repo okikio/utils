@@ -108,4 +108,18 @@ export interface OpenOptions<D extends Source> {
 	readonly notifications?: boolean;
 	/** The instrument of this open options. */
 	readonly instrument?: telemetry.Instrument;
+	/** Settings of the fair claim. */
+	readonly fairness?: FairnessOptionsType;
+}
+
+/**
+ * Settings of the fair claim. Every `every`th pick of a store view first looks for the oldest ready job that has waited
+ * longer than `ageLimitMs` and takes it, whatever its scope. This bounds the wait of a job that weights or limits would
+ * otherwise hold back for a long time. Set `every` to 0 to turn the sweep off.
+ */
+export interface FairnessOptionsType {
+	/** Picks between two sweeps. Default 16. */
+	readonly every?: number;
+	/** Wait after which a job counts as old. Default 60,000 ms. */
+	readonly ageLimitMs?: number;
 }

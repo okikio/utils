@@ -1,0 +1,231 @@
+/**
+ * The fair claim of the PostgreSQL store. Jobs wait in leaves of a scope tree, and each claim walks the tree by stride
+ * passes, so one tenant with a large backlog cannot make another tenant wait behind it. These checks also prove the
+ * two rules a first fair pick often misses: going back up out of a subtree with nothing takeable, and running jobs
+ * whose scope also has child scopes. The parity check compares the store's order with the in-memory scheduler of
+ * `@okikio/scheduler/fair` on the same input.
+ */
+import { after, before, describe, it } from 'node:test';
+import { expect } from '@std/expect';
+import postgresjs from 'postgres';
+import * as postgres from '@okikio/storage/workflow/postgres';
+import * as workflow from '@okikio/workflow';
+import * as fair from '@okikio/scheduler/fair';
+import { encode, identity } from '@okikio/workflow/execution';
+import { Policy, Work } from './scenarios/execution.ts';
+import { Engine } from './scenarios/events.ts';
+
+const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+if (!url) throw new Error('Fairness checks require an explicit disposable PostgreSQL database.');
+const sql = postgresjs(url, { max: 8, onnotice() {} });
+before(async () => {
+	await postgres.migrate({ database: sql });
+});
+after(async () => {
+	await sql.end({ timeout: 2 });
+});
+
+const policy = workflow.PolicySchema.parse({
+	...Policy,
+	claims: { leaseMs: 60_000, renewEveryMs: 1000, recoverEveryMs: 25 },
+	limits: { ...Policy.limits, pendingRoots: 10_000 },
+});
+const done = { type: 'success' as const, value: encode(1, 1024) };
+
+/** A store view with the age sweep off, so only the stride order decides. */
+function open(namespace: string, every = 0) {
+	return postgres.open({ database: sql, namespace, notifications: false, fairness: { every } });
+}
+
+/** Admit `count` root activities under `scope`, keys `<prefix><index>`. */
+async function admit(
+	store: postgres.Store,
+	scope: string,
+	count: number,
+	prefix = scope,
+	location?: workflow.placement.SelectionType,
+): Promise<void> {
+	for (let index = 0; index < count; index++) {
+		await store.accept({
+			definition: identity(Work),
+			input: encode({ value: index }, 1024),
+			policy,
+			scope,
+			key: `${prefix}#${index}`,
+			...(location === undefined ? {} : { location }),
+		});
+	}
+}
+
+async function register(store: postgres.Store, id = 'h', activities = 256, compute?: workflow.ComputeType) {
+	return await store.register(id, [identity(Work)], Engine.id, { activations: 1, activities }, 60_000, {
+		...(compute === undefined ? {} : { compute }),
+	});
+}
+
+/** Claim one job at a time, `count` times, and return the scope of each. */
+async function order(store: postgres.Store, host: workflow.HostType, count: number): Promise<string[]> {
+	const scopes: string[] = [];
+	for (let index = 0; index < count; index++) {
+		const [job] = await store.takeBatch(host, [identity(Work)], { limit: 1 });
+		if (job === undefined) break;
+		scopes.push(job.ref.scope);
+	}
+	return scopes;
+}
+
+/** Give one scope a weight, the way an operator policy row does. */
+async function weigh(namespace: string, scope: string, weight: number): Promise<void> {
+	await sql`
+		insert into utils_workflow.scopes (namespace, path, weight) values (${namespace}, ${scope}, ${weight})
+		on conflict (namespace, path) do update set weight = excluded.weight`;
+}
+
+describe('fair claim', () => {
+	it('starts a light tenant at once behind a heavy one', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await admit(store, 'heavy', 300);
+		await admit(store, 'light', 1);
+		const host = await register(store);
+		expect(await order(store, host, 2)).toContain('light');
+	});
+
+	it('shares between two departments of one tenant', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await admit(store, 'acme/sales', 100);
+		await admit(store, 'acme/eng', 1);
+		await admit(store, 'zed', 100);
+		const host = await register(store);
+		const first = await order(store, host, 4);
+		// acme and zed alternate, and inside acme the one eng job goes first or second.
+		expect(first).toContain('acme/eng');
+		expect(first.filter((scope) => scope === 'zed').length).toBe(2);
+	});
+
+	it('takes batches in the same fair order', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await admit(store, 'a', 40);
+		await admit(store, 'b', 40);
+		const host = await register(store);
+		const batch = await store.takeBatch(host, [identity(Work)], { limit: 16 });
+		expect(batch.filter((job) => job.ref.scope === 'a').length).toBe(8);
+		expect(batch.filter((job) => job.ref.scope === 'b').length).toBe(8);
+	});
+
+	it('goes back up out of a subtree whose jobs this host cannot take', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		// Every job of acme/blocked borrows one session with one borrow, which the first claim holds.
+		const session = workflow.placement.session({ id: 's1', owner: { id: 'owner', generation: 1 }, borrows: 1 });
+		await admit(store, 'acme/blocked', 30, 'blocked', session);
+		await admit(store, 'zed', 30);
+		const host = await register(store, 'h', 256, { id: 'owner', generation: 1 });
+		const batch = await store.takeBatch(host, [identity(Work)], { limit: 8 });
+		// One blocked job holds the only borrow; then acme has nothing takeable and every other pick goes to zed.
+		expect(batch.filter((job) => job.ref.scope === 'acme/blocked').length).toBe(1);
+		expect(batch.filter((job) => job.ref.scope === 'zed').length).toBe(7);
+	});
+
+	it('runs jobs of a scope that also has child scopes', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await admit(store, 'acme', 20);
+		await admit(store, 'acme/sales', 20);
+		const host = await register(store);
+		const scopes = await order(store, host, 20);
+		// acme's own jobs compete with acme/sales as one more child of acme, so each gets half.
+		expect(scopes.filter((scope) => scope === 'acme').length).toBe(10);
+		expect(scopes.filter((scope) => scope === 'acme/sales').length).toBe(10);
+	});
+
+	it('follows scope weights', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await weigh(namespace, 'big', 3000);
+		await admit(store, 'big', 60);
+		await admit(store, 'small', 60);
+		const host = await register(store);
+		const scopes = await order(store, host, 40);
+		// 3000 against 1000 is 3 to 1: 30 of 40, give or take the rounding of the integer passes.
+		const big = scopes.filter((scope) => scope === 'big').length;
+		expect(big).toBeGreaterThanOrEqual(29);
+		expect(big).toBeLessThanOrEqual(31);
+	});
+
+	it('takes the oldest job past the age limit on every sweep pick', async () => {
+		const run = async (every: number) => {
+			const namespace = crypto.randomUUID();
+			await using store = postgres.open({
+				database: sql,
+				namespace,
+				notifications: false,
+				fairness: { every, ageLimitMs: 0 },
+			});
+			// slow is older but weighs 1, so after its first job the stride order sends every pick to fast.
+			await weigh(namespace, 'slow', 1);
+			await weigh(namespace, 'fast', 1_000_000);
+			await admit(store, 'slow', 2);
+			await admit(store, 'fast', 20);
+			return await order(store, await register(store), 6);
+		};
+		expect(await run(0)).toEqual(['slow', 'fast', 'fast', 'fast', 'fast', 'fast']);
+		// With a sweep every 4th pick, pick 4 takes the oldest waiting job: slow's second.
+		expect(await run(4)).toEqual(['slow', 'fast', 'fast', 'slow', 'fast', 'fast']);
+	});
+
+	it('corrects a settled charge and returns the charge of a lost claim', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await admit(store, 'a', 4);
+		const host = await register(store);
+		const pass = async () => {
+			const [row] = await sql<{ pass: number }[]>`
+				select pass::float8 as pass from utils_workflow.nodes where namespace = ${namespace} and path = 'band:3/a'`;
+			return row!.pass;
+		};
+		const [first] = await store.takeBatch(host, [identity(Work)], { limit: 1 });
+		const charged = await pass();
+		expect(charged).toBeGreaterThan(0);
+		await store.complete(first!, done, 'permanent');
+		// The first settle of a lane sets its average to its own held time, so the correction is 0.
+		expect(await pass()).toBe(charged);
+		const [second] = await store.takeBatch(host, [identity(Work)], { limit: 1 });
+		expect(await pass()).toBeGreaterThan(charged);
+		// Expire the claim; recovery makes the job ready again and returns its charge.
+		await sql`update utils_workflow.jobs set expires = now() - interval '1 second', budget = 5,
+				rules = rules || '{"recovery":"retry","retry":"transient"}'::jsonb
+			where namespace = ${namespace} and id = ${second!.claim.jobId}`;
+		await store.recover(10);
+		expect(await pass()).toBe(charged);
+	});
+});
+
+describe('parity with the in-memory scheduler', () => {
+	it('picks the same order on the same input', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		const scopes = ['acme', 'acme/sales', 'acme/sales/emea', 'acme/eng', 'zed', 'zed/x', 'beta'];
+		const weights: Record<string, number> = { acme: 2000, 'acme/eng': 500, zed: 1000, beta: 3000 };
+		const memory = fair.create<string>({ capacity: { slot: fair.Scale }, sweep: { every: 0 } });
+		for (const [scope, weight] of Object.entries(weights)) {
+			await weigh(namespace, scope, weight);
+			memory.configure(scope, { weight });
+		}
+		// A fixed pseudo-random arrival order, so a failure is easy to reproduce.
+		let seed = 7;
+		const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+		const arrivals: string[] = [];
+		for (let index = 0; index < 90; index++) arrivals.push(scopes[Math.floor(random() * scopes.length)]!);
+		for (const [index, scope] of arrivals.entries()) {
+			await admit(store, scope, 1, `j${index}`);
+			memory.add({ id: `j${index}`, scope, value: scope });
+		}
+		const host = await register(store);
+		const stored = await order(store, host, 90);
+		const expected = memory.take({}, 90).map((lease) => lease.item.value);
+		expect(stored).toEqual(expected);
+	});
+});

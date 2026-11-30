@@ -405,7 +405,13 @@ export async function saveJob(
 	const location = placement.intersect(run.location, selection);
 	if (location?.session !== undefined) await saveBorrows(store, tx, location.session);
 	// Session work is class `continue`: the session already holds its borrow, so it never waits behind first jobs.
-	const placed = await place(store.namespace, tx, run, definition, location?.session === undefined ? fair : { ...fair, start: false });
+	const placed = await place(
+		store.namespace,
+		tx,
+		run,
+		definition,
+		location?.session === undefined ? fair : { ...fair, start: false },
+	);
 	await exec(
 		tx,
 		jobs.add({
