@@ -57,6 +57,11 @@ if (values.help) {
 				]
 			) task(`check:${name}`);
 			break;
+		case 'rust':
+			task('check:rust');
+			// Rebuild every module into .tmp/ and fail when it differs from the committed files.
+			task('build:wasm', ['--verify']);
+			break;
 		case 'advisory':
 			task('check:format');
 			task('check:lint');

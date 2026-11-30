@@ -17,11 +17,14 @@
  *
  * Modes:
  *
- * - `--write` builds and replaces the derived files. It needs `cargo` (rustup reads `rust-toolchain.toml`).
+ * - `--write` builds and replaces the derived files. It needs `cargo` (Mise and rustup read the repository's
+ *   `rust-toolchain.toml`).
  * - `--check` (default) needs no Rust. It fails when the Rust source changed after the last `--write`, or
  *   when a derived file does not match the manifest. CI runs this on every change.
- * - `--verify` builds into `.tmp/` and fails when the result differs from the committed files. CI runs this
- *   only when the Rust source changed, because it needs the Rust toolchain.
+ * - `--verify` builds into `.tmp/` and fails when the result differs from the committed files. The CI `rust`
+ *   lane runs this when the Rust source, the toolchain file or these programs change.
+ * - `--lint` runs `cargo fmt --check` and `cargo clippy` with warnings denied. The crates are `no_std` WebAssembly
+ *   libraries with no Rust test harness; the package tests compare their output with the published vectors.
  * - `--vectors` copies a sample of each crate's published known-answer tests into
  *   `packages/hash/fixtures/vectors.json`, so the package tests compare WASM output with the upstream
  *   vectors without reading Cargo's download directory.
@@ -114,6 +117,8 @@ function digestSource(): string {
 		}
 	};
 	visit(source);
+	// The toolchain file sits at the repository root, but it decides the compiler, so it is part of the source.
+	files.push(join(root, 'rust-toolchain.toml'));
 	const hash = createHash('sha256');
 	for (const path of files) {
 		hash.update(relative(source, path).replaceAll('\\', '/')).update('\0').update(readFileSync(path)).update('\0');
@@ -236,8 +241,21 @@ async function verify(): Promise<void> {
 	console.log('a fresh build reproduces every committed module');
 }
 
+/** Check formatting and lints of the Rust workspace. Needs Rust with rustfmt and clippy. */
+function lint(): void {
+	run('cargo', ['fmt', '--all', '--', '--check']);
+	run('cargo', ['clippy', '--workspace', '--locked', '--', '-D', 'warnings']);
+	console.log('the hash Rust workspace is formatted and lint-free');
+}
+
 const { values } = parseArgs({
-	options: { write: { type: 'boolean' }, verify: { type: 'boolean' }, vectors: { type: 'boolean' } },
+	options: {
+		write: { type: 'boolean' },
+		verify: { type: 'boolean' },
+		vectors: { type: 'boolean' },
+		lint: { type: 'boolean' },
+	},
 });
-if (values.vectors) vectors();
+if (values.lint) lint();
+else if (values.vectors) vectors();
 else await (values.write ? write() : values.verify ? verify() : Promise.resolve(check()));

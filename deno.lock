@@ -3960,7 +3960,8 @@
       "packages/sql": {
         "packageJson": {
           "dependencies": [
-            "npm:@jsr/std__expect@^1.0.20"
+            "npm:@jsr/std__expect@^1.0.20",
+            "npm:mitata@^1.0.34"
           ]
         }
       },

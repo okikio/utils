@@ -1093,6 +1093,9 @@ importers:
       '@std/expect':
         specifier: npm:@jsr/std__expect@^1.0.20
         version: '@jsr/std__expect@1.0.20'
+      mitata:
+        specifier: ^1.0.34
+        version: 1.0.34
     linkDirectory: false
     publishDirectory: ../../.tmp/artifacts/npm/sql
 

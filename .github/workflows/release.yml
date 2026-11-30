@@ -23,6 +23,10 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+# rust-toolchain.toml makes Rust a Mise tool; these jobs do not build Rust.
+env:
+  MISE_DISABLE_TOOLS: rust
+
 jobs:
   identity:
     name: Check the installed App without repository writes
