@@ -2,9 +2,9 @@ import { describe, it } from 'node:test';
 import { createHash } from 'node:crypto';
 import { expect } from '@std/expect';
 import * as encoding from './encoding.ts';
-import * as sha3 from './sha3.ts';
-import * as blake from './blake.ts';
-import * as checksum from './checksum.ts';
+import * as sha3 from './sha3/mod.ts';
+import * as blake from './blake/mod.ts';
+import * as checksum from './checksum/mod.ts';
 
 /** Encode literal vectors without obscuring their published text. */
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);

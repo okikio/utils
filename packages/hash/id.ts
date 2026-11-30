@@ -1,6 +1,6 @@
 /** Secure compact random IDs and stable tuple-derived IDs. @module */
 import { bytes } from './random.ts';
-import { size } from './_size.ts';
+import { size } from './backend/size.ts';
 export { derive } from './derive.ts';
 /** URL-safe 64-symbol alphabet; 21 characters carry 126 random bits. */
 const ALPHABET = '_-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';

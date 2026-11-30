@@ -17,8 +17,8 @@ try {
         import { hex } from ${JSON.stringify(new URL('packages/hash/encoding.ts', root).pathname)};
         import { v7, timestamp } from ${JSON.stringify(new URL('packages/hash/uuid.ts', root).pathname)};
         import { sign, verify } from ${JSON.stringify(new URL('packages/hash/hmac/mod.ts', root).pathname)};
-        import { blake3 } from ${JSON.stringify(new URL('packages/hash/blake.ts', root).pathname)};
-        import { sha3_256 } from ${JSON.stringify(new URL('packages/hash/sha3.ts', root).pathname)};
+        import { blake3 } from ${JSON.stringify(new URL('packages/hash/blake/mod.ts', root).pathname)};
+        import { sha3_256 } from ${JSON.stringify(new URL('packages/hash/sha3/mod.ts', root).pathname)};
         const hashInput = new TextEncoder().encode('abc');
         if (hex(createHash().update(hashInput).digest()) !== await sha256('abc')) throw new Error('Browser SHA-2 mismatch');
         const hashSource = new ReadableStream({start(controller){controller.enqueue(hashInput);controller.close();}});

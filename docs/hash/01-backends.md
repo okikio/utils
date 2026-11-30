@@ -1,8 +1,7 @@
 # Hash backends and how the default chooses one
 
-Status: the automatic entry points, the `/wasm` entry points and the `packed`, `wasm`, `native` and `portable`
-backends are implemented. The `/packed`, `/native`, `/web`, `/portable` and `/shared` suffixes and the wide-arithmetic
-module are not implemented yet.
+Status: implemented in 0.x. Every backend in this page, every suffix (`/wasm`, `/static`, `/packed`, `/native`,
+`/portable`, `/web` and `/pool`) and the wide-arithmetic module ship in `@okikio/hash`.
 
 ## The problem
 
@@ -24,7 +23,7 @@ So no single backend is best. The package offers five, and the default entry poi
 | web      | `crypto.subtle.digest`                                                     | Browsers, Deno, Bun, Node.js, workers            | no   |
 | portable | Pure JavaScript from `@noble/hashes` and the package's own CRC code       | Every host, including QuickJS                    | yes  |
 
-All WASM comes from one Rust workspace in `packages/hash/wasm/`. It uses maintained crates (RustCrypto, the official
+All WASM comes from one Rust workspace in `packages/hash/rust/`. It uses maintained crates (RustCrypto, the official
 BLAKE3 crate, `xxhash-rust`, `crc` and others). The package does not contain its own hash implementations, except the
 small CRC tables it already has. [Algorithms](02-algorithms.md) lists each crate.
 

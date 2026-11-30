@@ -1,8 +1,8 @@
 /** Portable synchronous HMAC-SHA-2 with disposable reusable keys. @module */
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256, sha384, sha512 } from '@noble/hashes/sha2.js';
-import { copy } from '../_bytes.ts';
-import type { InputType } from '../_bytes.ts';
+import { copy } from '../backend/bytes.ts';
+import type { InputType } from '../backend/bytes.ts';
 import type { AlgorithmType } from '../digest.ts';
 export type { AlgorithmType, InputType } from '../digest.ts';
 /** A copied secret belongs to this signer until destroy(). */

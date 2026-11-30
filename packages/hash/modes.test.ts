@@ -1,21 +1,21 @@
 import { describe, it } from 'node:test';
 import { createHash, createHmac, getHashes } from 'node:crypto';
 import { expect } from '@std/expect';
-import * as packed from './_entry/packed/sha3.ts';
-import * as packedMac from './_entry/packed/mac.ts';
-import * as native from './_entry/native/sha2.ts';
-import * as nativeNational from './_entry/native/national.ts';
-import * as nativeChecksum from './_entry/native/checksum.ts';
-import * as packedChecksum from './_entry/packed/checksum.ts';
-import * as checksum from './checksum.ts';
+import * as packed from './sha3/packed.ts';
+import * as packedMac from './mac/packed.ts';
+import * as native from './sha2/native.ts';
+import * as nativeNational from './national/native.ts';
+import * as nativeChecksum from './checksum/native.ts';
+import * as packedChecksum from './checksum/packed.ts';
+import * as checksum from './checksum/mod.ts';
 import { crc32 } from 'node:zlib';
-import * as portable from './_entry/portable/blake.ts';
-import * as portableChecksum from './_entry/portable/checksum.ts';
-import * as portableSha3 from './_entry/portable/sha3.ts';
-import * as web from './_entry/web/sha2.ts';
-import * as webLegacy from './_entry/web/legacy.ts';
-import * as sha3 from './sha3.ts';
-import { NotReadyError, UnsupportedError } from './_family.ts';
+import * as portable from './blake/portable.ts';
+import * as portableChecksum from './checksum/portable.ts';
+import * as portableSha3 from './sha3/portable.ts';
+import * as web from './sha2/web.ts';
+import * as webLegacy from './legacy/web.ts';
+import * as sha3 from './sha3/mod.ts';
+import { NotReadyError, UnsupportedError } from './backend/family.ts';
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 const input = (length: number) => Uint8Array.from({ length }, (_, index) => (index * 31 + 7) & 0xff);
@@ -100,9 +100,9 @@ describe('forced backend entry points', () => {
 
 describe('fast family build choice', () => {
 	it('loads the wide-arithmetic build only where the host has it, with the same results', async () => {
-		const fast = await import('./fast.ts');
-		const pinned = await import('./_entry/wasm/fast.ts');
-		const { wide } = await import('./_wasm/wide.ts');
+		const fast = await import('./fast/mod.ts');
+		const pinned = await import('./fast/wasm.ts');
+		const { wide } = await import('./wasm/wide.ts');
 		await fast.ready();
 		await pinned.ready();
 		const data = input(5000);
