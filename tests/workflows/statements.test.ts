@@ -23,7 +23,7 @@ after(async () => {
 	await client.end({ timeout: 2 });
 });
 
-const { chain, cleanups, history, hosts, inspect, jobs, maintenance, runs, shared } = groups;
+const { chain, cleanups, history, hosts, inspect, jobs, maintenance, runs, scopes, shared } = groups;
 const committed = new URL('../../packages/storage/workflow/postgres/statements.sql', import.meta.url);
 
 /** Sample values; `describe` never sends them. */
@@ -64,6 +64,7 @@ const helpers = new Set([
 	'runs.row',
 	'jobs.row',
 	'maintenance.order',
+	'scopes.nodes',
 ]);
 
 const catalog: sql.CatalogType = {
@@ -274,6 +275,10 @@ const catalog: sql.CatalogType = {
 	'inspect.queueTotals': inspect.queueTotals(ns, 's', ['ready']),
 	'inspect.queueDue': inspect.queueDue(ns, 's', ['ready']),
 	'inspect.hostPage': inspect.hostPage(ns, 'h', 11),
+	'scopes.ensure': scopes.ensure(ns, scopes.nodes('band:3/s')),
+	'scopes.values': scopes.values('', 500),
+	'scopes.rename': scopes.rename('a//b', 'a%2F%2Fb'),
+	'scopes.leaves': scopes.leaves({ namespace: '', leaf: '' }, 500),
 };
 
 describe('workflow statements', () => {
