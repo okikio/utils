@@ -3,26 +3,33 @@
  * `postgresjs.ts` runs these statements under the migration lock.
  *
  * Revision 1 saved the queue and progress. Revision 2 added operator control, completion-based retention and run
- * history. Revision 3 added placement. Every statement is idempotent, so a database at revision 1 or 2 reaches
- * revision 3 by running {@link install} again, in the same order:
+ * history. Revision 3 added placement. Revision 4 added fair scheduling: the `scopes` and `constraints` tables, the
+ * run's `priority`, and each job's leaf, lane, class, demand, cost and constraint keys. Every statement is idempotent,
+ * so a database at revision 1, 2 or 3 reaches revision 4 by running {@link install} again, in the same order:
  *
  * ```text
  * create tables -> add newer columns -> backfill -> set not null -> replace the state check
- *   -> record history baselines -> indexes -> trigger functions -> triggers -> record the revision
+ *   -> record history baselines -> job lanes and leaves -> indexes -> trigger functions -> triggers
+ *   -> record the revision
  * ```
+ *
+ * Two steps of the upgrade are TypeScript, in `migrations.ts`, because they need the scope parser: stored scopes that
+ * break the path rules are escaped before {@link install}, and the tree rows of every pending leaf are created after
+ * it.
  *
  * Indexes come after the added columns, because an index of an older table can name a column the upgrade adds.
  *
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { json, types } from '@okikio/sql/postgres';
 import { routines, triggers } from './triggers.ts';
 import {
 	hosts,
 	instructions,
 	jobs,
 	name,
+	pending,
 	progress,
 	runEvents,
 	runs,
@@ -30,12 +37,12 @@ import {
 	tables,
 	terminal,
 	version as versions,
-} from './tables.ts';
+} from './tables/mod.ts';
 
-export * from './tables.ts';
+export * from './tables/mod.ts';
 
 /** The revision this module installs. */
-export const revision = 3;
+export const revision = 4;
 
 const lock = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
 const share = sql.declare('pg_advisory_xact_lock_shared', [types.bigint], types.empty);
@@ -92,10 +99,40 @@ const added: readonly [sql.Table<sql.Columns>, string, sql.AddColumnOptions?][] 
 	[jobs, 'affinity'],
 	[hosts, 'compute'],
 	[hosts, 'affinity'],
+	[runs, 'priority'],
+	[jobs, 'leaf'],
+	[jobs, 'lane'],
+	[jobs, 'class'],
+	[jobs, 'demand'],
+	[jobs, 'cost'],
+	[jobs, 'charged'],
+	[jobs, 'constraints'],
 ];
 
 const r = runs.c;
 const e = runEvents.c;
+const j = jobs.c;
+
+const text = types.text();
+const join2 = sql.declare('concat', [text, text], text);
+const join5 = sql.declare('concat', [text, text, text, text, text], text);
+
+/**
+ * The lane of a job: what a host must serve to run it, as `<kind>:<id>@<version>` of its definition. Two definitions
+ * can only share a lane by an unusual `:` or `@` in an ID; a claim still matches the exact definition.
+ */
+const lane = join5(
+	sql.coalesce(json.text(j.definition, 'kind'), ''),
+	':',
+	sql.coalesce(json.text(j.definition, 'id'), ''),
+	'@',
+	sql.coalesce(json.text(j.definition, 'version'), ''),
+);
+
+/** The leaf of a job written before revision 4: band 3 under its run's scope, with no activity suffix. */
+const leaf = sql.aggregate(
+	sql.select({ leaf: join2('band:3/', r.scope) }).from(runs).where(r.namespace.eq(j.namespace), r.id.eq(j.run)),
+);
 
 /** Creates the version table and records revision 1 when it is new, so the stored revision can be read. */
 export const prepare: readonly (sql.Ddl | sql.Statement<unknown>)[] = [
@@ -131,6 +168,10 @@ export const install: readonly (sql.Ddl | sql.Statement<unknown>)[] = [
 			),
 		),
 	),
+	// Jobs that can still run need a lane and a leaf; ended jobs keep none. Older jobs keep the class `continue`, which
+	// only orders them before new runs inside their own leaf.
+	sql.update(jobs, { lane }).where(j.lane.isNull(), j.state.in(pending)),
+	sql.update(jobs, { leaf }).where(j.leaf.isNull(), j.state.in(pending)),
 	...tables.flatMap((table) => (table.constraints.indexes ?? []).map((index) => sql.createIndex(table, index))),
 	...routines.map((routine) => routine.ddl),
 	...triggers.flatMap((item) => sql.trigger.create(item)),
