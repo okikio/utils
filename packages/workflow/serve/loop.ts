@@ -7,7 +7,7 @@ import { pause } from '../client.ts';
 import type { Wake } from '../wake.ts';
 import type { PassType } from './claims.ts';
 
-/** Pause before retrying a pass that found a shared capacity check busy: 5 to 25 ms, spread so hosts interleave. */
+/** Pause before retrying a pass that found a shared node's free capacity held by other claims: 5 to 25 ms, spread so hosts interleave. */
 export function busyDelay(): number {
 	return 5 + Math.random() * 20;
 }

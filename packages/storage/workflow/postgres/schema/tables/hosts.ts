@@ -1,11 +1,11 @@
 /**
- * The installed revision, executor hosts and their compute placement nodes.
+ * The installed revision, executor hosts, their compute placement nodes and the capacity units of those nodes.
  *
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
 import { types } from '@okikio/sql/postgres';
-import { space } from './space.ts';
+import { clock, space } from './space.ts';
 
 /** One row that records the installed revision. */
 export const version = space.table('version', {
@@ -41,3 +41,27 @@ export const compute = space.table('compute', {
 	generation: sql.column(types.long),
 	value: sql.column(types.jsonb()),
 }, (c) => ({ primaryKey: [c.namespace, c.id] }));
+
+/**
+ * One row per unit of capacity that an owner shares between hosts. Today the owner is a compute node and the
+ * dimension is `slot`, with one row for each of the node's `capacity` slots. A claim holds a unit by writing its job
+ * and the job's claim generation. The unit is free again as soon as that job is no longer claimed with that
+ * generation, so settle, revoke, cancel and recovery never have to write here and a count cannot drift.
+ *
+ * Claims lock free units with `FOR UPDATE SKIP LOCKED`, so hosts under one node take different units at the same
+ * time instead of waiting for one counter row. `since` is when the unit was last held (or created). A claim reads the
+ * oldest units first: their jobs are the most likely to be done, so a claim seldom passes over units that are in use.
+ */
+export const capacity = space.table('capacity', {
+	namespace: sql.column(types.text()),
+	owner: sql.column(types.text()),
+	dimension: sql.column(types.text()),
+	unit: sql.column(types.integer),
+	job: sql.column(types.uuid).nullable(),
+	generation: sql.column(types.integer).nullable(),
+	since: sql.column(types.timestamptz).default(clock),
+}, (c) => ({
+	primaryKey: [c.namespace, c.owner, c.dimension, c.unit],
+	checks: [c.unit.gte(0)],
+	indexes: [{ name: 'capacity_since', on: [c.namespace, c.owner, c.dimension, c.since] }],
+}));

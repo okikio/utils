@@ -21,15 +21,15 @@ export function after(milliseconds: number): sql.Expr<Temporal.Instant> {
 
 const hash = sql.declare('hashtextextended', [types.text(), types.bigint], types.bigint);
 const lock = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
-const tryLock = sql.declare('pg_try_advisory_xact_lock', [types.bigint], types.boolean);
 
 /**
  * Advisory lock keys. Each key names one kind of decision. The lock name adds the narrow subject, such as one
  * idempotency key, one policy, one host or one compute node, so unrelated decisions do not wait for each other.
  *
- * Lock order, when one transaction takes several: `capacity` (host), then `node` (compute ancestors, root first).
- * Registration takes `placement` per node, root first, before it writes rows. Duplicate submissions are decided by the
- * unique dedupe index, not by a lock. Key 776161004 was the retired namespace-wide admission lock; do not reuse it.
+ * Lock order, when one transaction takes several: `capacity` (host) before any row lock of a claim. Registration takes
+ * `placement` per node, root first, before it writes rows. Duplicate submissions are decided by the unique dedupe
+ * index, and shared compute capacity by unit rows (`statements/capacity.ts`), not by locks. Retired keys, never to
+ * be reused: 776161004 (the namespace-wide admission lock) and 776161011 (one compute node's capacity check).
  */
 export const keys = {
 	/** One host's free-slot check. */
@@ -38,18 +38,11 @@ export const keys = {
 	placement: 776161009n,
 	/** One policy's pending-root limits. */
 	usage: 776161010n,
-	/** One compute node's shared capacity check. */
-	node: 776161011n,
 } as const;
 
 /** Hold a transaction lock named by text and a fixed key, until the transaction ends. */
 export function named(name: string, key: bigint): sql.Statement<{ locked: undefined }> {
 	return sql.select({ locked: lock(hash(name, key)) });
-}
-
-/** Take the same lock as `named()` only if it is free now; `locked` is false when another transaction holds it. */
-export function tryNamed(name: string, key: bigint): sql.Statement<{ locked: boolean }> {
-	return sql.select({ locked: tryLock(hash(name, key)) });
 }
 
 /** Bytes of retained history for a run: instructions, events and progress reports share one budget. */
