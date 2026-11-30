@@ -76,7 +76,7 @@ const catalog: sql.CatalogType = {
 	'migration.installed': tables.installed,
 	...Object.fromEntries(tables.prepare.map((item, index) => [`migration.prepare.${index}`, item])),
 	...Object.fromEntries(tables.install.map((item, index) => [`migration.install.${index}`, item])),
-	'shared.named': shared.named(ns, shared.keys.admission),
+	'shared.named': shared.named(ns, shared.keys.usage),
 	'shared.history': shared.history(ns, id),
 	'shared.due': shared.due(at),
 	'shared.later': shared.later(1000),

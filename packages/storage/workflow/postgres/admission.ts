@@ -49,8 +49,13 @@ export async function readRun(store: StoreScopeType, tx: Native, id: string, loc
 }
 
 /**
- * Check queue limits and command keys one at a time in this namespace. Ordinary attempts do not take
- * this lock.
+ * Check queue limits and command keys. The unique dedupe index decides duplicates: the run is inserted with
+ * `ON CONFLICT DO NOTHING`, and a submission that loses returns the saved run. A root run first takes a lock on its
+ * policy, so concurrent roots count pending-root limits one at a time. Children and successors are counted on their
+ * parent row, which the caller locks. Limits are checked after the insert, so a refused submission rolls it back.
+ *
+ * A transaction that admits several runs takes the policy locks and key waits in call order; two such transactions
+ * that admit the same keys in opposite orders can deadlock, and PostgreSQL then rolls one back with SQLSTATE 40P01.
  */
 export async function acceptQueued(
 	store: StoreScopeType,
@@ -73,52 +78,14 @@ export async function acceptQueued(
 		location === undefined ? decode(input.input) : { input: decode(input.input), location },
 	);
 	const policyhash = await fingerprint(policy);
-	await exec(tx, shared.named(store.namespace, shared.keys.admission));
-	const found = await one(
-		tx,
-		runs.keyed(store.namespace, { scope: input.scope, kind: contract.kind, definition: contract.id, key: input.key }),
-	);
-	if (found) {
-		if (
-			found.fingerprint !== digest ||
-			await fingerprint(found.location ?? null) !== await fingerprint(location ?? null) ||
-			found.version !== contract.version ||
-			found.policyhash !== policyhash || (parent !== undefined && found.family !== parent.family)
-		) throw new ExecutionError('admission_conflict');
-		return referenceOf(store, RunSchema.parse(found));
+	const keyed = { scope: input.scope, kind: contract.kind, definition: contract.id, key: input.key };
+	let found = await one(tx, runs.keyed(store.namespace, keyed));
+	const id = crypto.randomUUID();
+	if (!found && !parent) {
+		await exec(tx, shared.named(JSON.stringify([store.namespace, policy.id, policy.version]), shared.keys.usage));
 	}
 	const reservation = reserve(policy, contract);
-	if (!parent) {
-		// Charge a family's root reservation once while any member is live, including after root completion.
-		const current = (await one(tx, runs.usage(store.namespace, policy)))!;
-		if (
-			current.roots >= policy.limits.pendingRoots ||
-			current.successors + reservation.successors > policy.limits.reservedSuccessors ||
-			current.children + reservation.children > policy.limits.pendingChildren ||
-			current.finalizers + reservation.finalizers > policy.limits.pendingFinalizers
-		) throw new ExecutionError('admission_capacity');
-	} else if (relation === 'successor') {
-		const allowed = policy.successors.find((entry) =>
-			address(entry.from) === address({ kind: parent.kind, id: parent.definition, version: parent.version })
-		);
-		if (
-			!allowed || parent.successors >= allowed.maximum ||
-			!allowed.choices.some((entry) => address(entry) === address(contract))
-		) throw new ExecutionError('successor_capacity');
-		await exec(tx, runs.addSuccessor(store.namespace, parent.id));
-	} else {
-		const owner = policy.workflows.find((entry) =>
-			entry.definition.id === parent.definition && entry.definition.version === parent.version
-		);
-		const allowed = owner?.children.find((entry) => address(entry.definition) === address(contract));
-		const prior = (await one(tx, runs.children(store.namespace, parent.id, contract)))!.count;
-		if (!owner || !allowed || parent.children >= owner.maximumChildren || prior >= allowed.maximum) {
-			throw new ExecutionError('child_capacity');
-		}
-		await exec(tx, runs.addChild(store.namespace, parent.id));
-	}
-	const id = crypto.randomUUID();
-	await exec(
+	const inserted = found ? undefined : await one(
 		tx,
 		runs.admit({
 			namespace: store.namespace,
@@ -141,6 +108,48 @@ export async function acceptQueued(
 			location: location ?? null,
 		}),
 	);
+	// Without an insert, this key was saved before, or by a transaction that committed while this one waited.
+	found ??= inserted ? undefined : await one(tx, runs.keyed(store.namespace, keyed));
+	if (found) {
+		if (
+			found.fingerprint !== digest ||
+			await fingerprint(found.location ?? null) !== await fingerprint(location ?? null) ||
+			found.version !== contract.version ||
+			found.policyhash !== policyhash || (parent !== undefined && found.family !== parent.family)
+		) throw new ExecutionError('admission_conflict');
+		return referenceOf(store, RunSchema.parse(found));
+	}
+	if (!parent) {
+		// Charge a family's root reservation once while any member is live, including after root completion.
+		// The counts include the run just inserted.
+		const current = (await one(tx, runs.usage(store.namespace, policy)))!;
+		if (
+			current.roots > policy.limits.pendingRoots ||
+			current.successors > policy.limits.reservedSuccessors ||
+			current.children > policy.limits.pendingChildren ||
+			current.finalizers > policy.limits.pendingFinalizers
+		) throw new ExecutionError('admission_capacity');
+	} else if (relation === 'successor') {
+		const allowed = policy.successors.find((entry) =>
+			address(entry.from) === address({ kind: parent.kind, id: parent.definition, version: parent.version })
+		);
+		if (
+			!allowed || parent.successors >= allowed.maximum ||
+			!allowed.choices.some((entry) => address(entry) === address(contract))
+		) throw new ExecutionError('successor_capacity');
+		await exec(tx, runs.addSuccessor(store.namespace, parent.id));
+	} else {
+		const owner = policy.workflows.find((entry) =>
+			entry.definition.id === parent.definition && entry.definition.version === parent.version
+		);
+		const allowed = owner?.children.find((entry) => address(entry.definition) === address(contract));
+		// The count includes the child just inserted.
+		const prior = (await one(tx, runs.children(store.namespace, parent.id, contract)))!.count - 1;
+		if (!owner || !allowed || parent.children >= owner.maximumChildren || prior >= allowed.maximum) {
+			throw new ExecutionError('child_capacity');
+		}
+		await exec(tx, runs.addChild(store.namespace, parent.id));
+	}
 	const saved = await readRun(store, tx, id);
 	if (contract.kind === 'activity') {
 		await saveJob(
@@ -183,9 +192,34 @@ export async function lockHost(
 	if ((await rows(tx, hosts.guard(store.namespace, host, mode))).length !== 1) throw new ExecutionError('stale_claim');
 }
 
-/** Serialize shared ancestor admission and topology replacement in this namespace. */
-export async function lockPlacement(store: StoreScopeType, tx: Tx): Promise<void> {
-	await exec(tx, shared.named(store.namespace, shared.keys.placement));
+/**
+ * Serialize registration and replacement of each compute node in `lineage`, root first. Two registrations
+ * that share no node do not wait for each other. Claims do not take this lock: they hold a share lock on each
+ * node row (see lockHost), which a replacing registration's row update waits for.
+ */
+export async function lockPlacement(
+	store: StoreScopeType,
+	tx: Tx,
+	lineage: readonly placement.BoundaryType[],
+): Promise<void> {
+	for (const node of lineage) {
+		await exec(tx, shared.named(JSON.stringify([store.namespace, node.id]), shared.keys.placement));
+	}
+}
+
+/**
+ * Serialize the shared capacity check of each compute node that declares a capacity, root first. Hosts under
+ * different nodes, or under nodes with no capacity, do not wait for each other. Take this after checkCapacity.
+ */
+export async function lockNodes(
+	store: StoreScopeType,
+	tx: Tx,
+	lineage: readonly placement.BoundaryType[],
+): Promise<void> {
+	for (const node of lineage) {
+		if (node.capacity === undefined) continue;
+		await exec(tx, shared.named(JSON.stringify([store.namespace, node.id]), shared.keys.node));
+	}
 }
 
 /** Check this worker's free slots one at a time. Release the slot-check lock before running activity code. */

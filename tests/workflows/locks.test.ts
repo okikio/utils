@@ -1,0 +1,152 @@
+/**
+ * Claim and admission locks are narrow. A claim waits only for hosts that share a capacity-bearing compute node, and
+ * a submission waits only for the same idempotency key or the same policy's root limits. These checks prove the
+ * guarantees the old namespace-wide locks gave still hold: no two hosts admit against one free unit, and duplicate
+ * submissions resolve to one run. @module
+ */
+import { after, before, describe, it } from 'node:test';
+import { expect } from '@std/expect';
+import postgresjs from 'postgres';
+import * as postgres from '@okikio/storage/workflow/postgres';
+import * as workflow from '@okikio/workflow';
+import { encode, identity } from '@okikio/workflow/execution';
+import { Policy, Work } from './scenarios/execution.ts';
+import { Engine } from './scenarios/events.ts';
+
+const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+if (!url) throw new Error('Lock checks require an explicit disposable PostgreSQL database.');
+const sql = postgresjs(url, { max: 40, onnotice() {} });
+before(async () => {
+	await postgres.migrate({ database: sql });
+});
+after(async () => {
+	await sql.end({ timeout: 2 });
+});
+
+/** Advisory key of one compute node's capacity check; matches `shared.keys.node`. */
+const NodeKey = 776161011n;
+/** Advisory key of the retired namespace-wide claim lock; matches `shared.keys.placement`. */
+const PlacementKey = 776161009n;
+
+/** A host process under one compute node that may declare a capacity. */
+function compute(host: string, node: string, capacity?: number): workflow.ComputeType {
+	return {
+		id: host,
+		generation: 1,
+		parent: node,
+		ancestors: [{ id: node, generation: 1, ...(capacity === undefined ? {} : { capacity }) }],
+	};
+}
+
+/**
+ * The shared scenario policy leases a claim for 600 ms. Racing rounds can take longer than that, and an expired claim
+ * frees its node capacity by design. A long lease keeps every claim in these checks live until the count is read.
+ */
+const policy = workflow.PolicySchema.parse({
+	...Policy,
+	limits: { ...Policy.limits, pendingRoots: 1000 },
+	claims: { ...Policy.claims, leaseMs: 60_000 },
+});
+
+async function admit(store: postgres.Store, count: number, scope = 'locks'): Promise<void> {
+	for (let index = 0; index < count; index++) {
+		await store.accept({
+			definition: identity(Work),
+			input: encode({ value: index }, 1024),
+			policy,
+			scope,
+			key: String(index),
+		});
+	}
+}
+
+describe('narrow claim and admission locks', () => {
+	it('never admits more claims than a shared node allows, across many racing hosts', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await admit(store, 64);
+		const hosts = await Promise.all(
+			Array.from(
+				{ length: 16 },
+				(_, index) =>
+					store.register(`h${index}`, [identity(Work)], Engine.id, { activations: 1, activities: 8 }, 60_000, {
+						compute: compute(`h${index}`, 'shared', 5),
+					}),
+			),
+		);
+		for (let round = 0; round < 4; round++) {
+			await Promise.all(hosts.map((host) => store.take(host, [identity(Work)])));
+		}
+		const [row] = await sql<{ count: number }[]>`
+			select count(*)::int as count from utils_workflow.jobs
+			where namespace = ${namespace} and state = 'claimed' and expires > clock_timestamp()`;
+		expect(row!.count).toBe(5);
+	});
+
+	it('lets hosts under different nodes claim while another node is busy', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await admit(store, 2);
+		const a = await store.register('a', [identity(Work)], Engine.id, { activations: 1, activities: 1 }, 60_000, {
+			compute: compute('a', 'node-a', 1),
+		});
+		const b = await store.register('b', [identity(Work)], Engine.id, { activations: 1, activities: 1 }, 60_000, {
+			compute: compute('b', 'node-b', 1),
+		});
+		// Hold node A's capacity check and the old namespace lock, as a slow claim on node A would.
+		const held = await sql.reserve();
+		try {
+			await held`begin`;
+			await held`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([namespace, 'node-a'])}, ${NodeKey}))`;
+			await held`select pg_advisory_xact_lock(hashtextextended(${namespace}, ${PlacementKey}))`;
+			const started = performance.now();
+			expect(await store.take(b, [identity(Work)])).toBeDefined();
+			expect(performance.now() - started).toBeLessThan(1500);
+			// Node A's host waits for the held check and gives up at the store's two-second lock timeout.
+			await expect(store.take(a, [identity(Work)])).rejects.toThrow();
+		} finally {
+			await held`rollback`;
+			held.release();
+		}
+		expect(await store.take(a, [identity(Work)])).toBeDefined();
+	});
+
+	it('resolves concurrent duplicate submissions to one run', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		for (let trial = 0; trial < 20; trial++) {
+			const request = {
+				definition: identity(Work),
+				input: encode({ value: trial }, 1024),
+				policy,
+				scope: 'duplicate',
+				key: `k${trial}`,
+			};
+			const refs = await Promise.all(Array.from({ length: 8 }, () => store.accept(request)));
+			expect(new Set(refs.map((ref) => ref.id)).size).toBe(1);
+		}
+		const [row] = await sql<{ count: number }[]>`
+			select count(*)::int as count from utils_workflow.runs where namespace = ${namespace}`;
+		expect(row!.count).toBe(20);
+	});
+
+	it('keeps pending-root limits exact under concurrent distinct submissions', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		const limited = workflow.PolicySchema.parse({ ...Policy, limits: { ...Policy.limits, pendingRoots: 7 } });
+		const results = await Promise.allSettled(
+			Array.from({ length: 24 }, (_, index) =>
+				store.accept({
+					definition: identity(Work),
+					input: encode({ value: index }, 1024),
+					policy: limited,
+					scope: 'limit',
+					key: String(index),
+				})),
+		);
+		expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(7);
+		for (const result of results) {
+			if (result.status === 'rejected') expect(result.reason).toMatchObject({ code: 'admission_capacity' });
+		}
+	});
+});

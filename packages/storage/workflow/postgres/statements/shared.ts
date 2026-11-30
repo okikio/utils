@@ -22,14 +22,23 @@ export function after(milliseconds: number): sql.Expr<Temporal.Instant> {
 const hash = sql.declare('hashtextextended', [types.text(), types.bigint], types.bigint);
 const lock = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
 
-/** Advisory lock keys. Each lock serializes one kind of decision in a namespace. */
+/**
+ * Advisory lock keys. Each key names one kind of decision. The lock name adds the narrow subject, such as one
+ * idempotency key, one policy, one host or one compute node, so unrelated decisions do not wait for each other.
+ *
+ * Lock order, when one transaction takes several: `capacity` (host), then `node` (compute ancestors, root first).
+ * Registration takes `placement` per node, root first, before it writes rows. Duplicate submissions are decided by the
+ * unique dedupe index, not by a lock. Key 776161004 was the retired namespace-wide admission lock; do not reuse it.
+ */
 export const keys = {
-	/** Admission: queue limits and command keys. */
-	admission: 776161004n,
 	/** One host's free-slot check. */
 	capacity: 776161005n,
-	/** Shared ancestor admission and topology replacement. */
+	/** One compute node's registration and replacement. */
 	placement: 776161009n,
+	/** One policy's pending-root limits. */
+	usage: 776161010n,
+	/** One compute node's shared capacity check. */
+	node: 776161011n,
 } as const;
 
 /** Hold a transaction lock named by text and a fixed key, until the transaction ends. */

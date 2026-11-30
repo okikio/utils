@@ -72,6 +72,7 @@ import {
 	checkBudget,
 	checkCapacity,
 	lockHost,
+	lockNodes,
 	lockPlacement,
 	readReceipt,
 	readRun,
@@ -415,7 +416,7 @@ class PostgresStore implements Store<Tx> {
 			if ((await one(tx, tables.stored))?.version !== tables.revision) {
 				throw new ExecutionError('schema_version');
 			}
-			await lockPlacement(this.#scope, tx);
+			await lockPlacement(this.#scope, tx, lineage);
 			for (const node of lineage) {
 				const saved = await one(tx, hosts.node(this.namespace, node.id));
 				if (
@@ -516,16 +517,20 @@ class PostgresStore implements Store<Tx> {
 	/**
 	 * Reserve an eligible activity and all required ancestor capacity in one transaction. Competing hosts
 	 * must not each admit against the same free slot.
+	 *
+	 * Locks, in this order: share locks on the host's compute ancestors and host row (lockHost), the host's
+	 * slot check, then the capacity check of each ancestor that declares a capacity, root first (lockNodes).
+	 * Hosts that share no capacity-bearing ancestor claim in parallel.
 	 */
 	async take(host: HostType, definitions: readonly IdentityType[], finalizer?: boolean): Promise<JobType | undefined> {
 		return await this.#transaction(async (tx) => {
-			await lockPlacement(this.#scope, tx);
 			await lockHost(this.#scope, tx, host);
 			await checkCapacity(this.#scope, tx, host);
 			const capacity = (await one(tx, jobs.slots(this.namespace, host.id)))!;
 			if (capacity.active >= capacity.limit) return;
 			const registered = (await one(tx, hosts.placement(this.namespace, host.id)))!;
 			const lineage = registered.compute as placement.BoundaryType[];
+			await lockNodes(this.#scope, tx, lineage);
 			for (const node of lineage) {
 				if (node.capacity === undefined) continue;
 				const occupied = (await one(tx, jobs.occupied(this.namespace, { id: node.id, generation: node.generation })))!;
