@@ -50,6 +50,7 @@ The capability guide table below keeps the detailed chapters accessible after th
 | [effect](../packages/capability/effect/README.md)           | [Guide](./capability/effect/README.md)            | Deliver business announcements and timestamped usage facts                  |
 | [env](../packages/env/README.md)                            | [Guide](./packages/env.md)                        | Separate raw configuration from validated options                           |
 | [failure](../packages/result/failure/README.md)             | [One page](./result/failure.md)     | Declare expected domain failures and their data.                            |
+| [fair](../packages/scheduler/fair/README.md)                | [Guide](./scheduler/fair.md)                     | Share workers fairly between tenants                                        |
 | [fault](../packages/result/fault/README.md)                 | [One page](./result/fault.md)       | Bound unexpected diagnostic values before reporting them.                   |
 | [hash](../packages/hash/README.md)                          | [Guide](./hash/README.md)                | Hash exact bytes and derive reproducible compact IDs.                       |
 | [hono](../packages/hono/README.md)                          | [One page](./packages/hono.md)        | Adapt an existing Hono application to the server contract.                  |
