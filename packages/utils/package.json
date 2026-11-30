@@ -251,6 +251,7 @@
 		"./runtime/types": "./runtime/types.ts",
 		"./scheduler": "./scheduler.ts",
 		"./scheduler/capacity": "./scheduler/capacity.ts",
+		"./scheduler/capacity/fair": "./scheduler/capacity/fair.ts",
 		"./scheduler/capacity/standard": "./scheduler/capacity/standard.ts",
 		"./scheduler/capacity/types": "./scheduler/capacity/types.ts",
 		"./scheduler/concurrency": "./scheduler/concurrency.ts",
