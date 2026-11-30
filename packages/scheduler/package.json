@@ -11,6 +11,8 @@
 		"./capacity": "./capacity/mod.ts",
 		"./capacity/standard": "./capacity/standard.ts",
 		"./capacity/types": "./capacity/types.ts",
+		"./fair": "./fair/mod.ts",
+		"./fair/types": "./fair/types.ts",
 		"./concurrency": "./concurrency/mod.ts",
 		"./concurrency/bounded": "./concurrency/bounded.ts",
 		"./concurrency/channel": "./concurrency/channel.ts",

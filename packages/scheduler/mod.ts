@@ -8,6 +8,7 @@
  * @module
  */
 export * as capacity from './capacity/mod.ts';
+export * as fair from './fair/mod.ts';
 export * as queue from './queue/mod.ts';
 export * as concurrency from './concurrency/mod.ts';
 export { yieldTurn as yield } from './turn.ts';
