@@ -1,0 +1,16 @@
+[package]
+name = "okikio-contract"
+version = "0.1.0"
+description = "Runtime for contracts exported by @okikio/schema/contract: open enums, absent and nullable fields, named rules and conformance cases"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

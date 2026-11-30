@@ -59,6 +59,8 @@ if (values.help) {
 			break;
 		case 'rust':
 			task('check:rust');
+			// Format-check, lint and test the contract crates of the root Cargo workspace.
+			task('test:crates');
 			// Rebuild every module into .tmp/ and fail when it differs from the committed files.
 			task('build:wasm', ['--verify']);
 			break;
