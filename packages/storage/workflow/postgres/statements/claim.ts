@@ -1,0 +1,111 @@
+/**
+ * Statements of the fair claim. A claim reads which leaves have ready work, reads the stride state of the tree nodes
+ * above them, takes jobs leaf by leaf, then writes the new passes back.
+ *
+ * ```text
+ * ready(lanes)      leaf              head (oldest available)   ready
+ *                   band:3/acme/.     1700000000000             9,998
+ *                   band:3/zed/.      1700000004000             1
+ * states(paths)     path, pass, vtime of every node on those paths
+ * weights(scopes)   weight of every scope with a policy row
+ * leaf(leaf)        the oldest takeable jobs of one leaf, continue class first
+ * charge(...)       one node's pass and vtime, in path order
+ * ```
+ *
+ * Ready and active counts come from `jobs` on every claim, so no stored counter can drift. A job's queue node is its
+ * leaf followed by `/.`, so jobs of a scope that also has child scopes compete with those children as one more child.
+ *
+ * @module
+ */
+import * as sql from '@okikio/sql/postgres';
+import { attempts, jobs, nodes, scopes } from '../schema/mod.ts';
+import { clock } from './shared.ts';
+
+const j = jobs.c;
+const n = nodes.c;
+const s = scopes.c;
+
+/** The name of the queue node below every leaf. Scope segments can never be `.`, so this name cannot collide. */
+export const self = '.';
+
+/** The queue node of a leaf: `band:3/acme` holds its jobs in `band:3/acme/.`. */
+export function queue(leaf: string): string {
+	return `${leaf}/${self}`;
+}
+
+/**
+ * Leaves with ready, due jobs in the host's lanes, with the oldest `available` (epoch milliseconds) and the count of
+ * each. This reads only the `jobs_leaf_ready` index columns. Location, affinity, run state and session filters are
+ * applied when a leaf's jobs are taken, so a leaf whose jobs this host cannot run is passed over then.
+ */
+export function ready(namespace: string, lanes: readonly string[], finalizer?: boolean) {
+	return sql.select({
+		leaf: sql.coalesce(j.leaf, ''),
+		head: sql.coalesce(sql.fn.min(sql.fn.epochMilliseconds(j.available)), 0),
+		ready: sql.fn.count(),
+	}).from(jobs).where(
+		j.namespace.eq(namespace),
+		j.state.eq('ready'),
+		j.available.lte(clock),
+		j.leaf.isNotNull(),
+		j.lane.in([...lanes]),
+		...(finalizer === undefined ? [] : [j.finalizer.eq(finalizer)]),
+	).groupBy(j.leaf);
+}
+
+/** The stride state of the given node paths. A path with no row has never been charged. */
+export function states(namespace: string, paths: readonly string[]) {
+	return sql.select({ path: n.path, pass: n.pass, vtime: n.vtime }).from(nodes).where(
+		n.namespace.eq(namespace),
+		n.path.in([...paths]),
+	);
+}
+
+/** The weight of every scope among `paths` that has a policy row. Scopes without a row weigh 1000. */
+export function weights(namespace: string, paths: readonly string[]) {
+	return sql.select({ path: s.path, weight: s.weight }).from(scopes).where(
+		s.namespace.eq(namespace),
+		s.path.in([...paths]),
+	);
+}
+
+/**
+ * Add `pass` to one node's pass and raise its `vtime` to at least `vtime`. Additions keep the charges of other hosts
+ * that claimed under the same node since this claim read it. Call this for every touched node in path order, so two
+ * claims lock shared nodes in the same order and cannot deadlock.
+ */
+export function charge(namespace: string, path: string, change: { readonly pass: number; readonly vtime: number }) {
+	return sql.update(nodes, {
+		pass: sql.add(n.pass, change.pass),
+		vtime: sql.fn.greatest(n.vtime, change.vtime),
+	}).where(n.namespace.eq(namespace), n.path.eq(path));
+}
+
+/** Record what a claim charged for each of `ids`, so a settle can correct the charge. */
+export function charged(namespace: string, ids: readonly string[], cost: number | null) {
+	return sql.update(jobs, { charged: cost }).where(j.namespace.eq(namespace), j.id.in([...ids]));
+}
+
+/**
+ * Add `pass` to each node of one path, without changing `vtime`. Settle uses this for its correction and recovery
+ * uses it with a negative value to return a lost claim's charge.
+ */
+export function correct(namespace: string, path: string, pass: number) {
+	return sql.update(nodes, { pass: sql.add(n.pass, pass) }).where(n.namespace.eq(namespace), n.path.eq(path));
+}
+
+/** Milliseconds since one attempt of a job started, or `null` when the attempt is not saved. */
+export function held(namespace: string, job: string, generation: number) {
+	const a = attempts.c;
+	return sql.select({ ms: sql.subtract(sql.fn.epochMilliseconds(clock), sql.fn.epochMilliseconds(a.started)) }).from(
+		attempts,
+	).where(a.namespace.eq(namespace), a.job.eq(job), a.generation.eq(generation));
+}
+
+/** The state, leaf and charge of one job, after a settle or a recovery changed it. */
+export function status(namespace: string, job: string) {
+	return sql.select({ state: j.state, leaf: j.leaf, charged: j.charged }).from(jobs).where(
+		j.namespace.eq(namespace),
+		j.id.eq(job),
+	);
+}

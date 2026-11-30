@@ -773,8 +773,8 @@ export interface ExecutionStore extends AsyncDisposable {
 	/**
 	 * Take up to `limit` (1 to 64) eligible queued activities in one transaction, never more than the free slots of
 	 * the host and its compute ancestors. A store without it is served one `take()` at a time. With
-	 * `wait: false`, a shared capacity check that another claim holds now rejects with
-	 * `ExecutionError('capacity_busy')` instead of queueing behind it.
+	 * `wait: false`, a shared compute node whose free capacity other claims hold now rejects with
+	 * `ExecutionError('capacity_busy')` instead of queueing behind them.
 	 */
 	takeBatch?(
 		host: HostType,

@@ -1,3 +1,39 @@
+-- capacity.available
+select ((count(*))::int4)::int4 as "count" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = $1::text) and ("utils_workflow"."capacity"."owner" = $2::text) and ("utils_workflow"."capacity"."dimension" = $3::text) and (("utils_workflow"."capacity"."job" is null) or (not exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $4::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp()))));
+
+-- capacity.clear
+update "utils_workflow"."capacity" set "job" = cast(null as uuid), "generation" = cast(null as int4) where ("utils_workflow"."capacity"."namespace" = $1::text) and ("utils_workflow"."capacity"."owner" = $2::text);
+
+-- capacity.confirm
+select ("utils_workflow"."capacity"."unit")::int4 as "unit" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = $1::text) and ("utils_workflow"."capacity"."owner" = $2::text) and ("utils_workflow"."capacity"."dimension" = $3::text) and (("utils_workflow"."capacity"."job" is null) or (not exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $4::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp())))) and ("utils_workflow"."capacity"."unit" in (($5::text)::int4, ($6::text)::int4)) order by "utils_workflow"."capacity"."unit" asc;
+
+-- capacity.confirm.under
+select ("utils_workflow"."capacity"."unit")::int4 as "unit" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = $1::text) and ("utils_workflow"."capacity"."owner" = $2::text) and ("utils_workflow"."capacity"."dimension" = $3::text) and ("utils_workflow"."capacity"."unit" < ($4::text)::int4) and (("utils_workflow"."capacity"."job" is null) or (not exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $5::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp())))) and ("utils_workflow"."capacity"."unit" in (($6::text)::int4)) order by "utils_workflow"."capacity"."unit" asc;
+
+-- capacity.grow
+insert into "utils_workflow"."capacity" ("namespace", "owner", "dimension", "unit") values ($1::text, $2::text, $3::text, ($4::text)::int4), ($5::text, $6::text, $7::text, ($8::text)::int4) on conflict do nothing;
+
+-- capacity.hold
+update "utils_workflow"."capacity" set "job" = ($1::text)::uuid, "generation" = ($2::text)::int4, "since" = clock_timestamp() where ("utils_workflow"."capacity"."namespace" = $3::text) and ("utils_workflow"."capacity"."owner" = $4::text) and ("utils_workflow"."capacity"."dimension" = $5::text) and ("utils_workflow"."capacity"."unit" = ($6::text)::int4);
+
+-- capacity.present
+select ((count(*))::int4)::int4 as "count" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = $1::text) and ("utils_workflow"."capacity"."owner" = $2::text) and ("utils_workflow"."capacity"."dimension" = $3::text) and ("utils_workflow"."capacity"."unit" < ($4::text)::int4);
+
+-- capacity.shrink
+delete from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = $1::text) and ("utils_workflow"."capacity"."owner" = $2::text) and ("utils_workflow"."capacity"."dimension" = $3::text) and ("utils_workflow"."capacity"."unit" >= ($4::text)::int4);
+
+-- capacity.take
+select ("utils_workflow"."capacity"."unit")::int4 as "unit" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = $1::text) and ("utils_workflow"."capacity"."owner" = $2::text) and ("utils_workflow"."capacity"."dimension" = $3::text) and (("utils_workflow"."capacity"."job" is null) or (not exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $4::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp())))) order by "utils_workflow"."capacity"."since" asc, "utils_workflow"."capacity"."unit" asc limit $5::bigint for update skip locked;
+
+-- capacity.take.except
+select ("utils_workflow"."capacity"."unit")::int4 as "unit" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = $1::text) and ("utils_workflow"."capacity"."owner" = $2::text) and ("utils_workflow"."capacity"."dimension" = $3::text) and (("utils_workflow"."capacity"."job" is null) or (not exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $4::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp())))) and (not ("utils_workflow"."capacity"."unit" in (($5::text)::int4, ($6::text)::int4))) order by "utils_workflow"."capacity"."since" asc, "utils_workflow"."capacity"."unit" asc limit $7::bigint for update skip locked;
+
+-- capacity.take.under
+select ("utils_workflow"."capacity"."unit")::int4 as "unit" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = $1::text) and ("utils_workflow"."capacity"."owner" = $2::text) and ("utils_workflow"."capacity"."dimension" = $3::text) and ("utils_workflow"."capacity"."unit" < ($4::text)::int4) and (("utils_workflow"."capacity"."job" is null) or (not exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $5::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp())))) order by "utils_workflow"."capacity"."since" asc, "utils_workflow"."capacity"."unit" asc limit $6::bigint for update skip locked;
+
+-- capacity.take.wait
+select ("utils_workflow"."capacity"."unit")::int4 as "unit" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = $1::text) and ("utils_workflow"."capacity"."owner" = $2::text) and ("utils_workflow"."capacity"."dimension" = $3::text) and (("utils_workflow"."capacity"."job" is null) or (not exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $4::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp())))) order by "utils_workflow"."capacity"."unit" asc limit $5::bigint for update;
+
 -- chain.busy
 select (exists (select 1 as "_" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."run" = ($2::text)::uuid) and (not "utils_workflow"."jobs"."finalizer") and ("utils_workflow"."jobs"."state" in ($3::text, $4::text, $5::text))))::boolean as "jobs", (exists (select 1 as "_" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = $6::text) and ("utils_workflow"."runs"."family" = ($7::text)::uuid) and ("utils_workflow"."runs"."id" <> ($8::text)::uuid) and (not ("utils_workflow"."runs"."state" in ($9::text, $10::text, $11::text, $12::text)))))::boolean as "relatives";
 
@@ -9,6 +45,33 @@ insert into "utils_workflow"."runs" ("namespace", "id", "scope", "key", "kind", 
 
 -- chain.request
 update "utils_workflow"."runs" set "state" = $1::text, "continuation" = ($2::text)::jsonb, "expires" = cast(null as timestamptz), "reason" = cast(null as text) where ("utils_workflow"."runs"."namespace" = $3::text) and ("utils_workflow"."runs"."id" = ($4::text)::uuid);
+
+-- claim.charge
+update "utils_workflow"."nodes" set "pass" = cast("utils_workflow"."nodes"."pass" + ($1::text)::bigint as bigint), "vtime" = greatest("utils_workflow"."nodes"."vtime", ($2::text)::bigint) where ("utils_workflow"."nodes"."namespace" = $3::text) and ("utils_workflow"."nodes"."path" = $4::text);
+
+-- claim.charged
+update "utils_workflow"."jobs" set "charged" = ($1::text)::int4 where ("utils_workflow"."jobs"."namespace" = $2::text) and ("utils_workflow"."jobs"."id" in (($3::text)::uuid));
+
+-- claim.correct
+update "utils_workflow"."nodes" set "pass" = cast("utils_workflow"."nodes"."pass" + ($1::text)::bigint as bigint) where ("utils_workflow"."nodes"."namespace" = $2::text) and ("utils_workflow"."nodes"."path" = $3::text);
+
+-- claim.held
+select ((cast((extract(epoch from clock_timestamp()) * 1000)::double precision - (extract(epoch from "utils_workflow"."attempts"."started") * 1000)::double precision as double precision)) * 1000)::int8::text as "ms" from "utils_workflow"."attempts" where ("utils_workflow"."attempts"."namespace" = $1::text) and ("utils_workflow"."attempts"."job" = ($2::text)::uuid) and ("utils_workflow"."attempts"."generation" = ($3::text)::int4);
+
+-- claim.ready
+select (coalesce("utils_workflow"."jobs"."leaf", $1::text))::text as "leaf", ((coalesce(min((extract(epoch from "utils_workflow"."jobs"."available") * 1000)::double precision), ($2::text)::double precision)) * 1000)::int8::text as "head", ((count(*))::int4)::int4 as "ready" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $3::text) and ("utils_workflow"."jobs"."state" = $4::text) and ("utils_workflow"."jobs"."available" <= clock_timestamp()) and ("utils_workflow"."jobs"."leaf" is not null) and ("utils_workflow"."jobs"."lane" in ($5::text)) group by "utils_workflow"."jobs"."leaf";
+
+-- claim.ready.finalizer
+select (coalesce("utils_workflow"."jobs"."leaf", $1::text))::text as "leaf", ((coalesce(min((extract(epoch from "utils_workflow"."jobs"."available") * 1000)::double precision), ($2::text)::double precision)) * 1000)::int8::text as "head", ((count(*))::int4)::int4 as "ready" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $3::text) and ("utils_workflow"."jobs"."state" = $4::text) and ("utils_workflow"."jobs"."available" <= clock_timestamp()) and ("utils_workflow"."jobs"."leaf" is not null) and ("utils_workflow"."jobs"."lane" in ($5::text)) and ("utils_workflow"."jobs"."finalizer" = $6::boolean) group by "utils_workflow"."jobs"."leaf";
+
+-- claim.states
+select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nodes"."pass")::text as "pass", ("utils_workflow"."nodes"."vtime")::text as "vtime" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $1::text) and ("utils_workflow"."nodes"."path" in ($2::text, $3::text));
+
+-- claim.status
+select ("utils_workflow"."jobs"."state")::text as "state", ("utils_workflow"."jobs"."leaf")::text as "leaf", ("utils_workflow"."jobs"."charged")::int4 as "charged" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."id" = ($2::text)::uuid);
+
+-- claim.weights
+select ("utils_workflow"."scopes"."path")::text as "path", ("utils_workflow"."scopes"."weight")::int4 as "weight" from "utils_workflow"."scopes" where ("utils_workflow"."scopes"."namespace" = $1::text) and ("utils_workflow"."scopes"."path" in ($2::text));
 
 -- cleanups.decide
 insert into "utils_workflow"."audit" ("namespace", "id", "run", "epoch", "actor", "reason", "action") values ($1::text, ($2::text)::uuid, ($3::text)::uuid, ($4::text)::int4, $5::text, $6::text, $7::text);
@@ -209,10 +272,16 @@ update "utils_workflow"."jobs" set "state" = $1::text, "outcome" = ($2::text)::j
 update "utils_workflow"."attempts" set "state" = $1::text, "outcome" = ($2::text)::jsonb, "ended" = clock_timestamp() where ("utils_workflow"."attempts"."namespace" = $3::text) and ("utils_workflow"."attempts"."state" = $4::text) and exists (select 1 as "_" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."attempts"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."attempts"."job") and ("utils_workflow"."jobs"."run" = ($5::text)::uuid) and (not "utils_workflow"."jobs"."finalizer"));
 
 -- jobs.candidates
-select ("utils_workflow"."jobs"."id")::text as "id", ("utils_workflow"."jobs"."run")::text as "run" from "utils_workflow"."jobs" join "utils_workflow"."runs" on ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run") where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."state" = $2::text) and ("utils_workflow"."jobs"."available" <= clock_timestamp()) and ("utils_workflow"."runs"."state" in ($3::text, $4::text, $5::text, $6::text)) and ((not "utils_workflow"."runs"."paused") or "utils_workflow"."jobs"."finalizer") and exists (select 1 as "_" from jsonb_array_elements(($7::text)::jsonb) as "d"("value") where "d"."value" = "utils_workflow"."jobs"."definition") and (("utils_workflow"."jobs"."location" is null) or ((coalesce("utils_workflow"."jobs"."location" -> $8::text, ($9::text)::jsonb) <@ ($10::text)::jsonb) and ((("utils_workflow"."jobs"."location" -> $11::text) is null) or (($12::text)::jsonb @> ("utils_workflow"."jobs"."location" -> $13::text))))) and (("utils_workflow"."jobs"."affinity" is null) or ("utils_workflow"."jobs"."affinity" <@ ($14::text)::jsonb)) order by "utils_workflow"."jobs"."finalizer" desc, "utils_workflow"."jobs"."available" asc, "utils_workflow"."jobs"."id" asc limit $15::bigint for update of "runs" skip locked;
+select ("utils_workflow"."jobs"."id")::text as "id", ("utils_workflow"."jobs"."run")::text as "run", ("utils_workflow"."jobs"."leaf")::text as "leaf", ("utils_workflow"."jobs"."cost")::int4 as "cost", (((extract(epoch from "utils_workflow"."jobs"."available") * 1000)::double precision) * 1000)::int8::text as "head" from "utils_workflow"."jobs" join "utils_workflow"."runs" on ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run") where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."state" = $2::text) and ("utils_workflow"."jobs"."available" <= clock_timestamp()) and ("utils_workflow"."runs"."state" in ($3::text, $4::text, $5::text, $6::text)) and ((not "utils_workflow"."runs"."paused") or "utils_workflow"."jobs"."finalizer") and exists (select 1 as "_" from jsonb_array_elements(($7::text)::jsonb) as "d"("value") where "d"."value" = "utils_workflow"."jobs"."definition") and (("utils_workflow"."jobs"."location" is null) or ((coalesce("utils_workflow"."jobs"."location" -> $8::text, ($9::text)::jsonb) <@ ($10::text)::jsonb) and ((("utils_workflow"."jobs"."location" -> $11::text) is null) or (($12::text)::jsonb @> ("utils_workflow"."jobs"."location" -> $13::text))))) and (("utils_workflow"."jobs"."affinity" is null) or ("utils_workflow"."jobs"."affinity" <@ ($14::text)::jsonb)) and ((("utils_workflow"."jobs"."location" -> $15::text) is null) or ((select (count(*))::int4 as "count" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."capacity"."owner" = concat($16::text, ("utils_workflow"."jobs"."location" -> $17::text) ->> $18::text)) and ("utils_workflow"."capacity"."dimension" = $19::text) and ("utils_workflow"."capacity"."unit" < cast(("utils_workflow"."jobs"."location" -> $20::text) ->> $21::text as int4)) and ("utils_workflow"."capacity"."job" is not null) and exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $22::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp()))) < cast(("utils_workflow"."jobs"."location" -> $23::text) ->> $24::text as int4))) order by "utils_workflow"."jobs"."finalizer" desc, "utils_workflow"."jobs"."available" asc, "utils_workflow"."jobs"."id" asc limit $25::bigint for update of "runs" skip locked;
+
+-- jobs.candidates.before
+select ("utils_workflow"."jobs"."id")::text as "id", ("utils_workflow"."jobs"."run")::text as "run", ("utils_workflow"."jobs"."leaf")::text as "leaf", ("utils_workflow"."jobs"."cost")::int4 as "cost", (((extract(epoch from "utils_workflow"."jobs"."available") * 1000)::double precision) * 1000)::int8::text as "head" from "utils_workflow"."jobs" join "utils_workflow"."runs" on ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run") where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."state" = $2::text) and ("utils_workflow"."jobs"."available" <= clock_timestamp()) and ("utils_workflow"."runs"."state" in ($3::text, $4::text, $5::text, $6::text)) and ((not "utils_workflow"."runs"."paused") or "utils_workflow"."jobs"."finalizer") and exists (select 1 as "_" from jsonb_array_elements(($7::text)::jsonb) as "d"("value") where "d"."value" = "utils_workflow"."jobs"."definition") and (("utils_workflow"."jobs"."location" is null) or ((coalesce("utils_workflow"."jobs"."location" -> $8::text, ($9::text)::jsonb) <@ ($10::text)::jsonb) and ((("utils_workflow"."jobs"."location" -> $11::text) is null) or (($12::text)::jsonb @> ("utils_workflow"."jobs"."location" -> $13::text))))) and (("utils_workflow"."jobs"."affinity" is null) or ("utils_workflow"."jobs"."affinity" <@ ($14::text)::jsonb)) and ((("utils_workflow"."jobs"."location" -> $15::text) is null) or ((select (count(*))::int4 as "count" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."capacity"."owner" = concat($16::text, ("utils_workflow"."jobs"."location" -> $17::text) ->> $18::text)) and ("utils_workflow"."capacity"."dimension" = $19::text) and ("utils_workflow"."capacity"."unit" < cast(("utils_workflow"."jobs"."location" -> $20::text) ->> $21::text as int4)) and ("utils_workflow"."capacity"."job" is not null) and exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $22::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp()))) < cast(("utils_workflow"."jobs"."location" -> $23::text) ->> $24::text as int4))) and ((extract(epoch from "utils_workflow"."jobs"."available") * 1000)::double precision < ($25::text)::double precision) order by "utils_workflow"."jobs"."available" asc, "utils_workflow"."jobs"."id" asc limit $26::bigint for update of "runs" skip locked;
 
 -- jobs.candidates.finalizer
-select ("utils_workflow"."jobs"."id")::text as "id", ("utils_workflow"."jobs"."run")::text as "run" from "utils_workflow"."jobs" join "utils_workflow"."runs" on ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run") where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."state" = $2::text) and ("utils_workflow"."jobs"."available" <= clock_timestamp()) and ("utils_workflow"."runs"."state" in ($3::text, $4::text, $5::text, $6::text)) and ((not "utils_workflow"."runs"."paused") or "utils_workflow"."jobs"."finalizer") and ("utils_workflow"."jobs"."finalizer" = $7::boolean) and exists (select 1 as "_" from jsonb_array_elements(($8::text)::jsonb) as "d"("value") where "d"."value" = "utils_workflow"."jobs"."definition") and (("utils_workflow"."jobs"."location" is null) or ((coalesce("utils_workflow"."jobs"."location" -> $9::text, ($10::text)::jsonb) <@ ($11::text)::jsonb) and ((("utils_workflow"."jobs"."location" -> $12::text) is null) or (($13::text)::jsonb @> ("utils_workflow"."jobs"."location" -> $14::text))))) and (("utils_workflow"."jobs"."affinity" is null) or ("utils_workflow"."jobs"."affinity" <@ ($15::text)::jsonb)) order by "utils_workflow"."jobs"."finalizer" desc, "utils_workflow"."jobs"."available" asc, "utils_workflow"."jobs"."id" asc limit $16::bigint for update of "runs" skip locked;
+select ("utils_workflow"."jobs"."id")::text as "id", ("utils_workflow"."jobs"."run")::text as "run", ("utils_workflow"."jobs"."leaf")::text as "leaf", ("utils_workflow"."jobs"."cost")::int4 as "cost", (((extract(epoch from "utils_workflow"."jobs"."available") * 1000)::double precision) * 1000)::int8::text as "head" from "utils_workflow"."jobs" join "utils_workflow"."runs" on ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run") where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."state" = $2::text) and ("utils_workflow"."jobs"."available" <= clock_timestamp()) and ("utils_workflow"."runs"."state" in ($3::text, $4::text, $5::text, $6::text)) and ((not "utils_workflow"."runs"."paused") or "utils_workflow"."jobs"."finalizer") and ("utils_workflow"."jobs"."finalizer" = $7::boolean) and exists (select 1 as "_" from jsonb_array_elements(($8::text)::jsonb) as "d"("value") where "d"."value" = "utils_workflow"."jobs"."definition") and (("utils_workflow"."jobs"."location" is null) or ((coalesce("utils_workflow"."jobs"."location" -> $9::text, ($10::text)::jsonb) <@ ($11::text)::jsonb) and ((("utils_workflow"."jobs"."location" -> $12::text) is null) or (($13::text)::jsonb @> ("utils_workflow"."jobs"."location" -> $14::text))))) and (("utils_workflow"."jobs"."affinity" is null) or ("utils_workflow"."jobs"."affinity" <@ ($15::text)::jsonb)) and ((("utils_workflow"."jobs"."location" -> $16::text) is null) or ((select (count(*))::int4 as "count" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."capacity"."owner" = concat($17::text, ("utils_workflow"."jobs"."location" -> $18::text) ->> $19::text)) and ("utils_workflow"."capacity"."dimension" = $20::text) and ("utils_workflow"."capacity"."unit" < cast(("utils_workflow"."jobs"."location" -> $21::text) ->> $22::text as int4)) and ("utils_workflow"."capacity"."job" is not null) and exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $23::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp()))) < cast(("utils_workflow"."jobs"."location" -> $24::text) ->> $25::text as int4))) order by "utils_workflow"."jobs"."finalizer" desc, "utils_workflow"."jobs"."available" asc, "utils_workflow"."jobs"."id" asc limit $26::bigint for update of "runs" skip locked;
+
+-- jobs.candidates.leaf
+select ("utils_workflow"."jobs"."id")::text as "id", ("utils_workflow"."jobs"."run")::text as "run", ("utils_workflow"."jobs"."leaf")::text as "leaf", ("utils_workflow"."jobs"."cost")::int4 as "cost", (((extract(epoch from "utils_workflow"."jobs"."available") * 1000)::double precision) * 1000)::int8::text as "head" from "utils_workflow"."jobs" join "utils_workflow"."runs" on ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run") where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."state" = $2::text) and ("utils_workflow"."jobs"."available" <= clock_timestamp()) and ("utils_workflow"."runs"."state" in ($3::text, $4::text, $5::text, $6::text)) and ((not "utils_workflow"."runs"."paused") or "utils_workflow"."jobs"."finalizer") and exists (select 1 as "_" from jsonb_array_elements(($7::text)::jsonb) as "d"("value") where "d"."value" = "utils_workflow"."jobs"."definition") and (("utils_workflow"."jobs"."location" is null) or ((coalesce("utils_workflow"."jobs"."location" -> $8::text, ($9::text)::jsonb) <@ ($10::text)::jsonb) and ((("utils_workflow"."jobs"."location" -> $11::text) is null) or (($12::text)::jsonb @> ("utils_workflow"."jobs"."location" -> $13::text))))) and (("utils_workflow"."jobs"."affinity" is null) or ("utils_workflow"."jobs"."affinity" <@ ($14::text)::jsonb)) and ((("utils_workflow"."jobs"."location" -> $15::text) is null) or ((select (count(*))::int4 as "count" from "utils_workflow"."capacity" where ("utils_workflow"."capacity"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."capacity"."owner" = concat($16::text, ("utils_workflow"."jobs"."location" -> $17::text) ->> $18::text)) and ("utils_workflow"."capacity"."dimension" = $19::text) and ("utils_workflow"."capacity"."unit" < cast(("utils_workflow"."jobs"."location" -> $20::text) ->> $21::text as int4)) and ("utils_workflow"."capacity"."job" is not null) and exists (select 1 as "_" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."capacity"."namespace") and ("utils_workflow"."jobs"."id" = "utils_workflow"."capacity"."job") and ("utils_workflow"."jobs"."generation" = "utils_workflow"."capacity"."generation") and ("utils_workflow"."jobs"."state" = $22::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp()))) < cast(("utils_workflow"."jobs"."location" -> $23::text) ->> $24::text as int4))) and ("utils_workflow"."jobs"."leaf" = $25::text) order by "utils_workflow"."jobs"."class" asc, "utils_workflow"."jobs"."available" asc, "utils_workflow"."jobs"."id" asc limit $26::bigint for update of "runs" skip locked;
 
 -- jobs.claim
 update "utils_workflow"."jobs" set "state" = $1::text, "generation" = ($2::text)::int4, "sequence" = ($3::text)::int4, "host" = $4::text, "host_generation" = ($5::text)::int4, "expires" = least(clock_timestamp() + ($6::text)::double precision * interval '1 millisecond', clock_timestamp() + ($7::text)::double precision * interval '1 millisecond'), "deadline" = clock_timestamp() + ($8::text)::double precision * interval '1 millisecond' where ("utils_workflow"."jobs"."namespace" = $9::text) and ("utils_workflow"."jobs"."id" = ($10::text)::uuid);
@@ -234,9 +303,6 @@ select ("utils_workflow"."jobs"."namespace")::text as "namespace", ("utils_workf
 
 -- jobs.lostClaims
 select ("utils_workflow"."jobs"."id")::text as "id", ("utils_workflow"."jobs"."run")::text as "run" from "utils_workflow"."jobs" join "utils_workflow"."runs" on ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run") where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."state" = $2::text) and ("utils_workflow"."runs"."state" in ($3::text, $4::text, $5::text, $6::text)) and (("utils_workflow"."jobs"."expires" <= clock_timestamp()) or ("utils_workflow"."jobs"."deadline" <= clock_timestamp()) or (not exists (select 1 as "_" from "utils_workflow"."hosts" where ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") and (not "utils_workflow"."hosts"."draining") and ("utils_workflow"."hosts"."expires" > clock_timestamp())))) order by "utils_workflow"."jobs"."expires" asc limit $7::bigint;
-
--- jobs.occupied
-select ((count(*))::int4)::int4 as "active" from "utils_workflow"."jobs" join "utils_workflow"."hosts" on ("utils_workflow"."hosts"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."hosts"."id" = "utils_workflow"."jobs"."host") and ("utils_workflow"."hosts"."generation" = "utils_workflow"."jobs"."host_generation") where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."state" = $2::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp()) and ("utils_workflow"."hosts"."compute" @> ($3::text)::jsonb);
 
 -- jobs.repairable
 select ("utils_workflow"."jobs"."namespace")::text as "namespace", ("utils_workflow"."jobs"."id")::text as "id", ("utils_workflow"."jobs"."run")::text as "run", ("utils_workflow"."jobs"."path")::text as "path", ("utils_workflow"."jobs"."definition")::text as "definition", ("utils_workflow"."jobs"."input")::text as "input", ("utils_workflow"."jobs"."rules")::text as "rules", ("utils_workflow"."jobs"."state")::text as "state", ("utils_workflow"."jobs"."finalizer")::boolean as "finalizer", ("utils_workflow"."jobs"."generation")::int4 as "generation", ("utils_workflow"."jobs"."sequence")::int4 as "sequence", ("utils_workflow"."jobs"."budget")::int4 as "budget", ("utils_workflow"."jobs"."host")::text as "host", ("utils_workflow"."jobs"."host_generation")::int4 as "host_generation", (((("utils_workflow"."jobs"."expires") at time zone 'UTC'))::date - date '1970-01-01')::text || ' ' || ((extract(hour from (("utils_workflow"."jobs"."expires") at time zone 'UTC')) * 3600000000 + extract(minute from (("utils_workflow"."jobs"."expires") at time zone 'UTC')) * 60000000 + extract(microseconds from (("utils_workflow"."jobs"."expires") at time zone 'UTC')))::int8)::text as "expires", (((("utils_workflow"."jobs"."deadline") at time zone 'UTC'))::date - date '1970-01-01')::text || ' ' || ((extract(hour from (("utils_workflow"."jobs"."deadline") at time zone 'UTC')) * 3600000000 + extract(minute from (("utils_workflow"."jobs"."deadline") at time zone 'UTC')) * 60000000 + extract(microseconds from (("utils_workflow"."jobs"."deadline") at time zone 'UTC')))::int8)::text as "deadline", (((("utils_workflow"."jobs"."available") at time zone 'UTC'))::date - date '1970-01-01')::text || ' ' || ((extract(hour from (("utils_workflow"."jobs"."available") at time zone 'UTC')) * 3600000000 + extract(minute from (("utils_workflow"."jobs"."available") at time zone 'UTC')) * 60000000 + extract(microseconds from (("utils_workflow"."jobs"."available") at time zone 'UTC')))::int8)::text as "available", ("utils_workflow"."jobs"."outcome")::text as "outcome", ("utils_workflow"."jobs"."location")::text as "location", ("utils_workflow"."jobs"."affinity")::text as "affinity", ("utils_workflow"."jobs"."leaf")::text as "leaf", ("utils_workflow"."jobs"."lane")::text as "lane", ("utils_workflow"."jobs"."class")::text as "class", ("utils_workflow"."jobs"."demand")::text as "demand", ("utils_workflow"."jobs"."cost")::int4 as "cost", ("utils_workflow"."jobs"."charged")::int4 as "charged", ("utils_workflow"."jobs"."constraints")::text as "constraints" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."run" = ($2::text)::uuid) and ("utils_workflow"."jobs"."state" in ($3::text, $4::text)) order by "utils_workflow"."jobs"."finalizer" desc, "utils_workflow"."jobs"."id" asc for update;
@@ -338,270 +404,276 @@ create table if not exists "utils_workflow"."scopes" ("namespace" text not null,
 create table if not exists "utils_workflow"."constraints" ("namespace" text not null, "key" text not null, "max_active" int4, "rate_milli" int4, "burst" int4, "tat" timestamptz, "paused" boolean not null default false::boolean, "revision" int4 not null default ('0'::text)::int4, primary key ("namespace", "key"));
 
 -- migration.install.15
-alter table "utils_workflow"."runs" add column if not exists "trace" jsonb;
+create table if not exists "utils_workflow"."capacity" ("namespace" text not null, "owner" text not null, "dimension" text not null, "unit" int4 not null, "job" uuid, "generation" int4, "since" timestamptz not null default clock_timestamp(), primary key ("namespace", "owner", "dimension", "unit"), check ("unit" >= ('0'::text)::int4));
 
 -- migration.install.16
-alter table "utils_workflow"."instructions" add column if not exists "parent" text;
+alter table "utils_workflow"."runs" add column if not exists "trace" jsonb;
 
 -- migration.install.17
-alter table "utils_workflow"."instructions" add column if not exists "branches" jsonb;
+alter table "utils_workflow"."instructions" add column if not exists "parent" text;
 
 -- migration.install.18
-alter table "utils_workflow"."instructions" add column if not exists "event" text;
+alter table "utils_workflow"."instructions" add column if not exists "branches" jsonb;
 
 -- migration.install.19
-alter table "utils_workflow"."instructions" add column if not exists "event_key" text;
+alter table "utils_workflow"."instructions" add column if not exists "event" text;
 
 -- migration.install.2
 create table if not exists "utils_workflow"."jobs" ("namespace" text not null, "id" uuid not null, "run" uuid not null, "path" text not null, "definition" jsonb not null, "input" jsonb not null, "rules" jsonb not null, "state" text not null, "finalizer" boolean not null default false::boolean, "generation" int4 not null default ('0'::text)::int4, "sequence" int4 not null default ('0'::text)::int4, "budget" int4 not null, "host" text, "host_generation" int4, "expires" timestamptz, "deadline" timestamptz, "available" timestamptz not null default clock_timestamp(), "outcome" jsonb, "location" jsonb, "affinity" jsonb, "leaf" text, "lane" text, "class" text not null default 'continue'::text, "demand" jsonb not null default ('{"slot":1}'::text)::jsonb, "cost" int4 not null default ('1'::text)::int4, "charged" int4, "constraints" jsonb not null default ('[]'::text)::jsonb, primary key ("namespace", "id"), unique ("namespace", "run", "path"), check ("state" in ('ready'::text, 'claimed'::text, 'completed'::text, 'failed'::text, 'blocked'::text)), foreign key ("namespace", "run") references "utils_workflow"."runs" ("namespace", "id"));
 
 -- migration.install.20
-alter table "utils_workflow"."runs" add column if not exists "paused" boolean not null default false::boolean;
+alter table "utils_workflow"."instructions" add column if not exists "event_key" text;
 
 -- migration.install.21
-alter table "utils_workflow"."runs" add column if not exists "control_revision" int4 not null default ('0'::text)::int4;
+alter table "utils_workflow"."runs" add column if not exists "paused" boolean not null default false::boolean;
 
 -- migration.install.22
-alter table "utils_workflow"."runs" add column if not exists "updated_at" timestamptz not null default clock_timestamp();
+alter table "utils_workflow"."runs" add column if not exists "control_revision" int4 not null default ('0'::text)::int4;
 
 -- migration.install.23
-alter table "utils_workflow"."runs" add column if not exists "finished_at" timestamptz;
+alter table "utils_workflow"."runs" add column if not exists "updated_at" timestamptz not null default clock_timestamp();
 
 -- migration.install.24
-alter table "utils_workflow"."runs" add column if not exists "chain_root" uuid;
+alter table "utils_workflow"."runs" add column if not exists "finished_at" timestamptz;
 
 -- migration.install.25
-alter table "utils_workflow"."runs" add column if not exists "chain_index" int4 not null default ('0'::text)::int4;
+alter table "utils_workflow"."runs" add column if not exists "chain_root" uuid;
 
 -- migration.install.26
-alter table "utils_workflow"."runs" add column if not exists "continued_to" uuid;
+alter table "utils_workflow"."runs" add column if not exists "chain_index" int4 not null default ('0'::text)::int4;
 
 -- migration.install.27
-alter table "utils_workflow"."runs" add column if not exists "continuation" jsonb;
+alter table "utils_workflow"."runs" add column if not exists "continued_to" uuid;
 
 -- migration.install.28
-alter table "utils_workflow"."progress" add column if not exists "reported_at" timestamptz not null default clock_timestamp();
+alter table "utils_workflow"."runs" add column if not exists "continuation" jsonb;
 
 -- migration.install.29
-alter table "utils_workflow"."runs" add column if not exists "location" jsonb;
+alter table "utils_workflow"."progress" add column if not exists "reported_at" timestamptz not null default clock_timestamp();
 
 -- migration.install.3
 create table if not exists "utils_workflow"."attempts" ("namespace" text not null, "job" uuid not null, "generation" int4 not null, "sequence" int4 not null, "state" text not null, "outcome" jsonb, "started" timestamptz not null default clock_timestamp(), "ended" timestamptz, primary key ("namespace", "job", "generation"), foreign key ("namespace", "job") references "utils_workflow"."jobs" ("namespace", "id"));
 
 -- migration.install.30
-alter table "utils_workflow"."jobs" add column if not exists "location" jsonb;
+alter table "utils_workflow"."runs" add column if not exists "location" jsonb;
 
 -- migration.install.31
-alter table "utils_workflow"."jobs" add column if not exists "affinity" jsonb;
+alter table "utils_workflow"."jobs" add column if not exists "location" jsonb;
 
 -- migration.install.32
-alter table "utils_workflow"."hosts" add column if not exists "compute" jsonb not null default ('[]'::text)::jsonb;
+alter table "utils_workflow"."jobs" add column if not exists "affinity" jsonb;
 
 -- migration.install.33
-alter table "utils_workflow"."hosts" add column if not exists "affinity" jsonb not null default ('{}'::text)::jsonb;
+alter table "utils_workflow"."hosts" add column if not exists "compute" jsonb not null default ('[]'::text)::jsonb;
 
 -- migration.install.34
-alter table "utils_workflow"."runs" add column if not exists "priority" int2 not null default ('3'::text)::int2;
+alter table "utils_workflow"."hosts" add column if not exists "affinity" jsonb not null default ('{}'::text)::jsonb;
 
 -- migration.install.35
-alter table "utils_workflow"."jobs" add column if not exists "leaf" text;
+alter table "utils_workflow"."runs" add column if not exists "priority" int2 not null default ('3'::text)::int2;
 
 -- migration.install.36
-alter table "utils_workflow"."jobs" add column if not exists "lane" text;
+alter table "utils_workflow"."jobs" add column if not exists "leaf" text;
 
 -- migration.install.37
-alter table "utils_workflow"."jobs" add column if not exists "class" text not null default 'continue'::text;
+alter table "utils_workflow"."jobs" add column if not exists "lane" text;
 
 -- migration.install.38
-alter table "utils_workflow"."jobs" add column if not exists "demand" jsonb not null default ('{"slot":1}'::text)::jsonb;
+alter table "utils_workflow"."jobs" add column if not exists "class" text not null default 'continue'::text;
 
 -- migration.install.39
-alter table "utils_workflow"."jobs" add column if not exists "cost" int4 not null default ('1'::text)::int4;
+alter table "utils_workflow"."jobs" add column if not exists "demand" jsonb not null default ('{"slot":1}'::text)::jsonb;
 
 -- migration.install.4
 create table if not exists "utils_workflow"."instructions" ("namespace" text not null, "run" uuid not null, "path" text not null, "fingerprint" text not null, "type" text not null, "job" uuid, "child" uuid, "due" timestamptz, "discard" boolean not null default false::boolean, "outcome" jsonb, "bytes" int4 not null, "parent" text, "branches" jsonb, "event" text, "event_key" text, primary key ("namespace", "run", "path"), foreign key ("namespace", "run") references "utils_workflow"."runs" ("namespace", "id"));
 
 -- migration.install.40
-alter table "utils_workflow"."jobs" add column if not exists "charged" int4;
+alter table "utils_workflow"."jobs" add column if not exists "cost" int4 not null default ('1'::text)::int4;
 
 -- migration.install.41
-alter table "utils_workflow"."jobs" add column if not exists "constraints" jsonb not null default ('[]'::text)::jsonb;
+alter table "utils_workflow"."jobs" add column if not exists "charged" int4;
 
 -- migration.install.42
-update "utils_workflow"."runs" set "chain_root" = "utils_workflow"."runs"."id" where "utils_workflow"."runs"."chain_root" is null;
+alter table "utils_workflow"."jobs" add column if not exists "constraints" jsonb not null default ('[]'::text)::jsonb;
 
 -- migration.install.43
-alter table "utils_workflow"."runs" alter column "chain_root" set not null;
+update "utils_workflow"."runs" set "chain_root" = "utils_workflow"."runs"."id" where "utils_workflow"."runs"."chain_root" is null;
 
 -- migration.install.44
-alter table "utils_workflow"."runs" drop constraint if exists "runs_state_check";
+alter table "utils_workflow"."runs" alter column "chain_root" set not null;
 
 -- migration.install.45
-alter table "utils_workflow"."runs" add constraint "runs_state_check" check ("state" in ('ready'::text, 'advancing'::text, 'waiting'::text, 'settling'::text, 'blocked'::text, 'completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text));
+alter table "utils_workflow"."runs" drop constraint if exists "runs_state_check";
 
 -- migration.install.46
-update "utils_workflow"."runs" set "finished_at" = clock_timestamp() where ("utils_workflow"."runs"."state" in ($1::text, $2::text, $3::text, $4::text)) and ("utils_workflow"."runs"."finished_at" is null);
+alter table "utils_workflow"."runs" add constraint "runs_state_check" check ("state" in ('ready'::text, 'advancing'::text, 'waiting'::text, 'settling'::text, 'blocked'::text, 'completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text));
 
 -- migration.install.47
-insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "state", "paused", "control_revision", "epoch") select "utils_workflow"."runs"."namespace" as "namespace", "utils_workflow"."runs"."id" as "run", ($1::text)::bigint as "sequence", $2::text as "kind", "utils_workflow"."runs"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "utils_workflow"."runs"."epoch" as "epoch" from "utils_workflow"."runs" where not exists (select "utils_workflow"."run_events"."run" as "run" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "utils_workflow"."runs"."namespace") and ("utils_workflow"."run_events"."run" = "utils_workflow"."runs"."id"));
+update "utils_workflow"."runs" set "finished_at" = clock_timestamp() where ("utils_workflow"."runs"."state" in ($1::text, $2::text, $3::text, $4::text)) and ("utils_workflow"."runs"."finished_at" is null);
 
 -- migration.install.48
-update "utils_workflow"."jobs" set "lane" = "concat"(coalesce("utils_workflow"."jobs"."definition" ->> $1::text, $2::text), $3::text, coalesce("utils_workflow"."jobs"."definition" ->> $4::text, $5::text), $6::text, coalesce("utils_workflow"."jobs"."definition" ->> $7::text, $8::text)) where ("utils_workflow"."jobs"."lane" is null) and ("utils_workflow"."jobs"."state" in ($9::text, $10::text, $11::text));
+insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "state", "paused", "control_revision", "epoch") select "utils_workflow"."runs"."namespace" as "namespace", "utils_workflow"."runs"."id" as "run", ($1::text)::bigint as "sequence", $2::text as "kind", "utils_workflow"."runs"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "utils_workflow"."runs"."epoch" as "epoch" from "utils_workflow"."runs" where not exists (select "utils_workflow"."run_events"."run" as "run" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "utils_workflow"."runs"."namespace") and ("utils_workflow"."run_events"."run" = "utils_workflow"."runs"."id"));
 
 -- migration.install.49
-update "utils_workflow"."jobs" set "leaf" = (select "concat"($1::text, "utils_workflow"."runs"."scope") as "leaf" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run")) where ("utils_workflow"."jobs"."leaf" is null) and ("utils_workflow"."jobs"."state" in ($2::text, $3::text, $4::text));
+update "utils_workflow"."jobs" set "lane" = "concat"(coalesce("utils_workflow"."jobs"."definition" ->> $1::text, $2::text), $3::text, coalesce("utils_workflow"."jobs"."definition" ->> $4::text, $5::text), $6::text, coalesce("utils_workflow"."jobs"."definition" ->> $7::text, $8::text)) where ("utils_workflow"."jobs"."lane" is null) and ("utils_workflow"."jobs"."state" in ($9::text, $10::text, $11::text));
 
 -- migration.install.5
 create table if not exists "utils_workflow"."cleanups" ("namespace" text not null, "run" uuid not null, "path" text not null, "scope" text, "ordinal" bigserial not null, "request" jsonb not null, "state" text not null default 'pending'::text, "job" uuid, "child" uuid, "outcome" jsonb, primary key ("namespace", "run", "path"), foreign key ("namespace", "run") references "utils_workflow"."runs" ("namespace", "id"));
 
 -- migration.install.50
-create index if not exists "hosts_compute" on "utils_workflow"."hosts" using gin ("compute");
+update "utils_workflow"."jobs" set "leaf" = (select "concat"($1::text, "utils_workflow"."runs"."scope") as "leaf" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "utils_workflow"."jobs"."namespace") and ("utils_workflow"."runs"."id" = "utils_workflow"."jobs"."run")) where ("utils_workflow"."jobs"."leaf" is null) and ("utils_workflow"."jobs"."state" in ($2::text, $3::text, $4::text));
 
 -- migration.install.51
-create index if not exists "runs_ready" on "utils_workflow"."runs" ("namespace", "state", "created");
+create index if not exists "hosts_compute" on "utils_workflow"."hosts" using gin ("compute");
 
 -- migration.install.52
-create index if not exists "runs_expiry" on "utils_workflow"."runs" ("namespace", "expires") where "state" = 'advancing'::text;
+create index if not exists "runs_ready" on "utils_workflow"."runs" ("namespace", "state", "created");
 
 -- migration.install.53
-create index if not exists "runs_family" on "utils_workflow"."runs" ("namespace", "family", "state");
+create index if not exists "runs_expiry" on "utils_workflow"."runs" ("namespace", "expires") where "state" = 'advancing'::text;
 
 -- migration.install.54
-create index if not exists "runs_parent" on "utils_workflow"."runs" ("namespace", "parent");
+create index if not exists "runs_family" on "utils_workflow"."runs" ("namespace", "family", "state");
 
 -- migration.install.55
-create index if not exists "runs_finished" on "utils_workflow"."runs" ("namespace", "finished_at", "id") where ("id" = "family") and ("state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text));
+create index if not exists "runs_parent" on "utils_workflow"."runs" ("namespace", "parent");
 
 -- migration.install.56
-create index if not exists "jobs_due" on "utils_workflow"."jobs" ("namespace", "state", "available");
+create index if not exists "runs_finished" on "utils_workflow"."runs" ("namespace", "finished_at", "id") where ("id" = "family") and ("state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text));
 
 -- migration.install.57
-create index if not exists "jobs_expiry" on "utils_workflow"."jobs" ("namespace", "expires") where "state" = 'claimed'::text;
+create index if not exists "jobs_due" on "utils_workflow"."jobs" ("namespace", "state", "available");
 
 -- migration.install.58
-create index if not exists "jobs_host" on "utils_workflow"."jobs" ("namespace", "host", "host_generation", "state");
+create index if not exists "jobs_expiry" on "utils_workflow"."jobs" ("namespace", "expires") where "state" = 'claimed'::text;
 
 -- migration.install.59
-create index if not exists "jobs_leaf_ready" on "utils_workflow"."jobs" ("namespace", "leaf", "lane", "class", "available", "id") where "state" = 'ready'::text;
+create index if not exists "jobs_host" on "utils_workflow"."jobs" ("namespace", "host", "host_generation", "state");
 
 -- migration.install.6
 create table if not exists "utils_workflow"."receipts" ("namespace" text not null, "job" uuid not null, "key" text not null, "contract" text not null, "fingerprint" text not null, "value" jsonb not null, "created" timestamptz not null default clock_timestamp(), primary key ("namespace", "job", "key"), foreign key ("namespace", "job") references "utils_workflow"."jobs" ("namespace", "id"));
 
 -- migration.install.60
-create index if not exists "jobs_leaf_claimed" on "utils_workflow"."jobs" ("namespace", "leaf") where "state" = 'claimed'::text;
+create index if not exists "jobs_leaf_ready" on "utils_workflow"."jobs" ("namespace", "leaf", "lane", "class", "available", "id") where "state" = 'ready'::text;
 
 -- migration.install.61
-create index if not exists "jobs_constraints_claimed" on "utils_workflow"."jobs" using gin ("constraints") where "state" = 'claimed'::text;
+create index if not exists "jobs_leaf_claimed" on "utils_workflow"."jobs" ("namespace", "leaf") where "state" = 'claimed'::text;
 
 -- migration.install.62
-create index if not exists "instructions_timers" on "utils_workflow"."instructions" ("namespace", "due") where ("outcome" is null) and ("due" is not null);
+create index if not exists "jobs_constraints_claimed" on "utils_workflow"."jobs" using gin ("constraints") where "state" = 'claimed'::text;
 
 -- migration.install.63
-create index if not exists "instructions_child" on "utils_workflow"."instructions" ("namespace", "child") where "outcome" is null;
+create index if not exists "instructions_timers" on "utils_workflow"."instructions" ("namespace", "due") where ("outcome" is null) and ("due" is not null);
 
 -- migration.install.64
-create index if not exists "instructions_parent" on "utils_workflow"."instructions" ("namespace", "run", "parent");
+create index if not exists "instructions_child" on "utils_workflow"."instructions" ("namespace", "child") where "outcome" is null;
 
 -- migration.install.65
-create unique index if not exists "instructions_event" on "utils_workflow"."instructions" ("namespace", "run", "event", "event_key") where "event" is not null;
+create index if not exists "instructions_parent" on "utils_workflow"."instructions" ("namespace", "run", "parent");
 
 -- migration.install.66
-create index if not exists "cleanups_pending" on "utils_workflow"."cleanups" ("namespace", "run", "state", "ordinal");
+create unique index if not exists "instructions_event" on "utils_workflow"."instructions" ("namespace", "run", "event", "event_key") where "event" is not null;
 
 -- migration.install.67
-create index if not exists "nodes_pick" on "utils_workflow"."nodes" ("namespace", "parent", "pass", "path");
+create index if not exists "cleanups_pending" on "utils_workflow"."cleanups" ("namespace", "run", "state", "ordinal");
 
 -- migration.install.68
-create or replace function "utils_workflow"."notify"() returns trigger language plpgsql as $body$ begin perform "pg_notify"('utils_workflow'::text, "new"."namespace"); return null; end; $body$;
+create index if not exists "nodes_pick" on "utils_workflow"."nodes" ("namespace", "parent", "pass", "path");
 
 -- migration.install.69
-create or replace function "utils_workflow"."touch_run"() returns trigger language plpgsql as $body$ begin if tg_op = 'INSERT'::text then "new"."chain_root" = coalesce("new"."chain_root", "new"."id"); "new"."updated_at" = clock_timestamp(); else if row("old"."state", "old"."outcome", "old"."reason", "old"."paused", "old"."control_revision", "old"."epoch", "old"."continued_to", "old"."continuation") is distinct from row("new"."state", "new"."outcome", "new"."reason", "new"."paused", "new"."control_revision", "new"."epoch", "new"."continued_to", "new"."continuation") then "new"."updated_at" = clock_timestamp(); end if; end if; if "new"."state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text) then if (tg_op = 'INSERT'::text) or (not ("old"."state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text))) then "new"."finished_at" = clock_timestamp(); end if; else "new"."finished_at" = cast(null as timestamptz); end if; return new; end; $body$;
+create index if not exists "capacity_since" on "utils_workflow"."capacity" ("namespace", "owner", "dimension", "since");
 
 -- migration.install.7
 create table if not exists "utils_workflow"."audit" ("namespace" text not null, "id" uuid not null, "run" uuid not null, "epoch" int4 not null, "actor" text not null, "reason" text not null, "action" text not null, "created" timestamptz not null default clock_timestamp(), primary key ("namespace", "id"), foreign key ("namespace", "run") references "utils_workflow"."runs" ("namespace", "id"));
 
 -- migration.install.70
-create or replace function "utils_workflow"."record_run"() returns trigger language plpgsql as $body$ begin if (tg_op = 'UPDATE'::text) and (row("old"."state", "old"."outcome", "old"."reason", "old"."paused", "old"."control_revision", "old"."epoch", "old"."continued_to", "old"."continuation") is not distinct from row("new"."state", "new"."outcome", "new"."reason", "new"."paused", "new"."control_revision", "new"."epoch", "new"."continued_to", "new"."continuation")) then return new; end if; insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "prior_state", "state", "paused", "control_revision", "epoch") values ("new"."namespace", "new"."id", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."id")), 'run'::text, case when tg_op = 'UPDATE'::text then "old"."state" else cast(null as text) end, "new"."state", "new"."paused", "new"."control_revision", "new"."epoch"); return new; end; $body$;
+create or replace function "utils_workflow"."notify"() returns trigger language plpgsql as $body$ begin perform "pg_notify"('utils_workflow'::text, "new"."namespace"); return null; end; $body$;
 
 -- migration.install.71
-create or replace function "utils_workflow"."record_job"() returns trigger language plpgsql as $body$ begin if (tg_op = 'UPDATE'::text) and ("old"."state" is not distinct from "new"."state") then return new; end if; insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "job_id", "prior_state", "state", "paused", "control_revision", "epoch") select "new"."namespace" as "namespace", "new"."run" as "run", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."run")) as "sequence", 'job'::text as "kind", "new"."id" as "job_id", case when tg_op = 'UPDATE'::text then "old"."state" else cast(null as text) end as "prior_state", "new"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "utils_workflow"."runs"."epoch" as "epoch" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "new"."namespace") and ("utils_workflow"."runs"."id" = "new"."run"); if not found then raise exception using message = 'The run of a changed workflow job is missing.'::text; end if; return new; end; $body$;
+create or replace function "utils_workflow"."touch_run"() returns trigger language plpgsql as $body$ begin if tg_op = 'INSERT'::text then "new"."chain_root" = coalesce("new"."chain_root", "new"."id"); "new"."updated_at" = clock_timestamp(); else if row("old"."state", "old"."outcome", "old"."reason", "old"."paused", "old"."control_revision", "old"."epoch", "old"."continued_to", "old"."continuation") is distinct from row("new"."state", "new"."outcome", "new"."reason", "new"."paused", "new"."control_revision", "new"."epoch", "new"."continued_to", "new"."continuation") then "new"."updated_at" = clock_timestamp(); end if; end if; if "new"."state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text) then if (tg_op = 'INSERT'::text) or (not ("old"."state" in ('completed'::text, 'failed'::text, 'cancelled'::text, 'continued'::text))) then "new"."finished_at" = clock_timestamp(); end if; else "new"."finished_at" = cast(null as timestamptz); end if; return new; end; $body$;
 
 -- migration.install.72
-create or replace function "utils_workflow"."record_operator"() returns trigger language plpgsql as $body$ begin insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "state", "paused", "control_revision", "epoch", "action", "actor", "reason") select "new"."namespace" as "namespace", "new"."run" as "run", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."run")) as "sequence", 'operator'::text as "kind", "utils_workflow"."runs"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "new"."epoch" as "epoch", "new"."action" as "action", "new"."actor" as "actor", "new"."reason" as "reason" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "new"."namespace") and ("utils_workflow"."runs"."id" = "new"."run"); if not found then raise exception using message = 'The run of an operator decision is missing.'::text; end if; return new; end; $body$;
+create or replace function "utils_workflow"."record_run"() returns trigger language plpgsql as $body$ begin if (tg_op = 'UPDATE'::text) and (row("old"."state", "old"."outcome", "old"."reason", "old"."paused", "old"."control_revision", "old"."epoch", "old"."continued_to", "old"."continuation") is not distinct from row("new"."state", "new"."outcome", "new"."reason", "new"."paused", "new"."control_revision", "new"."epoch", "new"."continued_to", "new"."continuation")) then return new; end if; insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "prior_state", "state", "paused", "control_revision", "epoch") values ("new"."namespace", "new"."id", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."id")), 'run'::text, case when tg_op = 'UPDATE'::text then "old"."state" else cast(null as text) end, "new"."state", "new"."paused", "new"."control_revision", "new"."epoch"); return new; end; $body$;
 
 -- migration.install.73
-drop trigger if exists "hosts_insert" on "utils_workflow"."hosts";
+create or replace function "utils_workflow"."record_job"() returns trigger language plpgsql as $body$ begin if (tg_op = 'UPDATE'::text) and ("old"."state" is not distinct from "new"."state") then return new; end if; insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "job_id", "prior_state", "state", "paused", "control_revision", "epoch") select "new"."namespace" as "namespace", "new"."run" as "run", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."run")) as "sequence", 'job'::text as "kind", "new"."id" as "job_id", case when tg_op = 'UPDATE'::text then "old"."state" else cast(null as text) end as "prior_state", "new"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "utils_workflow"."runs"."epoch" as "epoch" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "new"."namespace") and ("utils_workflow"."runs"."id" = "new"."run"); if not found then raise exception using message = 'The run of a changed workflow job is missing.'::text; end if; return new; end; $body$;
 
 -- migration.install.74
-create trigger "hosts_insert" after insert on "utils_workflow"."hosts" for each row execute function "utils_workflow"."notify"();
+create or replace function "utils_workflow"."record_operator"() returns trigger language plpgsql as $body$ begin insert into "utils_workflow"."run_events" ("namespace", "run", "sequence", "kind", "state", "paused", "control_revision", "epoch", "action", "actor", "reason") select "new"."namespace" as "namespace", "new"."run" as "run", (select cast(coalesce(max("utils_workflow"."run_events"."sequence"), ('0'::text)::bigint) + ('1'::text)::bigint as bigint) as "next" from "utils_workflow"."run_events" where ("utils_workflow"."run_events"."namespace" = "new"."namespace") and ("utils_workflow"."run_events"."run" = "new"."run")) as "sequence", 'operator'::text as "kind", "utils_workflow"."runs"."state" as "state", "utils_workflow"."runs"."paused" as "paused", "utils_workflow"."runs"."control_revision" as "control_revision", "new"."epoch" as "epoch", "new"."action" as "action", "new"."actor" as "actor", "new"."reason" as "reason" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = "new"."namespace") and ("utils_workflow"."runs"."id" = "new"."run"); if not found then raise exception using message = 'The run of an operator decision is missing.'::text; end if; return new; end; $body$;
 
 -- migration.install.75
-drop trigger if exists "hosts_change" on "utils_workflow"."hosts";
+drop trigger if exists "hosts_insert" on "utils_workflow"."hosts";
 
 -- migration.install.76
-create trigger "hosts_change" after update of "generation", "draining" on "utils_workflow"."hosts" for each row when (("old"."generation" is distinct from "new"."generation") or ("old"."draining" is distinct from "new"."draining")) execute function "utils_workflow"."notify"();
+create trigger "hosts_insert" after insert on "utils_workflow"."hosts" for each row execute function "utils_workflow"."notify"();
 
 -- migration.install.77
-drop trigger if exists "runs_insert" on "utils_workflow"."runs";
+drop trigger if exists "hosts_change" on "utils_workflow"."hosts";
 
 -- migration.install.78
-create trigger "runs_insert" after insert on "utils_workflow"."runs" for each row execute function "utils_workflow"."notify"();
+create trigger "hosts_change" after update of "generation", "draining" on "utils_workflow"."hosts" for each row when (("old"."generation" is distinct from "new"."generation") or ("old"."draining" is distinct from "new"."draining")) execute function "utils_workflow"."notify"();
 
 -- migration.install.79
-drop trigger if exists "runs_change" on "utils_workflow"."runs";
+drop trigger if exists "runs_insert" on "utils_workflow"."runs";
 
 -- migration.install.8
 create table if not exists "utils_workflow"."events" ("namespace" text not null, "run" uuid not null, "event" text not null, "key" text not null, "value" jsonb not null, "fingerprint" text not null, "bytes" int4 not null, "created" timestamptz not null default clock_timestamp(), primary key ("namespace", "run", "event", "key"), foreign key ("namespace", "run") references "utils_workflow"."runs" ("namespace", "id"));
 
 -- migration.install.80
-create trigger "runs_change" after update of "state", "paused" on "utils_workflow"."runs" for each row when (("old"."state" is distinct from "new"."state") or ("old"."paused" is distinct from "new"."paused")) execute function "utils_workflow"."notify"();
+create trigger "runs_insert" after insert on "utils_workflow"."runs" for each row execute function "utils_workflow"."notify"();
 
 -- migration.install.81
-drop trigger if exists "jobs_insert" on "utils_workflow"."jobs";
+drop trigger if exists "runs_change" on "utils_workflow"."runs";
 
 -- migration.install.82
-create trigger "jobs_insert" after insert on "utils_workflow"."jobs" for each row execute function "utils_workflow"."notify"();
+create trigger "runs_change" after update of "state", "paused" on "utils_workflow"."runs" for each row when (("old"."state" is distinct from "new"."state") or ("old"."paused" is distinct from "new"."paused")) execute function "utils_workflow"."notify"();
 
 -- migration.install.83
-drop trigger if exists "jobs_change" on "utils_workflow"."jobs";
+drop trigger if exists "jobs_insert" on "utils_workflow"."jobs";
 
 -- migration.install.84
-create trigger "jobs_change" after update of "state", "available" on "utils_workflow"."jobs" for each row when (("old"."state" is distinct from "new"."state") or ("old"."available" is distinct from "new"."available")) execute function "utils_workflow"."notify"();
+create trigger "jobs_insert" after insert on "utils_workflow"."jobs" for each row execute function "utils_workflow"."notify"();
 
 -- migration.install.85
-drop trigger if exists "instructions_insert" on "utils_workflow"."instructions";
+drop trigger if exists "jobs_change" on "utils_workflow"."jobs";
 
 -- migration.install.86
-create trigger "instructions_insert" after insert on "utils_workflow"."instructions" for each row when (("new"."outcome" is null) and ("new"."due" is not null)) execute function "utils_workflow"."notify"();
+create trigger "jobs_change" after update of "state", "available" on "utils_workflow"."jobs" for each row when (("old"."state" is distinct from "new"."state") or ("old"."available" is distinct from "new"."available")) execute function "utils_workflow"."notify"();
 
 -- migration.install.87
-drop trigger if exists "runs_touch" on "utils_workflow"."runs";
+drop trigger if exists "instructions_insert" on "utils_workflow"."instructions";
 
 -- migration.install.88
-create trigger "runs_touch" before insert or update of "state", "outcome", "reason", "paused", "control_revision", "epoch", "continued_to", "continuation" on "utils_workflow"."runs" for each row execute function "utils_workflow"."touch_run"();
+create trigger "instructions_insert" after insert on "utils_workflow"."instructions" for each row when (("new"."outcome" is null) and ("new"."due" is not null)) execute function "utils_workflow"."notify"();
 
 -- migration.install.89
-drop trigger if exists "runs_events" on "utils_workflow"."runs";
+drop trigger if exists "runs_touch" on "utils_workflow"."runs";
 
 -- migration.install.9
 create table if not exists "utils_workflow"."progress" ("namespace" text not null, "run" uuid not null, "job" uuid not null, "effect" text not null, "generation" int4 not null, "sequence" int4 not null, "attempt" int4 not null, "revision" uuid not null, "occurrence" jsonb not null, "bytes" int4 not null, "reported_at" timestamptz not null default clock_timestamp(), primary key ("namespace", "run", "job", "effect"), foreign key ("namespace", "job") references "utils_workflow"."jobs" ("namespace", "id"));
 
 -- migration.install.90
-create trigger "runs_events" after insert or update of "state", "outcome", "reason", "paused", "control_revision", "epoch", "continued_to", "continuation" on "utils_workflow"."runs" for each row execute function "utils_workflow"."record_run"();
+create trigger "runs_touch" before insert or update of "state", "outcome", "reason", "paused", "control_revision", "epoch", "continued_to", "continuation" on "utils_workflow"."runs" for each row execute function "utils_workflow"."touch_run"();
 
 -- migration.install.91
-drop trigger if exists "jobs_events" on "utils_workflow"."jobs";
+drop trigger if exists "runs_events" on "utils_workflow"."runs";
 
 -- migration.install.92
-create trigger "jobs_events" after insert or update of "state" on "utils_workflow"."jobs" for each row execute function "utils_workflow"."record_job"();
+create trigger "runs_events" after insert or update of "state", "outcome", "reason", "paused", "control_revision", "epoch", "continued_to", "continuation" on "utils_workflow"."runs" for each row execute function "utils_workflow"."record_run"();
 
 -- migration.install.93
-drop trigger if exists "audit_events" on "utils_workflow"."audit";
+drop trigger if exists "jobs_events" on "utils_workflow"."jobs";
 
 -- migration.install.94
-create trigger "audit_events" after insert on "utils_workflow"."audit" for each row execute function "utils_workflow"."record_operator"();
+create trigger "jobs_events" after insert or update of "state" on "utils_workflow"."jobs" for each row execute function "utils_workflow"."record_job"();
 
 -- migration.install.95
+drop trigger if exists "audit_events" on "utils_workflow"."audit";
+
+-- migration.install.96
+create trigger "audit_events" after insert on "utils_workflow"."audit" for each row execute function "utils_workflow"."record_operator"();
+
+-- migration.install.97
 update "utils_workflow"."version" set "version" = ($1::text)::int4 where "utils_workflow"."version"."id";
 
 -- migration.installed
@@ -738,6 +810,3 @@ select (set_config($1::text, $2::text, true))::text as "value";
 
 -- shared.named
 select ("pg_advisory_xact_lock"("hashtextextended"($1::text, ($2::text)::bigint)))::text as "locked";
-
--- shared.tryNamed
-select ("pg_try_advisory_xact_lock"("hashtextextended"($1::text, ($2::text)::bigint)))::boolean as "locked";

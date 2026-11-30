@@ -32,6 +32,9 @@ import type {
 } from './types.ts';
 
 export * from './scope.ts';
+/** Pass arithmetic and the path hash, shared with stores that keep the same tree in a database. */
+export { hash, Self, step, Stride, Weight } from './tree.ts';
+export { average, correct, cost, DefaultDemand, Scale } from './cost.ts';
 export type * from './types.ts';
 
 /** Thrown by `add()` for an item that cannot be queued: a duplicate ID, a bad band, demand or constraint list. */

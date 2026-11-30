@@ -53,6 +53,7 @@ async function revisionThree() {
 	await sql`drop table utils_workflow.nodes`;
 	await sql`drop table utils_workflow.scopes`;
 	await sql`drop table utils_workflow.constraints`;
+	await sql`drop table utils_workflow.capacity`;
 	await sql`alter table utils_workflow.runs drop column priority`;
 	await sql`alter table utils_workflow.jobs drop column leaf, drop column lane, drop column class, drop column demand,
  drop column cost, drop column charged, drop column constraints`;
@@ -171,15 +172,15 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 		await sql`drop schema if exists utils_workflow cascade`;
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
 			ready: true,
-			status: { state: 'uninstalled', target: 4 },
-			steps: [{ to: 4, action: 'install' }],
+			status: { state: 'uninstalled', target: 5 },
+			steps: [{ to: 5, action: 'install' }],
 		});
 		expect((await sql`select to_regclass('utils_workflow.version') as value`)[0]!.value).toBe(null);
 		await Promise.all([postgres.migrate({ database: sql }), postgres.migrate({ database: sql })]);
-		expect((await sql`select version from utils_workflow.version where id`)[0]!.version).toBe(4);
+		expect((await sql`select version from utils_workflow.version where id`)[0]!.version).toBe(5);
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
 			ready: true,
-			status: { state: 'current', current: 4 },
+			status: { state: 'current', current: 5 },
 			steps: [],
 		});
 		await sql`update utils_workflow.version set version=999 where id`;
@@ -215,7 +216,7 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
 			ready: false,
 			status: { state: 'upgrade', current: 1, activeWorkers: true },
-			steps: [{ from: 1, to: 4, action: 'upgrade' }],
+			steps: [{ from: 1, to: 5, action: 'upgrade' }],
 		});
 		await expect(postgres.migrate({ database: sql })).rejects.toMatchObject({ code: 'migration_workers_active' });
 		expect((await sql`select version from utils_workflow.version where id`)[0]!.version).toBe(1);
@@ -313,7 +314,7 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 		} finally {
 			release.resolve();
 			await holding;
-			await sql`update utils_workflow.version set version=4 where id`;
+			await sql`update utils_workflow.version set version=5 where id`;
 		}
 	});
 	it('upgrades a drained revision-two schema with legacy unconstrained jobs to the current revision', async () => {
@@ -322,13 +323,14 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 		await sql`alter table utils_workflow.jobs drop column location, drop column affinity`;
 		await sql`alter table utils_workflow.hosts drop column compute, drop column affinity`;
 		await sql`drop table utils_workflow.compute`;
+		await sql`drop table utils_workflow.capacity`;
 		await sql`update utils_workflow.version set version=2 where id`;
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
-			status: { target: 4, current: 2, state: 'upgrade' },
+			status: { target: 5, current: 2, state: 'upgrade' },
 			ready: true,
 		});
 		await postgres.migrate({ database: sql });
-		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 4 });
+		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 5 });
 		const hosts = await sql`select compute,affinity from utils_workflow.hosts`;
 		for (const host of hosts) {
 			expect(host.compute).toEqual([]);
@@ -347,11 +349,11 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 		await sql`update utils_workflow.runs set scope='a//b' where namespace=${namespace} and id=${ref.id}`;
 		await revisionThree();
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
-			status: { target: 4, current: 3, state: 'upgrade' },
-			steps: [{ from: 3, to: 4, action: 'upgrade' }],
+			status: { target: 5, current: 3, state: 'upgrade' },
+			steps: [{ from: 3, to: 5, action: 'upgrade' }],
 		});
 		await postgres.migrate({ database: sql });
-		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 4 });
+		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 5 });
 		expect(await sql`select scope,priority from utils_workflow.runs where namespace=${namespace} and id=${ref.id}`)
 			.toMatchObject([{ scope: 'a%2F%2Fb', priority: 3 }]);
 		expect(
@@ -371,6 +373,7 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 			{ path: '', parent: null, depth: 0, pass: '0', vtime: '0' },
 			{ path: 'band:3', parent: '', depth: 1, pass: '0', vtime: '0' },
 			{ path: 'band:3/a%2F%2Fb', parent: 'band:3', depth: 2, pass: '0', vtime: '0' },
+			{ path: 'band:3/a%2F%2Fb/.', parent: 'band:3/a%2F%2Fb', depth: 3, pass: '0', vtime: '0' },
 		]);
 	});
 	it('stops the revision-four upgrade on a stored scope with no valid path and changes nothing', async (t) => {
@@ -384,7 +387,7 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 			.toMatchObject([{ scope: '..' }]);
 		await sql`update utils_workflow.runs set scope='dots' where namespace=${namespace} and id=${ref.id}`;
 		await postgres.migrate({ database: sql });
-		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 4 });
+		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 5 });
 	});
 	it('stops the revision-four upgrade when an escaped scope is already the scope of a run with the same key', async (t) => {
 		const { client, namespace } = await fixture(t);
@@ -397,7 +400,7 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 		expect((await sql`select version from utils_workflow.version where id`)[0]!.version).toBe(3);
 		await sql`update utils_workflow.runs set scope='a' where namespace=${namespace} and id=${first.id}`;
 		await postgres.migrate({ database: sql });
-		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 4 });
+		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 5 });
 	});
 	it('wakes listeners when a job settles and when a host drains', async (t) => {
 		const { store, client, host, namespace } = await fixture(t);

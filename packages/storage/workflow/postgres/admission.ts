@@ -13,7 +13,7 @@ import {
 	ReferenceSchema,
 } from '@okikio/workflow/execution';
 import type { AdmissionType, AttemptType, Claim, HostType, IdentityType, ReferenceType } from '@okikio/workflow';
-import { cleanups, hosts, jobs, runs, shared } from './statements/mod.ts';
+import { capacity, cleanups, hosts, jobs, runs, shared } from './statements/mod.ts';
 import { type ReceiptType, type WriteOptions } from './store.ts';
 import { exec, type Native, one, reserve, rows, RunSchema, type RunType, type Tx } from './queries.ts';
 import { place, type PlaceOptionsType } from './fairness.ts';
@@ -219,26 +219,163 @@ export async function lockPlacement(
 }
 
 /**
- * Serialize the shared capacity check of each compute node that declares a capacity, root first. Hosts under
- * different nodes, or under nodes with no capacity, do not wait for each other. Take this after checkCapacity.
- *
- * With `wait: false`, a node whose check another claim holds now throws `ExecutionError('capacity_busy')` instead
- * of queueing. A worker then retries after a short pause, so many hosts under one node do not pile up behind
- * each other's batches until the lock timeout.
+ * The largest compute capacity this store keeps as unit rows. Each unit is one row, and a claim scans held units
+ * before it finds free ones, so a node with more concurrent slots than this is refused at registration.
  */
-export async function lockNodes(
+export const MaximumUnits = 65_536;
+
+/** The units one claim locked, by owner, in the order of the host's lineage (root first). */
+export type UnitsType = ReadonlyMap<string, readonly number[]>;
+
+/**
+ * Lock up to `limit` free units of each compute ancestor that declares a capacity, root first. A node with fewer free
+ * units lowers the result for every later node, so no unit is locked that the batch cannot use.
+ *
+ * Units that another claim holds now are passed over first, so hosts under one node do not wait for each other.
+ * When that locks nothing while some units are free, another claim holds them and may leave them free when it
+ * commits. With `skip`, this throws `ExecutionError('capacity_busy')` and the worker retries after a short pause.
+ * Without it, the claim then waits for the lowest free units. That wait cannot form a cycle: the claim holds no unit
+ * of this node yet, and every claim locks nodes root first.
+ */
+export async function lockUnits(
 	store: StoreScopeType,
 	tx: Tx,
 	lineage: readonly placement.BoundaryType[],
-	wait = true,
-): Promise<void> {
+	limit: number,
+	skip: boolean,
+): Promise<UnitsType> {
+	const units = new Map<string, readonly number[]>();
 	for (const node of lineage) {
 		if (node.capacity === undefined) continue;
-		const name = JSON.stringify([store.namespace, node.id]);
-		if (wait) await exec(tx, shared.named(name, shared.keys.node));
-		else if (!(await one(tx, shared.tryNamed(name, shared.keys.node)))!.locked) {
-			throw new ExecutionError('capacity_busy');
+		const owner = capacity.node(node.id);
+		const locked = await lockFree(store, tx, owner, limit, true);
+		if (locked.length === 0 && (await one(tx, capacity.available(store.namespace, owner, capacity.slot)))!.count > 0) {
+			if (skip) throw new ExecutionError('capacity_busy');
+			locked.push(...await lockFree(store, tx, owner, limit, false));
 		}
+		units.set(owner, locked);
+		limit = Math.min(limit, locked.length);
+		if (limit === 0) break;
+	}
+	return units;
+}
+
+/**
+ * Lock up to `limit` free units of one owner. A unit whose holder committed after a statement's snapshot can still
+ * look free under the lock, because PostgreSQL rechecks the job test against that older snapshot. A new statement
+ * sees the commit, so each batch is confirmed and the rejected units are replaced by skipping, never waiting, passes.
+ */
+async function lockFree(store: StoreScopeType, tx: Tx, owner: string, limit: number, skip: boolean): Promise<number[]> {
+	const locked: number[] = [];
+	for (let pass = 0; pass < 4 && locked.length < limit; pass++, skip = true) {
+		const taken = (await rows(
+			tx,
+			capacity.take(store.namespace, owner, capacity.slot, limit - locked.length, skip, locked),
+		)).map((row) => row.unit);
+		if (taken.length === 0) break;
+		const free = (await rows(tx, capacity.confirm(store.namespace, owner, capacity.slot, taken))).map((row) =>
+			row.unit
+		);
+		locked.push(...free);
+		if (free.length === taken.length) break;
+	}
+	return locked;
+}
+
+/**
+ * Lock one free borrow of a session for a job, or return `undefined` when every borrow is held now. This never waits:
+ * it locks with `SKIP LOCKED`, after the job's run is locked, and a busy session only means this job is passed over in
+ * this claim. The units exist already: `saveBorrows` makes them when the job is saved.
+ */
+export async function lockBorrow(
+	store: StoreScopeType,
+	tx: Tx,
+	session: placement.BorrowType,
+): Promise<number | undefined> {
+	const owner = capacity.session(session.id);
+	for (let pass = 0, except: number[] = []; pass < 4; pass++) {
+		const taken = await one(
+			tx,
+			capacity.take(store.namespace, owner, capacity.borrow, 1, true, except, session.borrows),
+		);
+		if (!taken) return undefined;
+		const free = await one(
+			tx,
+			capacity.confirm(store.namespace, owner, capacity.borrow, [taken.unit], session.borrows),
+		);
+		if (free) return free.unit;
+		except.push(taken.unit);
+	}
+	return undefined;
+}
+
+/**
+ * Make sure a session has a unit row for each of its `borrows`, so a claim only has to lock one. Units are made on
+ * demand, so a session needs no registration. Rows above a lower `borrows` stay but no longer admit work.
+ */
+export async function saveBorrows(store: StoreScopeType, tx: Tx, session: placement.BorrowType): Promise<void> {
+	const owner = capacity.session(session.id);
+	const present = (await one(tx, capacity.present(store.namespace, owner, capacity.borrow, session.borrows)))!.count;
+	if (present < session.borrows) {
+		await exec(tx, capacity.grow(store.namespace, owner, capacity.borrow, 0, session.borrows));
+	}
+}
+
+/** Hold a locked session borrow for a claimed job. */
+export async function holdBorrow(
+	store: StoreScopeType,
+	tx: Tx,
+	session: placement.BorrowType,
+	unit: number,
+	claim: Pick<Claim, 'jobId' | 'generation'>,
+): Promise<void> {
+	await exec(
+		tx,
+		capacity.hold(store.namespace, capacity.session(session.id), capacity.borrow, unit, {
+			id: claim.jobId,
+			generation: claim.generation,
+		}),
+	);
+}
+
+/** Hold the first locked unit of each owner for each claimed job, in claim order. Unused locked units stay free. */
+export async function holdUnits(
+	store: StoreScopeType,
+	tx: Tx,
+	units: UnitsType,
+	claims: readonly Pick<Claim, 'jobId' | 'generation'>[],
+): Promise<void> {
+	for (const [owner, locked] of units) {
+		for (const [index, claim] of claims.entries()) {
+			await exec(
+				tx,
+				capacity.hold(store.namespace, owner, capacity.slot, locked[index]!, {
+					id: claim.jobId,
+					generation: claim.generation,
+				}),
+			);
+		}
+	}
+}
+
+/**
+ * Make a compute node's units match its `capacity`. A new generation frees every unit first, because claims of the
+ * replaced node no longer count against it. Call this after the node row is saved for update, so no claim of the node
+ * is running.
+ */
+export async function syncUnits(
+	store: StoreScopeType,
+	tx: Tx,
+	node: placement.BoundaryType,
+	replaced: boolean,
+): Promise<void> {
+	const owner = capacity.node(node.id);
+	if (replaced) await exec(tx, capacity.clear(store.namespace, owner));
+	const total = node.capacity ?? 0;
+	await exec(tx, capacity.shrink(store.namespace, owner, capacity.slot, total));
+	// Insert in chunks, so a large capacity stays under the bind-parameter limit of one statement.
+	for (let from = 0; from < total; from += 1024) {
+		await exec(tx, capacity.grow(store.namespace, owner, capacity.slot, from, Math.min(total, from + 1024)));
 	}
 }
 
@@ -265,7 +402,16 @@ export async function saveJob(
 	fair: PlaceOptionsType = {},
 ): Promise<string> {
 	const id = crypto.randomUUID();
-	const placed = await place(store.namespace, tx, run, definition, fair);
+	const location = placement.intersect(run.location, selection);
+	if (location?.session !== undefined) await saveBorrows(store, tx, location.session);
+	// Session work is class `continue`: the session already holds its borrow, so it never waits behind first jobs.
+	const placed = await place(
+		store.namespace,
+		tx,
+		run,
+		definition,
+		location?.session === undefined ? fair : { ...fair, start: false },
+	);
 	await exec(
 		tx,
 		jobs.add({
@@ -279,7 +425,7 @@ export async function saveJob(
 			state: 'ready',
 			budget: rules.maxAttempts,
 			finalizer,
-			location: placement.intersect(run.location, selection) ?? null,
+			location: location ?? null,
 			affinity: affinity ?? null,
 			...placed,
 		}),

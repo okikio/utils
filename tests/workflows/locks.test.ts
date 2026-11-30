@@ -1,6 +1,7 @@
 /**
- * Claim and admission locks are narrow. A claim waits only for hosts that share a capacity-bearing compute node, and
- * a submission waits only for the same idempotency key or the same policy's root limits. These checks prove the
+ * Claim and admission locks are narrow. A claim locks free capacity units of its compute ancestors, so hosts under
+ * one node take different units, and a submission waits only for the same idempotency key or the same policy's root
+ * limits. These checks prove the
  * guarantees the old namespace-wide locks gave still hold: no two hosts admit against one free unit, and duplicate
  * submissions resolve to one run. @module
  */
@@ -23,8 +24,6 @@ after(async () => {
 	await sql.end({ timeout: 2 });
 });
 
-/** Advisory key of one compute node's capacity check; matches `shared.keys.node`. */
-const NodeKey = 776161011n;
 /** Advisory key of the retired namespace-wide claim lock; matches `shared.keys.placement`. */
 const PlacementKey = 776161009n;
 
@@ -123,20 +122,21 @@ describe('narrow claim and admission locks', () => {
 		const b = await store.register('b', [identity(Work)], Engine.id, { activations: 1, activities: 1 }, 60_000, {
 			compute: compute('b', 'node-b', 1),
 		});
-		// Hold node A's capacity check and the old namespace lock, as a slow claim on node A would.
+		// Hold node A's only unit and the old namespace lock, as a slow claim on node A would.
 		const held = await sql.reserve();
 		try {
 			await held`begin`;
-			await held`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([namespace, 'node-a'])}, ${NodeKey}))`;
+			await held`select unit from utils_workflow.capacity
+				where namespace = ${namespace} and owner = 'compute:node-a' for update`;
 			await held`select pg_advisory_xact_lock(hashtextextended(${namespace}, ${PlacementKey}))`;
 			const started = performance.now();
 			expect(await store.take(b, [identity(Work)])).toBeDefined();
 			expect(performance.now() - started).toBeLessThan(1500);
-			// A worker's batch does not queue: it learns at once that node A's check is busy.
+			// A worker's batch does not queue: it learns at once that node A's free unit is locked.
 			await expect(store.takeBatch(a, [identity(Work)], { limit: 2, wait: false })).rejects.toMatchObject({
 				code: 'capacity_busy',
 			});
-			// Node A's host waits for the held check and gives up at the store's two-second lock timeout.
+			// Node A's host waits for the held unit and gives up at the store's two-second lock timeout.
 			await expect(store.take(a, [identity(Work)])).rejects.toThrow();
 		} finally {
 			await held`rollback`;

@@ -23,7 +23,20 @@ after(async () => {
 	await client.end({ timeout: 2 });
 });
 
-const { chain, cleanups, history, hosts, inspect, jobs, maintenance, runs, scopes, shared } = groups;
+const {
+	capacity,
+	chain,
+	claim: fairClaim,
+	cleanups,
+	history,
+	hosts,
+	inspect,
+	jobs,
+	maintenance,
+	runs,
+	scopes,
+	shared,
+} = groups;
 const committed = new URL('../../packages/storage/workflow/postgres/statements.sql', import.meta.url);
 
 /** Sample values; `describe` never sends them. */
@@ -65,6 +78,13 @@ const helpers = new Set([
 	'jobs.row',
 	'maintenance.order',
 	'scopes.nodes',
+	'capacity.slot',
+	'capacity.node',
+	'capacity.borrow',
+	'capacity.session',
+	'capacity.room',
+	'claim.queue',
+	'claim.self',
 ]);
 
 const catalog: sql.CatalogType = {
@@ -78,7 +98,6 @@ const catalog: sql.CatalogType = {
 	...Object.fromEntries(tables.prepare.map((item, index) => [`migration.prepare.${index}`, item])),
 	...Object.fromEntries(tables.install.map((item, index) => [`migration.install.${index}`, item])),
 	'shared.named': shared.named(ns, shared.keys.usage),
-	'shared.tryNamed': shared.tryNamed(ns, shared.keys.node),
 	'shared.history': shared.history(ns, id),
 	'shared.due': shared.due(at),
 	'shared.later': shared.later(1000),
@@ -121,9 +140,37 @@ const catalog: sql.CatalogType = {
 		affinity: null,
 	}),
 	'jobs.slots': jobs.slots(ns, 'h'),
-	'jobs.occupied': jobs.occupied(ns, { id: 'c', generation: 1 }),
+	'capacity.take': capacity.take(ns, 'compute:c', capacity.slot, 4, true),
+	'capacity.take.except': capacity.take(ns, 'compute:c', capacity.slot, 4, true, [0, 1]),
+	'capacity.take.wait': capacity.take(ns, 'compute:c', capacity.slot, 4, false),
+	'capacity.confirm': capacity.confirm(ns, 'compute:c', capacity.slot, [0, 1]),
+	'capacity.available': capacity.available(ns, 'compute:c', capacity.slot),
+	'capacity.hold': capacity.hold(ns, 'compute:c', capacity.slot, 0, { id, generation: 1 }),
+	'capacity.clear': capacity.clear(ns, 'compute:c'),
+	'capacity.shrink': capacity.shrink(ns, 'compute:c', capacity.slot, 2),
+	'capacity.grow': capacity.grow(ns, 'compute:c', capacity.slot, 0, 2),
+	'capacity.take.under': capacity.take(ns, 'session:s', capacity.borrow, 1, true, [], 2),
+	'capacity.confirm.under': capacity.confirm(ns, 'session:s', capacity.borrow, [0], 2),
+	'capacity.present': capacity.present(ns, 'session:s', capacity.borrow, 2),
 	'jobs.candidates': jobs.candidates(ns, { definitions: [definition], lineage: [], affinity: {} }),
 	'jobs.candidates.finalizer': jobs.candidates(ns, { definitions: [], lineage: [], affinity: {}, finalizer: true }),
+	'jobs.candidates.leaf': jobs.candidates(ns, {
+		definitions: [],
+		lineage: [],
+		affinity: {},
+		leaf: 'band:3/s',
+		limit: 4,
+	}),
+	'jobs.candidates.before': jobs.candidates(ns, { definitions: [], lineage: [], affinity: {}, before: 0, limit: 4 }),
+	'claim.ready': fairClaim.ready(ns, ['activity:d@1']),
+	'claim.ready.finalizer': fairClaim.ready(ns, ['activity:d@1'], false),
+	'claim.states': fairClaim.states(ns, ['', 'band:3']),
+	'claim.weights': fairClaim.weights(ns, ['s']),
+	'claim.charge': fairClaim.charge(ns, 'band:3', { pass: 10, vtime: 5 }),
+	'claim.charged': fairClaim.charged(ns, [id], 1),
+	'claim.correct': fairClaim.correct(ns, 'band:3', -10),
+	'claim.held': fairClaim.held(ns, id, 1),
+	'claim.status': fairClaim.status(ns, id),
 	'jobs.due': jobs.due(ns, id),
 	'jobs.claim': jobs.claim(ns, id, { sequence: 1, ...claim, lease: 1000, deadline: 2000 }),
 	'jobs.start': jobs.start(ns, id, 1, 1),
