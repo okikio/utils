@@ -20,6 +20,12 @@ pub struct Rule {
     /// Inclusive upper bound, for `safe-integer` and `length`.
     #[serde(default)]
     pub maximum: Option<i64>,
+    /// Largest count of digits before and after the point together, for `decimal-string`.
+    #[serde(default)]
+    pub digits: Option<u64>,
+    /// Largest count of digits after the point, for `decimal-string`.
+    #[serde(default)]
+    pub scale: Option<u64>,
     /// Maximum nesting, for `json`.
     #[serde(default)]
     pub depth: Option<u64>,
@@ -32,9 +38,10 @@ pub struct Rule {
 }
 
 /// Every rule name that this runtime implements.
-pub const NAMES: [&str; 5] = [
+pub const NAMES: [&str; 6] = [
     "rfc3339-instant",
     "safe-integer",
+    "integer-string",
     "decimal-string",
     "length",
     "json",
@@ -48,7 +55,14 @@ pub fn check(rule: &Rule, value: &Value) -> Option<bool> {
             rule.minimum.is_none_or(|minimum| number >= minimum)
                 && rule.maximum.is_none_or(|maximum| number <= maximum)
         }),
-        "decimal-string" => value.as_str().is_some_and(decimal),
+        "integer-string" => value.as_str().is_some_and(integer),
+        "decimal-string" => value.as_str().is_some_and(|text| {
+            decimal(text) && {
+                let (total, fraction) = counts(text);
+                rule.digits.is_none_or(|digits| total <= digits)
+                    && rule.scale.is_none_or(|scale| fraction <= scale)
+            }
+        }),
         "length" => value.as_str().is_some_and(|text| {
             let units = utf16_len(text) as i64;
             rule.minimum.is_none_or(|minimum| units >= minimum)
@@ -155,6 +169,24 @@ pub fn instant(text: &str) -> bool {
         && second <= 59
 }
 
+/// Base-10 integer text of any size: an optional `-` and ASCII digits with no leading zero.
+pub fn integer(text: &str) -> bool {
+    let body = text.strip_prefix('-').unwrap_or(text);
+    !body.is_empty()
+        && body.bytes().all(|byte| byte.is_ascii_digit())
+        && (body == "0" || !body.starts_with('0'))
+}
+
+/// Digits of decimal text that already passed [`decimal`]: all digits, and the digits after the point.
+/// A sign and the point do not count.
+pub fn counts(text: &str) -> (u64, u64) {
+    let body = text.strip_prefix('-').unwrap_or(text);
+    match body.split_once('.') {
+        Some((whole, fraction)) => ((whole.len() + fraction.len()) as u64, fraction.len() as u64),
+        None => (body.len() as u64, 0),
+    }
+}
+
 /// Base-10 decimal text: an optional `-`, digits with no leading zero, an optional fraction.
 pub fn decimal(text: &str) -> bool {
     let body = text.strip_prefix('-').unwrap_or(text);
@@ -256,6 +288,8 @@ mod tests {
             name: "nope".into(),
             minimum: None,
             maximum: None,
+            digits: None,
+            scale: None,
             depth: None,
             nodes: None,
             units: None,
