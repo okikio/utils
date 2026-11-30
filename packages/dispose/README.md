@@ -180,6 +180,7 @@ options and types.
 | `@okikio/dispose/polyfill` | Install missing disposal globals explicitly at an application entrypoint. | [Contract](./polyfill.ts) |
 | `@okikio/dispose/ponyfill` | Import disposal constructors and keys without changing host globals.      | [Contract](./ponyfill.ts) |
 | `@okikio/dispose/run`      | Run one operation and bounded cleanup while retaining competing failures. | [Contract](./run.ts)      |
+| `@okikio/dispose/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 ## Join repeated close requests
 

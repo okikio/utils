@@ -192,6 +192,7 @@ options and types.
 | `@okikio/http/headers`             | Inspect and transform HTTP headers independently of a request handler.          | [Contract](./headers.ts)             |
 | `@okikio/http/signature`           | Sign or verify authenticated bytes; the application owns key and replay policy. | [Contract](./signature.ts)       |
 | `@okikio/http/events`              | Read and write bounded server-sent event streams.                               | [Contract](./events.ts)              |
+| `@okikio/http/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 ## Read or write bounded SSE wire messages
 

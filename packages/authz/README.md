@@ -168,6 +168,7 @@ options and types.
 | `@okikio/authz/entitlement`            | Check feature requirements through application-owned plan policy.                     | [Contract](./entitlement/mod.ts)        |
 | `@okikio/authz/entitlement/types`      | Import public types for this capability; this entry does not start work.              | [Contract](./entitlement/types.ts)      |
 | `@okikio/authz/entitlement/definition` | Declare feature requirements without choosing a billing provider.                     | [Contract](./entitlement/definition.ts) |
+| `@okikio/authz/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 ## Migration
 

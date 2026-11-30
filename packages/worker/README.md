@@ -175,6 +175,7 @@ options and types.
 | `@okikio/worker/thread/types`          | Import public types for this capability; this entry does not start work. | [Contract](./thread/types.ts)          |
 | `@okikio/worker`                       | Import the protocol, thread and process namespaces.                      | [Contract](./mod.ts)                   |
 | `@okikio/worker/protocol`              | Declare validated requests, responses, progress, and cleanup receipts.   | [Contract](./protocol.ts)              |
+| `@okikio/worker/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 ## Negotiate a version and bound admission
 

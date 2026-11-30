@@ -221,6 +221,7 @@ options and types.
 | `@okikio/storage/state`             | Reuse a process-local snapshot slot across Context owners.                 | [Contract](./state/mod.ts)             |
 | `@okikio/storage/state/web`         | Persist a snapshot in supplied Web Storage with an explicit writer policy. | [Contract](./state/web.ts)             |
 | `@okikio/storage/state/postgres`    | Persist a version-checked snapshot through a borrowed PostgreSQL pool.     | [Contract](./state/postgres.ts)        |
+| `@okikio/storage/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 Queue inspection and redrive implement the Scheduler Queue contract on PostgreSQL. Inspection reads metadata through
 `(namespace, sequence)` and never runs application payload decoders. Redrive serializes source lookup, key reuse and
