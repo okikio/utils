@@ -865,9 +865,10 @@ class PostgresStore implements Store<Tx> {
 	): Promise<void> {
 		await this.#transaction(async (tx) => {
 			const { run, job: current } = await this.#guard(tx, job.claim);
-			// Correct the job's fairness charge toward the time it really held its units, before the job row changes.
-			await settle(tx, this.namespace, current!, this.#expected);
 			await applyOutcome(this.#scope, tx, run, current!, OutcomeSchema.parse(outcome), disposition);
+			// Correct the job's fairness charge toward the time it really held its units. This is the last write, so the
+			// busy node rows of a band or a large tenant stay locked only until the commit that follows.
+			await settle(tx, this.namespace, current!, this.#expected);
 		});
 	}
 	/**
