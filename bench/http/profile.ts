@@ -5,6 +5,7 @@ import { deepStrictEqual } from 'node:assert';
 import process, { cpuUsage } from 'node:process';
 import { Readable } from 'node:stream';
 import { do_not_optimize } from 'mitata';
+import * as usage from '@okikio/runtime/usage';
 import { cases, gatewayCases, observe, request, routingCases } from '#fixtures/http-parity/corpus.ts';
 import type { CaseType, ParityApiType } from '#fixtures/http-parity/corpus.ts';
 import { createHonoApi, createHonoGateway, createHonoRouting } from '#fixtures/http-parity/hono.ts';
@@ -322,6 +323,7 @@ if (args.includes('--list')) {
 			}),
 		);
 		await gate('start');
+		const started = await usage.read();
 		const start = performance.now(), cpu = cpuUsage(), before = memory();
 		let batches = 0;
 		const milliseconds = Number(args[2] ?? 400);
@@ -339,6 +341,9 @@ if (args.includes('--list')) {
 				cpu: cpuUsage(cpu),
 				before,
 				after: memory(),
+				// Exact counters from /proc on Linux; unavailable elsewhere.
+				usage: usage.encode(await usage.read()),
+				usageBefore: usage.encode(started),
 			}),
 		);
 		await gate('stop');
