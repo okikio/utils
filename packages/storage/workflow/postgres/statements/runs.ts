@@ -122,10 +122,10 @@ export function activations(namespace: string, host: string) {
 }
 
 /**
- * The oldest ready workflow run this host may advance, locked and skipped by other hosts. A run whose exact version no
- * live host serves is also returned, so the host can block it as `missing_version` instead of leaving it waiting.
+ * Conditions of a ready workflow run this host may advance. A run whose exact version no live host serves also
+ * matches, so the host can block it as `missing_version` instead of leaving it waiting.
  */
-export function ready(namespace: string, definitions: readonly unknown[]) {
+function activatable(namespace: string, definitions: readonly unknown[]) {
 	const served = sql.value(definitions, types.jsonb());
 	const d = json.elements(served, 'd');
 	const h = hosts.c;
@@ -147,14 +147,42 @@ export function ready(namespace: string, definitions: readonly unknown[]) {
 			),
 		),
 	);
-	return sql.select(r).from(runs).where(
+	return [
 		r.namespace.eq(namespace),
 		r.state.eq('ready'),
 		r.kind.eq('workflow'),
 		sql.not(r.paused),
 		offered(false),
 		sql.or(offered(true), sql.not(anyHost)),
+	] as const;
+}
+
+/**
+ * The oldest ready workflow run this host may advance, locked and skipped by other hosts. With `at`, only runs of
+ * that scope with one of those requested priorities: the leaf a fair activation chose.
+ */
+export function ready(
+	namespace: string,
+	definitions: readonly unknown[],
+	at?: { readonly scope: string; readonly priorities: readonly number[] },
+) {
+	return sql.select(r).from(runs).where(
+		...activatable(namespace, definitions),
+		...(at === undefined ? [] : [r.scope.eq(at.scope), r.priority.in([...at.priorities])]),
 	).orderBy(r.created).limit(1).for({ skipLocked: true });
+}
+
+/**
+ * Scopes with workflow runs this host can activate now, per requested priority, with the oldest creation time (epoch
+ * milliseconds) and the count of each. A fair activation turns each into a leaf of the scope tree.
+ */
+export function readyScopes(namespace: string, definitions: readonly unknown[]) {
+	return sql.select({
+		scope: r.scope,
+		priority: r.priority,
+		head: sql.coalesce(sql.fn.min(sql.fn.epochMilliseconds(r.created)), 0),
+		ready: sql.fn.count(),
+	}).from(runs).where(...activatable(namespace, definitions)).groupBy(r.scope, r.priority);
 }
 
 /** Start an activation: the run is advancing on this host lifetime until the lease ends. */
