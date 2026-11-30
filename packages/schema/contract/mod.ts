@@ -6,7 +6,7 @@
  *
  * - `define()` names a schema with an id and a major version, and adds limits and shared cases.
  * - The `portable` profile fails the export at each opaque place (a closure default, a refine, a transform, a guard,
- *   `unknown()`). Named rules (`instant()`, `safeInteger()`, `decimal()`, `length()`, `json()`, `open()`) replace those
+ *   `unknown()`). Named rules (`instant()`, `safeInteger()`, `integer()`, `decimal()`, `length()`, `json()`, `open()`) replace those
  *   closures, with one implementation in each language.
  * - `document()` returns the portable form: the JSON Schema of each direction with `x-rule`, `x-enum` and `default`
  *   keywords, the rules used, the limits and the cases.
@@ -42,7 +42,7 @@ export { cases, run } from './fixtures.ts';
 export type { CaseResultType } from './fixtures.ts';
 export { diff } from './diff.ts';
 export type { ChangeKindType, ChangeType, DiffType } from './diff.ts';
-export { check, decimal, instant, json, length, names, open, safeInteger } from './rules.ts';
+export { check, decimal, instant, integer, json, length, names, open, safeInteger } from './rules.ts';
 export type {
 	AcceptType,
 	ContractDocumentType,

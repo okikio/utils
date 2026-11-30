@@ -14,7 +14,9 @@
 //!
 //! - `frame` (default): write JSON frames to a channel that a TypeScript host reads, such as the standard output of a
 //!   child process. The host owns the transaction, the lease and the fence, so this is the default for a Rust child.
-//! - `postgres`: the named outbox statements, for a producer that stages envelopes in its own transaction.
+//! - `postgres`: the named outbox statements, for a producer that stages envelopes in its own transaction. It returns
+//!   only the guard and insert statements. The policy, limit and repeated-key checks stay with the caller; see the
+//!   `outbox` module.
 //!
 //! ```
 //! use okikio_effect::{Envelope, envelope};

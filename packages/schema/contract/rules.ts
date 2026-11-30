@@ -9,7 +9,8 @@
  * | --- | --- |
  * | `rfc3339-instant` | `YYYY-MM-DDTHH:MM:SS[.fraction](Z|±HH:MM)`, upper-case `T` and `Z`, a real calendar day, no leap second |
  * | `safe-integer` | An integer from -(2^53 - 1) to 2^53 - 1, optionally inside `minimum` and `maximum` |
- * | `decimal-string` | Base-10 text: an optional `-`, digits with no leading zero, an optional fraction |
+ * | `integer-string` | Base-10 integer text of any size: an optional `-` and digits with no leading zero |
+ * | `decimal-string` | Base-10 text: an optional `-`, digits with no leading zero, an optional fraction, optionally inside `digits` and `scale` |
  * | `length` | A string whose length in UTF-16 code units is inside `minimum` and `maximum` |
  * | `json` | A JSON value inside `depth`, `nodes` and `units` (UTF-16 code units of keys and strings) |
  *
@@ -25,7 +26,13 @@ import type { JsonReader } from '../validation.ts';
 import type { Options as JsonOptions, Value as JsonValue } from '@okikio/collection/record/json';
 
 /** Names of the rules that every contract runtime implements. */
-export type RuleNameType = 'rfc3339-instant' | 'safe-integer' | 'decimal-string' | 'length' | 'json';
+export type RuleNameType =
+	| 'rfc3339-instant'
+	| 'safe-integer'
+	| 'integer-string'
+	| 'decimal-string'
+	| 'length'
+	| 'json';
 
 /** A rule as a contract records it: the name and its parameters. */
 export interface RuleType {
@@ -35,6 +42,10 @@ export interface RuleType {
 	readonly minimum?: number;
 	/** Inclusive upper bound, for `safe-integer` and `length`. */
 	readonly maximum?: number;
+	/** Largest count of digits before and after the point together, for `decimal-string`. */
+	readonly digits?: number;
+	/** Largest count of digits after the point, for `decimal-string`. */
+	readonly scale?: number;
 	/** Maximum nesting, for `json`. A primitive root has depth zero. */
 	readonly depth?: number;
 	/** Maximum primitive and container nodes, for `json`. */
@@ -47,13 +58,25 @@ export interface RuleType {
 export const names: readonly RuleNameType[] = Object.freeze([
 	'rfc3339-instant',
 	'safe-integer',
+	'integer-string',
 	'decimal-string',
 	'length',
 	'json',
 ]);
 
 const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/u;
-const DECIMAL = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u;
+const DECIMAL = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
+const INTEGER = /^-?(?:0|[1-9][0-9]*)$/u;
+
+/** Return true when `value` is decimal text inside the digit limits of the rule. A sign and the point do not count. */
+function isDecimal(value: unknown, rule: RuleType): boolean {
+	if (typeof value !== 'string' || !DECIMAL.test(value)) return false;
+	const unsigned = value.startsWith('-') ? value.slice(1) : value;
+	const point = unsigned.indexOf('.');
+	const fraction = point === -1 ? 0 : unsigned.length - point - 1;
+	const total = unsigned.length - (point === -1 ? 0 : 1);
+	return (rule.digits === undefined || total <= rule.digits) && (rule.scale === undefined || fraction <= rule.scale);
+}
 
 /** Days in a month of the proleptic Gregorian calendar. */
 function days(year: number, month: number): number {
@@ -133,8 +156,10 @@ export function check(rule: RuleType, value: unknown): boolean {
 		case 'safe-integer':
 			return Number.isSafeInteger(value) && (rule.minimum === undefined || (value as number) >= rule.minimum) &&
 				(rule.maximum === undefined || (value as number) <= rule.maximum);
+		case 'integer-string':
+			return typeof value === 'string' && INTEGER.test(value);
 		case 'decimal-string':
-			return typeof value === 'string' && DECIMAL.test(value);
+			return isDecimal(value, rule);
 		case 'length':
 			return typeof value === 'string' && (rule.minimum === undefined || value.length >= rule.minimum) &&
 				(rule.maximum === undefined || value.length <= rule.maximum);
@@ -202,12 +227,56 @@ export function safeInteger(options: { readonly minimum?: number; readonly maxim
 	});
 }
 
-/** Read base-10 decimal text, for exact values that a binary float cannot hold. */
-export function decimal(): JsonReader<string, string> {
-	return ruled({ name: 'decimal-string' }, 'Expected base-10 decimal text.', {
+/**
+ * Read base-10 integer text of any size, for exact integers above 2^53 that a JSON number cannot hold.
+ *
+ * @example
+ * ```ts
+ * import * as contract from '@okikio/schema/contract';
+ * contract.integer().parse('123456789012345678901234567890');
+ * ```
+ */
+export function integer(): JsonReader<string, string> {
+	return ruled({ name: 'integer-string' }, 'Expected base-10 integer text.', {
 		type: 'string',
-		pattern: DECIMAL.source,
+		pattern: INTEGER.source,
 	});
+}
+
+/**
+ * Read base-10 decimal text, for exact values that a binary float cannot hold.
+ *
+ * `digits` limits the digits before and after the point together, and `scale` limits the digits after the point. A
+ * sign and the point do not count. Without a limit, the text can have any length.
+ *
+ * @example
+ * ```ts
+ * import * as contract from '@okikio/schema/contract';
+ * contract.decimal({ digits: 38, scale: 2 }).parse('-12.50');
+ * ```
+ *
+ * @throws {RangeError} When a limit is negative, or `scale` is larger than `digits`.
+ */
+export function decimal(
+	options: { readonly digits?: number; readonly scale?: number } = {},
+): JsonReader<string, string> {
+	bound(options.digits, 'digits');
+	bound(options.scale, 'scale');
+	if ((options.digits ?? 0) < 0 || (options.scale ?? 0) < 0) throw new RangeError('Digit limits are not negative.');
+	if (options.digits !== undefined && options.scale !== undefined && options.scale > options.digits) {
+		throw new RangeError('scale cannot be larger than digits.');
+	}
+	const rule: RuleType = {
+		name: 'decimal-string',
+		...(options.digits === undefined ? {} : { digits: options.digits }),
+		...(options.scale === undefined ? {} : { scale: options.scale }),
+	};
+	const message = options.digits === undefined && options.scale === undefined
+		? 'Expected base-10 decimal text.'
+		: `Expected base-10 decimal text with at most ${options.digits ?? 'any'} digits and ${
+			options.scale ?? 'any'
+		} fraction digits.`;
+	return ruled(rule, message, { type: 'string', pattern: DECIMAL.source });
 }
 
 /** Read a string whose length in UTF-16 code units is inside inclusive bounds. */

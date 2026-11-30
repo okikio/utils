@@ -1,0 +1,188 @@
+{
+	"id": "capability.meter.reading.integer",
+	"version": 1,
+	"area": "capability/meter",
+	"description": "One reading of an integer meter: a safe JSON integer, or base-10 text of any size with revision 2.",
+	"profile": "portable",
+	"read": "preserve",
+	"write": "exact",
+	"directions": {
+		"input": {
+			"type": "object",
+			"properties": {
+				"value": {
+					"anyOf": [
+						{
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991,
+							"x-rule": {
+								"name": "safe-integer"
+							}
+						},
+						{
+							"type": "string",
+							"pattern": "^-?(?:0|[1-9][0-9]*)$",
+							"x-rule": {
+								"name": "integer-string"
+							}
+						}
+					]
+				},
+				"at": {
+					"type": "string",
+					"format": "date-time",
+					"x-rule": {
+						"name": "rfc3339-instant"
+					}
+				},
+				"attributes": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "number"
+							},
+							{
+								"type": "boolean"
+							}
+						]
+					}
+				},
+				"revision": {
+					"const": 2
+				}
+			},
+			"required": [
+				"value",
+				"at"
+			],
+			"additionalProperties": true
+		},
+		"output": {
+			"type": "object",
+			"properties": {
+				"value": {
+					"anyOf": [
+						{
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991,
+							"x-rule": {
+								"name": "safe-integer"
+							}
+						},
+						{
+							"type": "string",
+							"pattern": "^-?(?:0|[1-9][0-9]*)$",
+							"x-rule": {
+								"name": "integer-string"
+							}
+						}
+					]
+				},
+				"at": {
+					"type": "string",
+					"format": "date-time",
+					"x-rule": {
+						"name": "rfc3339-instant"
+					}
+				},
+				"attributes": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "number"
+							},
+							{
+								"type": "boolean"
+							}
+						]
+					}
+				},
+				"revision": {
+					"const": 2
+				}
+			},
+			"required": [
+				"value",
+				"at"
+			],
+			"additionalProperties": true
+		}
+	},
+	"rules": [
+		"safe-integer",
+		"integer-string",
+		"rfc3339-instant"
+	],
+	"limits": {
+		"bytes": 65536,
+		"depth": 4
+	},
+	"fixtures": {
+		"accept": [
+			{
+				"name": "number",
+				"input": {
+					"value": 42,
+					"at": "2026-11-30T12:00:00Z"
+				}
+			},
+			{
+				"name": "text above 2^53",
+				"input": {
+					"value": "9007199254740993",
+					"at": "2026-11-30T12:00:00Z",
+					"revision": 2
+				}
+			}
+		],
+		"reject": [
+			{
+				"name": "fraction",
+				"input": {
+					"value": 1.5,
+					"at": "2026-11-30T12:00:00Z"
+				}
+			},
+			{
+				"name": "unsafe number",
+				"input": {
+					"value": 9007199254740992,
+					"at": "2026-11-30T12:00:00Z"
+				}
+			},
+			{
+				"name": "leading zero",
+				"input": {
+					"value": "01",
+					"at": "2026-11-30T12:00:00Z",
+					"revision": 2
+				}
+			},
+			{
+				"name": "decimal text",
+				"input": {
+					"value": "1.0",
+					"at": "2026-11-30T12:00:00Z",
+					"revision": 2
+				}
+			}
+		]
+	},
+	"opaque": []
+}
