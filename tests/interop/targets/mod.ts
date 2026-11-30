@@ -7,7 +7,7 @@ import { target as paradedb } from './paradedb.ts';
 import { targets as pgbouncer } from './pgbouncer.ts';
 import { target as pglite } from './pglite.ts';
 import { targets as postgres } from './postgres.ts';
-import { target as supabase } from './supabase.ts';
+import { target as supabase } from './supabase/mod.ts';
 import { targets as supavisor } from './supavisor.ts';
 import { target as timescaledb } from './timescaledb.ts';
 import type { TargetType } from './types.ts';

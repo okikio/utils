@@ -13,7 +13,7 @@ for (let trial = 0; trial < 6; trial += 1) {
 		'-A',
 		new URL('./measure.ts', import.meta.url).href,
 		directory,
-		'--program=bench/http-parity.bench.ts',
+		'--program=bench/http/parity.bench.ts',
 		...(trial % 2 ? ['--reverse'] : []),
 	];
 	const result = await new Deno.Command(Deno.execPath(), { args, stdout: 'inherit', stderr: 'inherit' }).spawn().status;

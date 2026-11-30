@@ -76,7 +76,7 @@ The new Hono tests also found independent correctness defects: repeated middlewa
 twice, malformed connection tokens could throw while forwarding, a rejected redirect could abandon its body, and an
 upstream adapter could return a body after caller cancellation. The source fixes and their literal outcomes are covered
 by the expanded Hono, header and gateway suites. Gzip/br normalization preserves unknown codings and bodyless
-representation metadata. The tracked [Hono source inventory](../../tests/fixtures/hono-upstream/README.md) explains translated observations, API
+representation metadata. The tracked [Hono source inventory](../../tests/fixtures/hono/upstream/README.md) explains translated observations, API
 differences, retained upstream source and remaining unmapped test registrations.
 
 ## How the samples were collected

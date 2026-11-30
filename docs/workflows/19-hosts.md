@@ -191,7 +191,7 @@ lost
 For child processes, `@okikio/activity/process` exposes the same `hosts()` and
 `retire()` methods. Keep its existing process adapter, stdin/stdout channel and
 executable setup; only selection changes. The real checks fixture in
-`tests/fixtures/session-coordinator.ts` shows both assemblies.
+`tests/fixtures/session/coordinator.ts` shows both assemblies.
 
 ## Identity, discovery and saved work
 
@@ -283,9 +283,9 @@ The shared fixture runs the same nested memory and durable flow for both host ki
 
 ```sh
 mise run test:node -- packages/pool packages/activity packages/workflow/placement.test.ts packages/workflow/scheduler.test.ts
-mise run test:deno -- packages/pool packages/activity tests/activity-providers.test.ts
-UTILS_TEST_DATABASE_URL=postgres://... mise run test:postgres -- tests/workflows/resource-sessions.test.ts tests/workflows/placement.test.ts
-mise run test:containers -- tests/workflows/session-containers.test.ts
+mise run test:deno -- packages/pool packages/activity tests/activity/providers.test.ts
+UTILS_TEST_DATABASE_URL=postgres://... mise run test:postgres -- tests/workflows/sessions/resource.test.ts tests/workflows/placement.test.ts
+mise run test:containers -- tests/workflows/sessions/containers.test.ts
 pnpm --filter ./packages/pool --fail-if-no-match run bench:check
 ```
 

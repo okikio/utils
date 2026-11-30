@@ -18,7 +18,7 @@ export const Upstream = Object.freeze({
 	version: '4.13.5',
 });
 export const Root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-export const Corpus = join(Root, 'tests/fixtures/hono-upstream');
+export const Corpus = join(Root, 'tests/fixtures/hono/upstream');
 
 /** Sorting paths makes capture and checks independent of directory enumeration order. */
 export async function files(directory: string): Promise<readonly string[]> {

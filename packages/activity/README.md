@@ -198,7 +198,7 @@ Dispatch accepts the final result only if the attempt still holds the current cl
 
 ## Measure attempts and host selection
 
-The [real-host cancellation benchmark](../../bench/activity-cleanup.bench.ts) measures the stop request through the
+The [real-host cancellation benchmark](../../bench/activity/cleanup.bench.ts) measures the stop request through the
 joined cleanup receipt. It starts actual `node:worker_threads` hosts and child processes; Deno and Bun runs use their
 Node compatibility APIs. `--check` runs independent receipt and lease-release oracles without collecting timings.
 Clean cancellation reuses its host. A disposer failure retires the host, so those trials include replacement startup

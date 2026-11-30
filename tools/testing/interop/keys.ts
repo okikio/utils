@@ -83,10 +83,15 @@ export interface CellType {
 
 const sha = (value: string | Uint8Array): string => createHash('sha256').update(value).digest('hex');
 
-/** The modules of one suite folder, each with what it exports under the names the suite uses. */
+/**
+ * The modules of one suite folder and its subfolders, each with what it exports under the names the suite uses.
+ * `skip` names files at the top of the folder only. A module with no client or target export adds nothing.
+ */
 async function modules(root: string, folder: string, skip: readonly string[]) {
 	const dir = path.join(root, suite, folder);
-	const files = readdirSync(dir).filter((name) => name.endsWith('.ts') && !skip.includes(name)).sort();
+	const files = readdirSync(dir, { recursive: true, encoding: 'utf8' })
+		.map((name) => name.split(path.sep).join('/'))
+		.filter((name) => name.endsWith('.ts') && !skip.includes(name)).sort();
 	return await Promise.all(files.map(async (name) => ({
 		file: `${suite}/${folder}/${name}`,
 		exports: await import(pathToFileURL(path.join(dir, name)).href) as Record<string, unknown>,

@@ -67,10 +67,10 @@ mise exec -- deno run \
   --allow-write=.tmp/artifacts/bench/freeze \
   --allow-env \
   --allow-sys \
-  bench/freeze/freeze.bench.ts \
+  bench/freeze/mod.bench.ts \
   --output .tmp/artifacts/bench/freeze/deno-1701.json \
   --seed 1701
-mise exec -- bun bench/freeze/freeze.bench.ts \
+mise exec -- bun bench/freeze/mod.bench.ts \
   --output .tmp/artifacts/bench/freeze/bun-1701.json \
   --seed 1701
 

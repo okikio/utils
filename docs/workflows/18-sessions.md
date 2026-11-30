@@ -404,8 +404,8 @@ the child server's `closed` promise and withholds normal acknowledgement. The
 parent follows its configured retirement timeout; a forced exit still cannot
 promise external cleanup.
 
-The complete executable fixtures are `tests/fixtures/session-thread.ts`,
-`session-process.ts` and `session-coordinator.ts`. Their resource factory writes
+The complete executable fixtures are `tests/fixtures/session/thread.ts`,
+`process.ts` and `coordinator.ts` in the same folder. Their resource factory writes
 an external SQL close receipt. Tests require that receipt after graceful shutdown
 and deliberately observe its absence after forced owner loss.
 
@@ -425,12 +425,12 @@ node tools/testing/run.ts node \
   packages/worker/thread/mod.test.ts \
   packages/worker/process/channel/mod.test.ts
 UTILS_TEST_DATABASE_URL=postgres://... node tools/testing/run.ts postgres \
-  tests/workflows/resource-sessions.test.ts
-node tools/testing/run.ts containers tests/workflows/session-containers.test.ts
+  tests/workflows/sessions/resource.test.ts
+node tools/testing/run.ts containers tests/workflows/sessions/containers.test.ts
 node tools/testing/run.ts deno \
-  packages/capability/resource/session/mod.test.ts tests/activity-providers.test.ts
+  packages/capability/resource/session/mod.test.ts tests/activity/providers.test.ts
 deno task --cwd=packages/capability bench:check
-UTILS_BENCH_DATABASE_URL=postgres://... node bench/resource-sessions.bench.ts --check
+UTILS_BENCH_DATABASE_URL=postgres://... node bench/sessions.bench.ts --check
 ```
 
 Use only explicitly disposable databases. The container task owns its network,
