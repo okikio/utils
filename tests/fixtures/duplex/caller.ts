@@ -29,7 +29,7 @@ export function call(options: {
 	};
 	// An untrusted control must not inherit trust from the surrounding shell.
 	delete environment.NODE_EXTRA_CA_CERTS;
-	const child = spawn(process.execPath, [fileURLToPath(new URL('./tls-caller.ts', import.meta.url))], {
+	const child = spawn(process.execPath, [fileURLToPath(new URL('./caller.tls.ts', import.meta.url))], {
 		stdio: ['pipe', 'pipe', 'pipe'],
 		env: { ...environment, ...(ca ? { NODE_EXTRA_CA_CERTS: ca } : {}) },
 	});

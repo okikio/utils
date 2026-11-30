@@ -228,7 +228,7 @@ workflow recovery, queue/state adapters, inspection, process/thread consumers an
 export UTILS_TEST_DATABASE_URL=postgres://localhost/utils_test
 mise run test:postgres
 # Or select the real HTTP host-death/replay workflow alone:
-mise run test:postgres -- tests/workflows/streaming.test.ts
+mise run test:postgres -- tests/workflows/streaming/mod.test.ts
 ```
 
 Several test modules can also provision their own PostgreSQL container when invoked directly without a suite URL.

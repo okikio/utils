@@ -51,7 +51,7 @@ const output = resolve(
 );
 await mkdir(dirname(output), { recursive: true });
 await mkdir(output);
-const hosts = await readFile(resolve(root, 'bench/hosts.bench.ts'), 'utf8');
+const hosts = await readFile(resolve(root, 'bench/hosts/mod.bench.ts'), 'utf8');
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
 /** Read actual literal command inputs; comments, spacing and source quote styles are immaterial. */
@@ -262,7 +262,7 @@ const metadata: Record<string, unknown> & { status: string; inputs: Record<strin
 	samplingIntervalUs: 100,
 	programs,
 	parser: 'oxc-parser@0.145.0 (root pinned development dependency)',
-	benchmarkSource: 'bench/hosts.bench.ts',
+	benchmarkSource: 'bench/hosts/mod.bench.ts',
 	benchmarkSourceHash: hash(hosts),
 	inputs: await identity(),
 	scope:

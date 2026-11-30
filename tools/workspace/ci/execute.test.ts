@@ -2,7 +2,7 @@
 import { it } from 'node:test';
 import { expect } from '@std/expect';
 import { chmod, copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
@@ -71,7 +71,8 @@ it('splits the container lane into shards and installs browsers only where a bro
 	await copyFile(new URL('../../packages/source.ts', import.meta.url), resolve(root, 'tools/packages/source.ts'));
 	await symlink(resolve('node_modules'), resolve(root, 'node_modules'), 'dir');
 	await copyFile(new URL('../../testing/discover.ts', import.meta.url), resolve(root, 'tools/testing/discover.ts'));
-	for (const name of ['containers', 'duplex-browser', 'duplex-proxy', 'postgres-load']) {
+	for (const name of ['containers', 'duplex/browser', 'duplex/proxy.containers', 'postgres/load.containers']) {
+		await mkdir(dirname(resolve(root, `tests/workflows/${name}.test.ts`)), { recursive: true });
 		await writeFile(
 			resolve(root, `tests/workflows/${name}.test.ts`),
 			'throw new Error("Selection must not run tests");\n',
@@ -85,7 +86,7 @@ it('splits the container lane into shards and installs browsers only where a bro
 			encoding: 'utf8',
 			env: { ...process.env, PATH: `${resolve(root, 'bin')}:${process.env.PATH}` },
 		});
-	// Sorted: containers, duplex-browser, duplex-proxy, postgres-load. Shard 1 of 2 takes the 1st and 3rd.
+	// Sorted: containers, duplex/browser, duplex/proxy, postgres/load. Shard 1 of 2 takes the 1st and 3rd.
 	const first = invoke('1/2');
 	expect(first.stderr).toBe('');
 	expect(first.stdout.trim().split('\n')).toEqual([
@@ -93,7 +94,7 @@ it('splits the container lane into shards and installs browsers only where a bro
 		'test:containers',
 		'--',
 		'tests/workflows/containers.test.ts',
-		'tests/workflows/duplex-proxy.test.ts',
+		'tests/workflows/duplex/proxy.containers.test.ts',
 	]);
 	const second = invoke('2/2');
 	expect(second.stderr).toBe('');
@@ -108,8 +109,8 @@ it('splits the container lane into shards and installs browsers only where a bro
 		'run',
 		'test:containers',
 		'--',
-		'tests/workflows/duplex-browser.test.ts',
-		'tests/workflows/postgres-load.test.ts',
+		'tests/workflows/duplex/browser.test.ts',
+		'tests/workflows/postgres/load.containers.test.ts',
 	]);
 	expect(invoke('3/2').status).not.toBe(0);
 	expect(invoke('two').status).not.toBe(0);

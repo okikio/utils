@@ -18,7 +18,7 @@ const consumer = positional[1];
 const suite = Deno.args.find((value) => value.startsWith('--suite='))?.slice('--suite='.length) ?? 'all';
 if (!['all', 'packages', 'integration'].includes(suite)) throw new TypeError('Unknown benchmark suite.');
 const base = suite === 'packages' ? packagePrograms : suite === 'integration' ? integrationPrograms : programs;
-const defaults = consumer === undefined ? base : [...base, 'bench/npm-imports.bench.ts'];
+const defaults = consumer === undefined ? base : [...base, 'bench/imports/npm.bench.ts'];
 const available = [...defaults, ...optionalPrograms];
 const selector = Deno.args.find((value) => value.startsWith('--program='))?.slice('--program='.length);
 if (selector !== undefined && !available.includes(selector)) throw new TypeError('Unknown benchmark program.');
@@ -93,7 +93,7 @@ try {
 			'--json',
 			...(packagePrograms.includes(program) ? [`--resources=${resolve(output, `${index}.resources.json`)}`] : []),
 			...(Deno.args.includes('--reverse') ? ['--reverse'] : []),
-			...(program === 'bench/npm-imports.bench.ts' ? ['--consumer', consumer!] : []),
+			...(program === 'bench/imports/npm.bench.ts' ? ['--consumer', consumer!] : []),
 		];
 		const report = `${output}/${index}.json`, stderr = `${output}/${index}.stderr`;
 		const row = {

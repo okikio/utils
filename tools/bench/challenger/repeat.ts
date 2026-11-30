@@ -28,7 +28,7 @@ const executable = args.find((value) => value.startsWith('--executable='))?.slic
 	(runtime === 'node' ? process.execPath : runtime);
 if (!executable) throw new TypeError('Runtime executable cannot be empty.');
 const root = new URL('../../../', import.meta.url);
-const program = fileURLToPath(new URL('../../../bench/http-challengers.bench.ts', import.meta.url));
+const program = fileURLToPath(new URL('../../../bench/http/challengers.bench.ts', import.meta.url));
 const output = resolve(
 	positional[0] ?? `.tmp/artifacts/challengers/${runtime}-${new Date().toISOString().replaceAll(':', '-')}`,
 );

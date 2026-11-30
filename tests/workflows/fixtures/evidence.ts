@@ -53,7 +53,7 @@ export async function host(receipt: Awaited<ReturnType<typeof evidence>>, bind =
 		'--allow-read',
 		'--allow-env',
 		'--allow-net',
-		'tests/workflows/scenarios/streaming-load.ts',
+		'tests/workflows/scenarios/streaming/load.ts',
 	], { env: { ...process.env, STREAM_BIND: bind }, stdio: ['ignore', 'pipe', 'pipe'] });
 	let diagnostics = '', output = '';
 	child.stderr!.on('data', (chunk) => {

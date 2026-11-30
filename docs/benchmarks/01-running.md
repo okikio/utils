@@ -304,9 +304,9 @@ guarantee.
 ## Capability delivery diagnostics
 
 The 2026-11-04 implementation adds focused Mitata programs for native payload admission, Activity placement/providers,
-Workflow fixtures, queue inspection and PostgreSQL state/migration planning. `activity-providers.bench.ts` owns actual
+Workflow fixtures, queue inspection and PostgreSQL state/migration planning. `bench/activity/providers.bench.ts` owns actual
 Deno module Workers and child processes; both peers use the same frame limit. Its warm batches are sequential, not a
-concurrent throughput or p99 study. `worker-budgets.bench.ts` compares public native Worker requests with and without
+concurrent throughput or p99 study. `bench/budgets.bench.ts` compares public native Worker requests with and without
 logical admission budgets. Both paths use the same negotiated protocol, validators, transferred backing stores and
 terminal cleanup receipts.
 

@@ -142,9 +142,9 @@ When a worker stops, its running JavaScript stops with it. A replacement starts 
 that were recorded before the failure. The queue must also reject a late result from an attempt that no longer
 has permission to finish.
 
-The [Worker restart test](../tests/restartable-worker.test.ts) stops a Worker and checks that its replacement reuses
+The [Worker restart test](../tests/worker/restart.test.ts) stops a Worker and checks that its replacement reuses
 recorded results and that an old attempt cannot overwrite them. The
-[child process test](../tests/process-orchestration.test.ts) stops a child, retries on a replacement, and gathers the
+[child process test](../tests/worker/orchestration.test.ts) stops a child, retries on a replacement, and gathers the
 results. Both tests use memory, so stopping the process that holds the history loses it. If your backend saves
 that history, it must also prevent two attempts from claiming or completing the same job at once.
 

@@ -389,15 +389,15 @@ describe the underlying contracts.
 
 From the repository checkout, set `UTILS_BENCH_DATABASE_URL` to an explicitly
 disposable PostgreSQL database. The optional
-[SQL benchmark](../../bench/query-postgres.bench.ts) creates a unique 20,000-row
+[SQL benchmark](../../bench/query/postgres.bench.ts) creates a unique 20,000-row
 fixture, checks that deep offset and keyset queries return the same twenty IDs,
 and drops its own tables when it finishes. It borrows that database and closes
 its connection pool. Run each mode separately:
 
 ```sh
-node bench/query-postgres.bench.ts --check
-node bench/query-postgres.bench.ts
-node bench/query-postgres.bench.ts --explain
+node bench/query/postgres.bench.ts --check
+node bench/query/postgres.bench.ts
+node bench/query/postgres.bench.ts --explain
 ```
 
 The first mode checks actual rows without timings. The second measures SQL

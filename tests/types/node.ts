@@ -1,4 +1,4 @@
-import './core.ts';
+import './portable.ts';
 import * as events from '@okikio/context/events';
 import '@okikio/activity/worker';
 import '@okikio/runtime/node/worker';

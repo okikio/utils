@@ -12,9 +12,9 @@ how to inspect where that run spent time before changing the implementation.
 ```sh
 mise exec -- pnpm install --frozen-lockfile
 mise run prepare:challengers
-mise exec -- deno run --no-check -A bench/http-challengers.bench.ts --check
-mise exec -- node bench/http-challengers.bench.ts --check
-mise exec -- bun bench/http-challengers.bench.ts --check
+mise exec -- deno run --no-check -A bench/http/challengers.bench.ts --check
+mise exec -- node bench/http/challengers.bench.ts --check
+mise exec -- bun bench/http/challengers.bench.ts --check
 
 mise run bench:challengers -- .tmp/artifacts/comparison/deno --runtime=deno
 mise run bench:challengers -- .tmp/artifacts/comparison/node --runtime=node
