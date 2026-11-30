@@ -12,7 +12,7 @@ import * as postgres from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
 import * as fair from '@okikio/scheduler/fair';
 import { encode, identity } from '@okikio/workflow/execution';
-import { Policy, Work } from './scenarios/execution.ts';
+import { Policy, Program, Work } from './scenarios/execution.ts';
 import { Engine } from './scenarios/events.ts';
 
 const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
@@ -227,5 +227,61 @@ describe('parity with the in-memory scheduler', () => {
 		const stored = await order(store, host, 90);
 		const expected = memory.take({}, 90).map((lease) => lease.item.value);
 		expect(stored).toEqual(expected);
+	});
+});
+
+describe('fair activations', () => {
+	/** Admit `count` workflow runs under `scope`. */
+	async function runs(store: postgres.Store, scope: string, count: number, priority?: 1 | 2 | 3 | 4 | 5) {
+		for (let index = 0; index < count; index++) {
+			await store.accept({
+				definition: identity(Program),
+				input: encode({ mode: 'timer' }, 1024),
+				policy,
+				scope,
+				key: `${scope}#${index}`,
+				...(priority === undefined ? {} : { priority }),
+			});
+		}
+	}
+
+	async function activations(store: postgres.Store, count: number): Promise<string[]> {
+		const host = await store.register('w', [identity(Program)], Engine.id, { activations: 64, activities: 1 }, 60_000);
+		const scopes: string[] = [];
+		for (let index = 0; index < count; index++) {
+			const activation = await store.activate(host, [identity(Program)]);
+			if (activation === undefined) break;
+			scopes.push(activation.ref.scope);
+		}
+		return scopes;
+	}
+
+	it('activates a light tenant at once behind a heavy one', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await runs(store, 'heavy', 30);
+		await runs(store, 'light', 1);
+		expect(await activations(store, 2)).toContain('light');
+	});
+
+	it('shares activations by scope weight', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await weigh(namespace, 'big', 2000);
+		await runs(store, 'big', 20);
+		await runs(store, 'small', 20);
+		const scopes = await activations(store, 15);
+		expect(scopes.filter((scope) => scope === 'big').length).toBe(10);
+	});
+
+	it('activates band 1 before band 5 by weight', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		// A grant lets this scope use band 1; the default top band of 3 would lower it.
+		await sql`insert into utils_workflow.scopes (namespace, path, top_band) values (${namespace}, 'urgent', 1)`;
+		await runs(store, 'later', 10, 5);
+		await runs(store, 'urgent', 10, 1);
+		const scopes = await activations(store, 10);
+		expect(scopes.filter((scope) => scope === 'urgent').length).toBeGreaterThanOrEqual(9);
 	});
 });

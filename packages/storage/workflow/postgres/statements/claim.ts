@@ -18,6 +18,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { types } from '@okikio/sql/postgres';
 import { attempts, jobs, nodes, scopes } from '../schema/mod.ts';
 import { clock } from './shared.ts';
 
@@ -107,5 +108,30 @@ export function status(namespace: string, job: string) {
 	return sql.select({ state: j.state, leaf: j.leaf, charged: j.charged }).from(jobs).where(
 		j.namespace.eq(namespace),
 		j.id.eq(job),
+	);
+}
+
+/**
+ * The activation passes of the given node paths, read as `pass`. Run activations use the same tree as jobs with their
+ * own pass column, `apass`, so a tenant's activations and its jobs are shared out separately.
+ */
+export function activations(namespace: string, paths: readonly string[]) {
+	return sql.select({ path: n.path, pass: n.apass, vtime: sql.value(0, types.long) }).from(nodes).where(
+		n.namespace.eq(namespace),
+		n.path.in([...paths]),
+	);
+}
+
+/** Add `pass` to one node's activation pass. Call it in path order, like {@link charge}. */
+export function activate(namespace: string, path: string, pass: number) {
+	return sql.update(nodes, { apass: sql.add(n.apass, pass) }).where(n.namespace.eq(namespace), n.path.eq(path));
+}
+
+/** The `top_band` of every scope among `paths` that sets one. */
+export function bands(namespace: string, paths: readonly string[]) {
+	return sql.select({ path: s.path, band: s.top_band }).from(scopes).where(
+		s.namespace.eq(namespace),
+		s.path.in([...paths]),
+		s.top_band.isNotNull(),
 	);
 }

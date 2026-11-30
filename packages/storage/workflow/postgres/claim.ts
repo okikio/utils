@@ -13,7 +13,9 @@
  * @module
  */
 import type { JobType } from '@okikio/workflow';
-import { claim, jobs } from './statements/mod.ts';
+import { partition } from '@okikio/workflow';
+import { claim, jobs, runs, scopes } from './statements/mod.ts';
+import { prefixes } from './fairness.ts';
 import * as fair from '@okikio/scheduler/fair';
 import { exec, one, rows, type Tx } from './queries.ts';
 import { lineage, paths, Tree } from './pick.ts';
@@ -180,4 +182,54 @@ export async function refund(tx: Tx, namespace: string, job: string): Promise<vo
 	if (row === undefined || row.state !== 'ready' || row.leaf === null || row.charged === null) return;
 	await adjust(tx, namespace, row.leaf, -row.charged);
 	await exec(tx, claim.charged(namespace, [job], null));
+}
+
+/**
+ * The next workflow run to activate, in fair order, locked for this transaction; `undefined` when none can run now.
+ * Ready runs are grouped by scope and band like jobs: the band is the larger of the run's priority and the top band of
+ * its scope. Activations charge cost 1 to `apass`, the activation pass of each node on the path.
+ *
+ * Node rows keep no activation `vtime`. A node that comes back from idle starts at the smallest pass among its
+ * siblings that have ready runs, so it gets its share at once with no saved credit.
+ */
+export async function nextRun(tx: Tx, namespace: string, definitions: readonly unknown[]) {
+	const groups = await rows(tx, runs.readyScopes(namespace, definitions));
+	if (groups.length === 0) return undefined;
+	const all = new Set(groups.flatMap((group) => prefixes(group.scope)));
+	const tops = new Map((await rows(tx, claim.bands(namespace, [...all]))).map((row) => [row.path, row.band!]));
+	const leaves = new Map<string, { scope: string; priorities: number[]; head: number; ready: number }>();
+	for (const group of groups) {
+		const top = Math.max(...prefixes(group.scope).map((path) => tops.get(path) ?? 0));
+		const leaf = `band:${Math.max(group.priority, top === 0 ? partition.DefaultBand : top)}/${group.scope}`;
+		const entry = leaves.get(leaf) ?? { scope: group.scope, priorities: [], head: Infinity, ready: 0 };
+		entry.priorities.push(group.priority);
+		entry.head = Math.min(entry.head, group.head);
+		entry.ready += group.ready;
+		leaves.set(leaf, entry);
+	}
+	const found = paths([...leaves.keys()]);
+	const states = await rows(tx, claim.activations(namespace, found.nodes));
+	const weights = found.scopes.length === 0 ? [] : await rows(tx, claim.weights(namespace, found.scopes));
+	const tree = new Tree(
+		[...leaves].map(([leaf, entry]) => ({ leaf, head: entry.head, ready: entry.ready })),
+		states,
+		new Map(weights.map((row) => [row.path, row.weight])),
+	);
+	tree.level();
+	for (let node = tree.choose(); node !== undefined; node = tree.choose()) {
+		const entry = leaves.get(node.leaf!)!;
+		const run = await one(tx, runs.ready(namespace, definitions, entry));
+		if (run === undefined) {
+			tree.exhaust(node);
+			continue;
+		}
+		// Save the leaf's nodes first: a run's first activation can come before any of its jobs saved them.
+		await exec(tx, scopes.ensure(namespace, scopes.nodes(claim.queue(node.leaf!))));
+		tree.charge(node, 1);
+		for (const change of tree.changes()) {
+			if (change.pass !== 0) await exec(tx, claim.activate(namespace, change.path, change.pass));
+		}
+		return run;
+	}
+	return undefined;
 }
