@@ -81,6 +81,7 @@ export async function startCleanup(store: StoreScopeType, tx: Tx, run: RunType, 
 			true,
 			request.location,
 			request.affinity,
+			{ scope: request.scope, demand: request.demand, constraints: request.constraints },
 		);
 	} else {
 		const reference = await acceptQueued(

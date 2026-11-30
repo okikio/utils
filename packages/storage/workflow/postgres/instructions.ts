@@ -68,6 +68,7 @@ export async function saveInstruction(
 			false,
 			intent.location,
 			intent.affinity,
+			{ scope: intent.scope, demand: intent.demand, constraints: intent.constraints },
 		);
 	} else if (intent.type === 'child-workflow') {
 		const ref = await acceptQueued(

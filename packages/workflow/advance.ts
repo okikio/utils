@@ -214,6 +214,9 @@ async function plan(
 			type: 'activity',
 			...(command.options.location === undefined ? {} : { location: command.options.location }),
 			...(command.options.affinity === undefined ? {} : { affinity: command.options.affinity }),
+			...(command.options.scope === undefined ? {} : { scope: command.options.scope }),
+			...(command.options.demand === undefined ? {} : { demand: command.options.demand }),
+			...(command.options.constraints === undefined ? {} : { constraints: command.options.constraints }),
 			definition: identity(command.activity),
 			input: encode(
 				await codec.write(command.activity.input, await codec.read(command.activity.input, command.input)),

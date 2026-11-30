@@ -279,6 +279,7 @@ const catalog: sql.CatalogType = {
 	'scopes.values': scopes.values('', 500),
 	'scopes.rename': scopes.rename('a//b', 'a%2F%2Fb'),
 	'scopes.leaves': scopes.leaves({ namespace: '', leaf: '' }, 500),
+	'scopes.topBand': scopes.topBand(ns, ['', 's']),
 };
 
 describe('workflow statements', () => {

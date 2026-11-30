@@ -632,6 +632,12 @@ export interface HostType {
 export interface IntentType {
 	/** Required finite scalar host facts, distinct from compute ancestry. */
 	readonly affinity?: EngineAffinityType;
+	/** Scope segments added below the run's scope for this activity, such as `op/42`. Not part of the digest. */
+	readonly scope?: string;
+	/** Units the activity holds while it runs, per dimension. Not part of the digest. */
+	readonly demand?: Readonly<Record<string, number>>;
+	/** Shared limit keys of the activity, at most 4. Not part of the digest. */
+	readonly constraints?: readonly string[];
 	/** Required saved compute boundaries inherited by nested work. */
 	readonly location?: SelectionType;
 	/** Step position rebuilt on replay, including the key supplied by the program. */
@@ -699,10 +705,16 @@ export interface AdmissionType {
 	readonly input: schema.Output<typeof ValueSchema>;
 	/** Copy of the accepted rules. A later deployment cannot silently change this run's retry limits. */
 	readonly policy: PolicyType;
-	/** Application-authorized tenant or domain scope, included in dedupe and lookups. */
+	/** Application-authorized partition path, such as `acme/sales`, included in dedupe and lookups. */
 	readonly scope: string;
 	/** Stable scoped command or write key; changed content under the key conflicts. */
 	readonly key: string;
+	/** Requested priority band, 1 to 5. Omit to inherit the parent's band, or 3 for a root. Not part of dedupe. */
+	readonly priority?: 1 | 2 | 3 | 4 | 5;
+	/** Units the first job holds while it runs, per dimension. Not part of dedupe. */
+	readonly demand?: Readonly<Record<string, number>>;
+	/** Shared limit keys of the first job, at most 4. Not part of dedupe. */
+	readonly constraints?: readonly string[];
 	/** Temporary permission supplied by the store for this attempt. Business authorization still belongs to the application. */
 	readonly claim?: Claim;
 }
