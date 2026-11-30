@@ -52,6 +52,7 @@ if (values.help) {
 					'actions',
 					'shell',
 					'tasks',
+					'lock',
 					'secrets',
 				]
 			) task(`check:${name}`);
