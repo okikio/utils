@@ -115,7 +115,14 @@ unrelated package versions must remain stable. Do not edit resolved lock entries
 The separate glob and minimatch exceptions remain in `osv-scanner.toml` until their Deno graph has been reconciled.
 
 CI installs pinned tools with the official Mise action and caches pnpm downloads and Deno modules. Check tools are lazy
-in `mise.toml`, so each one downloads the first time its task runs. The source lane runs these repository checks:
+in `mise.toml`, so each one downloads the first time its task runs.
+
+`mise.toml` names exact versions, and `mise.lock` records each version's download URL and SHA-256 for linux-x64,
+linux-arm64, macos-arm64, macos-x64 and windows-x64, so an install fetches the same bytes everywhere. `locked = true`
+makes `mise install` refuse a tool the lock does not cover: a version change fails until the lock is refreshed in the
+same pull request with `mise lock --platform linux-x64,linux-arm64,macos-arm64,macos-x64,windows-x64`. Renovate runs
+`mise lock` in Mise's safe mode when it bumps a tool, and `lockFileMaintenance` refreshes it weekly. The lock reads
+other platforms' checksums from release metadata; each is verified when that platform first installs from it. The source lane runs these repository checks:
 
 - `check:actions` runs jactionlint, zizmor and pinact on the workflows and local actions. zizmor and pinact use their
   online audits only in GitHub Actions; local runs stay offline.
