@@ -67,6 +67,9 @@ const helpers = new Set([
 	'scopes.nodes',
 	'capacity.slot',
 	'capacity.node',
+	'capacity.borrow',
+	'capacity.session',
+	'capacity.room',
 ]);
 
 const catalog: sql.CatalogType = {
@@ -131,6 +134,9 @@ const catalog: sql.CatalogType = {
 	'capacity.clear': capacity.clear(ns, 'compute:c'),
 	'capacity.shrink': capacity.shrink(ns, 'compute:c', capacity.slot, 2),
 	'capacity.grow': capacity.grow(ns, 'compute:c', capacity.slot, 0, 2),
+	'capacity.take.under': capacity.take(ns, 'session:s', capacity.borrow, 1, true, [], 2),
+	'capacity.confirm.under': capacity.confirm(ns, 'session:s', capacity.borrow, [0], 2),
+	'capacity.present': capacity.present(ns, 'session:s', capacity.borrow, 2),
 	'jobs.candidates': jobs.candidates(ns, { definitions: [definition], lineage: [], affinity: {} }),
 	'jobs.candidates.finalizer': jobs.candidates(ns, { definitions: [], lineage: [], affinity: {}, finalizer: true }),
 	'jobs.due': jobs.due(ns, id),

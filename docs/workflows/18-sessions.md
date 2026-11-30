@@ -245,7 +245,10 @@ const reference = await profiles.create({ signal: ctx.signal, host: ctx.physical
 ```
 
 Later workflow calls use `workflow.placement.session(reference)`. The helper selects the exact physical host when the
-reference contains one; callers no longer pair separate saved session and host values. The receiving activity calls
+reference contains one; callers no longer pair separate saved session and host values. Pass the session policy's
+limit as `borrows`, as in `workflow.placement.session({ ...reference, borrows: policy.maximumBorrows })`, to make
+the PostgreSQL store claim at most that many jobs of the session at one time. The other jobs wait in the queue for a
+free borrow, instead of reaching the owner and failing with `busy`. The receiving activity calls
 its local `profiles.use(reference, action, { signal: ctx.signal })`. Callbacks run there; they are not serialized or
 sent over the network. Local examples above demonstrate ownership; native-host integration tests exercise transport.
 

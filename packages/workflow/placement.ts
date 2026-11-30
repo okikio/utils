@@ -49,6 +49,26 @@ export type HostType = schema.Output<typeof HostSchema>;
 /** A stored host reference: the same fields as `HostSchema`, read without rejecting unknown fields. */
 const StoredHostSchema = wire.object(hostFields);
 
+// Stored references accept newer fields while enforcing the same session identity and capacity.
+const borrowFields = {
+	/** Session identity. A replacement session has a new ID, so it never shares borrows with the old one. */
+	id: schema.string({ minLength: 1, maxLength: 192 }),
+	/** Most claimed jobs that hold the session at one time, from 1 through 128. One is exclusive. */
+	borrows: schema.number({ integer: true, minimum: 1, maximum: 128 }),
+};
+const StoredBorrowSchema = wire.object(borrowFields);
+
+/**
+ * A saved session that work borrows. `borrows` is the session's `maximumBorrows`: the store lets at most that many
+ * claimed jobs hold the session at one time, and skips a job whose session has no free borrow.
+ */
+export const BorrowSchema: schema.ObjectReader<
+	{ readonly id: schema.JsonReader<string, string>; readonly borrows: schema.JsonReader<number, number> },
+	'reject'
+> = schema.object(borrowFields);
+/** A session and its borrow limit, as saved with placement. */
+export type BorrowType = schema.Output<typeof BorrowSchema>;
+
 /** Exact identity of a registered compute incarnation. */
 export type ReferenceType = Readonly<{ id: string; generation: number }>;
 
@@ -60,6 +80,7 @@ export type SelectionType = Readonly<
 	{
 		host?: Readonly<{ id: string; pool: string }> | undefined;
 		on?: Readonly<{ id: string; generation: number }> | undefined;
+		session?: Readonly<{ id: string; borrows: number }> | undefined;
 		within: readonly Readonly<{ id: string; generation: number }>[];
 	}
 >;
@@ -68,7 +89,7 @@ export type SelectionType = Readonly<
 function readSelection(input: unknown, strict: boolean): SelectionType {
 	record.assert(input, 'placement selection');
 	const value = input as Record<string, unknown>;
-	if (strict && Object.keys(value).some((key) => !['within', 'on', 'host'].includes(key))) {
+	if (strict && Object.keys(value).some((key) => !['within', 'on', 'host', 'session'].includes(key))) {
 		schema.reject('Unknown placement field.');
 	}
 	const refs = ReferencesSchema.parse(value.within).map((entry) => readReference(entry, strict));
@@ -84,6 +105,11 @@ function readSelection(input: unknown, strict: boolean): SelectionType {
 		? HostSchema.parse(value.host)
 		: StoredHostSchema.parse(value.host);
 	const host = parsed === undefined ? undefined : Object.freeze({ pool: parsed.pool, id: parsed.id });
+	const borrow = value.session === undefined
+		? undefined
+		: (strict ? BorrowSchema : StoredBorrowSchema).parse(value.session);
+	const session = borrow === undefined ? undefined : Object.freeze({ id: borrow.id, borrows: borrow.borrows });
+	if (session && !on) schema.reject('A session requires an exact executor.');
 	if (host && !on) schema.reject('A physical host requires an exact executor.');
 	if (on !== undefined && seen.has(on.id) && seen.get(on.id) !== on.generation) {
 		schema.reject('Conflicting exact compute generation.');
@@ -96,6 +122,7 @@ function readSelection(input: unknown, strict: boolean): SelectionType {
 		),
 		...(on === undefined ? {} : { on }),
 		...(host === undefined ? {} : { host }),
+		...(session === undefined ? {} : { session }),
 	});
 }
 
@@ -139,10 +166,30 @@ export function host(executor: ReferenceType, reference: HostType): SelectionTyp
 /**
  * Return work to a saved resource's executor and, when present, its exact pooled host.
  * The creation activity captures host from ctx.physicalHost in the session reference.
- * This only selects a destination: the receiving owner still checks the reference and borrowing permission.
+ *
+ * Pass `borrows` (the session policy's `maximumBorrows`) with the reference's `id` to make the borrow a capacity:
+ * the store then claims at most `borrows` jobs of that session at one time and passes over the rest until one
+ * settles, instead of letting the receiving owner refuse them as busy. Without `borrows` this only selects a
+ * destination. Either way, the receiving owner still checks the reference and borrowing permission.
+ *
+ * @example
+ * ```ts
+ * const location = placement.session({ ...reference, borrows: policy.maximumBorrows });
+ * ```
  */
-export function session(reference: Readonly<{ owner: ReferenceType; host?: HostType }>): SelectionType {
-	return reference.host === undefined ? on(reference.owner) : host(reference.owner, reference.host);
+export function session(
+	reference: Readonly<{ id?: string; owner: ReferenceType; host?: HostType; borrows?: number }>,
+): SelectionType {
+	if (reference.borrows === undefined) {
+		return reference.host === undefined ? on(reference.owner) : host(reference.owner, reference.host);
+	}
+	if (reference.id === undefined) throw new TypeError('A session borrow limit requires the session id.');
+	return SelectionSchema.parse({
+		within: [],
+		on: reference.owner,
+		...(reference.host === undefined ? {} : { host: reference.host }),
+		session: { id: reference.id, borrows: reference.borrows },
+	});
 }
 /** Combine scopes without allowing a child to replace its parent's requirements. */
 export function intersect(parent?: SelectionType, child?: SelectionType): SelectionType {
@@ -154,10 +201,14 @@ export function intersect(parent?: SelectionType, child?: SelectionType): Select
 	if (a?.host && b?.host && (a.host.pool !== b.host.pool || a.host.id !== b.host.id)) {
 		throw new TypeError('Nested placement requires conflicting physical hosts.');
 	}
+	if (a?.session && b?.session && (a.session.id !== b.session.id || a.session.borrows !== b.session.borrows)) {
+		throw new TypeError('Nested placement requires conflicting sessions.');
+	}
 	return SelectionSchema.parse({
 		within: [...(a?.within ?? []), ...(b?.within ?? [])],
 		on: b?.on ?? a?.on,
 		host: b?.host ?? a?.host,
+		session: b?.session ?? a?.session,
 	});
 }
 

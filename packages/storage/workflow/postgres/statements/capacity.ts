@@ -1,15 +1,18 @@
 /**
- * Capacity statements. An owner, today a compute node, has one row per unit of a dimension, today `slot`. A claim
+ * Capacity statements. An owner, a compute node or a session, has one row per unit of a dimension (`slot` for a node,
+ * `borrow` for a session). A claim
  * holds a unit by writing its job and claim generation into the row; the unit is free again once that job is not
  * claimed with that generation by a live host lifetime. Nothing else has to release it.
  *
  * Lock order: a claim locks its compute ancestors' units root first, after the host row and before any run or job.
+ * A session unit is locked after its job's run, and only with `SKIP LOCKED`, so a claim never waits for one.
  * Registration replaces a node's units only after it holds the node's row for update, which waits for every claim
  * that holds a share lock on that row (see `hosts.nodeShare`).
  *
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { json, types } from '@okikio/sql/postgres';
 import { capacity, hosts, jobs } from '../schema/mod.ts';
 import { clock } from './shared.ts';
 
@@ -19,6 +22,14 @@ const h = hosts.c;
 
 /** The dimension of a compute node's `capacity` number. */
 export const slot = 'slot';
+
+/** The dimension of a session's `maximumBorrows` number. */
+export const borrow = 'borrow';
+
+/** The owner name of a session's units. */
+export function session(id: string): string {
+	return `session:${id}`;
+}
 
 /** The owner name of a compute node's units. */
 export function node(id: string): string {
@@ -44,12 +55,16 @@ function held() {
 	);
 }
 
-/** The conditions of a free unit of one owner and dimension. */
-function free(namespace: string, owner: string, dimension: string) {
+/**
+ * The conditions of a free unit of one owner and dimension. With `under`, only units below that number count: a
+ * session whose `maximumBorrows` went down keeps its higher unit rows, but they no longer admit work.
+ */
+function free(namespace: string, owner: string, dimension: string, under?: number) {
 	return [
 		c.namespace.eq(namespace),
 		c.owner.eq(owner),
 		c.dimension.eq(dimension),
+		...(under === undefined ? [] : [c.unit.lt(under)]),
 		sql.or(c.job.isNull(), sql.not(held())),
 	] as const;
 }
@@ -67,9 +82,10 @@ export function take(
 	limit: number,
 	skip: boolean,
 	except: readonly number[] = [],
+	under?: number,
 ) {
 	return sql.select({ unit: c.unit }).from(capacity).where(
-		...free(namespace, owner, dimension),
+		...free(namespace, owner, dimension, under),
 		...(except.length === 0 ? [] : [sql.not(c.unit.in(except))]),
 	).orderBy(...(skip ? [c.since, c.unit] : [c.unit])).limit(limit).for(skip ? { skipLocked: true } : {});
 }
@@ -79,9 +95,15 @@ export function take(
  * was locked by another claim that then committed, PostgreSQL rechecks the unit row under the lock but evaluates the
  * job test against the older snapshot of `take`, so it can still look free there.
  */
-export function confirm(namespace: string, owner: string, dimension: string, units: readonly number[]) {
+export function confirm(
+	namespace: string,
+	owner: string,
+	dimension: string,
+	units: readonly number[],
+	under?: number,
+) {
 	return sql.select({ unit: c.unit }).from(capacity).where(
-		...free(namespace, owner, dimension),
+		...free(namespace, owner, dimension, under),
 		c.unit.in(units),
 	).orderBy(c.unit);
 }
@@ -131,4 +153,37 @@ export function grow(namespace: string, owner: string, dimension: string, from: 
 		unit: from + index,
 	}));
 	return sql.insert(capacity, added).onConflict({ action: 'nothing' });
+}
+
+/** How many units of an owner exist below `under`. A session that has fewer than its limit gets the rest first. */
+export function present(namespace: string, owner: string, dimension: string, under: number) {
+	return sql.select({ count: sql.fn.count() }).from(capacity).where(
+		c.namespace.eq(namespace),
+		c.owner.eq(owner),
+		c.dimension.eq(dimension),
+		c.unit.lt(under),
+	);
+}
+
+/**
+ * For the candidate scan: whether a job's saved placement leaves it room to borrow its session. True for a job with
+ * no session. Otherwise true while fewer than `borrows` of the session's units below `borrows` are held, which also
+ * covers a session whose rows do not exist yet. Without this test, jobs of a busy session could fill the bounded scan
+ * and keep other work from being claimed.
+ */
+export function room<X extends sql.Expr<unknown, string>>(location: X): sql.Expr<boolean, sql.OwnersOf<X>> {
+	const target = json.get(location, 'session');
+	const id = json.text(target, 'id');
+	const borrows = json.text(target, 'borrows').cast(types.integer);
+	const busy = sql.aggregate(
+		sql.select({ count: sql.fn.count() }).from(capacity).where(
+			c.namespace.eq(j.namespace),
+			c.owner.eq(sql.fn.concat('session:', id)),
+			c.dimension.eq(borrow),
+			c.unit.lt(borrows),
+			c.job.isNotNull(),
+			held(),
+		),
+	);
+	return sql.or(target.isNull(), busy.lt(borrows)) as never;
 }
