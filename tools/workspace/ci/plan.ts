@@ -24,10 +24,15 @@ export const PlanSchema = z.strictObject({
 		benchmark: z.boolean(),
 		docs: z.boolean(),
 		examples: z.boolean(),
+		/** Rust formatting, lints, tests and a reproducible WebAssembly rebuild. */
+		rust: z.boolean(),
 	}),
 });
 /** Validated lane decisions and source owners for one exact candidate. */
 export type PlanType = z.infer<typeof PlanSchema>;
+
+/** Paths whose change can alter the Rust build of the hash WebAssembly modules. */
+export const rustInputs = ['rust-toolchain.toml', 'packages/hash/wasm/', 'tools/packages/wasm'] as const;
 
 /** Unknown source ownership selects all lanes; documentation only selects its runnable examples. */
 export function plan(
@@ -47,6 +52,7 @@ export function plan(
 		benchmark: false,
 		docs: false,
 		examples: false,
+		rust: false,
 	};
 	const selected = new Set<string>();
 	// Removed or unclassified package owners require the complete remaining graph.
@@ -56,6 +62,8 @@ export function plan(
 	let broad = full;
 	for (const path of paths) {
 		if (path.startsWith('.tmp/')) continue;
+		// The Rust toolchain, the hash crates and their build program decide the committed WebAssembly modules.
+		if (rustInputs.some((input) => path === input || path.startsWith(input))) lanes.rust = true;
 		if (path.startsWith('examples/')) {
 			lanes.examples = true;
 			continue;
@@ -89,6 +97,7 @@ export function plan(
 		// Every ORM, driver, pooler and compatible server runs the SQL package's statements; storage builds on it.
 		lanes.interop = broad || selected.has('sql');
 	}
+	if (broad) lanes.rust = true;
 	return { version: 1, projects: broad ? [] : [...selected].sort(), lanes };
 }
 

@@ -605,6 +605,8 @@ macro_rules! join {
 			Right(<$right as $crate::Family>::Reader),
 		}
 
+		// A part whose `Reader` is `Infallible` makes its `read` arm unreachable; that is the intended shape.
+		#[allow(unreachable_code)]
 		impl $crate::Family for $family {
 			type State = State;
 			type Reader = Reader;

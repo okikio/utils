@@ -135,6 +135,13 @@ other platforms' checksums from release metadata; each is verified when that pla
   `.gitleaksignore` is one exact fingerprint with a comment that says why it is not a secret. Never allow a whole file
   or a whole rule.
 
+The root `rust-toolchain.toml` owns the Rust channel, profile, components and target that build the `@okikio/hash`
+WebAssembly modules. `mise.toml` sets `idiomatic_version_file_enable_tools = ["rust"]`, so Mise reads that file and its
+`RUSTUP_TOOLCHAIN` matches it. Workflows set `MISE_DISABLE_TOOLS: rust`; only the `rust` lane installs Rust. That lane
+runs when the toolchain file, `packages/hash/wasm/` or `tools/packages/wasm*` changes, or when the plan is broad. It runs
+`check:rust` (`cargo fmt --check` and `cargo clippy` with warnings denied) and `build:wasm -- --verify`, which rebuilds
+every module and fails when one differs from the committed file.
+
 `tools/security/secrets.ts` forwards native scanner arguments, stdout, stderr and nonzero exit status. For example,
 `mise run check:secrets -- --log-opts='HEAD~1..HEAD'` scans a selected range, and `--staged` scans the index without
 requiring unrelated history. Git owns that selection; the wrapper checks the Git processes that actually supply
