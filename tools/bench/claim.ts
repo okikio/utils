@@ -60,6 +60,9 @@ try {
 const executable = Deno.env.get('UTILS_BENCH_NODE') ?? 'node';
 const output = resolve(positionals[0]!);
 await claimOutput(output);
+// Two checkouts can have different workflow schema revisions, and a store refuses a database that a newer checkout
+// migrated. Each checkout gets its own database next to the selected one.
+const databases = await Promise.all(sources.map((_, index) => database(index)));
 
 type CellType = {
 	label: string;
@@ -102,7 +105,7 @@ for (const topology of topologies) {
 						namespace,
 						String(batch),
 					],
-					env: { UTILS_TEST_DATABASE_URL: databaseUrl!, NO_COLOR: '1' },
+					env: { UTILS_TEST_DATABASE_URL: databases[index]!, NO_COLOR: '1' },
 					stdout: 'piped',
 					stderr: 'piped',
 				}).output();
@@ -185,4 +188,34 @@ function count(value: string, label: string, maximum: number): number {
 function quantile(sorted: number[], probability: number): number {
 	if (sorted.length === 0) return Number.NaN;
 	return sorted[Math.min(sorted.length - 1, Math.ceil(probability * sorted.length) - 1)]!;
+}
+
+/**
+ * The database URL for checkout `index`. A single checkout uses the selected database. With several, each one uses
+ * `<selected>_<index>` on the same server, created when missing, so their schema revisions never meet.
+ */
+async function database(index: number): Promise<string> {
+	if (sources.length === 1) return databaseUrl!;
+	const url = new URL(databaseUrl!);
+	const name = `${decodeURIComponent(url.pathname.slice(1))}_${index}`;
+	if (!/^[a-z_][a-z0-9_]{0,62}$/.test(name)) throw new TypeError(`Cannot derive a database name from ${name}.`);
+	// The bench already runs on Node with the `postgres` client, so use the same client to create the database.
+	const script = [
+		"import postgres from 'postgres';",
+		'const sql = postgres(process.env.URL, { max: 1, onnotice() {} });',
+		'const [row] = await sql`select 1 from pg_database where datname = ${process.env.NAME}`;',
+		'if (!row) await sql.unsafe(`create database "${process.env.NAME}"`);',
+		'await sql.end({ timeout: 5 });',
+	].join('\n');
+	const result = await new Deno.Command(executable, {
+		args: ['--input-type=module', '--eval', script],
+		cwd: root,
+		env: { URL: databaseUrl!, NAME: name },
+		stderr: 'piped',
+	}).output();
+	if (!result.success) {
+		throw new Error(`Could not create database ${name}: ${new TextDecoder().decode(result.stderr)}`);
+	}
+	url.pathname = `/${name}`;
+	return url.href;
 }
