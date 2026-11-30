@@ -55,9 +55,10 @@ function free(namespace: string, owner: string, dimension: string) {
 }
 
 /**
- * Lock up to `limit` free units, lowest first, passing over `except` (units this claim already holds). With `skip`,
- * units that another claim holds now are passed over, so hosts under one owner never wait for each other. Without
- * it, the claim waits for them in unit order.
+ * Lock up to `limit` free units, passing over `except` (units this claim already holds). With `skip`, units that
+ * another claim holds now are passed over, so hosts under one owner never wait for each other, and the oldest units
+ * come first, because their jobs are the most likely to be done. Without `skip`, the claim waits for units in unit
+ * order: every waiting claim then locks in the same order, so two of them cannot wait for each other.
  */
 export function take(
 	namespace: string,
@@ -70,7 +71,7 @@ export function take(
 	return sql.select({ unit: c.unit }).from(capacity).where(
 		...free(namespace, owner, dimension),
 		...(except.length === 0 ? [] : [sql.not(c.unit.in(except))]),
-	).orderBy(c.unit).limit(limit).for(skip ? { skipLocked: true } : {});
+	).orderBy(...(skip ? [c.since, c.unit] : [c.unit])).limit(limit).for(skip ? { skipLocked: true } : {});
 }
 
 /**
@@ -98,7 +99,7 @@ export function hold(
 	unit: number,
 	job: { id: string; generation: number },
 ) {
-	return sql.update(capacity, { job: job.id, generation: job.generation }).where(
+	return sql.update(capacity, { job: job.id, generation: job.generation, since: clock }).where(
 		c.namespace.eq(namespace),
 		c.owner.eq(owner),
 		c.dimension.eq(dimension),
