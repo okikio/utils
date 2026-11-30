@@ -100,6 +100,7 @@ for (const topology of topologies) {
 						String(hosts),
 						topology,
 						namespace,
+						String(batch),
 					],
 					env: { UTILS_TEST_DATABASE_URL: databaseUrl!, NO_COLOR: '1' },
 					stdout: 'piped',
