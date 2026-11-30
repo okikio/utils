@@ -92,9 +92,15 @@ export function children(
 	);
 }
 
-/** Save a new run. The insert trigger sets its chain root, times and first history entry. */
+/**
+ * Save a new run unless its dedupe key `(namespace, scope, kind, definition, key)` is taken. Returns the new ID, or no
+ * row when the key exists. A concurrent insert of the same key makes this wait until that transaction ends.
+ */
 export function admit(input: sql.InsertRow<typeof runs.columns, never>) {
-	return sql.insert(runs, input);
+	return sql.insert(runs, input).onConflict({
+		target: [r.namespace, r.scope, r.kind, r.definition, r.key],
+		action: 'nothing',
+	}).returning({ id: r.id });
 }
 
 /** Running activations of one host lifetime, with the host's limit. */
