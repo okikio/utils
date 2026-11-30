@@ -273,6 +273,36 @@ A fair claim adds each batch to `dispatches`: one row per scope prefix of at mos
 levels only. Waits run from a job's available time to its claim. `prune()` deletes rows older than 14 days, outside
 its row budget.
 
+## Serve the views and controls to a UI
+
+`@okikio/storage/workflow/postgres/admin` turns the inspector and the store's operator controls into HTTP routes.
+`routes({ inspector, store })` returns a plain list of routes, each with a method, a path, a permission, an input schema
+and a handler, so any framework can serve it. `handler(list, access)` serves the list as a Web Fetch handler:
+
+```ts
+import { Hono } from 'hono';
+import * as admin from '@okikio/storage/workflow/postgres/admin';
+
+const app = new Hono();
+// Hono strips '/admin', so the handler sees '/scopes', '/runs/cancel' and so on.
+app.mount('/admin', admin.handler(admin.routes({ inspector, store }), {
+  authorize: (request, permission) => canDo(request, permission),
+  actor: (request) => userOf(request),
+}));
+```
+
+A read route (`GET`, input from the query string) needs `workflow.read`. A control route (`POST`, JSON body) needs
+`workflow.control`. The application answers both in `authorize`, and names the actor of a control in `actor`, so a
+request body cannot choose the name the audit records. Unknown fields and bad values are 400, a stale `revision` or a
+run that cannot change is 409, an unknown run, job or host is 404, and any other error is 500 with no detail.
+
+| Route | Permission | Calls |
+| --- | --- | --- |
+| `GET /scopes`, `/constraints`, `/capacity`, `/hosts`, `/queue`, `/dispatches` | `workflow.read` | The inspector view of the same name |
+| `GET /runs/inspect`, `/runs/explain` | `workflow.read` | `inspect` and `explain`, with the reference as query fields |
+| `POST /scopes/configure`, `/constraints/configure`, `/hosts/drain` | `workflow.control` | `configureScope`, `configureConstraint`, `drainHost` |
+| `POST /runs/pause`, `/runs/resume`, `/runs/rerun`, `/runs/promote`, `/runs/cancel` | `workflow.control` | `pause`, `resume`, `rerun`, `promote`, `cancelWhere` |
+
 ## Limits and verification
 
 Rows returned per page are bounded, but whole-run and scope totals can still scan substantial data. The SQL timeout
