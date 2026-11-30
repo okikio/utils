@@ -367,3 +367,5 @@ export { context } from './context.ts';
 
 /** Required compute scopes and incarnation references; imports do not register hosts. */
 export * as placement from './placement.ts';
+/** Scope paths, priority bands, demand and shared limit keys of fair scheduling; nothing here starts work. */
+export * as partition from './partition.ts';

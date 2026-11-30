@@ -1,7 +1,7 @@
 /** Shared reads and writes of the PostgreSQL workflow store: run rows, queue admission, jobs, host locks and receipts. @module */
 import * as telemetry from '@okikio/telemetry/instrument';
 import * as codec from '@okikio/schema/codec';
-import { ExecutionError, placement } from '@okikio/workflow';
+import { ExecutionError, partition, placement } from '@okikio/workflow';
 import type { EngineAffinityType } from '@okikio/workflow';
 import {
 	address,
@@ -16,6 +16,7 @@ import type { AdmissionType, AttemptType, Claim, HostType, IdentityType, Referen
 import { cleanups, hosts, jobs, runs, shared } from './statements/mod.ts';
 import { type ReceiptType, type WriteOptions } from './store.ts';
 import { exec, type Native, one, reserve, rows, RunSchema, type RunType, type Tx } from './queries.ts';
+import { place, type PlaceOptionsType } from './fairness.ts';
 
 /** What the shared store functions need from one store view: its namespace and its instrument. */
 export interface StoreScopeType {
@@ -71,6 +72,11 @@ export async function acceptQueued(
 		? policy.activities.find((entry) => address(entry.definition) === address(contract))
 		: policy.workflows.find((entry) => address(entry.definition) === address(contract));
 	if (!rules) throw new ExecutionError('definition_policy');
+	// The store checks the scope path with the same parser as the client, so both accept and reject the same values.
+	const scope = partition.scope(input.scope);
+	const priority = input.priority === undefined
+		? parent?.priority ?? partition.DefaultBand
+		: partition.priority(input.priority);
 	const location = input.location === undefined && parent?.location === undefined
 		? undefined
 		: placement.intersect(parent?.location, input.location);
@@ -78,7 +84,7 @@ export async function acceptQueued(
 		location === undefined ? decode(input.input) : { input: decode(input.input), location },
 	);
 	const policyhash = await fingerprint(policy);
-	const keyed = { scope: input.scope, kind: contract.kind, definition: contract.id, key: input.key };
+	const keyed = { scope, kind: contract.kind, definition: contract.id, key: input.key };
 	let found = await one(tx, runs.keyed(store.namespace, keyed));
 	const id = crypto.randomUUID();
 	if (!found && !parent) {
@@ -90,7 +96,7 @@ export async function acceptQueued(
 		runs.admit({
 			namespace: store.namespace,
 			id,
-			scope: input.scope,
+			scope,
 			key: input.key,
 			kind: contract.kind,
 			definition: contract.id,
@@ -106,6 +112,7 @@ export async function acceptQueued(
 			reservation,
 			trace: telemetry.saved(input.trace) ?? store.instrument.capture() ?? parent?.trace ?? null,
 			location: location ?? null,
+			priority,
 		}),
 	);
 	// Without an insert, this key was saved before, or by a transaction that committed while this one waited.
@@ -160,6 +167,10 @@ export async function acceptQueued(
 			contract,
 			input.input,
 			policy.activities.find((entry) => address(entry.definition) === address(contract))!,
+			false,
+			undefined,
+			undefined,
+			{ start: true, demand: input.demand, constraints: input.constraints },
 		);
 	}
 	return referenceOf(store, saved);
@@ -236,7 +247,10 @@ export async function checkCapacity(store: StoreScopeType, tx: Tx, host: HostTyp
 	await exec(tx, shared.named(JSON.stringify([store.namespace, host.id]), shared.keys.capacity));
 }
 
-/** Save the next runnable activity before its requesting transaction commits. No activity code runs here. */
+/**
+ * Save the next runnable activity before its requesting transaction commits. No activity code runs here. `fair` places
+ * it in the fairness tree; see `fairness.ts`.
+ */
 export async function saveJob(
 	store: StoreScopeType,
 	tx: Tx,
@@ -248,8 +262,10 @@ export async function saveJob(
 	finalizer = false,
 	selection?: placement.SelectionType,
 	affinity?: EngineAffinityType,
+	fair: PlaceOptionsType = {},
 ): Promise<string> {
 	const id = crypto.randomUUID();
+	const placed = await place(store.namespace, tx, run, definition, fair);
 	await exec(
 		tx,
 		jobs.add({
@@ -265,6 +281,7 @@ export async function saveJob(
 			finalizer,
 			location: placement.intersect(run.location, selection) ?? null,
 			affinity: affinity ?? null,
+			...placed,
 		}),
 	);
 	return id;

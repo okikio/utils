@@ -1,4 +1,5 @@
 import * as placement from './placement.ts';
+import * as partition from './partition.ts';
 /** Accept and inspect saved work. Creating a client borrows its store and starts no worker. @module */
 
 import * as codec from '@okikio/schema/codec';
@@ -33,14 +34,28 @@ import type {
 	ValueType,
 } from './execution.ts';
 
-/** Scoped dedupe identity. Reusing the key with changed input, version, or policy is a conflict. */
+/**
+ * Scoped dedupe identity and scheduling options. Reusing the key with changed input, version, or policy is a conflict.
+ * `priority`, `demand` and `constraints` are not part of the dedupe key: a resubmission with other values returns the
+ * saved run unchanged.
+ */
 export interface SubmitType {
 	/** Required compute scope for all nested activity work; saved with admission identity. */
 	readonly location?: placement.SelectionType;
-	/** Application-authorized tenant or domain scope, included in dedupe and lookups. */
+	/**
+	 * Application-authorized partition path, such as `acme/sales/emea`: 1 to 8 segments joined by `/`, at most 256
+	 * characters. Each prefix is a tenant that a fair store shares workers by. It is part of dedupe and lookups, and
+	 * child work inherits it. A value that breaks the path rules throws `ScopeError`.
+	 */
 	readonly scope: string;
 	/** Stable scoped command or write key; changed content under the key conflicts. */
 	readonly key: string;
+	/** Priority band, 1 (first) to 5 (last). Default 3. A store lowers it to the scope's `topBand`. */
+	readonly priority?: 1 | 2 | 3 | 4 | 5;
+	/** Units a submitted activity holds while it runs, such as `{ slot: 1, memory_mib: 300 }`. Default `{ slot: 1 }`. */
+	readonly demand?: Readonly<Record<string, number>>;
+	/** At most 4 shared limit keys of a submitted activity, such as `host:example.com`. */
+	readonly constraints?: readonly string[];
 }
 /** Storage operations needed to accept and inspect work. No worker operations are required. */
 export interface ClientStore
@@ -144,9 +159,11 @@ export function client(options: ClientOptions): Client {
 				key: SubmitType,
 			): Promise<ReferenceType> {
 				return await instrument.span('workflow.submit', { definition: definition.id }, async () => {
-					if (
-						!key.scope.trim() || key.scope.length > 256 || !key.key.trim() || key.key.length > 512
-					) throw new ExecutionError('admission_key');
+					if (!key.key.trim() || key.key.length > 512) throw new ExecutionError('admission_key');
+					const scope = partition.scope(key.scope);
+					const band = partition.priority(key.priority);
+					const demand = key.demand === undefined ? undefined : partition.demand(key.demand);
+					const constraints = key.constraints === undefined ? undefined : partition.constraints(key.constraints);
 					const parsed = await codec.read(definition.input, input);
 					return await store.accept({
 						definition: identity(definition),
@@ -154,8 +171,11 @@ export function client(options: ClientOptions): Client {
 						policy,
 						trace: instrument.capture(),
 						...(key.location === undefined ? {} : { location: placement.SelectionSchema.parse(key.location) }),
-						scope: key.scope,
+						scope,
 						key: key.key,
+						...(key.priority === undefined ? {} : { priority: band }),
+						...(demand === undefined ? {} : { demand }),
+						...(constraints === undefined ? {} : { constraints }),
 						...(claim === undefined ? {} : { claim }),
 					}, tx);
 				});

@@ -27,12 +27,12 @@
 		"@okikio/telemetry": "workspace:^0.1.0",
 		"@okikio/observables": "^1.4.0",
 		"@okikio/task": "workspace:^0.1.0",
-		"@okikio/authz": "workspace:^0.1.0"
+		"@okikio/authz": "workspace:^0.1.0",
+		"@okikio/scheduler": "workspace:^1.0.0"
 	},
 	"devDependencies": {
 		"@okikio/activity": "workspace:^1.0.0",
 		"@okikio/dispose": "workspace:^0.1.0",
-		"@okikio/scheduler": "workspace:^1.0.0",
 		"@okikio/tools": "workspace:*",
 		"@standard-schema/spec": "^1.1.0",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",

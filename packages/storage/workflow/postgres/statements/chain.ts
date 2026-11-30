@@ -71,6 +71,7 @@ export function next(namespace: string, from: string, segment: { id: string; inp
 			chain_root: r.chain_root,
 			chain_index: sql.add(r.chain_index, 1),
 			location: r.location,
+			priority: r.priority,
 		}).from(runs).where(r.namespace.eq(namespace), r.id.eq(from)),
 	);
 }
