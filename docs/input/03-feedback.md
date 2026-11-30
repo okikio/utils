@@ -175,7 +175,7 @@ Run these commands from the repository root:
 
 ```sh
 mise exec -- deno bundle --platform browser feedback/save-feedback.ts -o feedback/save-feedback.js
-python3 -m http.server 8000 --bind 127.0.0.1 --directory feedback
+mise exec -- deno run --allow-net --allow-read jsr:@std/http/file-server --port 8000 --host 127.0.0.1 feedback
 ```
 
 Open `http://127.0.0.1:8000/save-feedback.html`. Edit the note, save it, then refresh: the input restores the saved text.
