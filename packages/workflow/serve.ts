@@ -11,6 +11,10 @@ import { temporal } from '@okikio/duration/temporal';
 
 import { observe, pause } from './client.ts';
 import { wake } from './wake.ts';
+import { claim, type ClaimSourceType, due, type SlotType } from './serve/claims.ts';
+import { loop, MaximumScanErrors } from './serve/loop.ts';
+import { recovery } from './serve/recovery.ts';
+import { renewal } from './serve/renewal.ts';
 
 import { address, ExecutionError, fingerprint, identity, PolicySchema } from './execution.ts';
 import type { JobType, LocalActivity, PolicyType } from './execution.ts';
@@ -181,7 +185,6 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 	void joined.promise.catch(() => {});
 	let phase: 'running' | 'draining' | 'closed' = 'running';
 	let fault: unknown;
-	let loopFault: unknown;
 	// Admission health and polling intervals use elapsed host time. Durable
 	// claim expiry remains the store's job, independent of wall-clock adjustments.
 	let checked = performance.now();
@@ -199,11 +202,8 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 		}
 		throw error;
 	}
-	let renewing = performance.now();
-	let scanAt = 0;
-	// The first scan always recovers expired claims, even just after host startup.
-	let recovered = Number.NEGATIVE_INFINITY;
 	const recoverEvery = Math.min(...options.policies.map((entry) => entry.claims.recoverEveryMs), 60_000);
+	let recoveredAt = Number.NEGATIVE_INFINITY;
 	let activationCount = 0;
 	let activityCount = 0;
 	let finalizerCount = 0;
@@ -211,9 +211,20 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 	// through local launch so close cannot miss work between those two owners.
 	let claiming = 0;
 	const terminalErrors: unknown[] = [];
+	// Each background part reports its own fault and clears it on its next success.
+	const faults = new Map<'loop' | 'renewal' | 'recovery', unknown>();
+	const current = () => fault ?? faults.values().next().value;
+	/** A background part gave up: stop claiming, drain and report the error from close(). */
+	const fail = (error: unknown) => {
+		if (control.signal.aborted) return;
+		fault = error;
+		terminalErrors.push(error);
+		phase = 'draining';
+		stop();
+	};
 	// Own the entire attempt, including asynchronous preflight and cleanup. A
 	// resolved business result alone must not release this admission slot.
-	const launch = (work: Promise<void>, kind: 'activity' | 'activation' | 'finalizer') => {
+	const launch = (work: Promise<void>, kind: SlotType) => {
 		if (kind === 'activity') activityCount++;
 		else if (kind === 'finalizer') finalizerCount++;
 		else activationCount++;
@@ -240,101 +251,78 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 			kind,
 		);
 	};
-	/**
-	 * One awaited scan loop prevents overlapping recovery scans and retains local capacity through actual
-	 * settlement.
-	 */
-	const loop = (async () => {
-		let errors = 0;
-		try {
-			while (!control.signal.aborted) {
-				const version = changes.version;
-				let delay = 0;
-				try {
-					if (performance.now() - renewing >= 1000) {
-						await store.renewHost(host, hostLease);
-						renewing = performance.now();
-					}
-					if (performance.now() < scanAt) {
-						await changes.wait(version, Math.min(scanAt - performance.now(), 1000), control.signal);
-						if (changes.version !== version) scanAt = 0;
-						continue;
-					}
-					if (performance.now() - recovered >= recoverEvery) {
-						await store.recover(64);
-						recovered = performance.now();
-					}
-					let started = false;
-					if (phase === 'running') {
-						claiming++;
-						try {
-							if (activationCount < options.capacity.activations) {
-								const activation = await store.activate(
-									host,
-									options.workflows.map((entry) => identity(entry.definition)),
-								);
-								if (activation !== undefined) {
-									launch(
-										advance(activation, workflows, capabilities, policies, store, telemetry.get(options)),
-										'activation',
-									);
-									started = true;
-								}
-							}
-							if (phase === 'running' && activityCount < options.capacity.activities) {
-								const job = await store.take(host, eligible(false), false);
-								if (job !== undefined) {
-									launchJob(job, 'activity');
-									started = true;
-								}
-							}
-							if (phase === 'running' && finalizerCount < options.capacity.finalizers) {
-								const job = await store.take(host, eligible(true), true);
-								if (job !== undefined) {
-									launchJob(job, 'finalizer');
-									started = true;
-								}
-							}
-						} finally {
-							claiming--;
-							if (phase !== 'running') changes.notify();
-						}
-					}
-					const due = await store.next?.({
-						workflows: phase === 'running' && activationCount < options.capacity.activations
-							? options.workflows.map((entry) => identity(entry.definition))
-							: [],
-						activities: phase === 'running' && activityCount < options.capacity.activities ? eligible(false) : [],
-						finalizers: phase === 'running' && finalizerCount < options.capacity.finalizers ? eligible(true) : [],
-					});
-					// A full recovery batch can leave more expired rows. Honor the accepted scan
-					// spacing instead of spinning on that overdue deadline while still dispatching ready jobs.
-					const recoveryDelay = Math.max(0, recovered + recoverEvery - performance.now());
-					delay = started ? 0 : Math.min(pollInterval, due === 0 ? recoveryDelay : due ?? pollInterval);
-					scanAt = performance.now() + delay;
-					checked = performance.now();
-					if (fault === loopFault) fault = undefined;
-					loopFault = undefined;
-					errors = 0;
-				} catch (error) {
-					fault = error;
-					loopFault = error;
-					if (++errors >= 12) throw error;
-				}
-				if (errors) await pause(Math.min(1000, 20 * 2 ** errors), control.signal);
-				else {
-					await changes.wait(version, Math.min(delay, 1000), control.signal);
-					if (changes.version !== version) scanAt = 0;
-				}
+	const workflowIdentities = options.workflows.map((entry) => identity(entry.definition));
+	const source: ClaimSourceType = {
+		store,
+		host,
+		capacity: options.capacity,
+		workflows: workflowIdentities,
+		eligible,
+		// A remote provider counts admissions one by one; a batch must not take more than any of them has room for.
+		room: (cleanup) =>
+			Math.min(
+				Infinity,
+				...engines.map((entry) =>
+					entry.binding.capacity - (cleanup ? 0 : entry.binding.reserved ?? 0) - admitted.get(entry)!
+				),
+			),
+		active: (slot) => slot === 'activity' ? activityCount : slot === 'finalizer' ? finalizerCount : activationCount,
+		running: () => phase === 'running',
+		startActivation: (activation) =>
+			launch(advance(activation, workflows, capabilities, policies, store, telemetry.get(options)), 'activation'),
+		startJob: launchJob,
+	};
+	const renewing = renewal({
+		renew: () => store.renewHost(host, hostLease),
+		signal: control.signal,
+		succeeded: () => faults.delete('renewal'),
+		failed: (error, consecutive) => {
+			faults.set('renewal', error);
+			if (consecutive >= MaximumScanErrors) fail(error);
+		},
+	});
+	// The first scan always recovers expired claims, even just after host startup.
+	const recovering = recovery({
+		recover: (limit) => store.recover(limit),
+		everyMs: recoverEvery,
+		signal: control.signal,
+		recovered: () => {
+			recoveredAt = performance.now();
+			faults.delete('recovery');
+			changes.notify();
+		},
+		failed: (error, consecutive) => {
+			recoveredAt = performance.now();
+			faults.set('recovery', error);
+			if (consecutive >= MaximumScanErrors) fail(error);
+		},
+	});
+	/** The claim loop; renewal and recovery run beside it until the worker closes. */
+	const scanning = loop({
+		changes,
+		signal: control.signal,
+		pollIntervalMs: pollInterval,
+		async claim() {
+			if (phase !== 'running') return 0;
+			claiming++;
+			try {
+				return await claim(source);
+			} finally {
+				claiming--;
+				if (phase !== 'running') changes.notify();
 			}
-		} catch (error) {
-			if (!control.signal.aborted) {
-				fault = error;
-				terminalErrors.push(error);
-				phase = 'draining';
-			}
-		}
-	})();
+		},
+		due: () => due(source),
+		recoveryDelay: () => Math.max(0, recoveredAt + recoverEvery - performance.now()),
+		succeeded() {
+			checked = performance.now();
+			faults.delete('loop');
+		},
+		failed: (error) => {
+			faults.set('loop', error);
+		},
+	}).catch(fail);
+	const background = Promise.all([scanning, renewing, recovering]);
 	let closing: Promise<void> | undefined;
 	/** Continue registration renewal while draining; borrowed resources cannot be closed before this join. */
 	const close = (): Promise<void> => {
@@ -344,7 +332,7 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 		closing = (async () => {
 			while (claiming > 0 || active.size > 0) await changes.wait(changes.version, 1000, control.signal);
 			control.abort();
-			await loop;
+			await background;
 			try {
 				await unsubscribe?.();
 			} catch (error) {
@@ -372,9 +360,6 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 	const stop = () => {
 		void close();
 	};
-	void loop.then(() => {
-		if (!control.signal.aborted) stop();
-	});
 	options.shutdown.addEventListener('abort', stop, { once: true });
 	if (options.shutdown.aborted) stop();
 	return Object.freeze({
@@ -396,7 +381,7 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 						reserved: entry.binding.reserved ?? 0,
 					})
 				)),
-				...(fault === undefined ? {} : { fault }),
+				...(current() === undefined ? {} : { fault: current() }),
 			}),
 		closed: joined.promise,
 		/**
@@ -407,7 +392,7 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 			const reasons: string[] = [];
 			if (phase !== 'running') reasons.push(phase);
 			if (performance.now() - checked > Math.max(hostLease / 2, pollInterval * 2)) reasons.push('scan_stalled');
-			if (fault !== undefined) reasons.push('loop_fault');
+			if (current() !== undefined) reasons.push('loop_fault');
 			try {
 				signal.throwIfAborted();
 				await observe(
