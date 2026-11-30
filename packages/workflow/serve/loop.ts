@@ -19,9 +19,9 @@ export interface LoopType {
 	/** Milliseconds until queued work is due for the slots with room. */
 	due(): Promise<number | undefined>;
 	/**
-	 * Milliseconds until the next recovery scan. When the store reports work due now (0) but the pass started
-	 * nothing, that work is an expired claim or wait for recovery to handle, so the loop waits this long instead of
-	 * scanning again at once. Recovery notifies the loop when it finishes.
+	 * Ask recovery to run, and return the milliseconds until it may. When the store reports work due now (0) but the
+	 * pass started nothing, that work is an expired claim or wait for recovery to handle, so the loop waits this long
+	 * instead of scanning again at once. Rows that recovery changes send store notices that wake the loop.
 	 */
 	recoveryDelay(): number;
 	/** Called after each successful scan. */
