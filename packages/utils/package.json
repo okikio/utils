@@ -314,6 +314,7 @@
 		"./storage/types": "./storage/types.ts",
 		"./storage/workflow": "./storage/workflow.ts",
 		"./storage/workflow/postgres": "./storage/workflow/postgres.ts",
+		"./storage/workflow/postgres/admin": "./storage/workflow/postgres/admin.ts",
 		"./streams": "./streams.ts",
 		"./streams/bytes": "./streams/bytes.ts",
 		"./streams/events": "./streams/events.ts",
