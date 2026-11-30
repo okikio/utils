@@ -74,6 +74,7 @@ export function candidates(
 		leaf: j.leaf,
 		cost: j.cost,
 		head: sql.fn.epochMilliseconds(j.available),
+		constraints: j.constraints,
 	}).from(jobs).join(
 		runs,
 		sql.and(r.namespace.eq(j.namespace), r.id.eq(j.run)),

@@ -17,3 +17,4 @@ export * as inspect from './inspect.ts';
 export * as scopes from './scopes.ts';
 export * as capacity from './capacity.ts';
 export * as claim from './claim.ts';
+export * as limits from './limits.ts';
