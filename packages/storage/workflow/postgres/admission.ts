@@ -210,15 +210,24 @@ export async function lockPlacement(
 /**
  * Serialize the shared capacity check of each compute node that declares a capacity, root first. Hosts under
  * different nodes, or under nodes with no capacity, do not wait for each other. Take this after checkCapacity.
+ *
+ * With `wait: false`, a node whose check another claim holds now throws `ExecutionError('capacity_busy')` instead
+ * of queueing. A worker then retries after a short pause, so many hosts under one node do not pile up behind
+ * each other's batches until the lock timeout.
  */
 export async function lockNodes(
 	store: StoreScopeType,
 	tx: Tx,
 	lineage: readonly placement.BoundaryType[],
+	wait = true,
 ): Promise<void> {
 	for (const node of lineage) {
 		if (node.capacity === undefined) continue;
-		await exec(tx, shared.named(JSON.stringify([store.namespace, node.id]), shared.keys.node));
+		const name = JSON.stringify([store.namespace, node.id]);
+		if (wait) await exec(tx, shared.named(name, shared.keys.node));
+		else if (!(await one(tx, shared.tryNamed(name, shared.keys.node)))!.locked) {
+			throw new ExecutionError('capacity_busy');
+		}
 	}
 }
 
