@@ -122,6 +122,18 @@ nanoseconds, or `value: 'decimal'` with a `scale` for amounts such as credits. A
 decimal travel as base-10 text, and the reading then has `revision: 2`. A meter without a kind keeps plain numbers.
 The [guide](https://github.com/okikio/utils/blob/main/docs/capability/effect/meter.md#keep-values-exact) has the table.
 
+## Give each attribute one name
+
+Declare `attributes` on a meter to fix each attribute's name, type and cardinality. Unknown attributes stay on the
+reading and cause one warning. A deprecated name is copied to its replacement on read. See the
+[guide](https://github.com/okikio/utils/blob/main/docs/capability/effect/meter.md#declare-reading-attributes).
+
+## Record standard usage
+
+`@okikio/capability/effect/meter/standard` defines CPU, memory, storage, network, wall and queue-wait meters once.
+`standard.usage()` records them from one delta of `@okikio/runtime/usage`. See the
+[guide](https://github.com/okikio/utils/blob/main/docs/capability/effect/meter.md#record-standard-usage).
+
 ## Connect a usage fact to its recipient
 
 - Declare a meter's effect in an [Activity](../../../activity/README.md) that downloads a file, then let an

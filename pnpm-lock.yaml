@@ -524,6 +524,9 @@ importers:
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
+      '@okikio/runtime':
+        specifier: workspace:^1.0.0
+        version: link:../runtime
       '@okikio/scheduler':
         specifier: workspace:^1.0.0
         version: link:../scheduler
@@ -960,6 +963,9 @@ importers:
       '@okikio/dispose':
         specifier: workspace:^0.1.0
         version: link:../dispose
+      '@okikio/schema':
+        specifier: workspace:^1.0.0
+        version: link:../schema
       '@okikio/streams':
         specifier: workspace:^0.1.0
         version: link:../streams
@@ -973,9 +979,6 @@ importers:
       '@okikio/duration':
         specifier: workspace:^0.1.0
         version: link:../duration
-      '@okikio/schema':
-        specifier: workspace:^1.0.0
-        version: link:../schema
       '@okikio/tools':
         specifier: workspace:*
         version: link:../../tools

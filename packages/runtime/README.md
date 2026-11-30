@@ -17,6 +17,9 @@ For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-ru
 | Bun     | `@okikio/runtime/bun/worker`                                                                                                       |
 | Browser | `@okikio/runtime/browser/worker`                                                                                                   |
 
+To read the CPU, memory, storage and network usage of a process or its cgroup on Linux, use
+[`@okikio/runtime/usage`](./usage/README.md).
+
 If you only need to describe a host in TypeScript, import `Host` from the root. To start a real worker or subprocess,
 select its adapter above. The root does not inspect globals, import a native adapter or start a process. Node threads
 use `node:worker_threads`. Browser and Bun worker adapters accept their host's Worker capabilities. Deno adapters stay
