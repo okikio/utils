@@ -62,7 +62,7 @@ system.
   `Store.#capacity/activate/take/recover`, `packages/activity/worker.ts::create`,
   `packages/activity/process.ts::create`.
 - State and progress: `packages/workflow/execution.ts::SnapshotType/ProgressType/ExecutionStore`,
-  `packages/workflow/client.ts::ClientType/client`, `Store.get/report/send`.
+  `packages/workflow/client.ts::Client/client`, `Store.get/report/send`.
 - Existing telemetry: `packages/telemetry/instrument.ts::span/notice/measure`, `serve::advance/attempt`,
   `Store.transaction/getReceipt`.
 - Continuation: `packages/workflow/mod.ts::continueRun/ContinueAsNewError`,
@@ -135,7 +135,7 @@ Select a family only when every remaining member is terminal and past every memb
 preservation deadline. Keep live children, blocked finalizers and incomplete parents protected. Hold the family root
 lock so concurrent pruning calls do not mutate the same family independently.
 
-Expose adapter maintenance explicitly, for example `StoreType.prune({ limit }) -> { deleted, runs, families, more }`.
+Expose adapter maintenance explicitly, for example `Store.prune({ limit }) -> { deleted, runs, families, more }`.
 `limit` must bound **total deleted rows across all dependent tables and run rows**, not just the number of candidate
 roots. Delete progress, receipts, attempts, instructions, cleanup records, events and audits before jobs/runs according
 to foreign keys. If the budget runs out, commit the partial expired-data cleanup and continue on another invocation;
@@ -146,7 +146,7 @@ Do not delete application business tables or hide a foreign-key refusal from an 
 pruning automatically inside `serve`. Document that after dedupe retention and completed deletion, a repeated command
 key may create new work; application-level permanent idempotency remains the application's responsibility.
 
-Affected files: `postgresjs.ts::StoreType/prune`, terminal state transitions, `schema.ts` timestamp/indexes, PostgreSQL
+Affected files: `postgresjs.ts::Store/prune`, terminal state transitions, `schema.ts` timestamp/indexes, PostgreSQL
 module exports if needed. Tests: every preservation window; legacy backfill; active/blocked family protection; child
 protection; exact shared row budget over repeated calls; interrupted/resumed pruning; concurrent pruners; namespace
 isolation; receipt/attempt FK ordering; and command identity behavior before and after expiry. Query cost and

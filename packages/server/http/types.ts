@@ -46,7 +46,7 @@ export interface RoutePlan {
 }
 
 /** Options used to create one framework-neutral HTTP application. */
-export interface CreateOptionsType {
+export interface CreateOptions {
 	/** Authored or compiled route entries retained by this application or manifest. */
 	readonly routes?: readonly RouteType[];
 	/** Declared middleware contributions or their compiled placement plan. */

@@ -13,7 +13,7 @@ import { split } from '@okikio/streams/frame';
 import * as text from '@okikio/streams/text';
 import * as csv from '@okikio/format/csv';
 import { rows } from '@okikio/format/csv/validate';
-import { Channel, mapPooledOrdered } from '@okikio/scheduler/concurrency';
+import { Channel, mapOrdered } from '@okikio/scheduler/concurrency';
 
 /** Fail on the public lifetime invariant, without depending on a test-runner runtime. */
 function assert(value: unknown, message: string): void {
@@ -76,7 +76,7 @@ async function cancelledMapping(): Promise<string> {
 			closed = true;
 		}
 	}
-	const consumed = Array.fromAsync(mapPooledOrdered({
+	const consumed = Array.fromAsync(mapOrdered({
 		items: source(),
 		concurrency: 1,
 		signal: controller.signal,

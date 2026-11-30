@@ -154,7 +154,7 @@ No claim is available; do not wait for an unproduced result.
 
 Use this mental model for both FIFO and lower-level claims:
 
-- `QueueRef` names the logical item.
+- `QueueReference` names the logical item.
 - `take()` gives one task a temporary lease on that item.
 - `complete()` publishes the successful outcome for that item.
 - `retry()` returns the same item to the queue for another attempt.
@@ -189,7 +189,7 @@ await jobs.add('render report revision 8', {
 ```
 
 Do not reuse one key for unrelated input and expect the queue to detect the conflict. Manually, this queue behavior is
-the same as keeping a `Map<string, QueueRef>` beside the work table: once a key points at an item, another admission
+the same as keeping a `Map<string, QueueReference>` beside the work table: once a key points at an item, another admission
 with that key returns the same reference and leaves the retained input unchanged.
 
 The tracked-outcome path looks like this:
@@ -438,7 +438,7 @@ Queue failures are explicit so callers can distinguish state from infrastructure
 
 - `QueueClosedError` means the queue no longer accepts/serves work.
 - `QueueCapacityError` means active-item admission reached the configured bound.
-- `QueueItemNotFoundError` means a `QueueRef` does not identify retained queue state.
+- `QueueItemNotFoundError` means a `QueueReference` does not identify retained queue state.
 - `QueueItemFailedError` is what `result(ref)` raises for a terminal encoded failure.
 - `QueueItemCancelledError` is what `result(ref)` raises for a cancelled logical item.
 

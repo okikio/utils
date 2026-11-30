@@ -10,5 +10,5 @@
  *
  * @module
  */
-export type { Queue, QueueClaim, QueueRef, QueueStats } from '@okikio/scheduler/queue';
+export type { Queue, QueueClaim, QueueReference, QueueStats } from '@okikio/scheduler/queue';
 export type { ClientStore, ExecutionStore } from '@okikio/workflow';

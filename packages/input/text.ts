@@ -82,7 +82,7 @@ export interface EditTargetType {
 }
 
 /** Explicit composition authority and copy budget for one synchronous edit. */
-export interface EditOptionsType {
+export interface EditOptions {
 	/** Current host/editor composition state; the caller owns keeping it current. */
 	readonly composing: boolean;
 	/** Reject active composition by default; allow only with deliberate editor policy. */
@@ -102,7 +102,7 @@ export function edit(
 	target: EditTargetType,
 	range: Readonly<{ start: number; end: number }>,
 	replacement: string,
-	options: EditOptionsType,
+	options: EditOptions,
 ): Readonly<{ status: 'edited' | 'unsupported' | 'blocked' }> {
 	if (typeof target.setRangeText !== 'function') return Object.freeze({ status: 'unsupported' });
 	if (target.readOnly || target.disabled || options.composing && options.composition !== 'allow') {

@@ -7,7 +7,7 @@ import pLimit from 'p-limit';
 import { pooledMap } from '@std/async';
 import { err, ok } from 'neverthrow';
 import { z } from 'zod';
-import { mapPooledOrdered } from '@okikio/scheduler/concurrency';
+import { mapOrdered } from '@okikio/scheduler/concurrency';
 import { parse as parseSchema, SchemaValidationError } from '@okikio/schema';
 import { decode, encode } from '@okikio/schema/codec';
 import { CsvParseError, parse as parseCsv } from '@okikio/format/csv';
@@ -104,7 +104,7 @@ describe('established alternatives on explicit overlapping contracts', () => {
 			};
 			const limiter = pLimit(2);
 			const completion = name === 'utils'
-				? Array.fromAsync(mapPooledOrdered({ items: values, concurrency: 2, map: mapper }))
+				? Array.fromAsync(mapOrdered({ items: values, concurrency: 2, map: mapper }))
 				: name === 'p-limit'
 				? Promise.all(values.map((value) => limiter(() => mapper(value))))
 				: Array.fromAsync(pooledMap(2, values, mapper));

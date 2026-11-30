@@ -492,7 +492,7 @@ export const ControlOptionsSchema: schema.Reader<{
 		return { actor, reason, revision: integer(data.revision, 0) };
 	});
 /** Audit attribution and compare-and-set revision. Applications own operator authorization. */
-export type ControlOptions = schema.Output<typeof ControlOptionsSchema>;
+export type ControlOptionsType = schema.Output<typeof ControlOptionsSchema>;
 
 /** Latest accepted effect for one activity job and effect ID. Old attempts cannot replace it. */
 export interface ProgressType {
@@ -729,9 +729,9 @@ export interface ExecutionStore extends AsyncDisposable {
 	/** Read saved state without taking a job or changing its owner. */
 	get(ref: ReferenceType, options?: { readonly children?: boolean }): Promise<SnapshotType>;
 	/** Stop new ordinary claims for this run. Active claims, cleanup, cancellation, and saved event delivery can settle. */
-	pause?(ref: ReferenceType, options: ControlOptions): Promise<ControlType>;
+	pause?(ref: ReferenceType, options: ControlOptionsType): Promise<ControlType>;
 	/** Permit new claims after a revision-checked operator decision. This does not repair blocked work. */
-	resume?(ref: ReferenceType, options: ControlOptions): Promise<ControlType>;
+	resume?(ref: ReferenceType, options: ControlOptionsType): Promise<ControlType>;
 	/** Request cancellation of unfinished work. Return too_late if the run already has an intended exit. */
 	cancel(ref: ReferenceType, reason: string): Promise<'requested' | 'too_late'>;
 	/** Record the operator and reason, invalidate prior attempt permission, and grant a bounded number of extra tries. */

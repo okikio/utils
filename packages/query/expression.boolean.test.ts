@@ -77,7 +77,7 @@ describe('conventional Boolean query builders', () => {
 		const tree = query.none(...inputs);
 		inputs.push({ active: true });
 		const seen: unknown[] = [];
-		const inspection = expression.inspectExpression(
+		const inspection = expression.inspect(
 			tree,
 			(value): value is typeof first => typeof value === 'object' && value !== null && 'active' in value,
 			({ leaf }) => seen.push(leaf),
@@ -89,7 +89,7 @@ describe('conventional Boolean query builders', () => {
 
 	it('counts expanded exclusive occurrences and checks limits before comparisons', () => {
 		const tree = query.xor(false, true);
-		expect(expression.inspectExpression(tree, isBoolean)).toEqual({
+		expect(expression.inspect(tree, isBoolean)).toEqual({
 			maximumDepth: 4,
 			leafCount: 4,
 			maximumSiblings: 2,
@@ -105,7 +105,7 @@ describe('conventional Boolean query builders', () => {
 		).toThrow(RangeError);
 		expect(comparisons).toBe(0);
 		expect(() =>
-			expression.inspectExpression(query.xnor(false, true), isBoolean, undefined, {
+			expression.inspect(query.xnor(false, true), isBoolean, undefined, {
 				maximumDepth: 4,
 			})
 		).toThrow(RangeError);

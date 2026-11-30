@@ -26,7 +26,7 @@ Save the next complete TypeScript block as
 `display-fallback.ts` at that root, then run `mise exec -- deno run display-fallback.ts`.
 
 ```ts runnable=display-fallback.ts
-import { fail, getOr, getOrElse, match, ok } from '@okikio/result';
+import { fail, unwrapOr, unwrapOrElse, match, ok } from '@okikio/result';
 import type { Result } from '@okikio/result';
 
 /** Return an expected validation failure as data so the caller can choose its own message or fallback. */
@@ -36,8 +36,8 @@ function readName(text: string): Result<string, 'blank-name'> {
 }
 const answer = readName(' ');
 console.log(match(answer, { ok: (name) => `Hello, ${name}.`, failure: () => 'Please enter your name.' }));
-console.log(getOr(answer, 'Guest'));
-console.log(getOrElse(answer, () => 'Visitor'));
+console.log(unwrapOr(answer, 'Guest'));
+console.log(unwrapOrElse(answer, () => 'Visitor'));
 ```
 
 ```text output
@@ -46,8 +46,8 @@ Guest
 Visitor
 ```
 
-`getOr()` accepts the fallback value itself. `getOrElse()` calls a fallback factory only for a failure. Keeping them
-separate also matters when the result contains a function: `getOr()` returns that function without calling it.
+`unwrapOr()` accepts the fallback value itself. `unwrapOrElse()` calls a fallback factory only for a failure. Keeping them
+separate also matters when the result contains a function: `unwrapOr()` returns that function without calling it.
 
 The manual equivalent is simply `value.ok ? value.value : fallback`, or the same branch with `fallback()` when lazy
 creation is useful. The utility does not guess whether a function is data or a callback.
@@ -101,7 +101,7 @@ additional mechanisms when the application needs them.
 | ------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `result.ok()` / `fail()`  | construct and freeze a discriminated success/failure tuple/object yourself | one tiny explicit non-throwing result vocabulary                   |
 | `match()` / `unwrap()`    | switch on the discriminant and repeat narrowing/throwing behavior manually | typed branch handling without casts                                |
-| `getOr()` / `getOrElse()` | branch explicitly between a value fallback and a lazy fallback factory     | function-valued results are never confused with fallback factories |
+| `unwrapOr()` / `unwrapOrElse()` | branch explicitly between a value fallback and a lazy fallback factory     | function-valued results are never confused with fallback factories |
 
 You can define the two cases yourself: `{ ok: true, value }` for success and `{ ok: false, failure }` for an
 expected failure. Branch on `ok` to tell TypeScript which field is present.

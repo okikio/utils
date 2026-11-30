@@ -1,5 +1,5 @@
 /** Bounded mapping composes existing scheduling owners instead of retaining another queue. @module */
-import { mapPooledOrdered, mapPooledUnordered } from './bounded.ts';
+import { mapOrdered, mapUnordered } from './bounded.ts';
 import type { PooledOperationContext } from './bounded.ts';
 import type { Result } from '@okikio/result';
 
@@ -56,7 +56,5 @@ export function map<Item, Value>(
 		signal: options.signal,
 		map: async (item: Item, context: PooledOperationContext): Promise<Value> => await transform(item, context),
 	};
-	return options.ordering === 'input'
-		? mapPooledOrdered(input)
-		: mapPooledUnordered({ ...input, acknowledgeCompletions: true });
+	return options.ordering === 'input' ? mapOrdered(input) : mapUnordered({ ...input, acknowledgeCompletions: true });
 }

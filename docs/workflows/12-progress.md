@@ -62,7 +62,7 @@ import * as schema from '@okikio/schema';
 
 // Declare the checked operation and the SQL capability its implementation may borrow.
 const Local = engine.define({ id: 'import.local' });
-const Store = resource.define<postgres.StoreType>()({ id: 'import.store', description: 'Guarded import SQL.' });
+const Store = resource.define<postgres.Store>()({ id: 'import.store', description: 'Guarded import SQL.' });
 const Import = activity.define({
 	id: 'contacts.import',
 	version: '1',

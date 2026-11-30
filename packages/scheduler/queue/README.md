@@ -82,7 +82,7 @@ module; an application can submit work from a request and calculate it in a late
 
 `memory<readonly number[], number>()` creates a queue whose inputs are price arrays and outputs are totals in cents.
 `fifo()` supplies a small one-at-a-time API with an internally owned Context, so this path needs no Context import or
-worker runtime. `add()` returns a `Promise<QueueRef>`, `take()` returns a
+worker runtime. `add()` returns a `Promise<QueueReference>`, `take()` returns a
 `Promise<QueueClaimHandle<readonly number[], number> | undefined>`, and `result()` waits for the ordinary output number.
 `await using jobs` closes the queue and its local waiters when the block ends.
 
@@ -90,7 +90,7 @@ The utility stores and coordinates the work; the ordinary `reduce()` expression 
 stable reference and the executor's temporary claim have different jobs:
 
 ```text
-QueueRef:         { id }                            identifies the logical request
+QueueReference:         { id }                            identifies the logical request
 QueueClaim:       { id, itemId, owner, value, attempt, claimedAt, expiresAt }
 QueueClaimHandle: those claim fields + complete(), retry(), fail(), renew()
 ```

@@ -22,7 +22,7 @@ import {
 } from './execution.ts';
 import type {
 	Claim,
-	ControlOptions,
+	ControlOptionsType,
 	ControlType,
 	DefinitionType,
 	ExecutionStore,
@@ -63,7 +63,7 @@ export interface Admission {
 	submit<D extends DefinitionType>(definition: D, input: InputType<D>, options: SubmitType): Promise<ReferenceType>;
 }
 /** Client for accepting and inspecting work without starting a worker or acquiring its resources. */
-export interface ClientType extends Admission {
+export interface Client extends Admission {
 	/** Route background trigger effects into this durable client. Scope is application-authorized. */
 	effects(options: { readonly scope: string }): effects.EffectEmitter;
 	/**
@@ -104,9 +104,9 @@ export interface ClientType extends Admission {
 	 * Persist a run-local admission pause with operator attribution. Active attempts keep their current
 	 * permission.
 	 */
-	pause(ref: ReferenceType, options: ControlOptions): Promise<ControlType>;
+	pause(ref: ReferenceType, options: ControlOptionsType): Promise<ControlType>;
 	/** Resume admission at the inspected control revision. Blocked work still requires repair. */
-	resume(ref: ReferenceType, options: ControlOptions): Promise<ControlType>;
+	resume(ref: ReferenceType, options: ControlOptionsType): Promise<ControlType>;
 	/**
 	 * Record the operator and reason, invalidate prior attempt permission, and grant a bounded number of
 	 * extra tries.
@@ -128,7 +128,7 @@ export class ExitError extends ExecutionError {
 	}
 }
 /** Create a client without starting work. Copy its policy now and save that copy with accepted commands. */
-export function client(options: ClientOptions): ClientType {
+export function client(options: ClientOptions): Client {
 	const policy = snapshotPolicy(options.policy);
 	const instrument = telemetry.get(options);
 	const store = options.store;
@@ -313,13 +313,13 @@ export function client(options: ClientOptions): ClientType {
 			}
 		},
 		cancel: store.cancel.bind(store),
-		async pause(input: ReferenceType, options: ControlOptions): Promise<ControlType> {
+		async pause(input: ReferenceType, options: ControlOptionsType): Promise<ControlType> {
 			const ref = ReferenceSchema.parse(input);
 			if (ref.namespace !== store.namespace) throw new ExecutionError('reference_conflict');
 			if (store.pause === undefined) throw new ExecutionError('control_binding');
 			return ControlSchema.parse(await store.pause(ref, ControlOptionsSchema.parse(options)));
 		},
-		async resume(input: ReferenceType, options: ControlOptions): Promise<ControlType> {
+		async resume(input: ReferenceType, options: ControlOptionsType): Promise<ControlType> {
 			const ref = ReferenceSchema.parse(input);
 			if (ref.namespace !== store.namespace) throw new ExecutionError('reference_conflict');
 			if (store.resume === undefined) throw new ExecutionError('control_binding');

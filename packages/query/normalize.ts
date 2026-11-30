@@ -1,4 +1,4 @@
-import { inspectExpression } from './expression.ts';
+import * as expression from './expression.ts';
 import type { QueryBooleanExpression, QueryExpression } from './expression.ts';
 import type { QueryFields, QueryFilter, QueryInspection, QueryValue } from './types.ts';
 import { encodeValue } from './url/value.ts';
@@ -91,7 +91,7 @@ export function inspect<Fields extends QueryFields>(value: QueryValue<Fields>): 
 		normalized: normalize(value),
 		expression: filter === undefined
 			? Object.freeze({ maximumDepth: 0, leafCount: 0, maximumSiblings: 0 })
-			: inspectExpression(filter, isFilter<Fields>),
+			: expression.inspect(filter, isFilter<Fields>),
 	});
 }
 

@@ -131,7 +131,7 @@ const lease = await capacity.acquire(Slots, { readers: 1, writers: 1 });
 deepStrictEqual(capacity.available(Slots), { readers: 3, writers: 1 });
 lease.release();
 deepStrictEqual(capacity.available(Slots), { readers: 4, writers: 2 });
-const mapped = await Array.fromAsync(concurrency.mapPooledOrdered({
+const mapped = await Array.fromAsync(concurrency.mapOrdered({
 	items: values,
 	concurrency: 4,
 	async map(value, { signal }) {
@@ -159,7 +159,7 @@ async function pipeline(blocks: number): Promise<number> {
 		const store = await ctx.get(Store);
 		let count = 0;
 		for await (
-			const value of concurrency.mapPooledOrdered({
+			const value of concurrency.mapOrdered({
 				items: streams.lines(source(blocks)),
 				concurrency: 4,
 				async map(line) {

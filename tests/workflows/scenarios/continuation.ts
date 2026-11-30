@@ -11,7 +11,7 @@ import * as resource from '@okikio/capability/resource';
 import * as postgres from '@okikio/storage/workflow/postgres';
 
 export const Engine = engine.define({ id: 'continuation.local' });
-export const Store = resource.define<postgres.StoreType>()({
+export const Store = resource.define<postgres.Store>()({
 	id: 'continuation.store',
 	description: 'Borrow the owning store for guarded fixture publication.',
 });

@@ -760,7 +760,7 @@ export type ActivityJobResultType =
 	| Readonly<{ readonly type: 'cancelled'; readonly reason: HistoryValueType }>;
 
 /** Stable reference to one logical activity item across every execution attempt. */
-export interface ActivityRefType {
+export interface ActivityItemReference {
 	/** Store-assigned identity retained through retries and terminal result lookup. */
 	readonly id: string;
 }
@@ -902,11 +902,11 @@ export interface ActivityDispatchStatsType {
  */
 export interface ActivityDispatch extends AsyncDisposable {
 	/** Admit or find one logical item by complete idempotency key. */
-	add(ctx: BaseContext, value: ActivityJobType, options: ActivityAddOptions): Promise<ActivityRefType>;
+	add(ctx: BaseContext, value: ActivityJobType, options: ActivityAddOptions): Promise<ActivityItemReference>;
 	/** Wait for and return the authoritative terminal result of one logical item. */
-	result(ctx: BaseContext, ref: ActivityRefType): Promise<ActivityJobResultType>;
+	result(ctx: BaseContext, ref: ActivityItemReference): Promise<ActivityJobResultType>;
 	/** Cancel one logical item using producer authority. */
-	cancel(ctx: BaseContext, ref: ActivityRefType, reason?: HistoryValueType): Promise<void>;
+	cancel(ctx: BaseContext, ref: ActivityItemReference, reason?: HistoryValueType): Promise<void>;
 	/** Register a new executor generation and fence an older generation of the same host. */
 	join(ctx: BaseContext, options: ExecutorJoinOptions): Promise<ExecutorLeaseType>;
 	/** Extend one exact executor registration lease. */

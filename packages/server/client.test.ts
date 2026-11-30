@@ -37,7 +37,7 @@ describe('declaration-bound client', () => {
 	});
 
 	it('keeps the observed status when a decoder throws a response error and preserves decoder cancellation', async () => {
-		const cause = new client.ClientResponseError(503, 'Decoder supplied status');
+		const cause = new client.ProtocolError(503, 'Decoder supplied status');
 		const abort = new AbortController();
 		const reason = new Error('Caller cancelled');
 		for (const cancelled of [false, true]) {
@@ -58,7 +58,7 @@ describe('declaration-bound client', () => {
 				fetch: () => Response.json('wire'),
 			}).call(Route.operations[0], {}, { signal: abort.signal });
 			if (cancelled) await expect(pending).rejects.toBe(reason);
-			else await expect(pending).rejects.toMatchObject({ name: 'ClientResponseError', status: 200, cause });
+			else await expect(pending).rejects.toMatchObject({ name: 'ProtocolError', status: 200, cause });
 		}
 	});
 
@@ -158,7 +158,7 @@ describe('declaration-bound client', () => {
 		});
 		await expect(caller.call(Route.operations[0], {})).rejects.toMatchObject({
 			status: 200,
-			name: 'ClientResponseError',
+			name: 'ProtocolError',
 		});
 		expect(cancelled).toBe(true);
 	});
@@ -189,7 +189,7 @@ describe('declaration-bound client', () => {
 		) {
 			const caller = client.create(Route, { ...bounds, baseUrl: 'https://local.invalid', fetch: () => incoming });
 			await expect(caller.call(Route.operations[0], {})).rejects.toMatchObject({
-				name: 'ClientResponseError',
+				name: 'ProtocolError',
 				status: incoming.status,
 				cause: expect.any(Error),
 			});
@@ -330,7 +330,7 @@ describe('declaration-bound client', () => {
 				});
 				const pending = caller.call(Route.operations[0], {});
 
-				await expect(pending).rejects.toBeInstanceOf(client.ClientResponseError);
+				await expect(pending).rejects.toBeInstanceOf(client.ProtocolError);
 				await expect(pending).rejects.toMatchObject({ status: scenario.status });
 				// Protocol rejection happens before decoding; malformed JSON and size
 				// limits must preserve their distinct underlying failures instead.
@@ -358,7 +358,7 @@ describe('declaration-bound client', () => {
 					Route.operations[0],
 					{},
 				),
-			).rejects.toThrow(client.ClientResponseError);
+			).rejects.toThrow(client.ProtocolError);
 			expect(cancelled).toBe(true);
 		});
 	});

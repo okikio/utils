@@ -113,7 +113,7 @@ Import the package as a namespace so the verbs stay short without becoming ambig
 env.define(...)       create a definition
 env.compose(...)      combine definitions through canonical field identity
 
-env.env               lazy Deno/Node ambient source
+env.ambient               lazy Deno/Node ambient source
 env.record(...)       capture deterministic raw values
 env.merge(...)        combine sparse sources by precedence
 env.select(...)       read a bounded raw record without defining schemas
@@ -288,7 +288,7 @@ Secrets never project examples, including examples attached to the schema.
 `@okikio/env` consumes raw environment records. It does not discover `.env` files, read a filesystem, or choose which
 runtime source has precedence. That decision belongs to the executable host.
 
-At the executable root, pass `env.env` to read only the declared keys from the runtime. You can also supply
+At the executable root, pass `env.ambient` to read only the declared keys from the runtime. You can also supply
 `process.env` in Node or `Deno.env.toObject()` in Deno when an existing host already owns a complete raw snapshot.
 
 A browser-like host can pass deployment bindings. A test can pass a literal record. If a CLI chooses to parse dotenv
@@ -339,7 +339,7 @@ Valibot adapters also canonicalize bare schemas by schema-object identity.
 
 ## Runtime behavior
 
-- `env.env` is lazy and performs no read during import.
+- `env.ambient` is lazy and performs no read during import.
 - Deno reads remain per-key so hosts can grant narrow environment permissions.
 - Node access reads ambient `process.env` without static `node:` imports in browser-compatible graphs.
 - `env.record()` snapshots values through `Map`, so prototype-shaped external keys remain ordinary data.

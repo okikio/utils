@@ -126,7 +126,7 @@ import type {
 	WorkflowSignal,
 	WorkflowSuccess,
 } from './types.ts';
-import { assertIdentifier, assertInstruction, assertOperation, assertStableKey, boundedConcurrency } from './assert.ts';
+import * as assert from './assert.ts';
 import {
 	CancelledError,
 	CleanupFailureError,
@@ -134,7 +134,7 @@ import {
 	ContinueAsNewError,
 	FaultError,
 } from './errors.ts';
-import { continueRun, createdInstruction, identify, operation, sleep } from './instructions.ts';
+import { continueRun, identify, instructionOf, operation, sleep } from './instructions.ts';
 import { workflowContext } from './context.ts';
 
 export { TriggerEffect } from './trigger.ts';
@@ -156,8 +156,8 @@ class SiblingCancellation {
 /** Define one immutable workflow contract. */
 export function define<const Authoring extends WorkflowOptions>(input: Authoring): WorkflowDefinition<Authoring> {
 	recordCore.assert(input, 'workflow definition');
-	assertIdentifier(input.id, 'workflow');
-	assertIdentifier(input.version, 'workflow version');
+	assert.identifier(input.id, 'workflow');
+	assert.identifier(input.version, 'workflow version');
 	schema.assert(codec.input(input.input), 'workflow input schema');
 	schema.assert(codec.input(input.result), 'workflow result schema');
 	const failures = input.failures === undefined ? Object.freeze([]) : catalogCore.compose(input.failures);
@@ -230,7 +230,7 @@ export function signal<const Contract extends WorkflowSchema>(
 ): WorkflowSignal<codec.ContractOutput<Contract>> {
 	const options = typeof input === 'string' ? { id: input, value } : input;
 	recordCore.assert(options, 'workflow signal definition');
-	assertIdentifier(options.id, 'workflow signal');
+	assert.identifier(options.id, 'workflow signal');
 	if (options.value === undefined) throw new TypeError('Workflow signal requires a value contract.');
 	schema.assert(codec.input(options.value), 'workflow signal schema');
 	return Object.freeze({ kind: 'workflow-signal', ...options, value: options.value }) as WorkflowSignal<
@@ -288,7 +288,7 @@ async function resolveOperation<Value, Failure>(
 	scheduler: Scheduler,
 	path = `${ctx.workflow.id}@${ctx.version}/operation`,
 ): Promise<Value> {
-	assertOperation(childOperation);
+	assert.operation(childOperation);
 	return await driveIterator(childOperation[Symbol.iterator](), ctx, scheduler, path, []);
 }
 
@@ -484,7 +484,7 @@ async function driveIterator<Value>(
 			}
 			if (step.done) return step.value;
 			const instruction = step.value;
-			assertInstruction(instruction);
+			assert.instruction(instruction);
 			assertUniqueKey(explicitKeys, instruction);
 			const path = instructionPath(basePath, index, instruction);
 			index += 1;
@@ -738,7 +738,7 @@ async function ownedBounded<WorkflowInput, Output>(
 	executeValue: (value: WorkflowInput, ctx: WorkflowContext, index: number) => Promise<Output>,
 ): Promise<Output[]> {
 	if (values.length === 0) return [];
-	const maximum = Math.min(boundedConcurrency(concurrency, 'concurrency'), values.length);
+	const maximum = Math.min(assert.concurrency(concurrency, 'concurrency'), values.length);
 	const reducer = new Reducer();
 	const scope = new Scope();
 	const valuesByIndex = new Array<Output>(values.length);
@@ -937,7 +937,7 @@ async function transferSuccess(
 		input: unknown,
 		settled = false,
 	): Promise<unknown> => {
-		const child = createdInstruction(operation, 'History child operation');
+		const child = instructionOf(operation, 'History child operation');
 		if (direction === 'write') {
 			if (!settled) return await encodeCompletion(child, success(input));
 			recordCore.assert(input, 'settled result');
@@ -1005,7 +1005,7 @@ function workflowFailures(workflow: WorkflowDefinition): readonly import('@okiki
  */
 function assertUniqueKey(keys: Set<string>, instruction: WorkflowInstruction): void {
 	if (instruction.key === undefined) return;
-	assertStableKey(instruction.key);
+	assert.stableKey(instruction.key);
 	if (keys.has(instruction.key)) {
 		throw new TypeError(
 			`Workflow program yielded duplicate instruction key ${JSON.stringify(instruction.key)} in one scope.`,
@@ -1064,11 +1064,11 @@ export type {
 	ActivityCommandOptions,
 	ActivityDispatch,
 	ActivityDispatchStatsType,
+	ActivityItemReference,
 	ActivityJobResultType,
 	ActivityJobType,
 	ActivityOriginType,
 	ActivityReference,
-	ActivityRefType,
 	ActivityRetryOptions,
 	ChildOptions,
 	ChildWorkflowCommand,
@@ -1162,7 +1162,7 @@ export type {
 export { executor } from './jobs.ts';
 
 export { client, ExitError } from './client.ts';
-export type { Admission, ClientOptions, ClientStore, ClientType, SubmitType } from './client.ts';
+export type { Admission, Client, ClientOptions, ClientStore, SubmitType } from './client.ts';
 export { serve } from './serve.ts';
 export type { ServeOptions, Serving } from './serve.ts';
 export type { EngineBinding } from './engines.ts';
@@ -1175,7 +1175,7 @@ export {
 	ReferenceSchema,
 	SnapshotSchema,
 } from './execution.ts';
-export type { ControlOptions, ControlType } from './execution.ts';
+export type { ControlOptionsType, ControlType } from './execution.ts';
 export { ContinuationSchema } from './execution.ts';
 export type { ContinuationType } from './execution.ts';
 export type {

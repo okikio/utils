@@ -86,7 +86,7 @@ function normalizeIssue(
  * entrypoints after each adapter has normalized its metadata. Most callers use
  * `env.variable()` or `env.secret()` instead.
  */
-export function defineEnvironmentField<
+export function defineField<
 	const Schema extends StandardSchemaV1,
 	const Kind extends EnvironmentFieldKind,
 >(kind: Kind, schema: Schema, metadata: EnvironmentFieldMetadata): EnvironmentField<Schema, Kind> {
@@ -120,7 +120,7 @@ export function variable<const Schema extends StandardSchemaV1>(
 	schema: Schema,
 	metadata: EnvironmentFieldMetadata,
 ): EnvironmentField<Schema, 'variable'> {
-	return defineEnvironmentField('variable', schema, metadata);
+	return defineField('variable', schema, metadata);
 }
 
 /** Define protected secret material with an explicit Standard Schema contract. */
@@ -128,7 +128,7 @@ export function secret<const Schema extends StandardSchemaV1>(
 	schema: Schema,
 	metadata: EnvironmentFieldMetadata,
 ): EnvironmentField<Schema, 'secret'> {
-	return defineEnvironmentField('secret', schema, metadata);
+	return defineField('secret', schema, metadata);
 }
 
 /**
@@ -242,7 +242,7 @@ function environmentFieldKeys<const Fields extends EnvironmentFields>(
  * Create an import-safe definition from canonical environment fields.
  *
  * The definition describes and validates values; it does not decide where raw
- * strings come from. A host supplies `env.env`, `env.record(...)`, or
+ * strings come from. A host supplies `env.ambient`, `env.record(...)`, or
  * `env.merge(...)` when it starts.
  *
  * @example Standard Schema definition

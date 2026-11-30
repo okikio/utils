@@ -180,7 +180,7 @@ protocol recognition and a smaller set for statuses your application is willing 
 
 The recognition schemas follow the current IANA HTTP Status Code Registry rather than only the original RFC 9110 table.
 As of August 2026, `104 Upload Resumption Supported` is a temporary informational status registered through November
-13, 2026. It is recognized by `response.informationalStatus` and `response.statusAny`, but this package does not provide
+13, 2026. It is recognized by `response.informationalStatus` and `response.anyStatus`, but this package does not provide
 a response constructor for informational statuses.
 
 ```ts

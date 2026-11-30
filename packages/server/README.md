@@ -203,7 +203,7 @@ media type, such as `application/json`, `text/markdown` and `text/plain`. The cl
 `Content-Type`, ignoring media parameters such as charset. It rejects ambiguous declarations before fetching and
 cancels unmatched response bodies. HEAD still permits one declaration per status because it may omit media headers.
 
-Successful-body and problem-extension validation failures become `ClientResponseError` with the observed HTTP
+Successful-body and problem-extension validation failures become `ProtocolError` with the observed HTTP
 `status` and original validation `cause`. Fetch failures and caller cancellation keep their original errors. A rejected
 admission response does not prove the server rejected the operation: reconcile with the original idempotency key
 instead of submitting a new request that could duplicate the work.
@@ -250,7 +250,7 @@ The client has four separate jobs. Use this table to choose which contract to in
 | Construct and call | Exact operation, wire inputs, base URL and transport | Construction performs no I/O; `call()` sends the request |
 | Decode a materialized answer | Declared schema or Codec and byte budget | Malformed bytes or undeclared responses are protocol faults |
 | Receive a streaming answer | Exact native Response as the success value | Caller reads or cancels its body; headers alone do not finish it |
-| Distinguish rejection from fault | Declared problem versus `ClientResponseError` | An expected problem is data; invalid protocol is a thrown failure |
+| Distinguish rejection from fault | Declared problem versus `ProtocolError` | An expected problem is data; invalid protocol is a thrown failure |
 
 The focused client accepts an exact imported operation from one endpoint. Put group/service mount prefixes in `baseUrl`;
 it contains no credentials, query or fragment. Construction performs no I/O. Request input types are wire inputs, before
@@ -267,7 +267,7 @@ Body responses need an explicit Codec or an owned identity schema. A transformin
 Declare identity for a third-party identity validator with `codec.identity()` or provide both Codec directions. OpenAPI
 also needs an explicit wire JSON Schema for arbitrary transformations. The client rejects ambiguous status/media
 declarations, unknown status/problem type, incorrect media type and malformed or oversized materialized bodies. Declared
-problems return `kind: 'problem'`; protocol defects throw `ClientResponseError`. Response validation failures preserve
+problems return `kind: 'problem'`; protocol defects throw `ProtocolError`. Response validation failures preserve
 their original cause in that error. Fetch failures and caller cancellation retain their original errors.
 The application owns redaction before showing an error cause.
 

@@ -153,7 +153,7 @@ function host(namespace: string, pause = '', runtime = 'node', environment: Reco
 }
 
 /** One request transaction admits the import with its immutable source. No executor is necessary to accept work. */
-async function source(client: workflow.ClientType, body = 'name\nAda\nGrace') {
+async function source(client: workflow.Client, body = 'name\nAda\nGrace') {
 	const scope = crypto.randomUUID();
 	const source = crypto.randomUUID();
 	const input = { scope, source, revision: 1, digest: await digest(body) };
@@ -165,7 +165,7 @@ async function source(client: workflow.ClientType, body = 'name\nAda\nGrace') {
 }
 
 /** Commit a fresh research grant and its first durable job in the same transaction so no accepted job can precede its domain authority. */
-async function research(client: workflow.ClientType, expires = 10_000) {
+async function research(client: workflow.Client, expires = 10_000) {
 	const input = {
 		scope: crypto.randomUUID(),
 		research: crypto.randomUUID(),

@@ -5,7 +5,7 @@ import { createTrigger } from './trigger.ts';
 import * as contextCore from '@okikio/context';
 import * as recordCore from '@okikio/collection/record';
 import type { WorkflowContext, WorkflowContextOptions, WorkflowDefinition } from './types.ts';
-import { assertIdentifier } from './assert.ts';
+import * as assert from './assert.ts';
 
 /** Create a validated workflow context by deriving local cancellation from a parent context. */
 export async function context<Workflow extends WorkflowDefinition>(
@@ -13,7 +13,7 @@ export async function context<Workflow extends WorkflowDefinition>(
 ): Promise<WorkflowContext<Workflow> & AsyncDisposable> {
 	recordCore.assert(options, 'workflow context options');
 	const normalized = Object.freeze({ ...options } satisfies WorkflowContextOptions<Workflow>);
-	assertIdentifier(normalized.runId, 'workflow run');
+	assert.identifier(normalized.runId, 'workflow run');
 	const input = await codec.read(normalized.definition.input, normalized.input) as import('./types.ts').WorkflowInput<
 		Workflow
 	>;

@@ -69,7 +69,7 @@ export interface MappingType {
 }
 
 /** Bounds and explicit policy for a disconnected or incomplete control layout. */
-export interface MappingOptionsType {
+export interface MappingOptions {
 	/** Maximum authored action mappings. */
 	readonly maximumBindings: number;
 	/** Missing physical controls either fail or explicitly become zero. */
@@ -80,7 +80,7 @@ export interface MappingOptionsType {
 export function map(
 	snapshot: Snapshot,
 	bindings: readonly MappingType[],
-	options: MappingOptionsType,
+	options: MappingOptions,
 ): Readonly<Record<string, number>> {
 	if (
 		!Number.isSafeInteger(options.maximumBindings) || options.maximumBindings < 1 ||
@@ -109,7 +109,7 @@ export function observeMapped(
 	host: Host,
 	frames: Frames,
 	bindings: readonly MappingType[],
-	options: Omit<WatchOptions, 'onError'> & MappingOptionsType,
+	options: Omit<WatchOptions, 'onError'> & MappingOptions,
 ): Observable<readonly Readonly<Record<string, number>>[]> {
 	if (
 		!Number.isSafeInteger(options.maximumBindings) || options.maximumBindings < 1 ||

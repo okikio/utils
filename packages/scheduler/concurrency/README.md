@@ -40,8 +40,8 @@ This checkout uses Deno 2; `Array.fromAsync` collects an asynchronous sequence. 
 consumption with `for await`, which can write results incrementally.
 
 ```ts runnable=count-documents.ts
-import { mapPooledOrdered } from '@okikio/scheduler/concurrency';
-const values = mapPooledOrdered({
+import { mapOrdered } from '@okikio/scheduler/concurrency';
+const values = mapOrdered({
 	items: ['data:text/plain,first', 'data:text/plain,second', 'data:text/plain,third'],
 	concurrency: 2,
 	/** Forward mapper cancellation to I/O so early consumer exit can stop outstanding reads. */
@@ -67,7 +67,7 @@ Expected output:
 array `[5,6,5]`. Replace the local URLs with your document URLs to cap an actual batch of requests. The example shows the byte counts. It does not measure speed. Set `concurrency: 1` to start each request
 only after the previous one finishes.
 
-`mapPooledOrdered()` returns an `AsyncIterable<R>`, which means a sequence you consume with ordinary `for await`. Your
+`mapOrdered()` returns an `AsyncIterable<R>`, which means a sequence you consume with ordinary `for await`. Your
 mapper still returns `Promise<R>`; the utility neither wraps each result nor asks you to learn a new result language.
 `Array.fromAsync()` is convenient for small inputs. For a large report, write each yielded value instead of keeping the
 whole report in an array.
@@ -91,10 +91,10 @@ The data URLs contain the documents locally, so the example needs no server or n
 application's HTTP URLs to keep the same call shape.
 
 ```ts runnable=fetch-documents.ts
-import { mapPooledOrdered } from '@okikio/scheduler/concurrency';
+import { mapOrdered } from '@okikio/scheduler/concurrency';
 const documents = ['data:text/plain,first%20document', 'data:text/plain,second%20document'];
 for await (
-	const text of mapPooledOrdered({
+	const text of mapOrdered({
 		items: documents,
 		concurrency: 2,
 		async map(url, { signal }) {

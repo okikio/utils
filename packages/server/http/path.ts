@@ -43,7 +43,7 @@ export function matchPath(template: string, pathname: string): boolean {
  * A positive result means `left` is more specific. Earlier static segments beat
  * parameter segments. Longer paths win only after every shared segment ties.
  */
-export function compareRouteSpecificity(left: string, right: string): number {
+export function comparePaths(left: string, right: string): number {
 	const leftParts = splitRoutePath(normalizePath(left));
 	const rightParts = splitRoutePath(normalizePath(right));
 	const length = Math.min(leftParts.length, rightParts.length);

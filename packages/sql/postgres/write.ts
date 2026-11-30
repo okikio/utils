@@ -110,7 +110,7 @@ export function values<C extends Columns>(table: Table<C>, row: UpdateRow<C>): [
 }
 
 /** A row with the values the application writes for columns an insert omits; see `ColumnBuilder.onInsert`. */
-export function withInsertValues<C extends Columns, R>(table: Table<C>, row: R): R {
+export function onInsert<C extends Columns, R>(table: Table<C>, row: R): R {
 	let out: Record<string, unknown> | undefined;
 	for (const [key, def] of Object.entries(table.columns)) {
 		if (def.insertValue && (row as Record<string, unknown>)[key] === undefined) {
@@ -122,7 +122,7 @@ export function withInsertValues<C extends Columns, R>(table: Table<C>, row: R):
 }
 
 /** Update values with the values the application writes on every update; see `ColumnBuilder.onUpdate`. */
-export function withUpdateValues<C extends Columns, R>(table: Table<C>, row: R): R {
+export function onUpdate<C extends Columns, R>(table: Table<C>, row: R): R {
 	let out: Record<string, unknown> | undefined;
 	for (const [key, def] of Object.entries(table.columns)) {
 		if (def.updateValue && (row as Record<string, unknown>)[key] === undefined) {
