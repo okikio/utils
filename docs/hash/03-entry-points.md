@@ -90,8 +90,8 @@ can instantiate it with no glue code. The raw files are package exports, `@okiki
 `@okikio/utils` umbrella does not re-export them, because a `.wasm` file is not a module it can forward; import them
 from `@okikio/hash`.
 
-Host support checked locally: Deno 2.9 runs both the instance import and `import source`. Node.js 22 runs the instance
-import behind `--experimental-wasm-modules` and does not parse `import source`. Bun 1.4 runs neither. Browsers need a
+Host support checked locally: Deno 2.9 runs both the instance import and `import source`. Node.js 26 runs the instance
+import and `import source` and prints an experimental-feature warning. Bun 1.4 runs neither. Browsers need a
 bundler for both forms today. Because support differs, the automatic default keeps packed WASM, and the forms above are
 choices you make.
 
@@ -124,8 +124,8 @@ adds the full loader. `ready()` takes a `WebAssembly.Module`, an instance, a WAS
 whose `default` is one of these, and refuses bytes and URLs. Nothing falls back.
 
 There is no single `.wasm` import syntax for every host, so the application writes the import, not the package. A
-default import gives a `Module` under Wrangler and Vite. `import source` gives one in Deno and in Node.js 24 or later
-behind `--experimental-wasm-modules`, but esbuild cannot bundle that form. Pick the form your toolchain uses.
+default import gives a `Module` under Wrangler and Vite. `import source` gives one in Deno and in Node.js 26, where it is still
+an experimental feature, but esbuild cannot bundle that form. Pick the form your toolchain uses.
 
 For `fast`, import `fast.wasm` (any host) or `fast-wide.wasm` (hosts with wide arithmetic); both give the same
 digests. `digest` loads families by name with `import()`, which bundlers handle when the specifier is a literal; on a
@@ -146,7 +146,7 @@ does not load anything else.
 | `@okikio/hash/encoding`  | All of the above (no change from today)                        |
 
 These use `Uint8Array.prototype.toBase64`, `Uint8Array.fromBase64`, `toHex` and `fromHex` when the host has them
-(Chrome 140+, Firefox 133+, Safari 18.2+, Deno, Bun). Node.js 22 does not, so they fall back to `@std/encoding`. Both
+(Chrome 140+, Firefox 133+, Safari 18.2+, Node.js 26, Deno, Bun). Older browsers fall back to `@std/encoding`. Both
 paths enforce the same strict rules as today: canonical padding, no whitespace, no mixed alphabets.
 
 ## Shared memory and workers

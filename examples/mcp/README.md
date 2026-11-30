@@ -18,7 +18,7 @@ From this repository's root, run `mise run prepare`, then
 | Runtime | Verify discovery and calls | Start a listener |
 | --- | --- | --- |
 | Deno 2.9.7 | `deno run --frozen --allow-net=localhost,127.0.0.1 check.ts` | `deno run --frozen --allow-net=localhost:8000,127.0.0.1:8000 start.ts` |
-| Node 26.10.0 | `node check.ts` | `node start.ts` |
+| Node 26.13.1 | `node check.ts` | `node start.ts` |
 | Bun 1.4.2 | `bun check.ts` | `bun start.ts` |
 
 The check uses a real loopback socket and SDK client, asserts these results, and
