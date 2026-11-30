@@ -9,3 +9,4 @@ Read these pages in order. They tell how to run, profile and compare the benchma
 5. [Compare one API through Hono and Utils](05-http.md)
 6. [PostgreSQL queue contention](06-queue.md)
 7. [PostgreSQL workflow claims](07-claim.md)
+8. [Fair claim load scenarios](08-fairness.md)

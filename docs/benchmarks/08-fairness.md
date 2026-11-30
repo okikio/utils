@@ -1,0 +1,45 @@
+# Fair claim load scenarios
+
+`bench/fairness.bench.ts` measures the fair claim of the PostgreSQL workflow store against the load scenarios of the
+scheduling plan. Each scenario uses a new namespace and prepares its jobs before the clock starts.
+
+## Run
+
+Select a disposable PostgreSQL database through `UTILS_TEST_DATABASE_URL`, then run all scenarios or name some:
+
+```sh
+mise run bench:fairness
+mise run bench:fairness -- many hot
+```
+
+Run one benchmark process at a time. Two processes, or a test run that resets the schema, change the results.
+
+## Results of 2026-11-30
+
+These numbers come from one local run: PostgreSQL 18.7 and Node.js 26.13.1 on a 2-core Linux sandbox, with the store
+from the fair claim stack (lanes F3 to F5). They are not a CI result. Each scenario is smaller than the scenario
+in the plan, because admission becomes slow as the backlog grows: every submission counts the live families of its
+policy.
+
+| Scenario | Shape | Result | Gate | Verdict |
+| --- | --- | --- | --- | --- |
+| Heavy and light | 1,500 jobs of `heavy`, then 50 of `light`; one host, batches of 16 | Last `light` job started at claim 101; alternating would start it at claim 100 | B starts within its fair share | Pass |
+| Weights | Siblings with weights 1, 2 and 4; 288 claims | Shares 0.142, 0.285, 0.573 against 0.143, 0.286, 0.571 | Within 5% | Pass |
+| Tree | 10 tenants × 5 departments × 4 teams; 800 claims | Jain's index 0.999 (tenants), 0.995 (departments), 0.973 (teams) | 0.95 or more per level | Pass |
+| Many scopes | 100, 1,000 and 3,000 leaves with one job each | One-job claim p50 16, 38 and 88 ms; p99 33, 66 and 119 ms. Batch of 16: p50 95, 82 and 109 ms | p50 5 ms, p99 25 ms per claim | Fail |
+| Hot rows | 32 hosts, one tenant, 1,600 jobs, batches of 16 | 136 claims per second; p50 1,168 ms and p99 2,347 ms per batch call; no lock timeouts | Below the cost of one charge per job, else F10 | Fail |
+
+The ready-leaves read is not the cost in the many-scopes scenario. It took 0.4, 1.2 and 2.3 ms (p50) for 100, 1,000 and
+3,000 leaves. The claim reads the stride state and the policy of every node above every ready leaf, then builds the
+whole tree in memory, so a one-job claim grows with the number of leaves.
+
+## What the failed gates mean
+
+- **Many scopes (F9).** The plan's F9 stores backlog counters to replace the ready-leaves read. That read is cheap here,
+  so stored counters alone do not meet the gate. The claim must also read the tree lazily: at each level, read only
+  the children of the node it entered, with the `nodes_pick` index, as the plan's locked frontier describes. F9 should
+  include both.
+- **Hot rows (F10).** Every claim and every settle writes the band row and the tenant row. With 32 hosts on one tenant
+  these rows serialize the commits. The plan's F10 per-host charge buffer applies here. Before this run, a settle wrote
+  its correction first and held those rows for its whole transaction, and settles failed with lock timeouts; the
+  correction is now the last write of the transaction, and the timeouts stopped.
