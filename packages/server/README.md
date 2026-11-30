@@ -242,6 +242,7 @@ options and types.
 | `@okikio/server/gateway/openapi`     | Derive OpenAPI for a gateway contract.                                      | [Contract](./gateway/openapi.ts)     |
 | `@okikio/server/service/route`       | Inspect and compose routes derived from a service definition.               | [Contract](./service/route.ts)       |
 | `@okikio/server/client`              | Call an endpoint through its exact wire contract and explicit byte budgets. | [Contract](./client.ts)              |
+| `@okikio/server/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 The client has four separate jobs. Use this table to choose which contract to inspect before adapting the example:
 
