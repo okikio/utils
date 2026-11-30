@@ -128,6 +128,12 @@ Declare `attributes` on a meter to fix each attribute's name, type and cardinali
 reading and cause one warning. A deprecated name is copied to its replacement on read. See the
 [guide](https://github.com/okikio/utils/blob/main/docs/capability/effect/meter.md#declare-reading-attributes).
 
+## Record standard usage
+
+`@okikio/capability/effect/meter/standard` defines CPU, memory, storage, network, wall and queue-wait meters once.
+`standard.usage()` records them from one delta of `@okikio/runtime/usage`. See the
+[guide](https://github.com/okikio/utils/blob/main/docs/capability/effect/meter.md#record-standard-usage).
+
 ## Connect a usage fact to its recipient
 
 - Declare a meter's effect in an [Activity](../../../activity/README.md) that downloads a file, then let an

@@ -27,7 +27,8 @@
 		".": "./mod.ts",
 		"./resilience/attempt": "./resilience/attempt.ts",
 		"./resource/session": "./resource/session/mod.ts",
-		"./types": "./types.ts"
+		"./types": "./types.ts",
+		"./effect/meter/standard": "./effect/meter/standard.ts"
 	},
 	"imports": {
 	},
