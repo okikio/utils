@@ -50,7 +50,7 @@ update "utils_workflow"."runs" set "state" = $1::text, "continuation" = ($2::tex
 update "utils_workflow"."nodes" set "pass" = cast("utils_workflow"."nodes"."pass" + ($1::text)::bigint as bigint), "vtime" = greatest("utils_workflow"."nodes"."vtime", ($2::text)::bigint) where ("utils_workflow"."nodes"."namespace" = $3::text) and ("utils_workflow"."nodes"."path" = $4::text);
 
 -- claim.charged
-update "utils_workflow"."jobs" set "charged" = ($1::text)::int4 where ("utils_workflow"."jobs"."namespace" = $2::text) and ("utils_workflow"."jobs"."id" = ($3::text)::uuid);
+update "utils_workflow"."jobs" set "charged" = ($1::text)::int4 where ("utils_workflow"."jobs"."namespace" = $2::text) and ("utils_workflow"."jobs"."id" in (($3::text)::uuid));
 
 -- claim.correct
 update "utils_workflow"."nodes" set "pass" = cast("utils_workflow"."nodes"."pass" + ($1::text)::bigint as bigint) where ("utils_workflow"."nodes"."namespace" = $2::text) and ("utils_workflow"."nodes"."path" = $3::text);
