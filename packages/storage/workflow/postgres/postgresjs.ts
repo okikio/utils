@@ -87,7 +87,7 @@ import {
 } from './admission.ts';
 import { applyOutcome, exitRun, finishCleanup, recordOutcome, settleRun, startCleanup } from './finish.ts';
 import { saveInstruction } from './instructions.ts';
-import { type CandidateType, fairBatch, frontier, refund, settle } from './claim.ts';
+import { type CandidateType, fairBatch, frontier, nextRun, refund, settle } from './claim.ts';
 import { lane } from './fairness.ts';
 export { migrate, migrationStatus, planMigrations } from './migrations.ts';
 export type { MigrationPlanType, MigrationStatusType } from './migrations.ts';
@@ -546,7 +546,8 @@ class PostgresStore implements Store<Tx> {
 			await checkCapacity(this.#scope, tx, host);
 			const capacity = (await one(tx, runs.activations(this.namespace, host.id)))!;
 			if (capacity.active >= capacity.limit) return;
-			const found = await one(tx, runs.ready(this.namespace, [...definitions]));
+			// The next run in fair order across scopes, not the oldest run of the namespace.
+			const found = await nextRun(tx, this.namespace, [...definitions]);
 			if (!found) return;
 			const run = RunSchema.parse(found);
 			if (!definitions.some((entry) => address(entry) === address(referenceOf(this.#scope, run).definition))) {
