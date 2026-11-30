@@ -111,3 +111,14 @@ const { compatible, changes } = contract.diff(before, after);
 | `breaking` | A removed field; a new required input field; a changed type, rule, bound or default; a new closed enum value in the output |
 
 `compatible` is true when no change is breaking, or when the major version increased.
+
+## Contracts of this repository
+
+`mise run contracts` exports the catalog in `tools/contracts/mod.ts` to `contracts/`. Today that is the package list
+`contracts` of `@okikio/capability/effect/export`: the effect envelope, the meter reading, and the session reference and
+policy. `mise run check:contracts` fails when `contracts/` differs from a fresh export, and lists the class of each
+contract change. CI runs it in the source lane. After a contract changes, run `mise run contracts` and commit the
+result.
+
+`effects(definitions)` in the same module builds one envelope contract per effect, whose `value` is that effect's own
+schema. A package that owns effects adds them to the catalog to export them.

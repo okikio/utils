@@ -1640,6 +1640,9 @@ importers:
 
   tools:
     dependencies:
+      '@okikio/capability':
+        specifier: workspace:*
+        version: link:../packages/capability
       '@okikio/context':
         specifier: workspace:*
         version: link:../packages/context
@@ -1658,6 +1661,9 @@ importers:
       '@okikio/runtime':
         specifier: workspace:*
         version: link:../packages/runtime
+      '@okikio/schema':
+        specifier: workspace:*
+        version: link:../packages/schema
       '@okikio/storage':
         specifier: workspace:*
         version: link:../packages/storage

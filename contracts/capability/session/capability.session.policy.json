@@ -1,0 +1,135 @@
+{
+	"id": "capability.session.policy",
+	"version": 1,
+	"area": "capability/session",
+	"description": "Lease, idle and borrow limits of one resource session, in whole milliseconds.",
+	"profile": "portable",
+	"read": "exact",
+	"write": "exact",
+	"directions": {
+		"input": {
+			"type": "object",
+			"properties": {
+				"leaseMs": {
+					"type": "integer",
+					"minimum": 30,
+					"maximum": 86400000
+				},
+				"idleMs": {
+					"type": "integer",
+					"minimum": 30,
+					"maximum": 86400000
+				},
+				"borrowMs": {
+					"type": "integer",
+					"minimum": 30,
+					"maximum": 86400000
+				},
+				"maximumBorrows": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 128,
+					"default": 1
+				}
+			},
+			"required": [
+				"leaseMs",
+				"idleMs",
+				"borrowMs"
+			],
+			"additionalProperties": false
+		},
+		"output": {
+			"type": "object",
+			"properties": {
+				"leaseMs": {
+					"type": "integer",
+					"minimum": 30,
+					"maximum": 86400000
+				},
+				"idleMs": {
+					"type": "integer",
+					"minimum": 30,
+					"maximum": 86400000
+				},
+				"borrowMs": {
+					"type": "integer",
+					"minimum": 30,
+					"maximum": 86400000
+				},
+				"maximumBorrows": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 128
+				}
+			},
+			"required": [
+				"leaseMs",
+				"idleMs",
+				"borrowMs",
+				"maximumBorrows"
+			],
+			"additionalProperties": false
+		}
+	},
+	"rules": [],
+	"limits": {
+		"bytes": 1024,
+		"depth": 1
+	},
+	"fixtures": {
+		"accept": [
+			{
+				"name": "default borrows",
+				"input": {
+					"leaseMs": 30,
+					"idleMs": 60,
+					"borrowMs": 90
+				},
+				"output": {
+					"leaseMs": 30,
+					"idleMs": 60,
+					"borrowMs": 90,
+					"maximumBorrows": 1
+				}
+			},
+			{
+				"name": "shared",
+				"input": {
+					"leaseMs": 30000,
+					"idleMs": 86400000,
+					"borrowMs": 1000,
+					"maximumBorrows": 128
+				}
+			}
+		],
+		"reject": [
+			{
+				"name": "lease too short",
+				"input": {
+					"leaseMs": 29,
+					"idleMs": 60,
+					"borrowMs": 90
+				}
+			},
+			{
+				"name": "too many borrows",
+				"input": {
+					"leaseMs": 30,
+					"idleMs": 60,
+					"borrowMs": 90,
+					"maximumBorrows": 129
+				}
+			},
+			{
+				"name": "fraction",
+				"input": {
+					"leaseMs": 30.5,
+					"idleMs": 60,
+					"borrowMs": 90
+				}
+			}
+		]
+	},
+	"opaque": []
+}

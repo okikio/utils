@@ -72,7 +72,7 @@ export const PolicySchema: schema.ObjectReader<
 	/** Borrow liveness renewed only while its action/cleanup is still held by the physical owner. */
 	borrowMs: MillisecondsSchema,
 	/** One is exclusive. Higher values require a concurrency-safe resource and borrower implementation. */
-	maximumBorrows: schema.defaults(schema.number({ integer: true, minimum: 1, maximum: 128 }), () => 1),
+	maximumBorrows: schema.defaults(schema.number({ integer: true, minimum: 1, maximum: 128 }), 1),
 });
 /** Authoring policy; omitted maximumBorrows selects exclusive borrowing. */
 export type PolicyInputType = schema.Input<typeof PolicySchema>;

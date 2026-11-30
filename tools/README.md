@@ -43,6 +43,7 @@ reporting an empty measurement as success.
 | `tools/releases/` | Sampo planning, npm-to-JSR version projection and validated publication. |
 | `tools/testing/` | Native test-file discovery, host/resource admission and actual execution receipts. |
 | `tools/bench/` | Fixture correctness, retained measurements, comparisons and profiling. |
+| `tools/contracts/` | Export the portable contracts to `contracts/` (`mise run contracts`) and check them (`check:contracts`). |
 
 The small `packages/source.ts` adapter reads pnpm's JSON listing. It validates the returned identities and selects public
 source owners from that result, including nested packages and excluding private manifests. It does not crawl the workspace

@@ -1,0 +1,42 @@
+{
+	"format": "okikio.contract.bundle.v1",
+	"source": {
+		"repository": "github.com/okikio/utils",
+		"commit": "6191df798c43e9b591e4cd779762af3b8d8cbabb"
+	},
+	"generator": {
+		"name": "tools/contracts",
+		"version": "1"
+	},
+	"entries": [
+		{
+			"id": "capability.effect.envelope",
+			"version": 1,
+			"area": "capability/effect",
+			"path": "capability/effect/capability.effect.envelope.json",
+			"digest": "sha256:5a5bb39795de392655d98e33380e464238d6a6af792bfa79a0568a1b40d9ee11"
+		},
+		{
+			"id": "capability.meter.reading",
+			"version": 1,
+			"area": "capability/meter",
+			"path": "capability/meter/capability.meter.reading.json",
+			"digest": "sha256:3462f6e3fc0f2938f6f5f7f724b17575e4fe82185e8d610c7ee1f803ddc69274"
+		},
+		{
+			"id": "capability.session.policy",
+			"version": 1,
+			"area": "capability/session",
+			"path": "capability/session/capability.session.policy.json",
+			"digest": "sha256:4b57ae1e5ee9906415a70b16f4fee5b122a82bff7fb7d0323bb356d9e0413c6f"
+		},
+		{
+			"id": "capability.session.reference",
+			"version": 1,
+			"area": "capability/session",
+			"path": "capability/session/capability.session.reference.json",
+			"digest": "sha256:b16a786cdab0a4868a97ca271b84c356a24f26aa54e66a45942993ea90953961"
+		}
+	],
+	"digest": "sha256:ff339238f90b2b1c0cdd6200c5875742d8ded41bcf1f27db71317cee6cff09e7"
+}
