@@ -1,0 +1,7 @@
+anon 52428800
+file 20971520
+kernel 1048576
+kernel_stack 131072
+pagetables 262144
+shmem 0
+file_mapped 4194304

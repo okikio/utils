@@ -26,18 +26,19 @@
 		"./browser/worker": "./browser/worker.ts",
 		"./inspect": "./inspect.ts",
 		"./deno/inspect": "./deno/inspect.ts",
-		"./types": "./types.ts"
+		"./types": "./types.ts",
+		"./usage": "./usage/mod.ts"
 	},
 	"dependencies": {
 		"@okikio/context": "workspace:^1.0.0",
 		"@std/path": "npm:@jsr/std__path@^1.1.6",
 		"@okikio/streams": "workspace:^0.1.0",
 		"@okikio/worker": "workspace:^1.0.0",
-		"@okikio/dispose": "workspace:^0.1.0"
+		"@okikio/dispose": "workspace:^0.1.0",
+		"@okikio/schema": "workspace:^1.0.0"
 	},
 	"devDependencies": {
 		"@okikio/duration": "workspace:^0.1.0",
-		"@okikio/schema": "workspace:^1.0.0",
 		"@okikio/tools": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"mitata": "^1.0.34"

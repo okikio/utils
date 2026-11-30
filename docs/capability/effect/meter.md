@@ -218,6 +218,31 @@ Warnings go to the context instrument, so they are telemetry, not part of the re
 to get the attributes a rollup may group by: the current `low` attributes. `high` attributes, such as an operation id,
 stay on the raw reading.
 
+## Record standard usage
+
+`@okikio/capability/effect/meter/standard` defines the usage meters once, so every product names them the same way.
+
+| Meter | Unit | Aggregation |
+| --- | --- | --- |
+| `usage.cpu.user`, `usage.cpu.system`, `usage.cpu.throttled` | `ns` | sum |
+| `usage.memory.peak` | `byte` | max |
+| `usage.io.read`, `usage.io.write` | `byte` | sum |
+| `usage.net.rx`, `usage.net.tx` | `byte` | sum |
+| `usage.wall` | `ns` | sum |
+| `usage.queue.wait` | `ns` | histogram, with `low` attributes `scope.1` and `scope.2` |
+
+All of them have exact `integer` values. `standard.usage(ctx, delta, { key })` records one reading per available
+counter of a delta from [`@okikio/runtime/usage`](../../../packages/runtime/usage/README.md). An unavailable counter
+gives no reading, because a missing value is not zero usage.
+
+```ts
+import * as usage from '@okikio/runtime/usage';
+import * as standard from '@okikio/capability/effect/meter/standard';
+
+const { usage: used } = await usage.measure(ctx, { pid: 'self' }, () => resize(image));
+await standard.usage(ctx, used, { key: `resize:${image.id}`, attributes: { kind: 'resize' } });
+```
+
 ## Catalogs
 
 Use `catalog()`, `select()`, and `compose()` to list, choose, and combine named meters. They use the same rules
