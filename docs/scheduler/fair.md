@@ -45,6 +45,8 @@ Expected output:
 ## Give a tenant more, or hold it back
 
 ```ts
+import * as fair from '@okikio/scheduler/fair';
+const scheduler = fair.create<string>({ capacity: { slot: 8 } });
 scheduler.configure('acme', { weight: 3000 }); // three times zed's share while both have work
 scheduler.configure('acme/sales', { maxActive: 2 }); // at most 2 sales jobs at once
 scheduler.configure('zed', { rate: { perSecond: 1, burst: 5 } }); // 1 start per second on average
