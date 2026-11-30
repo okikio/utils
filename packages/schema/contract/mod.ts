@@ -11,6 +11,10 @@
  * - `document()` returns the portable form: the JSON Schema of each direction with `x-rule`, `x-enum` and `default`
  *   keywords, the rules used, the limits and the cases.
  *
+ * - `bundle()` exports a set of contracts with SHA-256 digests of their canonical JSON; `verify()` checks a bundle read
+ *   back from files. `derive()` adds the newer-writer cases, and `diff()` classifies changes as additive, deprecating
+ *   or breaking.
+ *
  * Readers keep unknown fields by default (`read: 'preserve'`); writers write only declared fields.
  *
  * @example
@@ -31,6 +35,13 @@ export { ContractError, define } from './define.ts';
 export { projection, scan, walk } from './profile.ts';
 export type { ScanType } from './profile.ts';
 export { canonical } from './canonical.ts';
+export { bundle, digest, documentDigest, FORMAT, verify } from './bundle.ts';
+export type { BundleOptionsType, BundleType, EntryType, GeneratorType, IndexType, SourceType } from './bundle.ts';
+export { derive, ENUM_VALUE, FIELD, FIELD_VALUE } from './derive.ts';
+export { cases, run } from './fixtures.ts';
+export type { CaseResultType } from './fixtures.ts';
+export { diff } from './diff.ts';
+export type { ChangeKindType, ChangeType, DiffType } from './diff.ts';
 export { check, decimal, instant, json, length, names, open, safeInteger } from './rules.ts';
 export type {
 	AcceptType,
