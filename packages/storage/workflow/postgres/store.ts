@@ -74,6 +74,8 @@ export interface PruneResult {
  * transaction domain SQL receives: the native Postgres.js transaction, or an `Executor` on another database.
  */
 export interface Store<T = Transaction> extends ExecutionStore {
+	/** Take up to `limit` (1 to 64) jobs in one transaction. Always present on this store. */
+	takeBatch: NonNullable<ExecutionStore['takeBatch']>;
 	/** Explicitly delete expired, wholly terminal families using a total row budget of 1..1000. */
 	prune(options: { readonly limit: number }): Promise<PruneResult>;
 	/**

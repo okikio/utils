@@ -261,6 +261,7 @@ The [execution guide](https://github.com/okikio/utils/blob/main/docs/workflows/1
 activity and workflow operations across local and durable hosts. It also covers saved parallel branches, relative
 timers, race cancellation, notification ownership, and crash tests. A PostgreSQL worker listens before scanning and
 keeps a bounded fallback scan. `serve({ pollIntervalMs })` sets the maximum idle interval; its default is 1000 ms.
+Renewal and recovery run on their own timers, and a store with `takeBatch()` fills up to 16 free slots per transaction.
 `postgres.open({ database, namespace, notifications: false })` selects polling for transaction-pooled connections. The
 worker owns its notification session. The application owns its query pool and closes it after worker drain.
 

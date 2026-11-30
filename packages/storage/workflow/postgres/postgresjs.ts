@@ -157,7 +157,15 @@ class PostgresStore implements Store<Tx> {
 	/** Own one notification connection for this subscription. Closing it also releases any reconnected session. */
 	async subscribe(notify: () => void): Promise<() => Promise<void>> {
 		this.#assert();
-		if (!this.#notifications || !isClient(this.#database)) return async () => {};
+		if (!this.#notifications || !isClient(this.#database)) {
+			// Without LISTEN, new work waits for the worker's idle scan (pollIntervalMs). Say so once per subscription,
+			// so a steady one-second delay has a visible cause.
+			this.#instrument.notice('workflow.notifications', {
+				state: 'off',
+				reason: this.#notifications ? 'unsupported_client' : 'disabled',
+			}, 'warning');
+			return async () => {};
+		}
 		let active = true;
 		// Postgres.js itself clones these parsed options for LISTEN. Its public constructor
 		// type omits parsed host/port arrays, so keep this adaptation at the driver boundary.
@@ -515,27 +523,48 @@ class PostgresStore implements Store<Tx> {
 		});
 	}
 	/**
-	 * Reserve an eligible activity and all required ancestor capacity in one transaction. Competing hosts
-	 * must not each admit against the same free slot.
+	 * Reserve one eligible activity and all required ancestor capacity in one transaction. Competing hosts
+	 * must not each admit against the same free slot. This is `takeBatch()` with a limit of one.
+	 */
+	async take(host: HostType, definitions: readonly IdentityType[], finalizer?: boolean): Promise<JobType | undefined> {
+		return (await this.takeBatch(host, definitions, { limit: 1, ...(finalizer === undefined ? {} : { finalizer }) }))[
+			0
+		];
+	}
+	/**
+	 * Reserve up to `limit` eligible activities in one transaction, so a host with many free slots fills them with
+	 * one round trip of locks and checks instead of one per job.
 	 *
 	 * Locks, in this order: share locks on the host's compute ancestors and host row (lockHost), the host's
 	 * slot check, then the capacity check of each ancestor that declares a capacity, root first (lockNodes).
-	 * Hosts that share no capacity-bearing ancestor claim in parallel.
+	 * Hosts that share no capacity-bearing ancestor claim in parallel. Free slots on the host and on every
+	 * capacity-bearing ancestor are counted once, and the batch never takes more than the smallest of them.
 	 */
-	async take(host: HostType, definitions: readonly IdentityType[], finalizer?: boolean): Promise<JobType | undefined> {
+	async takeBatch(
+		host: HostType,
+		definitions: readonly IdentityType[],
+		options: { readonly limit: number; readonly finalizer?: boolean; readonly wait?: boolean },
+	): Promise<readonly JobType[]> {
+		if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 64) {
+			throw new RangeError('A claim batch takes 1 to 64 jobs.');
+		}
+		const finalizer = options.finalizer;
 		return await this.#transaction(async (tx) => {
+			const taken: JobType[] = [];
 			await lockHost(this.#scope, tx, host);
 			await checkCapacity(this.#scope, tx, host);
 			const capacity = (await one(tx, jobs.slots(this.namespace, host.id)))!;
-			if (capacity.active >= capacity.limit) return;
+			let room = Math.min(options.limit, capacity.limit - capacity.active);
+			if (room <= 0) return taken;
 			const registered = (await one(tx, hosts.placement(this.namespace, host.id)))!;
 			const lineage = registered.compute as placement.BoundaryType[];
-			await lockNodes(this.#scope, tx, lineage);
+			await lockNodes(this.#scope, tx, lineage, options.wait ?? true);
 			for (const node of lineage) {
 				if (node.capacity === undefined) continue;
 				const occupied = (await one(tx, jobs.occupied(this.namespace, { id: node.id, generation: node.generation })))!;
-				if (occupied.active >= node.capacity) return;
+				room = Math.min(room, node.capacity - occupied.active);
 			}
+			if (room <= 0) return taken;
 			// Exclude locked owners before the bounded scan, then take each job under its owner lock.
 			const candidates = await rows(
 				tx,
@@ -547,6 +576,7 @@ class PostgresStore implements Store<Tx> {
 				}),
 			);
 			for (const candidate of candidates) {
+				if (taken.length >= room) break;
 				const locked = await one(tx, runs.run(this.namespace, candidate.run).for({ skipLocked: true }));
 				if (!locked) continue;
 				const run = RunSchema.parse(locked);
@@ -574,7 +604,7 @@ class PostgresStore implements Store<Tx> {
 					}),
 				);
 				await exec(tx, jobs.start(this.namespace, job.id, generation, sequence));
-				return {
+				taken.push({
 					claim: this.#claim(run, job.id, generation, sequence, host),
 					ref: referenceOf(this.#scope, run),
 					trace: run.trace,
@@ -586,8 +616,9 @@ class PostgresStore implements Store<Tx> {
 					attempt: rules,
 					path: job.path,
 					fingerprint: admission,
-				};
+				});
 			}
+			return taken;
 		});
 	}
 	/**

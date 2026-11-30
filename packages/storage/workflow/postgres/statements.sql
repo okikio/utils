@@ -672,3 +672,6 @@ select (set_config($1::text, $2::text, true))::text as "value";
 
 -- shared.named
 select ("pg_advisory_xact_lock"("hashtextextended"($1::text, ($2::text)::bigint)))::text as "locked";
+
+-- shared.tryNamed
+select ("pg_try_advisory_xact_lock"("hashtextextended"($1::text, ($2::text)::bigint)))::boolean as "locked";
