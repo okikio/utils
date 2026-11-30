@@ -39,6 +39,8 @@ const report = {
 	topology: topology as 'flat' | 'shared' | 'split',
 	/** Jobs one call asked for; 1 means `take()`. */
 	batch,
+	/** Whether calls went through `takeBatch()`; false when the checkout has none. */
+	batched: false,
 	runtime: { version: process.version, flags: process.execArgv },
 	database: {} as Record<string, string>,
 	wallMilliseconds: null as number | null,
@@ -158,6 +160,7 @@ try {
 	await Promise.all(registered.map(async (host, index) => {
 		// A checkout without takeBatch() is measured one take() at a time.
 		const batched = batch > 1 && typeof (store as { takeBatch?: unknown }).takeBatch === 'function';
+		if (index === 0) report.batched = batched;
 		while (true) {
 			const before = performance.now();
 			const taken = batched
