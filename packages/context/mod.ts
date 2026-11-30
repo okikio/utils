@@ -27,8 +27,10 @@ import { AsyncDisposableStack, asyncDispose, DisposableStack } from '@okikio/dis
 import { delay as standardDelay } from '@std/async/delay';
 import * as durationCore from '@okikio/duration';
 import { type Temporal, temporal } from '@okikio/duration/temporal';
-import * as record from '@okikio/collection/record';
-import type { ChildOptions, Clock, Context, CreateOptions, Owned, RestoreOptions, Snapshot } from './types.ts';
+import type { ChildOptions, Clock, Context, CreateOptions, Owned } from './types.ts';
+import { SystemClock } from './clock.ts';
+import { combineSignals, linkSignal } from './signal.ts';
+import { assertDelay, elapsedTarget } from './time.ts';
 
 /** Identity, clock and cleanup authority always remain with the source lifetime. */
 const lifetimeKeys = new Set<PropertyKey>([
@@ -85,93 +87,6 @@ export class ContextDeadlineExceededError extends Error {
 /** Return whether a reason represents explicit context cancellation or deadline expiry. */
 export function cancelled(value: unknown): boolean {
 	return value instanceof ContextCancelledError || value instanceof ContextDeadlineExceededError;
-}
-
-/** Clock backed by the selected local Temporal implementation and the runtime's timer queue. */
-export const SystemClock = Object.freeze(
-	{
-		now: (): Temporal.Instant => temporal.Now.instant(),
-		sleep: (milliseconds: number, signal: AbortSignal | undefined): Promise<void> => delay(milliseconds, signal),
-	} satisfies Clock,
-);
-
-/** One simulated sleep and its abort registration. Waking or aborting removes the same waiter before settling it. */
-type TestClockWaiter = Readonly<{
-	target: Temporal.Instant;
-	resolve: () => void;
-	reject: (reason?: unknown) => void;
-	signal?: AbortSignal;
-	abort?: () => void;
-}>;
-
-/** Mutable deterministic clock intended for tests and simulations. */
-export class TestClock implements Clock {
-	/** Current simulated instant. Moving time wakes sleepers but does not run their asynchronous continuations. */
-	#instant: Temporal.Instant;
-	/** Live sleeps only; abort and wake remove each waiter and its listener exactly once. */
-	readonly #waiters = new Set<TestClockWaiter>();
-
-	/** Start from a chosen absolute instant; the default is 2000-01-01 UTC and schedules no native timer. */
-	constructor(initial: Temporal.Instant | string = '2000-01-01T00:00:00Z') {
-		this.#instant = toInstant(initial);
-	}
-
-	/** Return the current deterministic instant. */
-	now(): Temporal.Instant {
-		return this.#instant;
-	}
-
-	/** Wait until deterministic time advances by the requested milliseconds. */
-	sleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
-		assertDelay(milliseconds);
-		if (signal?.aborted) return Promise.reject(abortReason(signal));
-		if (milliseconds === 0) return Promise.resolve();
-		const target = this.#instant.add({ milliseconds });
-		return new Promise<void>((resolve, reject) => {
-			/** Remove authority to settle first: an abort racing with a clock advance must complete this sleep only once. */
-			const settle = (action: () => void) => {
-				if (!this.#waiters.delete(waiter)) return;
-				if (waiter.signal !== undefined && waiter.abort !== undefined) {
-					waiter.signal.removeEventListener('abort', waiter.abort);
-				}
-				action();
-			};
-			const abort = signal === undefined ? undefined : () => settle(() => reject(abortReason(signal)));
-			const waiter: TestClockWaiter = Object.freeze({
-				target,
-				resolve: () => settle(resolve),
-				reject,
-				...(signal ? { signal, abort } : {}),
-			});
-			this.#waiters.add(waiter);
-			if (signal !== undefined && abort !== undefined) signal.addEventListener('abort', abort, { once: true });
-		});
-	}
-
-	/** Inspect ordered due instants without acquiring, waking or cancelling any sleeper. */
-	pending(): readonly Temporal.Instant[] {
-		return Object.freeze([...this.#waiters].map((waiter) => waiter.target).sort(temporal.Instant.compare));
-	}
-
-	/** Set deterministic time and release sleepers whose target is now due. */
-	set(instant: Temporal.Instant | string): void {
-		this.#instant = toInstant(instant);
-		this.#wake();
-	}
-
-	/** Advance deterministic time and release sleepers whose target is now due. */
-	advance(duration: Temporal.Duration | Temporal.DurationLike | string): Temporal.Instant {
-		this.#instant = elapsedTarget(this.#instant, duration);
-		this.#wake();
-		return this.#instant;
-	}
-
-	/** Wake a snapshot of due sleepers; settlement can remove entries while this pass runs. */
-	#wake(): void {
-		for (const waiter of [...this.#waiters]) {
-			if (temporal.Instant.compare(waiter.target, this.#instant) <= 0) waiter.resolve();
-		}
-	}
 }
 
 /**
@@ -577,72 +492,6 @@ export function delay(
 	return signal === undefined ? standardDelay(milliseconds) : standardDelay(milliseconds, { signal });
 }
 
-/** Validate the bounded timer range shared by system and deterministic clocks. @internal */
-function assertDelay(milliseconds: number): void {
-	if (!Number.isFinite(milliseconds) || milliseconds < 0 || milliseconds > 2_147_483_647) {
-		throw new RangeError('Delay must be between 0 and 2147483647 milliseconds.');
-	}
-}
-
-/** Preserve the signal's exact rejection reason, including an explicit null. @internal */
-function abortReason(signal: AbortSignal): unknown {
-	return signal.reason;
-}
-
-/** Create a serializable context snapshot. Cancellation is intentionally not serialized. */
-export function snapshot(value: Context): Snapshot {
-	return Object.freeze({
-		id: value.id,
-		...(value.traceId !== undefined ? { traceId: value.traceId } : {}),
-		...(value.deploymentId !== undefined ? { deploymentId: value.deploymentId } : {}),
-		...(value.idempotencyKey !== undefined ? { idempotencyKey: value.idempotencyKey } : {}),
-		startedAt: value.startedAt.toString(),
-		...(value.deadline !== undefined ? { deadline: value.deadline.toString() } : {}),
-	});
-}
-
-/** Check inert transport fields before restoring a local lifetime. Date syntax is checked by restore(). */
-export function isSnapshot(value: unknown): value is Snapshot {
-	return record.is(value) && typeof value.id === 'string' && typeof value.startedAt === 'string' &&
-		(value.traceId === undefined || typeof value.traceId === 'string') &&
-		(value.deploymentId === undefined || typeof value.deploymentId === 'string') &&
-		(value.idempotencyKey === undefined || typeof value.idempotencyKey === 'string') &&
-		(value.deadline === undefined || typeof value.deadline === 'string');
-}
-
-/**
- * Observe a promise until cancellation. Reject with the exact signal reason.
- * This removes only our listener. It does not cancel or join the underlying work.
- * A later rejection remains consumed even when cancellation won the race.
- */
-export function observe<Value>(signal: AbortSignal, value: Promise<Value>): Promise<Value> {
-	return new Promise<Value>((resolve, reject) => {
-		const finish = (action: () => void) => {
-			signal.removeEventListener('abort', abort);
-			action();
-		};
-		const abort = () => finish(() => reject(signal.reason));
-		signal.addEventListener('abort', abort, { once: true });
-		value.then((result) => finish(() => resolve(result)), (error) => finish(() => reject(error)));
-		if (signal.aborted) abort();
-	});
-}
-
-/** Restore a snapshot into a new local context and cancellation controller. */
-export function restore(value: Snapshot, options: RestoreOptions = {}): Owned {
-	return create({
-		id: value.id,
-		...(value.traceId !== undefined ? { traceId: value.traceId } : {}),
-		...(value.deploymentId !== undefined ? { deploymentId: value.deploymentId } : {}),
-		...(value.idempotencyKey !== undefined ? { idempotencyKey: value.idempotencyKey } : {}),
-		startedAt: temporal.Instant.from(value.startedAt),
-		...(value.deadline !== undefined ? { deadline: temporal.Instant.from(value.deadline) } : {}),
-		...(options.signal !== undefined ? { signal: options.signal } : {}),
-		...(options.clock !== undefined ? { clock: options.clock } : {}),
-		...(options.instrument !== undefined ? { instrument: options.instrument } : {}),
-	});
-}
-
 /** Resolve the owner behind zero or more runtime-local context views. */
 function findOwner(
 	value: Context,
@@ -658,43 +507,6 @@ function findOwner(
 	return undefined;
 }
 
-/** Compose cancellation signals for an unowned view. */
-export function combineSignals(signals: Iterable<AbortSignal | undefined>): AbortSignal {
-	const active = [...signals].filter((signal): signal is AbortSignal => signal !== undefined);
-	if (active.length === 0) return new AbortController().signal;
-	if (active.length === 1) return active[0]!;
-	return AbortSignal.any(active);
-}
-
-/**
- * Forward a parent abort exactly once and return the listener removal function.
- *
- * A parent that is already aborted must cancel the child before it is returned.
- * The child owner calls the returned function during cleanup, so the parent
- * never retains a completed operation through this listener.
- *
- * @internal
- */
-function linkSignal(parent: AbortSignal | undefined, childController: AbortController): () => void {
-	if (parent === undefined) return () => {};
-	const abort = () => {
-		if (!childController.signal.aborted) childController.abort(parent.reason);
-	};
-	if (parent.aborted) {
-		abort();
-		return () => {};
-	}
-	// Structural hosts can attach a listener and then throw. Register its removal
-	// first so construction failure releases that partial acquisition, preserving
-	// both setup and cleanup failures through the standard disposal protocol.
-	using registration = new DisposableStack();
-	registration.defer(() => parent.removeEventListener('abort', abort));
-	parent.addEventListener('abort', abort, { once: true });
-	if (parent.aborted) abort();
-	const linked = registration.move();
-	return () => linked.dispose();
-}
-
 /**
  * Selects the earlier of two optional deadlines so child contexts can only shorten, never extend, parent lifetime.
  *
@@ -707,14 +519,6 @@ function earlier(
 	if (left === undefined) return right;
 	if (right === undefined) return left;
 	return temporal.Instant.compare(right, left) < 0 ? right : left;
-}
-
-/** Add fixed elapsed units exactly; calendar units cannot choose their own anchor or time zone. @internal */
-function elapsedTarget(
-	instant: Temporal.Instant,
-	duration: Temporal.Duration | Temporal.DurationLike | string,
-): Temporal.Instant {
-	return new temporal.Instant(instant.epochNanoseconds + durationCore.elapsedNanoseconds(duration));
 }
 
 /**
@@ -751,15 +555,6 @@ function millisecondsUntil(deadline: Temporal.Instant, now: Temporal.Instant): n
 }
 
 /**
- * Accept either an existing instant or ISO instant text for a deterministic clock.
- *
- * @internal
- */
-function toInstant(value: Temporal.Instant | string): Temporal.Instant {
-	return typeof value === 'string' ? temporal.Instant.from(value) : value;
-}
-
-/**
  * Keep operation identities non-empty and bounded before storing them in local or transport context data.
  *
  * @internal
@@ -784,3 +579,9 @@ export * as state from './state/mod.ts';
 export * as events from './events.ts';
 export { create as createState } from './state/mod.ts';
 export { from as fromEvents } from './events.ts';
+
+export { SystemClock, TestClock } from './clock.ts';
+
+export { isSnapshot, observe, restore, snapshot } from './snapshot.ts';
+
+export { combineSignals } from './signal.ts';
