@@ -18,9 +18,10 @@ export type { Hasher } from './backend/hasher.ts';
 export type { AlgorithmType, EncodingType, InputType } from './digest.ts';
 /** Allocate one incremental state; the owner must finalize or destroy it. */
 export function create(name: AlgorithmType = 'sha256'): Hasher {
-	if (native.provider) {
+	const provider = native.provider();
+	if (provider) {
 		algorithm(name);
-		return wrap(native.state(native.provider.createHash(name)));
+		return wrap(native.state(provider.createHash(name)));
 	}
 	return portable(name);
 }
@@ -31,7 +32,8 @@ export function digest(name: AlgorithmType, input: InputType, encoding: 'hex' | 
 /** Support a runtime-selected encoding. */
 export function digest(name: AlgorithmType, input: InputType, encoding: EncodingType): Uint8Array | string;
 export function digest(name: AlgorithmType, input: InputType, encoding: EncodingType = 'bytes'): Uint8Array | string {
-	if (native.provider) return native.digest(native.provider, name, input, encoding);
+	const provider = native.provider();
+	if (provider) return native.digest(provider, name, input, encoding);
 	const state = portable(name);
 	try {
 		// Noble reads the bytes before update() returns, so a view is enough.

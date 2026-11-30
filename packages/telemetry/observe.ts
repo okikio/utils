@@ -4,6 +4,7 @@ import type { Observer, Subscription } from '@okikio/observables/types';
 
 /** Optional diagnostics for subscriber failures. A failing diagnostic is contained too. */
 export interface ObserveOptions {
+	/** The on error of this observe options. */
 	readonly onError?: (error: unknown) => void | PromiseLike<void>;
 }
 

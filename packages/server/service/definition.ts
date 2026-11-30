@@ -96,7 +96,24 @@ function observerHandler<Definition extends ServiceObserverDefinition>(
 }
 
 /** Service lifecycle observer definition and handler namespace. */
-export const observer = Object.freeze({ define: defineObserver, handler: observerHandler });
+export const observer: Readonly<{
+	/** Create one import-safe service observer definition. */
+	define: (
+		input: Readonly<{
+			readonly id: string;
+			readonly description: string;
+			readonly events?: readonly ServiceObserverEventKind[];
+		}>,
+	) => ServiceObserverDefinition;
+	/** Bind one runtime handler to an exact service observer definition. */
+	handler: <Definition extends ServiceObserverDefinition>(
+		definition: Definition,
+		handle: ServiceObserverHandler<Definition>['handle'],
+	) => ServiceObserverHandler<Definition>;
+}> = Object.freeze({
+	define: defineObserver,
+	handler: observerHandler,
+});
 
 /** Define one selector-based additive service policy. */
 export function policy(input: ServicePolicyInput): ServicePolicy {

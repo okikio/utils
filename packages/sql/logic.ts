@@ -24,7 +24,7 @@ import { group, join, keyword } from './fragment.ts';
 import { nullable, type SqlType } from './type.ts';
 
 /** Condition owners as a type. */
-type Conditions = readonly [Expr<boolean, string>, ...Expr<boolean, string>[]];
+export type Conditions = readonly [Expr<boolean, string>, ...Expr<boolean, string>[]];
 
 /** Combine at least one condition with a fixed operator. */
 function combine(operator: string, conditions: readonly Expr<boolean, string>[]): Expr<boolean, string> {
@@ -87,11 +87,12 @@ export function row<const T extends readonly AnyExpr[]>(...items: T): RowExpr<T>
 }
 
 /** The values a row comparison takes, one per item. */
-type RowValues<T extends readonly AnyExpr[]> = { readonly [K in keyof T]: Input<ValueOf<T[K]>> };
+export type RowValues<T extends readonly AnyExpr[]> = { readonly [K in keyof T]: Input<ValueOf<T[K]>> };
 
 /** A row value, compared element by element. */
 export class RowExpr<T extends readonly AnyExpr[]> {
 	readonly #items: T;
+	/** Create a row expr. */
 	constructor(items: T) {
 		this.#items = items;
 		for (const item of items.slice(1)) same(items[0]!.dialect, item.dialect);
@@ -155,6 +156,7 @@ export function choose<C extends Expr<boolean, string>, V extends AnyExpr>(
 	then: V,
 	otherwise: null,
 ): Expr<ValueOf<V> | null, OwnersOf<C> | OwnersOf<V>>;
+/** Choose `then` when `condition` holds, otherwise the `otherwise` value, as one SQL `CASE` expression. */
 export function choose<C extends Expr<boolean, string>, V extends AnyExpr, const X extends Input<ValueOf<V>>>(
 	condition: C,
 	then: V,

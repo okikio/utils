@@ -2,7 +2,7 @@ import * as recordCore from '@okikio/collection/record';
 import type { RequestParsingLimits, RequestParsingOptions } from './types.ts';
 
 /** These defaults allow common web requests and keep parsing work within a clear bound. */
-export const DefaultLimits = Object.freeze(
+export const DefaultLimits: Readonly<RequestParsingLimits> = Object.freeze(
 	{
 		// Allow common auth, trace, and forwarding fields. Reject very large header sets.
 		maximumHeaders: 128,

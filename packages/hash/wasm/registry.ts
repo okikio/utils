@@ -167,15 +167,25 @@ export type FastNameType = 'xxh32' | 'xxh64' | 'xxh3-64' | 'xxh3-128' | 'rapidha
 
 /** Every family and its algorithms, by the name the public API accepts. */
 export interface FamiliesType {
+	/** The sha2 of this families. */
 	readonly sha2: Readonly<Record<Sha2NameType, AlgorithmType>>;
+	/** The sha3 of this families. */
 	readonly sha3: Readonly<Record<Sha3NameType, AlgorithmType>>;
+	/** The blake of this families. */
 	readonly blake: Readonly<Record<BlakeNameType, AlgorithmType>>;
+	/** The legacy of this families. */
 	readonly legacy: Readonly<Record<LegacyNameType, AlgorithmType>>;
+	/** The national of this families. */
 	readonly national: Readonly<Record<NationalNameType, AlgorithmType>>;
+	/** The contest of this families. */
 	readonly contest: Readonly<Record<ContestNameType, AlgorithmType>>;
+	/** The fsb of this families. */
 	readonly fsb: Readonly<Record<FsbNameType, AlgorithmType>>;
+	/** The mac of this families. */
 	readonly mac: Readonly<Record<MacNameType, AlgorithmType>>;
+	/** The fast of this families. */
 	readonly fast: Readonly<Record<FastNameType, AlgorithmType>>;
+	/** The checksum of this families. */
 	readonly checksum: Readonly<Record<CrcNameType | 'adler32' | 'fletcher16', AlgorithmType>>;
 }
 

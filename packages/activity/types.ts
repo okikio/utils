@@ -1,3 +1,4 @@
+import type { HostType, SelectionType } from '@okikio/workflow/types';
 import type { ExecutionContext } from '@okikio/capability/execution';
 import type { Contract, ContractOutput } from '@okikio/schema/codec';
 import type { DefinitionEntry } from '@okikio/collection/catalog';
@@ -111,7 +112,7 @@ export interface ActivityContext<Activity extends ActivityDefinition = ActivityD
 	/** Stable logical activity-job identity shared by every retry attempt. */
 	readonly jobId: string;
 	/** Actual pooled host for this attempt. Save it with the exact executor to route later work to the same native resource owner. */
-	readonly physicalHost?: import('@okikio/workflow').placement.HostType;
+	readonly physicalHost?: HostType;
 	/** One-based attempt number assigned by the Scheduler. */
 	readonly attempt: number;
 	/** Schema-validated activity input. */
@@ -144,7 +145,7 @@ export interface ActivityRequestOptions extends ActivityCommandOptions {}
 /** Inputs accepted by direct `activities.run()`. */
 export interface ActivityRunOptions<Activity extends ActivityDefinition> {
 	/** Passed by a durable host. Direct local execution cannot satisfy physical pool placement. */
-	readonly location?: import('@okikio/workflow').placement.SelectionType;
+	readonly location?: SelectionType;
 	/** Exact local implementation to invoke. */
 	readonly implementation: ActivityImplementation<Activity>;
 	/** Engine identity recorded in the local attempt context. */
@@ -158,7 +159,7 @@ export interface ActivityRunOptions<Activity extends ActivityDefinition> {
 	/** Stable logical job identity supplied by the caller or Scheduler. */
 	readonly jobId: string;
 	/** Actual pooled host for this attempt. Save it with the exact executor to route later work to the same native resource owner. */
-	readonly physicalHost?: import('@okikio/workflow').placement.HostType;
+	readonly physicalHost?: HostType;
 	/** Current one-based attempt number. */
 	readonly attempt: number;
 	/** Temporary permission supplied by the saved-job worker. A local caller cannot create valid permission. */
@@ -250,3 +251,176 @@ export type ActivityOperation<Activity extends ActivityDefinition> = WorkflowOpe
 	ActivityResult<Activity>,
 	ActivityFailures<Activity>
 >;
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { ContractInput } from '@okikio/schema/codec/types';
+export type { WorkflowOperation } from '@okikio/workflow/types';
+export type { Contract } from '@okikio/schema/codec/types';
+export type { Definition } from '@okikio/result/failure/types';
+export type { EffectDefinitions } from '@okikio/capability/effect/types';
+export type { ResourceDefinition } from '@okikio/capability/resource/types';
+export type { RequirementInput } from '@okikio/capability/requirement/types';
+export type { ResilienceInput } from '@okikio/capability/resilience/types';
+export type { ActivityReference } from '@okikio/workflow/types';
+export type { DefinitionEntry } from '@okikio/collection/catalog/types';
+export type { RequirementDefinition } from '@okikio/capability/requirement/types';
+export type { ResiliencePolicy } from '@okikio/capability/resilience/types';
+export type { ContractOutput } from '@okikio/schema/codec/types';
+export type { Occurrences } from '@okikio/result/failure/types';
+export type { ExecutionContext } from '@okikio/capability/execution';
+export type { PermissionRuntime } from '@okikio/authz/permission/types';
+export type { HostSchema, HostType } from '@okikio/workflow/types';
+export type { Claim } from '@okikio/workflow';
+export type { InvocationType } from '@okikio/workflow';
+export type { ActivityCommandOptions } from '@okikio/workflow/types';
+export type { SelectionType } from '@okikio/workflow/types';
+export type { Context } from '@okikio/context/types';
+export type { ResourceCollection } from '@okikio/capability/resource/types';
+export type { PermissionChecker } from '@okikio/authz/permission/types';
+export type { EffectEmitter } from '@okikio/capability/effect/types';
+export type { RequirementRuntime } from '@okikio/capability/requirement/types';
+export type { ResourceImplementationAny } from '@okikio/capability/resource/types';
+export type { ResourceImplementationSet } from '@okikio/capability/resource/types';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';
+export type { RequirementDocument } from '@okikio/capability/requirement/types';
+export type { Result } from '@okikio/result';
+export type { Occurrence } from '@okikio/result/failure/types';
+export type { ComputeType } from '@okikio/workflow/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { EngineProvider } from '@okikio/workflow/types';
+export type { StartOptionsType } from '@okikio/worker/process/types';
+export type { Adapter } from '@okikio/worker/process/types';
+export type { ActivityAttemptType } from '@okikio/workflow/types';
+export type { Pool } from '@okikio/pool/types';
+export type { Host } from './process.ts';
+export type { ProcessServer } from '@okikio/worker/process/channel/types';
+export type { WorkerOpenOptions } from '@okikio/worker/thread/types';
+export type { RawWorkerScope } from '@okikio/worker/thread/types';
+export type { WorkerServer } from '@okikio/worker/thread/types';
+export type { ActivityAttemptControl } from '@okikio/workflow/types';
+export type { Owned } from '@okikio/context/types';
+export type { Process } from '@okikio/worker/process/types';
+export type { ProcessChannel } from '@okikio/worker/process/channel/types';
+export type { WireResultType } from './transport.ts';
+export type { Active } from './process.ts';
+export type { CatalogBrand } from '@okikio/collection/catalog/types';
+export type { CatalogSelectionBrand } from '@okikio/collection/catalog/types';
+export type { CatalogLike } from '@okikio/collection/catalog/types';
+export type { Codec } from '@okikio/schema/codec/types';
+export type { DecodeInput } from '@okikio/schema/codec/types';
+export type { Decoded } from '@okikio/schema/codec/types';
+export type { EffectDefinition } from '@okikio/capability/effect/types';
+export type { EffectOccurrence } from '@okikio/capability/effect/types';
+export type { ResourceDependencies } from '@okikio/capability/resource/types';
+export type { EnvironmentRequirement } from '@okikio/env/types';
+export type { ValuedCatalogEntry } from '@okikio/collection/catalog/types';
+export type { ResourceHealth } from '@okikio/capability/resource/types';
+export type { ResourceDocumentation } from '@okikio/capability/resource/types';
+export type { ResourceFactoryAny } from '@okikio/capability/resource/types';
+export type { ResourceValue } from '@okikio/capability/resource/types';
+export type { WorkflowSchema } from '@okikio/workflow/types';
+export type { EnginePlacementReference } from '@okikio/workflow/types';
+export type { WorkflowCommandOptions } from '@okikio/workflow/types';
+export type { EngineAffinityType } from '@okikio/workflow/types';
+export type { BoundaryType } from '@okikio/workflow/types';
+export type { ActivityOriginType } from '@okikio/workflow/types';
+export type { Snapshot } from '@okikio/context/types';
+export type { ActivityAttemptResultType } from '@okikio/workflow/types';
+export type { TimeoutPolicy } from '@okikio/capability/resilience/types';
+export type { IdempotencyPolicy } from '@okikio/capability/resilience/types';
+export type { RetryPolicy } from '@okikio/capability/resilience/types';
+export type { CircuitBreakerPolicy } from '@okikio/capability/resilience/types';
+export type { BulkheadPolicy } from '@okikio/capability/resilience/types';
+export type { RateLimitPolicy } from '@okikio/capability/resilience/types';
+export type { BodyLimitPolicy } from '@okikio/capability/resilience/types';
+export type { Scope } from '@okikio/capability/execution';
+export type { Resources } from '@okikio/context/types';
+export type { PermissionRequest } from '@okikio/authz/permission/types';
+export type { PermissionDecision } from '@okikio/authz/permission/types';
+export type { PermissionDefinition } from '@okikio/authz/permission/types';
+export type { Output } from '@okikio/schema/types';
+export type { Clock } from '@okikio/context/types';
+export type { Instrument } from '@okikio/telemetry/instrument';
+export type { RequirementInterpreter } from '@okikio/capability/requirement/types';
+export type { UnknownRequirementPolicyType } from '@okikio/capability/requirement/types';
+export type { Success } from '@okikio/result';
+export type { Failure } from '@okikio/result';
+export type { Data } from '@okikio/result/failure/types';
+export type { OutputModeType } from '@okikio/worker/process/types';
+export type { TreeModeType } from '@okikio/worker/process/types';
+export type { ShutdownPolicyType } from '@okikio/worker/process/types';
+export type { SignalType } from '@okikio/telemetry/events';
+export type { SpawnOptionsType } from '@okikio/worker/process/types';
+export type { Spawned } from '@okikio/worker/process/types';
+export type { PoolEventType } from '@okikio/telemetry/events';
+export type { Lease } from '@okikio/pool/types';
+export type { Stats } from '@okikio/pool/types';
+export type { PayloadBudgetType } from '@okikio/worker/protocol';
+export type { WorkerProtocol } from '@okikio/worker/thread/types';
+export type { WorkerFactory } from '@okikio/worker/thread/types';
+export type { WorkerNoticeSink } from '@okikio/worker/thread/types';
+export type { WorkerCallRun } from '@okikio/worker/thread/types';
+export type { WorkerTransferable } from '@okikio/worker/thread/types';
+export type { WorkerMessageEvent } from '@okikio/worker/thread/types';
+export type { WorkerHandle } from '@okikio/worker/thread/types';
+export type { CatalogEntryValue } from '@okikio/collection/catalog/types';
+export type { ResourceCreateArgumentsAny } from '@okikio/capability/resource/types';
+export type { EngineChoiceReference } from '@okikio/workflow/types';
+export type { WorkflowAnnotations } from '@okikio/workflow/types';
+export type { StdioType } from '@okikio/worker/process/types';
+export type { StatusType } from '@okikio/worker/process/types';
+export type { ProcessEventType } from '@okikio/telemetry/events';
+export type { ProcessExitType } from '@okikio/worker/process/types';
+export type { ProcessChannelEventType } from '@okikio/telemetry/events';
+export type { ProcessRequestOptions } from '@okikio/worker/process/channel/types';
+export type { Encoded } from '@okikio/result/failure/types';
+export type { EffectSchema } from '@okikio/capability/effect/types';
+export type { EffectValue } from '@okikio/capability/effect/types';
+export type { EnvironmentFields } from '@okikio/env/types';
+export type { EnvironmentDefinition } from '@okikio/env/types';
+export type { EnvironmentRequirementField } from '@okikio/env/types';
+export type { EffectContext } from '@okikio/capability/effect/types';
+export type { RequirementContext } from '@okikio/capability/requirement/types';
+export type { ResourceResolver } from '@okikio/capability/resource/types';
+export type { PermissionSchema } from '@okikio/authz/permission/types';
+export type { PermissionTarget } from '@okikio/authz/permission/types';
+export type { Decision } from '@okikio/authz/permission/types';
+export type { Attributes } from '@okikio/telemetry/instrument';
+export type { Observation } from '@okikio/telemetry/instrument';
+export type { TraceType } from '@okikio/telemetry/instrument';
+export type { Protocol } from '@okikio/worker/protocol';
+export type { WorkerFactoryOptions } from '@okikio/worker/thread/types';
+export type { RawWorker } from '@okikio/worker/thread/types';
+export type { WorkerTerminationType } from '@okikio/worker/thread/types';
+export type { WorkerEventType } from '@okikio/telemetry/events';
+export type { WorkerRequestOptions } from '@okikio/worker/thread/types';
+export type { ResourceCreateContext } from '@okikio/capability/resource/types';
+export type { EngineChoiceModeType } from '@okikio/workflow/types';
+export type { EngineReference } from '@okikio/workflow/types';
+export type { EnvironmentField } from '@okikio/env/types';
+export type { EnvironmentSourceInput } from '@okikio/env/types';
+export type { InferEnvironmentFields } from '@okikio/env/types';
+export type { EnvironmentParseResult } from '@okikio/env/types';
+export type { EffectRuntime } from '@okikio/capability/effect/types';
+export type { Value } from '@okikio/telemetry/types';
+export type { Call } from '@okikio/worker/protocol';
+export type { CompatibilityType } from '@okikio/worker/protocol';
+export type { WorkerErrorEvent } from '@okikio/worker/thread/types';
+export type { EnvironmentFieldKind } from '@okikio/env/types';
+export type { EnvironmentFieldMetadata } from '@okikio/env/types';
+export type { InferEnvironmentField } from '@okikio/env/types';
+export type { EnvironmentSource } from '@okikio/env/types';
+export type { EnvironmentRecord } from '@okikio/env/types';
+export type { EnvironmentIssue } from '@okikio/env/types';
+export type { resourceDependenciesType } from '@okikio/capability/resource/types';
+export type { resourceEnvironmentType } from '@okikio/capability/resource/types';
+export type { SelectionSchema } from '@okikio/workflow/types';
+export type { catalogEntryValue } from '@okikio/collection/catalog/types';
+export type { catalogBrand } from '@okikio/collection/catalog/types';
+export type { catalogSelectionBrand } from '@okikio/collection/catalog/types';
+export type { TraceSchema } from '@okikio/telemetry/types';
+export type { Reader } from '@okikio/schema';
+export type { ValidationOptionsType } from '@okikio/schema';
+export type { JsonReader, ObjectReader } from '@okikio/schema';
+export type { ObjectInput, ObjectOutput, Shape, UnknownInput, UnknownKeys, UnknownOutput } from '@okikio/schema/types';
+export type { Input, OptionalInputKeys, OptionalOutputKeys } from '@okikio/schema/types';

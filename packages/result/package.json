@@ -14,7 +14,8 @@
 		"./fault": "./fault/mod.ts",
 		"./fault/types": "./fault/types.ts",
 		".": "./mod.ts",
-		"./failure/migrate": "./failure/migrate.ts"
+		"./failure/migrate": "./failure/migrate.ts",
+		"./types": "./types.ts"
 	},
 	"dependencies": {
 		"@okikio/collection": "workspace:^1.0.0",

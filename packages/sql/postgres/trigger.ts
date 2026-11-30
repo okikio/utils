@@ -43,7 +43,9 @@ export type BodyType = RowType | 'tg_op';
 
 /** One PL/pgSQL statement of a trigger function. */
 export interface StepType {
+	/** Brand that marks a step at the type level. */
 	readonly [brand]: true;
+	/** The SQL fragment that renders this value. */
 	readonly fragment: Fragment;
 	/** Whether the step ends the function. */
 	readonly last: boolean;
@@ -51,10 +53,13 @@ export interface StepType {
 
 /** A statement a trigger can run: it may read `new`, `old` and {@link operation} from outside. */
 export interface RunnableType {
+	/** The SQL dialect that renders this value. */
 	readonly dialect: Dialect;
 	/** The SQL, without the scope check. */
 	readonly fragment: Fragment;
+	/** Names that this statement reads but does not bind. */
 	readonly free: ReadonlySet<string>;
+	/** Type-level marker that records what this runnable reads. */
 	readonly [reads]?: BodyType;
 }
 
@@ -159,7 +164,9 @@ export function result(value: 'new' | 'null'): StepType {
 
 /** A trigger function and the statement that creates or replaces it. */
 export interface RoutineType {
+	/** The database schema that holds this routine. */
 	readonly schema: string;
+	/** The name of this routine. */
 	readonly name: string;
 	/** `create or replace function`, safe to run again. */
 	readonly ddl: Ddl;
@@ -190,16 +197,20 @@ export type EventType = 'insert' | 'delete' | { readonly update: readonly Column
 
 /** A row-level trigger. */
 export interface TriggerType {
+	/** The name of this trigger. */
 	readonly name: string;
+	/** The table that this trigger reads. */
 	readonly table: Table<Columns>;
 	/** `before` can change the new row; `after` sees the written row. */
 	readonly timing: 'before' | 'after';
+	/** The events of this trigger. */
 	readonly events: readonly EventType[];
 	/**
 	 * Fire only when this holds. It may read only `new` and `old`, not {@link operation}, so an insert and an update
 	 * with different conditions need two triggers.
 	 */
 	readonly condition?: Expr<boolean, RowType>;
+	/** The routine of this trigger. */
 	readonly routine: RoutineType;
 }
 

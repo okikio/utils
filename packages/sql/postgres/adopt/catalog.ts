@@ -21,6 +21,7 @@ import * as types from '../types/mod.ts';
 
 /** One column as the catalog reports it. */
 export interface ColumnInfoType {
+	/** The name of this column info. */
 	readonly name: string;
 	/** Position, from 1. */
 	readonly position: number;
@@ -28,6 +29,7 @@ export interface ColumnInfoType {
 	readonly declared: string;
 	/** The type's schema and name, such as `pg_catalog` and `varchar`, or `app` and `mood`. */
 	readonly typeSchema: string;
+	/** The type name of this column info. */
 	readonly typeName: string;
 	/** `b` base, `e` enum, `c` composite, `d` domain, `r` range, `m` multirange, `p` pseudo. */
 	readonly typeKind: string;
@@ -35,6 +37,7 @@ export interface ColumnInfoType {
 	readonly element?: { readonly schema: string; readonly name: string; readonly kind: string };
 	/** For a domain, the base type's name. */
 	readonly base?: string;
+	/** Whether the column info is nullable. */
 	readonly nullable: boolean;
 	/** The default expression's SQL, if any. */
 	readonly fallback?: string;
@@ -46,10 +49,13 @@ export interface ColumnInfoType {
 
 /** A table, view or composite type and its columns. */
 export interface TableInfoType {
+	/** The database schema that holds this table info. */
 	readonly schema: string;
+	/** The name of this table info. */
 	readonly name: string;
 	/** `table`, `partitioned`, `view`, `materialized`, `foreign` or `composite`. */
 	readonly kind: 'table' | 'partitioned' | 'view' | 'materialized' | 'foreign' | 'composite';
+	/** The columns of this table info. */
 	readonly columns: readonly ColumnInfoType[];
 	/** Primary key column names, in key order. */
 	readonly primaryKey: readonly string[];
@@ -57,6 +63,7 @@ export interface TableInfoType {
 
 /** What {@link inspect} returns: the tables of the schemas asked for, and the labels of every enum they use. */
 export interface InspectionType {
+	/** The tables of this inspection. */
 	readonly tables: readonly TableInfoType[];
 	/** Enum labels in order, by `schema.type`. */
 	readonly enums: Readonly<Record<string, readonly string[]>>;

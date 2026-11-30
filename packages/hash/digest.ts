@@ -25,9 +25,8 @@ export function digest(
 	encoding: EncodingType = 'bytes',
 ): Promise<Uint8Array | string> {
 	try {
-		return native.provider
-			? Promise.resolve(native.digest(native.provider, name, input, encoding))
-			: web(name, input, encoding);
+		const provider = native.provider();
+		return provider ? Promise.resolve(native.digest(provider, name, input, encoding)) : web(name, input, encoding);
 	} catch (error) {
 		return Promise.reject(error);
 	}

@@ -22,12 +22,15 @@ export type Tag = (strings: TemplateStringsArray, ...values: unknown[]) => unkno
 
 /** A Drizzle database or transaction, as far as this module calls it. */
 export interface Session {
+	/** Execute for this session. */
 	execute(query: never): PromiseLike<unknown>;
 }
 
 /** A Drizzle database, which can open transactions. */
 export interface DrizzleDatabase extends Session {
+	/** Transaction for this drizzle database. */
 	transaction<T>(work: (tx: Session) => Promise<T>, config?: { isolationLevel?: IsolationType }): Promise<T>;
+	/** The $client of this drizzle database. */
 	readonly $client?: unknown;
 }
 

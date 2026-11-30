@@ -40,8 +40,10 @@ export class Insert<
 	S extends Shape = Record<never, never>,
 	Used extends string = never,
 > extends Write<S> {
+	/** Type-level marker that records what this insert reads. */
 	declare readonly [reads]?: Exclude<Used, K | 'excluded'>;
 	readonly #state: InsertState<C>;
+	/** Create a insert. */
 	constructor(state: InsertState<C>) {
 		super();
 		this.#state = state;
@@ -62,9 +64,11 @@ export class Insert<
 	returning<const R extends Shape>(shape: R): Insert<C, K, R, Used | OwnersOfShape<R>> {
 		return new Insert<C, K, R, Used | OwnersOfShape<R>>({ ...this.#state, returning: shape });
 	}
+	/** Returned for this insert. */
 	protected returned(): Shape | undefined {
 		return this.#state.returning;
 	}
+	/** Names that this statement reads but does not bind. */
 	get free(): ReadonlySet<string> {
 		const { rows, table, conflict } = this.#state;
 		const used: { readonly owners: ReadonlySet<string> }[] = [];
@@ -77,6 +81,7 @@ export class Insert<
 		used.push(...Object.values(this.#state.returning ?? {}));
 		return free(used, [table.key, 'excluded']);
 	}
+	/** The SQL fragment that renders this value. */
 	get fragment(): Fragment {
 		const { table, rows } = this.#state;
 		return join([
@@ -161,6 +166,7 @@ export function insert<C extends Columns, K extends string, const V extends Inse
 	table: Table<C, K>,
 	rows: V & Strict<V, C>,
 ): Insert<C, K, Record<never, never>, OwnersOfRow<V>>;
+/** Start an insert of the rows that a select returns. Name each selected value after the column it fills. */
 export function insert<C extends Columns, K extends string, Q extends InsertSelect<C>>(
 	table: Table<C, K>,
 	rows: Q,

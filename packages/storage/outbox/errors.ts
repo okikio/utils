@@ -3,6 +3,7 @@
 export class OutboxError extends Error {
 	/** Stable failure classification; do not parse the diagnostic message. */
 	readonly code: 'conflict' | 'capacity' | 'policy' | 'stale';
+	/** Create a outbox error. */
 	constructor(code: OutboxError['code']) {
 		super(`Transactional outbox ${code}.`);
 		this.name = 'OutboxError';

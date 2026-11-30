@@ -81,7 +81,9 @@ export interface Options<Input extends Contract, Output extends Contract> {
 
 /** Hosts disagree about the contract or limits already registered for a queue. */
 export class PolicyConflictError extends Error {
+	/** The namespace of this policy conflict error. */
 	readonly namespace: string;
+	/** Create a policy conflict error. */
 	constructor(namespace: string) {
 		super('Queue ' + JSON.stringify(namespace) + ' already has a different contract or retention/admission policy.');
 		this.name = 'PolicyConflictError';

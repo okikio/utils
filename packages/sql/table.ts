@@ -29,11 +29,14 @@ import { Column, type Expr, type Input, key, lift, type OrderType } from './expr
 import { identifier, qualified } from './fragment.ts';
 import { nullable, type SqlType } from './type.ts';
 
-const brand: unique symbol = Symbol('okikio.sql.column');
+/** Unique symbol that brands these values at the type level. */
+export const brand: unique symbol = Symbol('okikio.sql.column');
 
 /** A column definition: its type, whether it may be NULL, and how it gets a value when an insert omits it. */
 export interface ColumnDef<T, Optional extends boolean = boolean, Locked extends boolean = boolean> {
+	/** Brand that marks a column def at the type level. */
 	readonly [brand]: true;
+	/** The SQL type of this column def. */
 	readonly type: SqlType<T>;
 	/** Whether the column may hold SQL NULL. */
 	readonly allowsNull: boolean;
@@ -142,10 +145,13 @@ export type RowOf<C extends Columns> = { [K in keyof C]: C[K] extends ColumnDef<
 
 /** An index. Plain columns are written by name; other entries are expressions of the same table. */
 export interface IndexType<K extends string = string> {
+	/** The name of this index. */
 	readonly name: string;
 	/** The dialect's index method, such as PostgreSQL's `gin` for JSON containment. Omitted means the default. */
 	readonly method?: 'btree' | 'gin';
+	/** The on of this index. */
 	readonly on: readonly (Column<unknown, K> | OrderType<K> | Expr<unknown, K>)[];
+	/** Whether the index is unique. */
 	readonly unique?: boolean;
 	/** A partial index covers only rows where this holds. */
 	readonly where?: Expr<boolean, K>;
@@ -153,31 +159,45 @@ export interface IndexType<K extends string = string> {
 
 /** A foreign key from columns of this table to columns of another. */
 export interface ForeignKeyType<K extends string = string> {
+	/** The columns of this foreign key. */
 	readonly columns: readonly Column<unknown, K>[];
+	/** The references of this foreign key. */
 	readonly references: Table<Columns>;
+	/** The to of this foreign key. */
 	readonly to: readonly Column<unknown>[];
+	/** The on delete of this foreign key. */
 	readonly onDelete?: 'cascade' | 'restrict' | 'set null';
 }
 
 /** Table-level constraints and indexes. Each may read only its own table's columns. */
 export interface Constraints<K extends string = string> {
+	/** The primary key of this constraints. */
 	readonly primaryKey?: readonly Column<unknown, K>[];
+	/** The unique of this constraints. */
 	readonly unique?: readonly (readonly Column<unknown, K>[])[];
+	/** The checks of this constraints. */
 	readonly checks?: readonly Expr<boolean, K>[];
+	/** The foreign keys of this constraints. */
 	readonly foreignKeys?: readonly ForeignKeyType<K>[];
+	/** The indexes of this constraints. */
 	readonly indexes?: readonly IndexType<K>[];
 }
 
 /** A table: its dialect, name, columns and constraints. `K` is its owner key, `schema.table`. */
 export interface Table<C extends Columns, K extends string = string> {
+	/** The SQL dialect that renders this value. */
 	readonly dialect: Dialect;
+	/** The database schema that holds this table. */
 	readonly schema: string;
+	/** The name of this table. */
 	readonly name: string;
 	/** The owner key of its columns. */
 	readonly key: K;
+	/** The columns of this table. */
 	readonly columns: C;
 	/** Column expressions, qualified by the table. */
 	readonly c: Refs<C, K>;
+	/** The constraints of this table. */
 	readonly constraints: Constraints<K>;
 	/**
 	 * Whether this package creates and changes the table. A table of a schema made elsewhere, by an ORM, a migration
@@ -190,9 +210,13 @@ export interface Table<C extends Columns, K extends string = string> {
 
 /** A table referenced under an alias, whose columns are owned by the alias. */
 export interface Aliased<C extends Columns, A extends string = string> {
+	/** The table that this aliased reads. */
 	readonly table: Table<C>;
+	/** The alias that names the table in a statement. */
 	readonly alias: A;
+	/** The key that identifies this aliased. */
 	readonly key: A;
+	/** The columns of the aliased table, by name. */
 	readonly c: Refs<C, A>;
 }
 
@@ -232,7 +256,9 @@ function owned(table: string, what: string, items: readonly { readonly owners: R
 
 /** A schema of one dialect: a namespace for tables. */
 export interface SchemaType<S extends string = string> {
+	/** The SQL dialect that renders this value. */
 	readonly dialect: Dialect;
+	/** The name of this schema. */
 	readonly name: S;
 	/** Whether this package creates and changes the schema's tables; see {@link Table.owned}. */
 	readonly owned: boolean;

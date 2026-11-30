@@ -30,13 +30,17 @@ export function render(catalog: CatalogType): string {
 
 /** What the database reports for a statement: its parameter types and result column names. */
 export interface DescriptionType {
+	/** The parameters of this description. */
 	readonly parameters: number;
+	/** The columns of this description. */
 	readonly columns: readonly string[];
 }
 
 /** A mismatch found by {@link describe}. */
 export interface ProblemType {
+	/** The name of this problem. */
 	readonly name: string;
+	/** The problem of this problem. */
 	readonly problem: string;
 }
 

@@ -36,6 +36,7 @@ export type TypesOf<Row> = { readonly [K in keyof Row]: SqlType<Row[K]> };
 
 /** A complete statement that returns rows of type `Row` (an empty object when it returns none). */
 export interface Statement<Row> {
+	/** Brand that marks a statement at the type level. */
 	readonly [brand]: true;
 	/** The dialect the statement is written in. */
 	readonly dialect: Dialect;
@@ -94,8 +95,11 @@ export function closed(free: ReadonlySet<string>, what: string): void {
 
 /** A subquery with a name, defined in a statement's `with` clause and read like a table. */
 export interface CteType<Row, N extends string = string> {
+	/** The name of this cte. */
 	readonly name: N;
+	/** The key that identifies this cte. */
 	readonly key: N;
+	/** The SQL dialect that renders this value. */
 	readonly dialect: Dialect;
 	/** The subquery reads its own rows; see {@link recursive}. */
 	readonly recursive?: boolean;
@@ -109,10 +113,15 @@ export interface CteType<Row, N extends string = string> {
 
 /** A subquery that a `with` clause can name: it must read nothing from an outer statement. */
 export interface NamedType<Row> {
+	/** The SQL fragment that renders this value. */
 	readonly fragment: Fragment;
+	/** The row types that this statement returns. */
 	readonly shape: TypesOf<Row>;
+	/** The SQL dialect that renders this value. */
 	readonly dialect: Dialect;
+	/** Names that this statement reads but does not bind. */
 	readonly free: ReadonlySet<string>;
+	/** Type-level marker that records what this named reads. */
 	readonly [reads]?: never;
 }
 
@@ -182,10 +191,15 @@ export function recursive<Row, const N extends string>(
 
 /** Rows of several selects with the same columns, kept in order and with duplicates: `union all`. */
 export interface UnionType<Row> {
+	/** The SQL fragment that renders this value. */
 	readonly fragment: Fragment;
+	/** The row types that this statement returns. */
 	readonly shape: TypesOf<Row>;
+	/** The SQL dialect that renders this value. */
 	readonly dialect: Dialect;
+	/** Names that this statement reads but does not bind. */
 	readonly free: ReadonlySet<string>;
+	/** Type-level marker that records what this union reads. */
 	readonly [reads]?: never;
 }
 
@@ -225,13 +239,19 @@ export function prefix(ctes: readonly CteType<unknown>[]): Fragment {
  * statement's owners (`O`), as in a correlated subquery; those become free owners of the statement that reads it.
  */
 export interface CallSourceType<A extends string = string, O extends string = string> {
+	/** The alias that names the table in a statement. */
 	readonly alias: A;
+	/** The key that identifies this call source. */
 	readonly key: A;
+	/** The SQL dialect that renders this value. */
 	readonly dialect: Dialect;
+	/** The call of this call source. */
 	readonly call: Fragment;
 	/** The owners the call's arguments read. */
 	readonly owners: ReadonlySet<string>;
+	/** The columns of the aliased table, by name. */
 	readonly c: Readonly<Record<string, Column<unknown, A>>>;
+	/** Type-level marker that records what this call source reads. */
 	readonly [reads]?: O;
 }
 
@@ -284,12 +304,16 @@ export function owner(from: Source): Fragment {
 	return identifier('alias' in from ? from.alias : from.name);
 }
 
-const ddlBrand: unique symbol = Symbol('okikio.sql.ddl');
+/** Unique symbol that brands ddl values at the type level. */
+export const ddlBrand: unique symbol = Symbol('okikio.sql.ddl');
 
 /** One schema statement. */
 export interface Ddl {
+	/** Type-level marker that records what this ddl reads. */
 	readonly [ddlBrand]: true;
+	/** The SQL dialect that renders this value. */
 	readonly dialect: Dialect;
+	/** The ddl of this ddl. */
 	readonly ddl: Fragment;
 	/** A function or trigger, whose columns keep their owner (`new`, `old`). */
 	readonly routine?: boolean;

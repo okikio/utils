@@ -74,8 +74,11 @@ export { get, has, ids, select, values } from '@okikio/collection/catalog';
 
 /** Callback-free command metadata suitable for a menu/help projection; not an execution capability. */
 export interface InspectionType {
+	/** The id of this inspection. */
 	readonly id: string;
+	/** The label of this inspection. */
 	readonly label: string;
+	/** The description of this inspection. */
 	readonly description?: string;
 	/** Unknown means a dynamic predicate exists and no explicit caller evaluation was supplied. */
 	readonly availability: 'enabled' | 'disabled' | 'unknown';

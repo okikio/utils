@@ -89,15 +89,18 @@ const countType: SqlType<number> = Object.freeze({
 });
 
 /** An order item or expression; a plain expression orders ascending. */
-type OrderItem = OrderType | AnyExpr;
+export type OrderItem = OrderType | AnyExpr;
 /** The owners of a list of order items. */
-type OwnersOfOrder<L extends readonly OrderItem[]> = OwnersOf<L[number]>;
+export type OwnersOfOrder<L extends readonly OrderItem[]> = OwnersOf<L[number]>;
 
 /** A `select` statement being built. `Scope` is what it defines; `Used` is what it reads. */
 export class Select<S extends Shape, Scope extends string = never, Used extends string = OwnersOfShape<S>> {
+	/** Brand that marks a select at the type level. */
 	declare readonly [brand]: true;
+	/** Type-level marker that records what this select reads. */
 	declare readonly [reads]?: Exclude<Used, Scope>;
 	readonly #state: SelectState;
+	/** Create a select. */
 	constructor(state: SelectState) {
 		this.#state = state;
 		Object.defineProperty(this, brand, { value: true });

@@ -54,7 +54,7 @@ describe('SHA-2 admission and incremental ownership', () => {
 		expect(() => abandoned.clone()).toThrow();
 	});
 	it('uses the built-in hash on Deno, Node and Bun, and returns plain bytes from every path', async () => {
-		expect(host.provider).toBeDefined();
+		expect(host.provider()).toBeDefined();
 		for (
 			const value of [
 				sync.digest('sha256', 'abc'),

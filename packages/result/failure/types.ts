@@ -75,3 +75,8 @@ export type Cases<Entry extends Definition, Value> = {
 
 /** Correlated occurrence union for a declared set, preserving each definition with its own data. */
 export type Occurrences<Entry extends Definition> = Entry extends Definition ? Occurrence<Entry> : never;
+export type { Contract } from '@okikio/schema/codec/types';
+export type { ContractOutput } from '@okikio/schema/codec/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';

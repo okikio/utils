@@ -11,6 +11,7 @@ export class ReplayCheckError extends Error {
 	readonly code: 'definition' | 'missing' | 'extra';
 	/** Deterministic instruction path, if the mismatch belongs to an instruction. */
 	readonly path: string | undefined;
+	/** Create a replay check error. */
 	constructor(code: ReplayCheckError['code'], path?: string) {
 		super(`Workflow replay ${code}${path === undefined ? '' : ` at ${path}`}.`);
 		this.name = 'ReplayCheckError';

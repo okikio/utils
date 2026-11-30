@@ -91,8 +91,11 @@ export type DecodedRecordType<Value> =
 
 /** Retain the exact record and failure category without including a secret-bearing JSON source or vendor message. */
 export class JsonRecordError extends Error {
+	/** The record of this json record error. */
 	readonly record: number;
+	/** The byte offset of this json record error. */
 	readonly byteOffset: number;
+	/** Discriminant that names this json record error kind. */
 	readonly kind: 'syntax' | 'schema';
 	/** Locate the failed record without retaining JSON text or an application validator message. */
 	constructor(record: number, byteOffset: number, kind: 'syntax' | 'schema') {

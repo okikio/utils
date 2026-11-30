@@ -114,3 +114,32 @@ export interface RestoreOptions {
 	/** Borrowed process-local observations; omitted from transport snapshots and never disposed here. */
 	readonly instrument?: Instrument;
 }
+export type { Instrument } from '@okikio/telemetry/instrument';
+export type { Contract } from '@okikio/schema/codec/types';
+export type { ContractOutput } from '@okikio/schema/codec/types';
+export type { ObjectReader } from '@okikio/schema/types';
+export type { JsonReader } from '@okikio/schema';
+export type { Value } from '@okikio/collection/record/json';
+export type { Output } from '@okikio/schema/types';
+export type { ValuesType } from './state/projection.ts';
+export type { Attributes } from '@okikio/telemetry/instrument';
+export type { Observation } from '@okikio/telemetry/instrument';
+export type { TraceType } from '@okikio/telemetry/instrument';
+export type { Codec } from '@okikio/schema/codec/types';
+export type { Decoded } from '@okikio/schema/codec/types';
+export type { Shape } from '@okikio/schema/types';
+export type { UnknownKeys } from '@okikio/schema/types';
+export type { ObjectOutput } from '@okikio/schema/types';
+export type { UnknownOutput } from '@okikio/schema/types';
+export type { UnknownInput } from '@okikio/schema/types';
+export type { ObjectInput } from '@okikio/schema/types';
+export type { Reader } from '@okikio/schema';
+export type { OptionalInputKeys } from '@okikio/schema/types';
+export type { Input } from '@okikio/schema/types';
+export type { OptionalOutputKeys } from '@okikio/schema/types';
+export type { ValidationOptionsType } from '@okikio/schema';
+export type { asyncDispose } from '@okikio/dispose';
+export type { objectShape } from '@okikio/schema/types';
+export type { objectPolicy } from '@okikio/schema/types';
+export type { TraceSchema } from '@okikio/telemetry/types';
+export type { Value as TelemetryValue } from '@okikio/telemetry/types';

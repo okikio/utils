@@ -9,6 +9,8 @@ import type { PermissionDefinition } from '@okikio/authz/permission';
 
 /** Compile-time brand carried only by definitions created through `role.define()`. */
 declare const roleDefinitionBrand: unique symbol;
+// A type-only symbol: it has no runtime value.
+export type { roleDefinitionBrand };
 
 /** Options accepted by `role.define()`. */
 export interface RoleOptions<
@@ -57,3 +59,10 @@ export type RoleIds<Entries extends Readonly<Record<PropertyKey, RoleDefinition>
 
 /** Recursive input accepted where role definitions are declared. */
 export type RoleDefinitions = CatalogDefinitionInput<RoleDefinition>;
+export type { Context } from '@okikio/context/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { CatalogLike } from '@okikio/collection/catalog/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';
+export type { CatalogIds } from '@okikio/collection/catalog/types';

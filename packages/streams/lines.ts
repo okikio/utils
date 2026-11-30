@@ -5,6 +5,7 @@ import { StreamLimitError } from './mod.ts';
 import * as readers from './reader.ts';
 import type { LineOptions } from './types.ts';
 
+/** Thrown when one line is longer than the `maximumLineBytes` limit. */
 export class StreamLineLimitError extends RangeError {
 	/** Maximum UTF-8 bytes accepted for one line. */
 	readonly maximum: number;

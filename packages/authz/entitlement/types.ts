@@ -10,6 +10,8 @@ import type { Context } from '@okikio/context';
 
 /** Compile-time brand carried only by definitions created through `entitlement.define()`. */
 declare const entitlementDefinitionBrand: unique symbol;
+// A type-only symbol: it has no runtime value.
+export type { entitlementDefinitionBrand };
 
 /** Options accepted by `entitlement.define()`. */
 export interface EntitlementOptions<Id extends string = string> {
@@ -65,3 +67,14 @@ export type EntitlementSelection<
 
 /** Recursive entitlement definition input. */
 export type EntitlementDefinitions = CatalogDefinitionInput<EntitlementDefinition>;
+export type { Context } from '@okikio/context/types';
+export type { RequirementInterpreter } from '@okikio/capability/requirement/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { CatalogLike } from '@okikio/collection/catalog/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { Decision } from '../decisions.ts';
+export type { RequirementDefinition } from '@okikio/capability/requirement/types';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogIds } from '@okikio/collection/catalog/types';
+export type { RequirementCatalog } from '@okikio/capability/requirement/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';

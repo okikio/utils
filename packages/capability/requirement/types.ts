@@ -133,3 +133,8 @@ export interface RequirementScopeOptions {
 	/** Unknown families reject by default. Tests must opt in when they intentionally ignore policy. */
 	readonly unknown?: UnknownRequirementPolicyType;
 }
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';
+export type { Context } from '@okikio/context/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
