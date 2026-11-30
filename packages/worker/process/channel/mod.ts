@@ -1,7 +1,7 @@
 import * as codec from '@okikio/schema/codec';
 import * as protocolCore from '../../protocol.ts';
-import { maximum, Session } from '../../_session.ts';
-import { Budget } from '../../_budget.ts';
+import { maximum, Session } from '../../session.ts';
+import { Budget } from '../../budget.ts';
 import { resume, wait } from '../../protocol.ts';
 /**
  * Bounded newline-framed JSON request channels above `@okikio/worker/process`.

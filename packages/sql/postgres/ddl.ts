@@ -8,7 +8,7 @@
  *
  * @module
  */
-import { Column, type Expr, isExpr } from '../expr.ts';
+import { Column, type Expr, isExpr } from '../expression.ts';
 import { type Fragment, group, identifier, join, keyword, qualified } from '../fragment.ts';
 import type { IsolationType } from '../run.ts';
 import { type Ddl, ddl as wrap, isDdl, toDdlQuery } from '../statement.ts';

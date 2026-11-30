@@ -1,7 +1,7 @@
 /** Compare timed bookkeeping with the same bounded count-only stream. @module */
 import { deepStrictEqual, strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import { batch } from './mod.ts';
 
 /** Real cancellable host clock; every unused timer is cleared at a batch boundary. */

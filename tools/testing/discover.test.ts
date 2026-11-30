@@ -76,10 +76,10 @@ describe('test discovery', () => {
 	});
 
 	it('rejects a mistyped or escaping selection while preserving deterministic directory selection', () => {
-		const files = ['packages/context/view.test.ts', 'packages/context/state.test.ts', 'packages/input/keys.test.ts']
+		const files = ['packages/context/view.test.ts', 'packages/context/state/mod.test.ts', 'packages/input/keys.test.ts']
 			.map(classify);
 		expect(select(files, ['./packages/context/']).map((file) => file.path)).toEqual([
-			'packages/context/state.test.ts',
+			'packages/context/state/mod.test.ts',
 			'packages/context/view.test.ts',
 		]);
 		expect(() => select(files, ['packages/contxt'])).toThrow(TypeError);

@@ -26,7 +26,7 @@
  * @module
  */
 import { type Dialect, same } from '../dialect.ts';
-import { type Column, Expr, lift, reads, type ValueOf } from '../expr.ts';
+import { type Column, Expr, lift, reads, type ValueOf } from '../expression.ts';
 import { type Fragment, group, identifier, join, keyword, qualified } from '../fragment.ts';
 import { type Ddl, ddl } from '../statement.ts';
 import { type Columns, record, type Refs, type Table } from '../table.ts';

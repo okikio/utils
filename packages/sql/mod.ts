@@ -53,7 +53,7 @@ export {
 	type Subquery,
 	value,
 	type ValueOf,
-} from './expr.ts';
+} from './expression.ts';
 export { aggregate, and, choose, exists, not, nothing, or, row, RowExpr, scalar } from './logic.ts';
 export { add, coalesce, declare, max, min, multiply, subtract, sum } from './functions.ts';
 export {

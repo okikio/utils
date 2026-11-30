@@ -4,7 +4,7 @@
  * @module
  */
 import { same } from '../dialect.ts';
-import { type FreeOf, type Input, lift, reads } from '../expr.ts';
+import { type FreeOf, type Input, lift, reads } from '../expression.ts';
 import { type Fragment, group, identifier, join, keyword, qualified } from '../fragment.ts';
 import { brand, type CteType, free, type OwnersOfShape, prefix, type Shape } from '../statement.ts';
 import { columnName, type Columns, type Table } from '../table.ts';

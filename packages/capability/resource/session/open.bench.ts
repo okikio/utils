@@ -1,6 +1,6 @@
 /** Compare one retained counter lifetime through explicit composition and the owned default. No I/O or transport. @module */
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from '../../fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import * as context from '@okikio/context';
 import { AsyncDisposableStack } from '@okikio/dispose';
 import * as resource from '../mod.ts';

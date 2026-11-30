@@ -780,7 +780,7 @@ export type {
 	Snapshot,
 } from './types.ts';
 
-export * as state from './state.ts';
+export * as state from './state/mod.ts';
 export * as events from './events.ts';
-export { create as createState } from './state.ts';
+export { create as createState } from './state/mod.ts';
 export { from as fromEvents } from './events.ts';

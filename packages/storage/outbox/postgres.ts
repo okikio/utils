@@ -17,9 +17,9 @@ import type { Client, Pool } from '@okikio/sql/postgres/postgresjs';
 import * as retire from './retire.ts';
 import * as statements from './statements.ts';
 import * as tables from './schema.ts';
-import { OutboxError } from './error.ts';
+import { OutboxError } from './errors.ts';
 
-export { OutboxError } from './error.ts';
+export { OutboxError } from './errors.ts';
 export { type PolicyType, resize } from './policy.ts';
 
 export type { CompletedOptions, RetiredType } from './retire.ts';

@@ -48,7 +48,7 @@ The small `packages/source.ts` adapter reads pnpm's JSON listing. It validates t
 source owners from that result, including nested packages and excluding private manifests. It does not crawl the workspace
 or rebuild dependency traversal. `packages/exports.ts`
 then reads the selected manifests and projects only declared public paths and scripts. Private source files never become
-exports merely because a file finder saw them. `packages/npm.ts` composes the npm artifact stages from one source
+exports merely because a file finder saw them. `packages/npm/mod.ts` composes the npm artifact stages from one source
 snapshot. The owners in `packages/npm/` build ESM and declarations, inspect public targets, pack archives and test clean
 installed consumers. Rebuilding a selected package removes only that package's generated stage, including temporary
 files left by an interrupted build.
@@ -153,7 +153,7 @@ installing a scanner.
 
 `check:security` runs `deno audit` and osv-scanner in the advisory lane. Advisory databases change without a commit,
 so this check never reuses an earlier pass. An exception goes in `osv-scanner.toml` with a reason and an `ignoreUntil`
-date, and the check fails when an exception has expired. `mise run actions .github/workflows/ci.yml --event workflow_dispatch`
+date, and the check fails when an exception has expired. `mise run ci:act .github/workflows/ci.yml --event workflow_dispatch`
 runs one workflow locally with act, which needs Docker. Each job shows its setup directly. Restoring downloads does not skip tests, reuse an unverified build or imply a passing check. The release
 workflow reuses exact tested artifacts at the same revision.
 
@@ -183,7 +183,7 @@ Three changes keep the long lanes inside the limit:
   installs the Playwright engines.
 - **Images.** `tests/fixtures/images.ts` pins every image the tests start, including the testcontainers Ryuk
   sidecar. The container and PostgreSQL jobs load them from one Actions cache entry keyed by that file, and pull
-  only what the archive did not restore (`.github/actions/image-cache`). The PostgreSQL job starts its database
+  only what the archive did not restore (`.github/actions/cache/image`). The PostgreSQL job starts its database
   from that image after the result cache check, so a job whose inputs already passed pulls and starts nothing.
 - **Documentation.** The README example check runs one document per CPU core. Each document keeps its own
   temporary directory and runs its examples in order.
@@ -216,14 +216,14 @@ and literal dynamic imports. Computed module addresses require a complete runtim
 both the old and new paths so moving a file cannot hide its previous package's consumers. These development edges
 do not change the runtime dependency graph used to build or publish npm candidates.
 
-The source, runtime and documentation cohorts also use the native Deno compiler cache (`.github/actions/deno-cache`). It stores only Deno's
+The source, runtime and documentation cohorts also use the native Deno compiler cache (`.github/actions/cache/deno`). It stores only Deno's
 module analysis, compiler databases and generated code, separately from dependency downloads. Deno still checks
 current source and executes each selected command. Full CI and release checks reuse this state by default. Select
 **fresh** when dispatching CI or Release to bypass compiler-state restore and save during a diagnostic run.
 Selecting all checks and rebuilding compiler state are separate choices. This cache is neither a test-success
 receipt nor a release artifact.
 
-The lane result cache (`.github/actions/result-cache`) is the one test-success receipt. After every step of a lane
+The lane result cache (`.github/actions/cache/result`) is the one test-success receipt. After every step of a lane
 passes in a trusted run, the lane records a pass under a key built from the commit's tree hash, the lane and runtime,
 its selected projects and the runner image release (its date, not its build number). A later run with the same key skips that lane's remaining steps and
 prints a notice that links the run which passed. The tree hash covers every tracked file, including tests,

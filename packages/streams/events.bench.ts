@@ -3,7 +3,7 @@ import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { EventBus } from '@okikio/observables/events';
 import { observe, readable } from './events.ts';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 
 for (const count of [64, 1024]) {
 	const consume = async function (queued: boolean): Promise<number> {

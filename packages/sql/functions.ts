@@ -9,7 +9,16 @@
  * @module
  */
 import { same } from './dialect.ts';
-import { type AnyExpr, Expr, type Input, lift, type OwnersOf, type OwnersOfAll, union, type ValueOf } from './expr.ts';
+import {
+	type AnyExpr,
+	Expr,
+	type Input,
+	lift,
+	type OwnersOf,
+	type OwnersOfAll,
+	union,
+	type ValueOf,
+} from './expression.ts';
 import { type Fragment, identifier, join, keyword, qualified } from './fragment.ts';
 import { nullable, type SqlType } from './type.ts';
 

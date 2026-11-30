@@ -2,7 +2,7 @@
 import { deepStrictEqual, strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import * as feedback from './feedback.ts';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 
 const cue = feedback.define({ message: 'Saved', tone: {}, rumble: {}, brightness: {} });
 

@@ -1,7 +1,7 @@
 /** Static grant indexing and bounded explanation cost retain application policy calls. @module */
 import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import * as context from '@okikio/context';
 import { entitlement, permission, role } from './mod.ts';
 

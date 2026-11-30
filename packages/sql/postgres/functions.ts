@@ -23,11 +23,11 @@ import {
 	type OwnersOfAll,
 	union,
 	type ValueOf,
-} from '../expr.ts';
+} from '../expression.ts';
 import { type Fragment, identifier, join, keyword } from '../fragment.ts';
 import { call, coalesce, max, min, sum } from '../functions.ts';
 import { nullable, type SqlType } from '../type.ts';
-import { textOf } from './types/shared.ts';
+import { textOf } from './types/textual.ts';
 import * as types from './types/mod.ts';
 
 /**

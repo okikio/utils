@@ -285,7 +285,7 @@ options and types.
 | `@okikio/telemetry`                 | Use the package entry shown in the complete examples above.              | [Contract](./mod.ts)             |
 | `@okikio/telemetry/types`           | Import public types for this capability; this entry does not start work. | [Contract](./types.ts)           |
 | `@okikio/telemetry/logtape`         | Send portable events to LogTape; applications configure its sinks.       | [Contract](./logtape.ts)         |
-| `@okikio/telemetry/otel`            | Read active trace correlation without configuring an SDK.                | [Contract](./otel.ts)            |
+| `@okikio/telemetry/otel`            | Read active trace correlation without configuring an SDK.                | [Contract](./otel/mod.ts)            |
 | `@okikio/telemetry/server`          | Translate Server lifecycle observations into telemetry.                  | [Contract](./server.ts)          |
 | `@okikio/telemetry/events` | Import lifecycle event types without importing a running pool, worker, service, or gateway. Producers also re-export their original type names. | [Contract](./events.ts) |
 | `@okikio/telemetry/lifecycle`       | Translate queue, pool, Worker, and process lifecycle events.             | [Contract](./lifecycle.ts)       |

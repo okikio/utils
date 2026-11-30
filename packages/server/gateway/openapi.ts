@@ -7,7 +7,7 @@ import type {
 } from '../endpoint/openapi.ts';
 import { openapi as endpointOpenApi } from '../endpoint/openapi.ts';
 import { normalizePathTemplate } from '../endpoint/path.ts';
-import { freeze } from '../openapi/value.ts';
+import { freeze } from '../openapi.ts';
 import { openapi as serviceOpenApi } from '../service/openapi.ts';
 import { routes as serviceRoutes } from '../service/route.ts';
 import { compileDefinition } from '../service/compile.ts';

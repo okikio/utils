@@ -46,7 +46,7 @@ run = "node tools/testing/run.ts deno"
 
 [tasks."bench"]
 description = "Measure native workloads; package filtering belongs to package manifests"
-depends = ["fixture:bench"]
+depends = ["prepare:challengers"]
 raw_args = true
 run = "deno run --frozen -A tools/bench/measure.ts"
 
@@ -61,7 +61,7 @@ depends = ["build:npm"]
 [tasks."build:wasm"]
 description = "Build or verify committed Rust/Wasm modules with explicit owner arguments"
 raw_args = true
-run = "node tools/packages/wasm.ts"
+run = "node tools/packages/wasm/mod.ts"
 
 [tasks."verify"]
 description = "Check source, portable runtimes and supported installed consumers"

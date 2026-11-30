@@ -1,6 +1,6 @@
 /** Read-only evidence and explicit application remain distinct measured contracts. */
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import * as context from '@okikio/context';
 import * as requirement from '@okikio/capability/requirement';
 import * as resilience from '@okikio/capability/resilience';

@@ -611,8 +611,8 @@ options and types.
 | `@okikio/query/operators`  | Select supported filter operations for a query definition.                     | [Contract](./operators.ts)  |
 | `@okikio/query/types`      | Import public types for this capability; this entry does not start work.       | [Contract](./types.ts)      |
 | `@okikio/query/expression` | Author typed filter expressions without URL syntax.                            | [Contract](./expression.ts) |
-| `@okikio/query/pagination` | Construct and check pagination and cursor policy.                              | [Contract](./page.ts)       |
-| `@okikio/query/url`        | Parse and serialize query URLs against an explicit definition.                 | [Contract](./parameters.ts) |
+| `@okikio/query/pagination` | Construct and check pagination and cursor policy.                              | [Contract](./pagination/mod.ts)       |
+| `@okikio/query/url`        | Parse and serialize query URLs against an explicit definition.                 | [Contract](./url/mod.ts) |
 | `@okikio/query/cursor`     | Sign and verify bound, expiring pagination cursors with explicit key rotation. | [Contract](./cursor.ts)     |
 
 ## Authenticate a continuation token

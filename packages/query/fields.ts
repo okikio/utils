@@ -17,7 +17,7 @@ import type {
 	QueryPolicy,
 } from './types.ts';
 
-import { listValues, uniqueStrings } from './values.ts';
+import { listValues, uniqueStrings } from './url/operators.ts';
 import { issue } from './validation.ts';
 
 /** Recognize resource-keyed projection parameters without interpreting their field values. */

@@ -148,7 +148,7 @@ subpaths. The Runtime root and explicit Node, Bun and browser adapters are inclu
 every supported npm namespace while omitting Deno-specific exports. This is a distribution projection, not a second
 implementation or a replacement for those JSR capabilities.
 
-`tools/packages/npm.ts` composes the artifact owners in `tools/packages/npm/`. The build owner prepares and emits each
+`tools/packages/npm/mod.ts` composes the artifact owners in `tools/packages/npm/`. The build owner prepares and emits each
 member. The inspection owner checks every staged JavaScript and declaration target and rejects source runtime imports
 and hard Deno dependencies. Optional `globalThis.Deno` detection in the environment source is retained because it does not require
 Deno in Node. Build-time source copies are removed before packing. The task packs every staged member, checks actual

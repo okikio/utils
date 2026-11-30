@@ -2,7 +2,7 @@
 import type { Observable } from '@okikio/observables/observable';
 import type { BindingHandle, ErrorReporter, HostEvent, ListenerTarget } from './types.ts';
 import * as ownership from './ownership.ts';
-import * as callback from './callback.ts';
+import * as callback from './report.ts';
 import * as sources from './observe.ts';
 import * as targets from './targets.ts';
 

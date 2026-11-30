@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import * as schema from '@okikio/schema';
 import * as codec from '@okikio/schema/codec';
 import * as query from './mod.ts';
-import * as parameters from './parameters.ts';
+import * as parameters from './url/mod.ts';
 
 /** One searchable directory contract used from typed callers and HTTP parameters. */
 const Search = query.define({

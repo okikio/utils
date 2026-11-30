@@ -1,7 +1,7 @@
 /** Collect borrowed files from controls, explicit pickers, and drop targets. @module */
 import type { BindingHandle, ErrorReporter, HostEvent, ListenerTarget, Native, NativeTarget } from './types.ts';
 import * as ownership from './ownership.ts';
-import * as callback from './callback.ts';
+import * as callback from './report.ts';
 import * as targets from './targets.ts';
 
 /** A borrowed directory-entry capability; no browser globals or body readers are required. */

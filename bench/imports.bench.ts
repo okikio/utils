@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url);
 const fixture = new URL('./fixtures/import.ts', import.meta.url);
 const entries: { name: string; url: URL }[] = [];
 for await (const entry of Deno.readDir(new URL('packages/', root))) {
-	if (!entry.isDirectory) continue;
+	if (!entry.isDirectory || entry.name.startsWith('.')) continue;
 	const directory = new URL(`packages/${entry.name}/`, root);
 	const manifest = parse(await Deno.readTextFile(new URL('deno.jsonc', directory))) as {
 		name: string;

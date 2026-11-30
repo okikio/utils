@@ -1,7 +1,7 @@
 /** Scan and retention costs for bounded lazy de-duplication, including an early-exit workload. @module */
 import { deepStrictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import * as iterable from './iterable.ts';
 
 for (const count of [1000, 100_000]) {

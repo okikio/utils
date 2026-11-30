@@ -1,7 +1,7 @@
 /** Cost of building a PostgreSQL select and compiling it to the text and values a client sends. @module */
 import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import * as sql from './postgres/mod.ts';
 import { types } from './postgres/mod.ts';
 

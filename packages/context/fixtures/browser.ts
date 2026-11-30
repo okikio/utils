@@ -1,7 +1,7 @@
 /** Native browser consumers for Context events and local progress observation. @module */
 import { isObservableError, map, pipe } from '@okikio/observables';
 import * as events from '../events.ts';
-import * as state from '../state.ts';
+import * as state from '../state/mod.ts';
 
 /** Fail where the browser-visible observation or resource contract changes. */
 function assert(value: unknown, message: string): asserts value {

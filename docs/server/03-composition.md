@@ -133,7 +133,7 @@ const plan = http.prepareRoutes([
 Static routes use a direct lookup. Dynamic routes are grouped by method and segment count, then ordered by specificity.
 An explicit `HEAD` route wins. If no `HEAD` route exists, the host can use a matching `GET` route and discard its body.
 
-The optimized matcher must produce the same result as the reference route semantics. `packages/server/router.bench.ts`
+The optimized matcher must produce the same result as the reference route semantics. `packages/server/http/router.bench.ts`
 therefore compares it with an independent linear matcher.
 
 ## Request lifecycle

@@ -1,7 +1,7 @@
 /** Reused generation admission and clean shutdown; native Worker startup is a separate host workload. @module */
 import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import * as context from '@okikio/context';
 import * as supervisor from './supervisor.ts';
 import type { WorkerTerminationType } from './thread/types.ts';

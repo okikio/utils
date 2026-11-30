@@ -106,7 +106,7 @@
 		},
 		{
 			"customType": "regex",
-			"description": "Rust toolchain that builds the hash WebAssembly modules. A bump needs `tools/packages/wasm.ts --write`.",
+			"description": "Rust toolchain that builds the hash WebAssembly modules. A bump needs `tools/packages/wasm/mod.ts --write`.",
 			"managerFilePatterns": [
 				"/(^|/)rust-toolchain\\.toml$/"
 			],

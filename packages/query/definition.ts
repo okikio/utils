@@ -16,7 +16,7 @@ import { validateOrder } from './sort.ts';
 import { document, inputSchema, outputSchema, requirements, validateAdapter, wireSchema } from './description.ts';
 import { assertPositiveInteger, QueryValidationError } from './validation.ts';
 import { safeParse } from './parse.ts';
-import { encode, stringify } from './url.ts';
+import { encode, stringify } from './url/encode.ts';
 import { inspect, normalize } from './normalize.ts';
 import { safeCreate } from './authoring.ts';
 
@@ -166,7 +166,7 @@ export function is(value: unknown): value is QueryDefinition<QueryFields> {
 // These declarations compose a complete search contract without the root facade.
 export { field } from './fields.ts';
 export { asc, desc } from './sort.ts';
-export { cursor, offset, pagination, paginationParameters } from './pagination.ts';
+export { cursor, offset, pagination, paginationParameters } from './pagination/definition.ts';
 export { document, requirements, validateAdapter } from './description.ts';
 export { QueryValidationError } from './validation.ts';
 
