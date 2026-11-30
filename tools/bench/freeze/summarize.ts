@@ -238,7 +238,7 @@ for (const runtime of new Set(runs.map((run) => run.runtime))) {
 const report = {
 	inventorySha256,
 	interpretation:
-		'Positive difference means the frozen treatment took longer in this workload. Statistics describe synchronous batch averages, not per-request percentiles or Crawl throughput.',
+		'Positive difference means the frozen treatment took longer in this workload. Statistics describe synchronous batch averages, not per-request percentiles or crawler throughput.',
 	decisionRule:
 		'Treat a freeze cost as repeatable and worth a source-path investigation when every independent process median exceeds +5%. This is a triage threshold, not a significance test or permission to weaken a public contract.',
 	inputFiles: receipts,

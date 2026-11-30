@@ -3,7 +3,7 @@
 A service can run short work in its own process. A background worker can run work that must survive a restart. Both
 hosts accept the same activity requests and workflow operations. Their storage and lifetime differ.
 
-Start with the complete [Core import](./05-core.md) and [Intelligence](./06-intelligence.md) setups. Those examples show
+Start with the complete [import](./05-import.md) and [research](./06-research.md) setups. Those examples show
 the service, resources, policies, workers, readiness, and shutdown. The
 [execution scenario](../../tests/workflows/scenarios/execution.ts) then runs one program through both hosts. The
 [execution tests](../../tests/workflows/execution.test.ts) compare the results and kill real worker processes.
@@ -258,18 +258,18 @@ should use the explicit three-argument `wait(signal, input, options)` form. It i
 
 ## Recover after a crash
 
-For a Core import, the service first saves the request. A worker takes a batch and writes rows with a receipt in one
+For an import, the service first saves the request. A worker takes a batch and writes rows with a receipt in one
 transaction. If it dies after commit, a replacement reads the receipt. If it dies before commit, PostgreSQL rolls back
 the writes. Completed sibling batches keep their saved results.
 
-For Intelligence, the program can wait for an approval event or a capture deadline. Event delivery saves both the event
+For research, the program can wait for an approval event or a capture deadline. Event delivery saves both the event
 and the waiting instruction's result in one transaction. No live event subscriber is required. A relative wait uses the
 database clock once and saves an absolute deadline. Replaying `sleep(duration)` does not move that deadline forward.
 Both relative and absolute `sleep` return a `Temporal.Instant` in either host.
 
 The new tests cover process death, completed sibling reuse, retained timer deadlines, event delivery with no live
 waiter, completion during parking, notification connection loss, notification shutdown, transaction rollback, namespace
-isolation, bounded fallback polling, and idle workers that do not scan continuously. Existing Core and Intelligence
+isolation, bounded fallback polling, and idle workers that do not scan continuously. Existing applications
 container tests continue to cover receipts, remote writes, finalizers, and stale attempts.
 
 ## Keep the supported boundary visible

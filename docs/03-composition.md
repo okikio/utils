@@ -71,7 +71,7 @@ company map while assigning those extra responsibilities to focused utilities:
 
 ## Import the same rows with bounded work
 
-Kaiju Platform's account-import adapter streams a CSV file, retains parsed rows for an editable draft, and applies
+An account-import adapter streams a CSV file, retains parsed rows for an editable draft, and applies
 product-owned column roles. This smaller executable version demonstrates the same separation: CSV preserves cells; the
 application validates company and website values. It then processes two rows at a time and stores a domain-indexed
 result. The in-memory `Map` is an explicit example sink, so the example needs no credentials or external database.
@@ -157,7 +157,7 @@ The context passes the same stop signal to the CSV reader, the batch reader, and
 explicit disposal cancels unfinished parsing. Concurrency joins admitted callbacks, so callbacks must cooperate with
 their signal rather than create detached work.
 
-The originating consumer is `kaiju-platform/apps/frontend/src/routes/(product)/_app/(import)/-csv.ts`. That adapter
+A real import adapter
 intentionally retains all draft rows for correction and recovery; streaming does not remove that product requirement.
 See the [scenario catalogue](./06-scenarios.md) for test cases and input budgets.
 
@@ -243,8 +243,7 @@ The first line confirms that pausing has stopped admission before the manifest i
 `checkpoint()` is where a pause request can take effect. Cancellation reaches the task signal; pass that signal into
 real provider I/O. A task cannot interrupt an indivisible synchronous mutation or undo a stored manifest. Work and
 cleanup failures remain visible through the standard `SuppressedError` contract. These are process-local lifetimes, not
-durable jobs. See MediaD's `packages/media/convert/convert.ts` and `packages/media/download/download.ts` for the native
-media/provider operations that use this shape.
+durable jobs.
 
 ## Observe work without changing its result
 

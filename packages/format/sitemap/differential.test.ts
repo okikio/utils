@@ -47,7 +47,7 @@ describe('@std/xml sitemap namespace differential', () => {
 			{
 				name: 'comments and processing instructions',
 				xml:
-					'<?xml version="1.0"?><?kaiju test?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><!-- comment --><url><loc>https://example.com/pi</loc></url></urlset>',
+					'<?xml version="1.0"?><?example test?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><!-- comment --><url><loc>https://example.com/pi</loc></url></urlset>',
 			},
 			{
 				name: 'unbound qualified name rejection',

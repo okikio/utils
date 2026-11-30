@@ -191,5 +191,5 @@ described here.
 The [event recovery suite](../../tests/workflows/events.test.ts) kills worker processes. It checks early delivery,
 delivery while the worker is down, timeout after replacement, changed duplicates, namespace checks, cancellation, and
 storage limits. It uses PostgreSQL in Testcontainers. The existing
-[container suite](../../tests/workflows/containers.test.ts) covers service and worker containers for the larger Core and
-Intelligence scenarios.
+[container suite](../../tests/workflows/containers.test.ts) covers service and worker containers for the larger import and
+research scenarios.

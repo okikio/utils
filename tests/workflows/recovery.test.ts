@@ -24,8 +24,8 @@ import * as postgres from '@okikio/storage/workflow/postgres';
 import * as schema from '@okikio/schema';
 import * as codec from '@okikio/schema/codec';
 import { fingerprint, identity } from '@okikio/workflow/execution';
-import { CoreEngine, CorePolicy, Parse, Resolution, ResolutionLive, Resolve, Verify } from './scenarios/core.ts';
-import { Acquire, Expire, IntelligencePolicy } from './scenarios/intelligence.ts';
+import { ImportEngine, ImportPolicy, Parse, Resolution, ResolutionLive, Resolve, Verify } from './scenarios/import.ts';
+import { Acquire, Expire, ResearchPolicy } from './scenarios/research.ts';
 import { BatchResultSchema, digest, IdentitySchema } from './scenarios/contracts.ts';
 import * as images from '../fixtures/images.ts';
 
@@ -229,7 +229,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		await postgres.migrate({ database: sql });
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
 		await store.check();
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const { ref } = await source(client);
 		expect((await client.get(Parse, ref)).state).toBe('waiting');
 		expect(await sql`select id from utils_workflow.hosts where namespace=${store.namespace}`).toHaveLength(0);
@@ -237,7 +237,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 
 	it('rolls back source and job together and rejects foreign or finished transactions', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const input = {
 			scope: crypto.randomUUID(),
 			source: crypto.randomUUID(),
@@ -276,7 +276,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 
 	it('accepts one matching command and rejects changed input, policy, scope, or definition', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const { input, ref } = await source(client);
 		const refs = await Promise.all(
 			Array.from(
@@ -287,7 +287,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		expect(refs.every((value) => value.id === ref.id)).toBe(true);
 		await expect(client.submit(Parse, { ...input, revision: 2 }, { scope: input.scope, key: `source:${input.source}` }))
 			.rejects.toMatchObject({ code: 'admission_conflict' });
-		const changed = workflow.client({ store, policy: { ...CorePolicy, version: '2' } });
+		const changed = workflow.client({ store, policy: { ...ImportPolicy, version: '2' } });
 		await expect(changed.submit(Parse, input, { scope: input.scope, key: `source:${input.source}` })).rejects
 			.toMatchObject({ code: 'admission_conflict' });
 		await expect(client.get(Resolution, ref)).rejects.toMatchObject({ code: 'reference_conflict' });
@@ -296,11 +296,11 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		});
 	});
 
-	for (const boundary of ['core.rows.committed', 'core.source.committed', 'core.batch.committed']) {
-		it(`Core resumes after SIGKILL at ${boundary}, preserving rows, corrections, and batch receipts`, async () => {
+	for (const boundary of ['import.rows.committed', 'import.source.committed', 'import.batch.committed']) {
+		it(`the import application resumes after SIGKILL at ${boundary}, preserving rows, corrections, and batch receipts`, async () => {
 			const namespace = crypto.randomUUID();
 			await using store = postgres.open({ database: sql, namespace });
-			const client = workflow.client({ store, policy: CorePolicy });
+			const client = workflow.client({ store, policy: ImportPolicy });
 			const first = host(namespace, boundary);
 			let replacement: Child | undefined;
 			try {
@@ -324,7 +324,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 				expect(accounts).toHaveLength(1005);
 				expect(rows[0]!.original).toEqual(['name-0']);
 				expect(rows[0]!.correction).toBe('customer correction');
-				if (boundary !== 'core.batch.committed') expect(accounts[0]!.value).toBe('customer correction');
+				if (boundary !== 'import.batch.committed') expect(accounts[0]!.value).toBe('customer correction');
 				const runs = await sql`select * from utils_workflow.runs where namespace=${namespace}`;
 				expect(runs).toHaveLength(2);
 				expect(runs.every((run) => run.state === 'completed')).toBe(true);
@@ -345,13 +345,13 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('malformed CSV retains rejection and independently verifies original bytes', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
-		const execution = host(namespace, 'core.source.committed');
+		const client = workflow.client({ store, policy: ImportPolicy });
+		const execution = host(namespace, 'import.source.committed');
 		let replacement: Child | undefined;
 		try {
 			await execution.ready();
 			const { input, ref } = await source(client, 'name\n"unterminated');
-			await execution.event('core.source.committed');
+			await execution.event('import.source.committed');
 			await execution.kill();
 			replacement = host(namespace);
 			await replacement.ready();
@@ -366,16 +366,16 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		}
 	});
 
-	it('Core rejects late writes from the old worker after its replacement finishes', async () => {
+	it('the import application rejects late writes from the old worker after its replacement finishes', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
-		const old = host(namespace, 'core.batch.before-write');
+		const client = workflow.client({ store, policy: ImportPolicy });
+		const old = host(namespace, 'import.batch.before-write');
 		let replacement: Child | undefined;
 		try {
 			await old.ready();
 			const { input, ref } = await source(client);
-			await old.event('core.batch.before-write');
+			await old.event('import.batch.before-write');
 			old.child.kill('SIGSTOP');
 			// SIGSTOP can freeze a background admission transaction with the namespace lock.
 			// Observe its database-side release before registration's shorter lock timeout;
@@ -412,15 +412,15 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 
 	for (
 		const boundary of [
-			'intelligence.remote.committed',
-			'intelligence.stage.before-write',
-			'intelligence.publication.committed',
+			'research.remote.committed',
+			'research.stage.before-write',
+			'research.publication.committed',
 		]
 	) {
-		it(`Intelligence recovers ${boundary} with one capture and one contribution`, async () => {
+		it(`the research application recovers ${boundary} with one capture and one contribution`, async () => {
 			const namespace = crypto.randomUUID();
 			await using store = postgres.open({ database: sql, namespace });
-			const client = workflow.client({ store, policy: IntelligencePolicy });
+			const client = workflow.client({ store, policy: ResearchPolicy });
 			const first = host(namespace, boundary);
 			let replacement: Child | undefined;
 			try {
@@ -435,9 +435,9 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 				const contributions = await sql`select * from contributions where scope=${input.scope}`;
 				expect(contributions).toHaveLength(1);
 				expect(contributions[0]!.commit).toBe(value.commit);
-				if (boundary === 'intelligence.publication.committed') expect(value.commit).toBe(event.commit);
+				if (boundary === 'research.publication.committed') expect(value.commit).toBe(event.commit);
 				const captures =
-					await sql`select * from utils_workflow.jobs where namespace=${namespace} and definition->>'id'='fixture.intelligence.capture'`;
+					await sql`select * from utils_workflow.jobs where namespace=${namespace} and definition->>'id'='fixture.research.capture'`;
 				expect(captures).toHaveLength(1);
 			} finally {
 				await first.close();
@@ -446,10 +446,10 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		});
 	}
 
-	it('Intelligence reconstructs a durable timer with no retained process or activity slot', async () => {
+	it('the research application reconstructs a durable timer with no retained process or activity slot', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: IntelligencePolicy });
+		const client = workflow.client({ store, policy: ResearchPolicy });
 		const first = host(namespace);
 		let replacement: Child | undefined;
 		try {
@@ -495,7 +495,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('stopping a status wait leaves work accepted; cancellation before a worker starts stays saved', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const { ref } = await source(client);
 		const signal = AbortSignal.abort(new Error('observer ended'));
 		await expect(client.wait(Parse, ref, { signal })).rejects.toThrow('observer ended');
@@ -513,9 +513,9 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 
 	it('rolls back a write without a valid receipt and returns a prior saved receipt', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const { input } = await source(client);
-		const registration = await store.register('direct', [identity(Parse)], CoreEngine.id, {
+		const registration = await store.register('direct', [identity(Parse)], ImportEngine.id, {
 			activities: 1,
 			activations: 1,
 		}, 5000);
@@ -548,8 +548,8 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('restores receipt application values through an explicit codec after reopening the store', async () => {
 		const namespace = crypto.randomUUID();
 		await using original = postgres.open({ database: sql, namespace });
-		const { input } = await source(workflow.client({ store: original, policy: CorePolicy }));
-		const registration = await original.register('date-original', [identity(Parse)], CoreEngine.id, {
+		const { input } = await source(workflow.client({ store: original, policy: ImportPolicy }));
+		const registration = await original.register('date-original', [identity(Parse)], ImportEngine.id, {
 			activities: 1,
 			activations: 1,
 		}, 5000);
@@ -583,7 +583,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		await sql`update utils_workflow.jobs set expires=clock_timestamp()-interval '1 second' where namespace=${namespace} and id=${job.claim.jobId}`;
 		await using replacement = postgres.open({ database: sql, namespace });
 		await replacement.recover(10);
-		const current = await replacement.register('date-replacement', [identity(Parse)], CoreEngine.id, {
+		const current = await replacement.register('date-replacement', [identity(Parse)], ImportEngine.id, {
 			activities: 1,
 			activations: 1,
 		}, 5000);
@@ -616,7 +616,10 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('a full root queue leaves room for promised follow-up work and exit recording', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const limited = workflow.PolicySchema.parse({ ...CorePolicy, limits: { ...CorePolicy.limits, pendingRoots: 1 } });
+		const limited = workflow.PolicySchema.parse({
+			...ImportPolicy,
+			limits: { ...ImportPolicy.limits, pendingRoots: 1 },
+		});
 		const client = workflow.client({ store, policy: limited });
 		const { ref } = await source(client);
 		await expect(source(client)).rejects.toMatchObject({ code: 'admission_capacity' });
@@ -634,7 +637,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('runs the same worker source in a fresh Deno process', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const execution = host(namespace, '', 'deno');
 		try {
 			await execution.ready();
@@ -648,15 +651,15 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 
 	it('a replacement invalidates the old worker and concurrent workers cannot take the same job', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const { input } = await source(client);
-		const a = await store.register('a', [identity(Parse)], CoreEngine.id, { activities: 1, activations: 1 }, 5000);
-		const b = await store.register('b', [identity(Parse)], CoreEngine.id, { activities: 1, activations: 1 }, 5000);
+		const a = await store.register('a', [identity(Parse)], ImportEngine.id, { activities: 1, activations: 1 }, 5000);
+		const b = await store.register('b', [identity(Parse)], ImportEngine.id, { activities: 1, activations: 1 }, 5000);
 		const claims = await Promise.all([store.take(a, [identity(Parse)]), store.take(b, [identity(Parse)])]);
 		const claimed = claims.filter((entry) => entry !== undefined);
 		expect(claimed).toHaveLength(1);
 		const job = claimed[0]!;
-		await store.register(job.claim.hostId, [identity(Parse)], CoreEngine.id, { activities: 1, activations: 1 }, 5000);
+		await store.register(job.claim.hostId, [identity(Parse)], ImportEngine.id, { activities: 1, activations: 1 }, 5000);
 		await expect(store.getReceipt(job.claim, { key: 'fenced', input, result: IdentitySchema })).rejects.toMatchObject({
 			code: 'stale_claim',
 		});
@@ -666,9 +669,9 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 
 	it('a write that locks permission first can commit before cancellation even after its permission expires', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const { input, ref } = await source(client);
-		const registration = await store.register('guard', [identity(Parse)], CoreEngine.id, {
+		const registration = await store.register('guard', [identity(Parse)], ImportEngine.id, {
 			activities: 1,
 			activations: 1,
 		}, 5000);
@@ -712,9 +715,9 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 
 	it('cancellation that commits first prevents a later domain write', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const { input, ref } = await source(client);
-		const registration = await store.register('cancel-first', [identity(Parse)], CoreEngine.id, {
+		const registration = await store.register('cancel-first', [identity(Parse)], ImportEngine.id, {
 			activities: 1,
 			activations: 1,
 		}, 5000);
@@ -735,9 +738,9 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 
 	it('receipt validators and callback lifetime reject invalid results without committing writes', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const { input } = await source(client);
-		const registration = await store.register('receipt', [identity(Parse)], CoreEngine.id, {
+		const registration = await store.register('receipt', [identity(Parse)], ImportEngine.id, {
 			activities: 1,
 			activations: 1,
 		}, 5000);
@@ -757,8 +760,8 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('retries a declared transient fault without repeating committed row writes', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
-		const execution = host(namespace, '', 'node', { RETRY_AT: 'core.rows.committed' });
+		const client = workflow.client({ store, policy: ImportPolicy });
+		const execution = host(namespace, '', 'node', { RETRY_AT: 'import.rows.committed' });
 		try {
 			await execution.ready();
 			const { ref, input } = await source(client);
@@ -779,17 +782,17 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const policy = workflow.PolicySchema.parse({
-			...CorePolicy,
-			activities: CorePolicy.activities.map((entry) => ({ ...entry, maxAttempts: 1 })),
+			...ImportPolicy,
+			activities: ImportPolicy.activities.map((entry) => ({ ...entry, maxAttempts: 1 })),
 		});
 		const client = workflow.client({ store, policy });
 		const environment = { CORE_POLICY: JSON.stringify(policy) };
-		const first = host(namespace, 'core.rows.committed', 'node', environment);
+		const first = host(namespace, 'import.rows.committed', 'node', environment);
 		let replacement: Child | undefined;
 		try {
 			await first.ready();
 			const { ref } = await source(client);
-			await first.event('core.rows.committed');
+			await first.event('import.rows.committed');
 			await first.kill();
 			replacement = host(namespace, '', 'node', environment);
 			await replacement.ready();
@@ -808,17 +811,17 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const policy = workflow.PolicySchema.parse({
-			...CorePolicy,
-			activities: CorePolicy.activities.map((entry) => ({ ...entry, recovery: 'reconcile' })),
+			...ImportPolicy,
+			activities: ImportPolicy.activities.map((entry) => ({ ...entry, recovery: 'reconcile' })),
 		});
 		const client = workflow.client({ store, policy });
 		const environment = { CORE_POLICY: JSON.stringify(policy) };
-		const first = host(namespace, 'core.rows.committed', 'node', environment);
+		const first = host(namespace, 'import.rows.committed', 'node', environment);
 		let replacement: Child | undefined;
 		try {
 			await first.ready();
 			const { ref } = await source(client);
-			const barrier = await first.event('core.rows.committed');
+			const barrier = await first.event('import.rows.committed');
 			await first.kill();
 			replacement = host(namespace, '', 'node', environment);
 			await replacement.ready();
@@ -858,7 +861,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('crashing after finalizer receipt commit retries finalization without reparsing', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const first = host(namespace, 'exit.committed');
 		let replacement: Child | undefined;
 		try {
@@ -884,7 +887,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('finalizer failure retains the intended success and repair targets finalization only', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const first = host(namespace, '', 'node', { FAIL_AT: 'exit.before-write' });
 		let replacement: Child | undefined;
 		try {
@@ -912,15 +915,15 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 
 	it('an incompatible worker leaves the accepted version available to a live compatible worker', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const input = { scope: crypto.randomUUID(), source: crypto.randomUUID(), revision: 1, digest: await digest('x') };
 		const ref = await client.submit(Resolution, input, { scope: input.scope, key: 'rolling-versions' });
-		const current = await store.register('current', [identity(Resolution)], CoreEngine.id, {
+		const current = await store.register('current', [identity(Resolution)], ImportEngine.id, {
 			activities: 1,
 			activations: 1,
 		}, 5000);
 		const next = { ...identity(Resolution), version: '2' };
-		const newer = await store.register('newer', [next], CoreEngine.id, { activities: 1, activations: 1 }, 5000);
+		const newer = await store.register('newer', [next], ImportEngine.id, { activities: 1, activations: 1 }, 5000);
 		expect(await store.activate(newer, [next])).toBeUndefined();
 		expect((await client.get(Resolution, ref)).state).toBe('ready');
 		expect((await store.activate(current, [identity(Resolution)]))!.ref.id).toBe(ref.id);
@@ -928,13 +931,19 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 
 	it('missing accepted workflow code blocks the run instead of running a newer version', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const input = { scope: crypto.randomUUID(), source: crypto.randomUUID(), revision: 1, digest: await digest('x') };
 		const ref = await client.submit(Resolution, input, { scope: input.scope, key: 'pinned' });
-		const registration = await store.register('new-build', [{ ...identity(Resolution), version: '2' }], CoreEngine.id, {
-			activities: 1,
-			activations: 1,
-		}, 5000);
+		const registration = await store.register(
+			'new-build',
+			[{ ...identity(Resolution), version: '2' }],
+			ImportEngine.id,
+			{
+				activities: 1,
+				activations: 1,
+			},
+			5000,
+		);
 		expect(await store.activate(registration, [{ ...identity(Resolution), version: '2' }])).toBeUndefined();
 		expect((await client.get(Resolution, ref)).reason).toBe('missing_version');
 		expect(await sql`select * from utils_workflow.jobs where namespace=${store.namespace}`).toHaveLength(0);
@@ -943,7 +952,10 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('a step that exceeds saved-data limits blocks before its activity runs', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const policy = workflow.PolicySchema.parse({ ...CorePolicy, limits: { ...CorePolicy.limits, historyBytes: 1 } });
+		const policy = workflow.PolicySchema.parse({
+			...ImportPolicy,
+			limits: { ...ImportPolicy.limits, historyBytes: 1 },
+		});
 		const client = workflow.client({ store, policy });
 		const input = { scope: crypto.randomUUID(), source: crypto.randomUUID(), revision: 1, digest: await digest('x') };
 		const ref = await client.submit(Resolution, input, { scope: input.scope, key: 'history' });
@@ -957,7 +969,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		expect(await sql`select * from utils_workflow.jobs where namespace=${namespace}`).toHaveLength(0);
 		const bounded = workflow.client({
 			store,
-			policy: { ...CorePolicy, limits: { ...CorePolicy.limits, inputBytes: 1 } },
+			policy: { ...ImportPolicy, limits: { ...ImportPolicy.limits, inputBytes: 1 } },
 		});
 		await expect(bounded.submit(Parse, input, { scope: input.scope, key: 'payload' })).rejects.toMatchObject({
 			code: 'payload_limit',
@@ -976,12 +988,12 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		};
 		const limit = new TextEncoder().encode(JSON.stringify(intent)).byteLength;
 		const policy = workflow.PolicySchema.parse({
-			...CorePolicy,
-			limits: { ...CorePolicy.limits, historyBytes: limit },
+			...ImportPolicy,
+			limits: { ...ImportPolicy.limits, historyBytes: limit },
 		});
 		const client = workflow.client({ store, policy });
 		const ref = await client.submit(Resolution, input, { scope: input.scope, key: 'outcome-limit' });
-		const registration = await store.register('bounded', [identity(Resolution), identity(Resolve)], CoreEngine.id, {
+		const registration = await store.register('bounded', [identity(Resolution), identity(Resolve)], ImportEngine.id, {
 			activities: 1,
 			activations: 1,
 		}, 5000);
@@ -1008,7 +1020,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('namespace and scope isolation apply to inspection, cancellation, and repair', async () => {
 		await using a = postgres.open({ database: sql, namespace: crypto.randomUUID() });
 		await using b = postgres.open({ database: sql, namespace: crypto.randomUUID() });
-		const client = workflow.client({ store: a, policy: CorePolicy });
+		const client = workflow.client({ store: a, policy: ImportPolicy });
 		const { ref } = await source(client);
 		await expect(b.get(ref)).rejects.toMatchObject({ code: 'reference_conflict' });
 		await expect(a.cancel({ ...ref, scope: 'another' }, 'forged')).rejects.toMatchObject({
@@ -1036,13 +1048,13 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('SIGKILL inside a domain transaction rolls back rows and its unsaved receipt', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
-		const first = host(namespace, 'core.rows.before-commit');
+		const client = workflow.client({ store, policy: ImportPolicy });
+		const first = host(namespace, 'import.rows.before-commit');
 		let replacement: Child | undefined;
 		try {
 			await first.ready();
 			const { input, ref } = await source(client);
-			await first.event('core.rows.before-commit');
+			await first.event('import.rows.before-commit');
 			await first.kill();
 			await until(async () =>
 				(await sql`select * from pg_stat_activity where datname=current_database() and state='idle in transaction'`)
@@ -1063,14 +1075,23 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('a saved workflow step creates one job and rejects changed or missing steps during replay', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
 		// This test drives the store directly, without a worker renewal loop. Keep its permission valid through replay.
-		const policy = workflow.PolicySchema.parse({ ...CorePolicy, claims: { ...CorePolicy.claims, leaseMs: 30_000 } });
+		const policy = workflow.PolicySchema.parse({
+			...ImportPolicy,
+			claims: { ...ImportPolicy.claims, leaseMs: 30_000 },
+		});
 		const client = workflow.client({ store, policy });
 		const input = { scope: crypto.randomUUID(), source: crypto.randomUUID(), revision: 1, digest: await digest('x') };
 		const ref = await client.submit(Resolution, input, { scope: input.scope, key: 'intent' });
-		const registration = await store.register('activation', [identity(Resolution), identity(Resolve)], CoreEngine.id, {
-			activities: 1,
-			activations: 1,
-		}, 30_000);
+		const registration = await store.register(
+			'activation',
+			[identity(Resolution), identity(Resolve)],
+			ImportEngine.id,
+			{
+				activities: 1,
+				activations: 1,
+			},
+			30_000,
+		);
 		const activation = (await store.activate(registration, [identity(Resolution)]))!;
 		const intent = {
 			path: '0:batch:0',
@@ -1100,13 +1121,13 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('SIGTERM drains active cleanup before releasing borrowed clients', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
-		const first = host(namespace, 'core.cleanup');
+		const client = workflow.client({ store, policy: ImportPolicy });
+		const first = host(namespace, 'import.cleanup');
 		let replacement: Child | undefined;
 		try {
 			const origin = await first.ready();
 			const { ref } = await source(client);
-			await first.event('core.cleanup');
+			await first.event('import.cleanup');
 			first.child.kill('SIGTERM');
 			await until(async () => {
 				const response = await fetch(`${origin}/ready`);
@@ -1159,10 +1180,10 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		}
 	});
 
-	it('Core rejects changed source bytes before creating rows or accounts', async () => {
+	it('the import application rejects changed source bytes before creating rows or accounts', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
+		const client = workflow.client({ store, policy: ImportPolicy });
 		const { input, ref } = await source(client);
 		await sql`update sources set body='name\nChanged' where scope=${input.scope}`;
 		const execution = host(namespace);
@@ -1178,15 +1199,15 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		}
 	});
 
-	it('Core checks mapping revision inside the guarded batch transaction', async () => {
+	it('the import application checks mapping revision inside the guarded batch transaction', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
-		const execution = host(namespace, 'core.batch.before-write');
+		const client = workflow.client({ store, policy: ImportPolicy });
+		const execution = host(namespace, 'import.batch.before-write');
 		try {
 			await execution.ready();
 			const { input, ref } = await source(client);
-			await execution.event('core.batch.before-write');
+			await execution.event('import.batch.before-write');
 			await sql`update sources set revision=2 where scope=${input.scope}`;
 			execution.child.kill('SIGUSR1');
 			const parsed = await client.wait(Parse, ref, { signal: AbortSignal.timeout(15_000) });
@@ -1199,10 +1220,10 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		}
 	});
 
-	it('a new Intelligence command retains recipient and contribution identity for the same research', async () => {
+	it('a new the research application command retains recipient and contribution identity for the same research', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: IntelligencePolicy });
+		const client = workflow.client({ store, policy: ResearchPolicy });
 		const execution = host(namespace);
 		try {
 			await execution.ready();
@@ -1222,13 +1243,13 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('accepted independent expiry survives a crash before capture and parent cancellation', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: IntelligencePolicy });
-		const first = host(namespace, 'intelligence.capture.before-call');
+		const client = workflow.client({ store, policy: ResearchPolicy });
+		const first = host(namespace, 'research.capture.before-call');
 		let replacement: Child | undefined;
 		try {
 			await first.ready();
 			const { input, ref } = await research(client, 3000);
-			await first.event('intelligence.capture.before-call');
+			await first.event('research.capture.before-call');
 			expect(await sql`select * from utils_workflow.runs where namespace=${namespace} and definition=${Expire.id}`)
 				.toHaveLength(1);
 			await first.kill();
@@ -1244,11 +1265,11 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		}
 	});
 
-	for (const boundary of ['intelligence.capture.before-call', 'intelligence.stage.before-write']) {
+	for (const boundary of ['research.capture.before-call', 'research.stage.before-write']) {
 		it(`grant revocation at ${boundary} prevents subsequent publication`, async () => {
 			const namespace = crypto.randomUUID();
 			await using store = postgres.open({ database: sql, namespace });
-			const client = workflow.client({ store, policy: IntelligencePolicy });
+			const client = workflow.client({ store, policy: ResearchPolicy });
 			const execution = host(namespace, boundary);
 			try {
 				await execution.ready();
@@ -1260,7 +1281,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 					code: 'failed',
 				});
 				expect(await sql`select * from contributions where scope=${input.scope}`).toHaveLength(0);
-				if (boundary === 'intelligence.capture.before-call') {
+				if (boundary === 'research.capture.before-call') {
 					expect(await sql`select * from captures where scope=${input.scope}`).toHaveLength(0);
 				}
 			} finally {
@@ -1272,12 +1293,12 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('missing raw bytes fail extraction without recapturing expired evidence', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: IntelligencePolicy });
-		const execution = host(namespace, 'intelligence.extract.before-read');
+		const client = workflow.client({ store, policy: ResearchPolicy });
+		const execution = host(namespace, 'research.extract.before-read');
 		try {
 			await execution.ready();
 			const { input, ref } = await research(client);
-			await execution.event('intelligence.extract.before-read');
+			await execution.event('research.extract.before-read');
 			await sql`update captures set body=null where scope=${input.scope}`;
 			execution.child.kill('SIGUSR1');
 			await expect(client.wait(Acquire, ref, { signal: AbortSignal.timeout(15_000) })).rejects.toMatchObject({
@@ -1313,13 +1334,13 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('a drain deadline reports active cleanup truthfully until hard process death', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
-		const first = host(namespace, 'core.cleanup', 'node', { DRAIN_MS: '100' });
+		const client = workflow.client({ store, policy: ImportPolicy });
+		const first = host(namespace, 'import.cleanup', 'node', { DRAIN_MS: '100' });
 		let replacement: Child | undefined;
 		try {
 			const origin = await first.ready();
 			const { ref } = await source(client);
-			await first.event('core.cleanup');
+			await first.event('import.cleanup');
 			first.child.kill('SIGTERM');
 			const event = await first.event('drain');
 			expect(event.code).toBe('drain_timeout');
@@ -1344,8 +1365,8 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		await using resources = resource.create(resource.implementations(), { ctx, host: {} });
 		const options: workflow.ServeOptions = {
 			store,
-			policies: [CorePolicy],
-			engine: CoreEngine,
+			policies: [ImportPolicy],
+			engine: ImportEngine,
 			workflows: [],
 			activities: [{ definition: Resolve, async invoke() {} }],
 			resources,
@@ -1353,7 +1374,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 			hostId: 'invalid-local',
 			shutdown: new AbortController().signal,
 		};
-		await expect(workflow.serve({ ...options, engine: { ...CoreEngine, id: 'wrong' } }))
+		await expect(workflow.serve({ ...options, engine: { ...ImportEngine, id: 'wrong' } }))
 			.rejects.toMatchObject({ code: 'engine_binding' });
 		await expect(workflow.serve(options)).rejects.toMatchObject({ code: 'resource_binding' });
 		await expect(workflow.serve({
@@ -1374,8 +1395,8 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 			resilience: [{ kind: 'resilience' as const, type: 'timeout' as const, duration: Temporal.Duration.from('PT1S') }],
 		};
 		const policy = workflow.PolicySchema.parse({
-			...CorePolicy,
-			activities: [CorePolicy.activities.find((entry) => entry.definition.id === Parse.id)!],
+			...ImportPolicy,
+			activities: [ImportPolicy.activities.find((entry) => entry.definition.id === Parse.id)!],
 			workflows: [],
 			successors: [],
 			finalizers: [],
@@ -1384,7 +1405,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 			workflow.serve({
 				store,
 				policies: [policy],
-				engine: CoreEngine,
+				engine: ImportEngine,
 				workflows: [],
 				activities: [{ definition, async invoke() {} }],
 				resources,
@@ -1399,7 +1420,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('a worker blocks an unconfigured saved policy before application code runs', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const policy = workflow.PolicySchema.parse({ ...CorePolicy, version: 'unregistered' });
+		const policy = workflow.PolicySchema.parse({ ...ImportPolicy, version: 'unregistered' });
 		const client = workflow.client({ store, policy });
 		const { input, ref } = await source(client);
 		const execution = host(namespace);
@@ -1415,8 +1436,8 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('a deferred raw deletion receipt survives process loss and reconstructs its next timer', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: IntelligencePolicy });
-		const first = host(namespace, 'intelligence.expiry.committed');
+		const client = workflow.client({ store, policy: ResearchPolicy });
+		const first = host(namespace, 'research.expiry.committed');
 		let replacement: Child | undefined;
 		try {
 			await first.ready();
@@ -1434,7 +1455,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 				);
 				await tx`update research set latest_at=clock_timestamp() where scope=${input.scope}`;
 			});
-			const event = await first.event('intelligence.expiry.committed');
+			const event = await first.event('research.expiry.committed');
 			expect(event.deleted).toBe(0);
 			expect((await sql`select body from captures where scope=${input.scope}`)[0]!.body).not.toBeNull();
 			await first.kill();
@@ -1454,13 +1475,13 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	it('reserved finalizer capacity progresses while both ordinary activity slots are held in cleanup', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
-		const client = workflow.client({ store, policy: CorePolicy });
-		const execution = host(namespace, 'core.cleanup', 'node', { PAUSE_ALL: '1' });
+		const client = workflow.client({ store, policy: ImportPolicy });
+		const execution = host(namespace, 'import.cleanup', 'node', { PAUSE_ALL: '1' });
 		try {
 			await execution.ready();
 			const first = await source(client);
 			const second = await source(client);
-			await until(async () => execution.events.filter((entry) => entry.name === 'core.cleanup').length === 2);
+			await until(async () => execution.events.filter((entry) => entry.name === 'import.cleanup').length === 2);
 			const third = await source(client);
 			await client.cancel(third.ref, 'withdraw pending import');
 			await until(async () => (await client.get(Parse, third.ref)).state === 'cancelled');

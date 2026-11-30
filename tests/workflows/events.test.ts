@@ -120,7 +120,7 @@ describe('saved events and progress across worker replacement', () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const client = workflow.client({ store, policy: Policy });
-		const ref = await client.submit(Wait, {}, { scope: 'core', key: 'early' });
+		const ref = await client.submit(Wait, {}, { scope: 'import', key: 'early' });
 		await Promise.all([
 			client.send(ref, Approved, 'yes', { key: 'approval' }),
 			client.send(ref, Approved, 'yes', { key: 'approval' }),
@@ -139,7 +139,7 @@ describe('saved events and progress across worker replacement', () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const client = workflow.client({ store, policy: Policy });
-		const ref = await client.submit(Wait, {}, { scope: 'core', key: 'later' });
+		const ref = await client.submit(Wait, {}, { scope: 'import', key: 'later' });
 		const worker = await start(namespace);
 		await until(async () => (await client.get(Wait, ref)).state === 'waiting');
 		await kill(worker);
@@ -158,7 +158,7 @@ describe('saved events and progress across worker replacement', () => {
 		await using store = postgres.open({ database: sql, namespace });
 		const client = workflow.client({ store, policy: Policy });
 		const ref = await client.submit(Wait, { until: new Date(Date.now() + 5000).toISOString() }, {
-			scope: 'core',
+			scope: 'import',
 			key: 'timeout',
 		});
 		const worker = await start(namespace);
@@ -175,7 +175,7 @@ describe('saved events and progress across worker replacement', () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const client = workflow.client({ store, policy: Policy });
-		const ref = await client.submit(Report, {}, { scope: 'core', key: 'rows' });
+		const ref = await client.submit(Report, {}, { scope: 'import', key: 'rows' });
 		const worker = await start(namespace);
 		await until(async () => (await client.get(Report, ref)).progress?.[0]);
 		const stop = new AbortController();
@@ -203,7 +203,7 @@ describe('saved events and progress across worker replacement', () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
 		const limited = workflow.PolicySchema.parse({ ...Policy, limits: { ...Policy.limits, historyBytes: 2048 } });
 		const client = workflow.client({ store, policy: limited });
-		const ref = await client.submit(Wait, {}, { scope: 'core', key: 'limits' });
+		const ref = await client.submit(Wait, {}, { scope: 'import', key: 'limits' });
 		await expect(client.send(ref, Approved, 'x'.repeat(3000), { key: 'approval' })).rejects.toMatchObject({
 			code: 'history_limit',
 		});
@@ -219,7 +219,7 @@ describe('saved events and progress across worker replacement', () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const client = workflow.client({ store, policy: Policy });
-		const ref = await client.submit(Report, {}, { scope: 'core', key: 'stale' });
+		const ref = await client.submit(Report, {}, { scope: 'import', key: 'stale' });
 		const host = await store.register(
 			'manual',
 			[identity(Report)],

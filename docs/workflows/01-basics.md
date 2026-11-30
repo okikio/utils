@@ -5,7 +5,7 @@ corrections to survive if a worker crashes. A research request has a similar pro
 the result once and remove the temporary data later, even if the original worker stops.
 
 This guide builds that system one decision at a time. It describes the current utils code, not a proposed application
-migration. The import and research scenarios come from separate applications named Core and Intelligence. They use
+migration. The import and research scenarios come from two separate private applications. They use
 small test datasets here; you do not need either application to follow the guide.
 
 ## Start with a function
@@ -42,7 +42,7 @@ The first complete flow is:
 
 `202` means **accepted**, not **finished**. At that point you should be able to check the reference even if no worker
 is online. If the service restarts and receives the same command key and input again, the fixture returns the same
-reference. In the [CSV import example](./05-core.md), a successful Parse result means the uploaded rows were read and
+reference. In the [CSV import example](./05-import.md), a successful Parse result means the uploaded rows were read and
 saved. Account resolution is separate work; use the follow-up reference before telling the user their accounts are ready.
 
 The complete [service source](../../tests/workflows/scenarios/service.ts) shows how the HTTP service accepts work
@@ -83,7 +83,7 @@ work. Creating either value does not start the function.
 
 For example, `Parse` describes importing one source. `bindParse(client)` returns its implementation with an explicit
 client for requesting follow-up work. That function is application code in
-[core.ts](../../tests/workflows/scenarios/core.ts). It does not create pools, workers, or hidden configuration.
+[import.ts](../../tests/workflows/scenarios/import.ts). It does not create pools, workers, or hidden configuration.
 
 These are three different things:
 
@@ -149,7 +149,7 @@ import * as workflow from '@okikio/workflow';
 import * as postgres from '@okikio/storage/workflow/postgres';
 
 await using store = postgres.open({ database: sql, namespace: 'imports' });
-const client = workflow.client({ store, policy: CorePolicy });
+const client = workflow.client({ store, policy: ImportPolicy });
 
 const ref = await postgres.begin(sql, async (tx) => {
 	await tx`insert into sources(scope,id,revision,digest,body)
@@ -161,7 +161,7 @@ const ref = await postgres.begin(sql, async (tx) => {
 });
 ```
 
-This fragment uses the application's `sql`, input, source body, and imported `CorePolicy` and `Parse` definitions. The
+This fragment uses the application's `sql`, input, source body, and imported `ImportPolicy` and `Parse` definitions. The
 [service file](../../tests/workflows/scenarios/service.ts) supplies the full runnable composition. The source insert and
 job acceptance commit together. If either operation fails, PostgreSQL rolls both back.
 
@@ -215,10 +215,10 @@ A worker can supply only part of a workflow:
 | Container role in the tests | Engine            | Supplied work                                                         |
 | --------------------------- | ----------------- | --------------------------------------------------------------------- |
 | HTTP service                | None              | Accept commands and read status                                       |
-| Import worker               | `fixture.core`    | Parse, resolve batches, verify, record exits, advance resolution      |
-| Research worker             | `fixture.core`    | Advance acquisition and expiry, extract, analyze, delete              |
+| Import worker               | `fixture.import`    | Parse, resolve batches, verify, record exits, advance resolution      |
+| Research worker             | `fixture.import`    | Advance acquisition and expiry, extract, analyze, delete              |
 | Capture worker              | `fixture.capture` | Call the capture receiver                                             |
-| Publication worker          | `fixture.core`    | Advance Knowledge, stage, commit, record exits                        |
+| Publication worker          | `fixture.import`    | Advance Knowledge, stage, commit, record exits                        |
 | Capture receiver            | None              | Save capture bytes and return the same receipt for a repeated request |
 | PostgreSQL                  | None              | Save the queue, progress, receipts, and application rows              |
 
@@ -228,7 +228,7 @@ queued until a capture worker starts. Engine priority is not a load-balancing gu
 
 ## Add a workflow when several saved steps belong together
 
-A **workflow** describes the order of activities and child workflows. For Core resolution, it requests a batch, reads
+A **workflow** describes the order of activities and child workflows. For import resolution, it requests a batch, reads
 its result, and requests the next batch if needed. The implementation uses a generator. `yield* activity.request(...)`
 requests a saved step and receives its recorded result. The workflow body itself does not read files, query SQL, or call
 HTTP.
@@ -246,7 +246,7 @@ const ResolutionLive = workflow.implement(Resolution, function* (ctx) {
 });
 ```
 
-This is the program in [core.ts](../../tests/workflows/scenarios/core.ts), with shorter error text here. The file
+This is the program in [import.ts](../../tests/workflows/scenarios/import.ts), with shorter error text here. The file
 supplies `Resolution`, `Resolve`, their schemas, and their policy. Each batch key identifies one step in that run. The
 database saves the requested activity and its input before a worker runs it.
 
@@ -287,7 +287,7 @@ return saved.value;
 ```
 
 Here `writeBatch` stands for the application's SQL, not a utils setup helper. The
-[actual Core implementation](../../tests/workflows/scenarios/core.ts) shows that SQL in full. The callback always runs.
+[actual import implementation](../../tests/workflows/scenarios/import.ts) shows that SQL in full. The callback always runs.
 The explicit `receipt.get()` branch prevents a repeated write. The business write and `receipt.save()` commit together.
 A crash during the transaction rolls both back. A crash after commit leaves both available to the replacement.
 
@@ -318,8 +318,8 @@ A **policy** is saved configuration for a run. It answers concrete questions bef
 - Which follow-up jobs and child workflows may it accept?
 - Which final activity must record its exit?
 
-The full [Core policy](../../tests/workflows/scenarios/core.ts) and
-[Intelligence policy](../../tests/workflows/scenarios/intelligence.ts) list every setting. The
+The full [import policy](../../tests/workflows/scenarios/import.ts) and
+[research policy](../../tests/workflows/scenarios/research.ts) list every setting. The
 [policy reference](./03-policy.md#read-the-policy) explains each group. Their short lease intervals accelerate tests.
 They are not recommended production timing values.
 
@@ -345,22 +345,22 @@ that code finishes or the deployment kills the process. After a forced kill, ano
 
 ## Follow the two complete customer scenarios
 
-For Core, the customer needs imported accounts with their corrections preserved. The user submits a source, receives an
+For the import scenario, the customer needs imported accounts with their corrections preserved. The user submits a source, receives an
 accepted reference, and checks status. Parse saves original rows in bounded batches. Its final transaction marks the
 source parsed and accepts resolution together. Resolution reads the current mapping revision and resolves batches
 without replacing corrections. Verification remains independently available after malformed input. A finalizer records
-the run's exit. Read the [Core walkthrough](./05-core.md) beside the complete source.
+the run's exit. Read the [import walkthrough](./05-import.md) beside the complete source.
 
-For Intelligence, the customer needs one published contribution and timely deletion of raw capture data. The user
+For the research scenario, the customer needs one published contribution and timely deletion of raw capture data. The user
 submits research and checks its reference. The workflow checks the grant, accepts independent expiry work, then requests
 capture, extraction, analysis, and publication. The capture step runs in another container in the deployment test. The
 expiry child survives parent cancellation and waits in PostgreSQL until deletion is due. Read the
-[Intelligence walkthrough](./06-intelligence.md) for the grant, publication, and deletion rules.
+[research walkthrough](./06-research.md) for the grant, publication, and deletion rules.
 
 ## Choose who owns durable scheduling
 
 [Inngest](./09-design.md#where-inngest-fits) can own saved steps, delivery, retries, and waits instead of this
-PostgreSQL worker loop. The actual Intelligence repository already uses native Inngest functions around utils
+PostgreSQL worker loop. An application can also use native Inngest functions around utils
 activities. In that arrangement, activities still validate inputs, borrow resources, and await cleanup. Inngest owns
 when a step runs again. Do not put a second retrying `serve()` loop inside that same step. There is no native Inngest
 adapter for `workflow.client` or `workflow.serve` in utils today.

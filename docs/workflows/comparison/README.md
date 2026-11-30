@@ -7,7 +7,7 @@ systems were deployed, benchmarked, or failure-tested in this task.
 The Utils engine uses PostgreSQL to decide which work it can accept, record state changes as they commit, and
 let an operator inspect saved runs. It can split long work into a fixed number of runs and keeps related records
 until their retention periods end. The comparison also records fixes for scheduling failures the tests reproduced.
-These features are useful for Crawl. To compare speed, cost, or reliability with Temporal, Inngest, or Effect
+These features are useful for a web crawler. To compare speed, cost, or reliability with Temporal, Inngest, or Effect
 Workflow, test the workload that matters to the application.
 
 ## Read the complete maps
@@ -102,7 +102,7 @@ explicitly bounded retention/continuation costs. Do not relax the existing rejec
 
 ### 3. Add admission and scheduling policy
 
-For Crawl, prioritize per-origin concurrency and rate limits, tenant fairness, retry-backoff budgets and queue-age
+For a web crawler, prioritize per-origin concurrency and rate limits, tenant fairness, retry-backoff budgets and queue-age
 visibility. Separate rate limiting that rejects excess requests from throttling that queues them. Add priorities,
 weighted tenant admission, schedule overlap/catch-up rules and backfill controls only with starvation and overload
 tests. Repeatedly ready older workflows also need an explicit admission-order policy; creation-time order is not a
@@ -132,19 +132,19 @@ default.
 Gate: an operator can diagnose and recover the supported failure modes without hand-editing engine tables; every
 unsupported case has a clear diagnosis and application-level recovery procedure.
 
-### 6. Return to Crawl with measured requirements
+### 6. Return to the consumer with measured requirements
 
 Use this utilities package through a pinned dependency or explicit checkout. Stress the actual crawler with a fixed,
 versioned corpus covering slow responses, redirects, robots policies, dynamic rendering, repeated URLs, extraction
-failures, rate limits, large documents and interrupted sinks. Reuse published Intelligence registry, facts and extractor
-packages where their verified contracts fit. Do not copy their internals into Crawl without a concrete missing
+failures, rate limits, large documents and interrupted sinks. Reuse a published research registry, facts and extractor
+packages where their verified contracts fit. Do not copy their internals into a consumer without a concrete missing
 capability.
 
 Connect product requirements from the earlier Firecrawl/Tavily work to measured outputs: successful useful documents,
 citation/provenance quality, search/research relevance, freshness, extraction accuracy, resumability and support effort.
-The existing Crawl exploration remains the integration starting point; this package is the prerequisite utilities work.
+The existing consumer exploration remains the integration starting point; this package is the prerequisite utilities work.
 
-Gate: the Crawl end-to-end checks uses the actual repaired package, and the capability/cost report distinguishes
+Gate: the consumer end-to-end checks uses the actual repaired package, and the capability/cost report distinguishes
 the engine, fetch/render/extract pipeline, search/research solution, and deployment costs.
 
 ## How to establish a cost or reliability advantage
@@ -156,5 +156,5 @@ delay, data quality and duplicate consequences alongside cost. Price/plan inputs
 
 An embedded transaction can avoid a separate application-outbox handoff when the business write and workflow receipt
 share one database transaction. That is a concrete architectural opportunity. It does not make arbitrary third-party
-HTTP effects exactly once, eliminate database operations, or prove lower total cost. Start with the Crawl workload and
+HTTP effects exactly once, eliminate database operations, or prove lower total cost. Start with the consumer workload and
 publish measured comparisons once the checks gates above are met.

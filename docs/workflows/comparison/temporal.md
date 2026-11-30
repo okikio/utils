@@ -4,14 +4,14 @@
 
 # Temporal capability map and implications for Utils
 
-Checked **2026-10-31 UTC**. Research handoff for improving the supplied Utils archive before further Crawl integration.
+Checked **2026-10-31 UTC**. Research handoff for improving the supplied Utils archive before further consumer integration.
 This document describes verified official documentation, the already audited utility snapshot, and proposed
 checks requirements separately. No Temporal service was deployed or benchmarked for this research, and no utility
 source was changed by this research task.
 
 ## Decision
 
-Develop Utils as an embedded, explicit execution and recovery system for applications such as Crawl. A credible first
+Develop Utils as an embedded, explicit execution and recovery system for applications such as a web crawler. A credible first
 claim is a well-tested package with a small operational footprint, transactional acceptance/publication in the
 application's PostgreSQL database, bounded placement across supported execution resources, and inspectable recovery. A
 claim of complete Temporal parity, superior reliability, or lower total cost needs much more evidence.
@@ -124,7 +124,7 @@ options remains version/configuration dependent.
 | Security and access control         | Cloud supports TLS, client authentication, access roles, and optional client-side payload encryption. Self-hosted TLS/authorization must be configured; the default no-op authorizer is permissive. Payload encryption does not conceal every routing/search field. [T37], [T48], [T49], [T50]                                              | Define trust contracts for local/thread/process/remote providers and operator commands. Enforce namespace and capability authorization where the API crosses a trust contract. Never put credentials in durable inputs or diagnostics by accident. |
 | Audit, retention, and cost          | Cloud control-plane audit logs do not cover every workflow data-plane operation. Retention, archival/export, application audit, and cost accounting are distinct. Cloud action consumption can increase with retries and activity/history operations. [T29], [T51], [T52]                                                                   | Persist operator changes and business receipts independently. Compare all-in cost per successfully completed workload, including retries, DB/storage/egress, idle capacity, cleanup, and operating effort. No measured cost advantage exists yet.  |
 
-## Concrete limits relevant to Crawl-shaped work
+## Concrete limits relevant to crawler-shaped work
 
 These are current **Cloud** limits from [T29], not universal constants for every self-hosted deployment:
 
@@ -137,7 +137,7 @@ These are current **Cloud** limits from [T29], not universal constants for every
 | Closed-run retention          | Default 30 days; configurable 1–90 days                                       | Application artifact and receipt retention need their own policy.                     |
 
 These limits do not establish a recommended Utils limit. Choose Utils bounds from replay latency, SQL contention,
-storage growth, memory, and required operational behavior, then test them with realistic Crawl input sizes.
+storage growth, memory, and required operational behavior, then test them with realistic crawler input sizes.
 
 ## What the supplied Utils snapshot already establishes
 
@@ -161,11 +161,11 @@ schema. Independent review (research-workspace reference)
 
 ## Credible differentiators to pursue as hypotheses
 
-| Hypothesis                                               | Why it may matter for Crawl                                                                                                                      | Evidence needed before advertising it                                                                                                                       |
+| Hypothesis                                               | Why it may matter for a crawler                                                                                                                      | Evidence needed before advertising it                                                                                                                       |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Application-native atomic acceptance and publication     | Crawl already needs a domain database. Acceptance plus queued work, or domain mutation plus fenced receipt, can share that database transaction. | Failure injection before/after commit, rollback, stale-writer rejection, duplicates, DB failover, and correct application use of the public API.            |
+| Application-native atomic acceptance and publication     | A crawler already needs a domain database. Acceptance plus queued work, or domain mutation plus fenced receipt, can share that database transaction. | Failure injection before/after commit, rollback, stale-writer rejection, duplicates, DB failover, and correct application use of the public API.            |
 | One clear task/control API across supported resources    | Developers can select local execution, a real thread, or a process without reimplementing terminal-state and cleanup semantics.                  | Conformance across real providers for values/errors, cancellation acknowledgment, bounded shutdown, crash, capacity release, and restart.                   |
-| Durable progress with explicit delivery semantics        | Crawl needs pages discovered/fetched/published, durable artifact references, retries, and meaningful partial results.                            | Runtime schemas, stable event identity, cursors, explicit truncation/gaps, reconnect, bounded storage, terminal outcome, and post-completion consumption.   |
+| Durable progress with explicit delivery semantics        | A crawler needs pages discovered/fetched/published, durable artifact references, retries, and meaningful partial results.                            | Runtime schemas, stable event identity, cursors, explicit truncation/gaps, reconnect, bounded storage, terminal outcome, and post-completion consumption.   |
 | Resource-aware admission close to the application        | Browser contexts, host memory, SQL capacity, and per-origin politeness have different constraints.                                               | Measured throughput/tail latency and memory bounds under mixed loads, tenant pressure, slow origins, retries, and cleanup.                                  |
 | Lower operational burden for a defined workload envelope | A Node/Deno application plus an existing database may be easier to operate than a separate orchestration platform for modest deployments.        | Clean extracted-package install/run, upgrade/rollback/restore exercises, deployment component counts, and total cost per accepted quality-tested result. |
 
