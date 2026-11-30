@@ -41,6 +41,21 @@ describe('@okikio/schema/contract derive', () => {
 		expect(tagged.output).toEqual(tagged.input);
 	});
 
+	it('adds no unknown field to a record, whose extra fields all have one type', () => {
+		const Flags = contract.define(
+			'flags',
+			1,
+			wire.object({ flags: schema.record(schema.string(), schema.boolean()) }),
+			{
+				fixtures: { accept: [{ name: 'one', input: { flags: { hot: true } } }] },
+			},
+		);
+		expect(contract.derive(Flags.document())[0]!.input).toEqual({
+			flags: { hot: true },
+			[contract.FIELD]: contract.FIELD_VALUE,
+		});
+	});
+
 	it('replaces each open enum value with an unknown one', () => {
 		const derived = contract.derive(Reading.document());
 		expect(derived.find((entry) => entry.name === 'basic / newer enum value')!.input).toEqual({

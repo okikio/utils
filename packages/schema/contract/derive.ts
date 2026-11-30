@@ -58,7 +58,9 @@ function addField(node: Node | undefined, input: JsonValue, output: JsonValue): 
 			nextInput[key] = inner;
 			if (key in output) nextOutput[key] = outer;
 		}
-		if (schema?.type === 'object' && schema.additionalProperties !== false && !(FIELD in input)) {
+		// A record (`additionalProperties` is a schema) types every extra field, so it gets no unknown field.
+		const open = schema?.additionalProperties === undefined || schema.additionalProperties === true;
+		if (schema?.type === 'object' && open && !(FIELD in input)) {
 			nextInput[FIELD] = FIELD_VALUE;
 			nextOutput[FIELD] = FIELD_VALUE;
 		}
