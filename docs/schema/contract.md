@@ -71,3 +71,43 @@ contract.scan(schema.object({ at: schema.defaults(schema.string(), () => new Dat
 
 `scan()` projects both directions with `libraryOptions: { contract: true }` and walks every subschema. It never runs a
 validator. A plain `schema.jsonSchema()` call does not add the contract keywords.
+
+## Export a bundle
+
+```ts
+import * as contract from '@okikio/schema/contract';
+
+const { index, documents } = await contract.bundle([Policy], {
+	source: { repository: 'github.com/owner/repo', commit: 'abc1234' },
+	generator: { name: 'contracts', version: '1.0.0' },
+});
+// index.entries[0].path === 'session/session.policy.json'
+// index.entries[0].digest === 'sha256:…' (canonical JSON of the document)
+```
+
+A bundle is `index.json` (format `okikio.contract.bundle.v1`, source, generator, entries and digest) plus one file per
+contract. Digests use the canonical JSON of each document, so the source commit and the file formatting do not change
+them. `contract.verify(index, documents)` checks files read back from disk.
+
+## Test newer writers without writing the cases
+
+A newer writer can add a field or an open enum value before every reader knows it. `contract.derive(document)` builds
+those cases from each accepted case: it adds the field `newerWriterField` to every object that keeps unknown fields, and
+replaces each open enum value with `newer-writer-value`. The reader must return both unchanged. `document()` runs them
+with the authored cases, so a contract with `read: 'preserve'` and a strict reader fails its export.
+
+## Classify a change
+
+```ts
+import * as contract from '@okikio/schema/contract';
+
+const { compatible, changes } = contract.diff(before, after);
+```
+
+| Class | Examples |
+| --- | --- |
+| `additive` | A new optional field; a new open enum value; a removed rule or limit on the input |
+| `deprecating` | A field marked deprecated; a deprecated field removed |
+| `breaking` | A removed field; a new required input field; a changed type, rule, bound or default; a new closed enum value in the output |
+
+`compatible` is true when no change is breaking, or when the major version increased.
