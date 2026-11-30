@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
-import { AttemptsSchema } from './inspect.ts';
+import { AttemptsSchema } from './mod.ts';
 
 describe('inspection timestamp contracts', () => {
 	it('preserves exact database milliseconds and cursor microseconds', () => {

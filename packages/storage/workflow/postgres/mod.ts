@@ -17,5 +17,5 @@ export type {
 	Transaction,
 	WriteOptions,
 } from './postgresjs.ts';
-export * from './inspect.ts';
+export * from './inspect/mod.ts';
 export type { Source } from './connection.ts';

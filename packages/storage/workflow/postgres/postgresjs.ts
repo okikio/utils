@@ -43,7 +43,8 @@ import { isClient } from '@okikio/sql/postgres/postgresjs';
 import * as tables from './schema/mod.ts';
 import type { Database, Executor } from '@okikio/sql/postgres';
 import { type Source } from './connection.ts';
-import { cleanups, history, hosts, jobs, limits, maintenance, runs, shared } from './statements/mod.ts';
+import { cleanups, history, hosts, jobs, limits, maintenance, operations, runs, shared } from './statements/mod.ts';
+import { days as aggregateDays } from './dispatches.ts';
 import * as continuation from './continuation.ts';
 import {
 	type FairnessOptionsType,
@@ -1018,6 +1019,8 @@ class PostgresStore implements Store<Tx> {
 			throw new RangeError('Pruning limit must be 1..1000 total rows.');
 		}
 		return await this.#transaction(async (tx) => {
+			// Claim aggregates are not runtime rows of a family, so their expiry does not use the budget.
+			await exec(tx, operations.expire(this.namespace, aggregateDays));
 			let deleted = 0, removedRuns = 0, families = 0;
 			// Bound discovery as well as deletions; a family can resume across many small maintenance calls.
 			for (let examined = 0; examined < 32 && deleted < options.limit; examined++) {
