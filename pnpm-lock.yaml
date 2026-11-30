@@ -1529,6 +1529,9 @@ importers:
       '@okikio/result':
         specifier: workspace:^1.0.0
         version: link:../result
+      '@okikio/scheduler':
+        specifier: workspace:^1.0.0
+        version: link:../scheduler
       '@okikio/schema':
         specifier: workspace:^1.0.0
         version: link:../schema
@@ -1545,9 +1548,6 @@ importers:
       '@okikio/activity':
         specifier: workspace:^1.0.0
         version: link:../activity
-      '@okikio/scheduler':
-        specifier: workspace:^1.0.0
-        version: link:../scheduler
       '@okikio/tools':
         specifier: workspace:*
         version: link:../../tools

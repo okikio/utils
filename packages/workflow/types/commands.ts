@@ -72,6 +72,16 @@ export interface ActivityCommandOptions extends WorkflowCommandOptions {
 	readonly location?: SelectionType;
 	/** Exact host-affinity fields that a live registration must match. */
 	readonly affinity?: EngineAffinityType;
+	/**
+	 * Scope segments below the run's scope, such as `op/42`, so a fair store shares workers among the run's operations.
+	 * It can never replace the run's scope, and the whole path must stay within the scope rules. Not part of the
+	 * instruction digest, so changing it does not block replay.
+	 */
+	readonly scope?: string;
+	/** Units held while the activity runs, such as `{ slot: 1, tab: 1 }`. Default `{ slot: 1 }`. Not part of the digest. */
+	readonly demand?: Readonly<Record<string, number>>;
+	/** At most 4 shared limit keys, such as `host:example.com`. Not part of the digest. */
+	readonly constraints?: readonly string[];
 }
 
 /** Activity execution command. */
