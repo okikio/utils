@@ -1,0 +1,10 @@
+9:name=systemd:/
+8:pids:/process_api
+7:blkio:/
+6:freezer:/
+5:devices:/
+4:memory:/process_api/01a22b92-b84e-76a8-8c1a-423efede1ff3/claude-code-bash
+3:cpuset:/
+2:cpuacct:/
+1:cpu:/
+0::/
