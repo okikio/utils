@@ -136,5 +136,5 @@ This package declares request lanes, required/provided values and exact bindings
 `Request -> Response` application, use [HTTP middleware](../http/README.md). For authorization, use
 [permission checks](../../authz/permission/README.md); an available actor is not permission to read every record.
 
-The [middleware guide](../../../docs/server/07-middleware.md) explains lane placement, timing, once-per-request behavior
+The [middleware guide](../../../docs/server/middleware.md) explains lane placement, timing, once-per-request behavior
 and declaration inspection. The [public contracts](./mod.ts) list the independently useful planning functions.

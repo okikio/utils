@@ -1,4 +1,4 @@
-# 14 — Connect the service, workflow, and engines
+# Connect the service, workflow, and engines
 
 A customer starts an import. The service saves the request and returns a reference. A worker writes batches in a
 separate process. The customer can read progress and approve the import. If the worker stops, a replacement uses the

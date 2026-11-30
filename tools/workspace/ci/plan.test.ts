@@ -8,7 +8,7 @@ const projects = ['result', 'http', 'server', 'utils'];
 
 describe('affected CI work', () => {
 	it('checks guide examples without opening a database or browser', () => {
-		const result = plan(['docs/server/04-http.md'], projects);
+		const result = plan(['docs/server/http/README.md'], projects);
 		expect(result.lanes.docs).toBe(true);
 		expect(result.lanes.postgres).toBe(false);
 		expect(result.lanes.containers).toBe(false);

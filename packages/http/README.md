@@ -175,7 +175,7 @@ options and types.
 | `@okikio/http`                     | Use the package entry shown in the complete examples above.                     | [Contract](./mod.ts)                 |
 | `@okikio/http/cookie`              | Parse and serialize cookies with explicit attributes and value policy.          | [Contract](./cookie/mod.ts)          |
 | `@okikio/http/problem`             | Declare and render expected HTTP problems.                                      | [Contract](./problem/mod.ts)         |
-| `@okikio/http/problem/testing`     | Assert problem responses in contract tests.                                     | [Contract](./problem/testing/mod.ts) |
+| `@okikio/http/problem/testing`     | Assert problem responses in contract tests.                                     | [Contract](./problem/testing.ts) |
 | `@okikio/http/request`             | Read repeated query fields, bounded bodies, and forwarding metadata.            | [Contract](./request/mod.ts)         |
 | `@okikio/http/webhook`             | Verify signed request bytes before interpreting an event.                       | [Contract](./webhook/mod.ts)         |
 | `@okikio/http/webhook/standard`    | Use the Standard Webhooks signing and verification profile.                     | [Contract](./webhook/standard.ts)    |
@@ -275,8 +275,8 @@ unused source remains caller-owned. Metadata is checked before acquiring ownersh
 Content-Length is removed. Serialization, source and limit errors remain on the native body and its completion record.
 
 For routes that cancel early and resume a retained event feed, use the complete
-[streaming greeting workflow](../../docs/server/10-http-streaming.md). For bounded POST/form input and signed callbacks,
-use [request workflows](../../docs/server/09-http-input.md). For an AI client, the [MCP example](../../docs/server/11-mcp.md)
+[streaming greeting workflow](../../docs/server/http/streaming.md). For bounded POST/form input and signed callbacks,
+use [request workflows](../../docs/server/http/input.md). For an AI client, the [MCP example](../../docs/server/mcp.md)
 hosts a real SDK handler; SSE serialization alone does not implement MCP.
 
 ## Measure HTTP data and ownership
@@ -366,5 +366,5 @@ cookie while retaining its identity and attributes.
 
 ## Read further
 
-The [Http guide](https://github.com/okikio/utils/blob/main/docs/http/01-guide.md) explains the model, manual
+The [Http guide](https://github.com/okikio/utils/blob/main/docs/http/README.md) explains the model, manual
 alternatives, and composition.

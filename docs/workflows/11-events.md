@@ -1,4 +1,4 @@
-# 11 — Wait for an event
+# Wait for an event
 
 An import may need a person to approve it after validation. The workflow records what it is waiting for and continues
 when it receives the matching approval. With saved execution, no worker has to stay running just to listen for it.

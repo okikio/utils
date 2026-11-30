@@ -167,7 +167,7 @@ Order matters: the first function in the middleware array runs first and receive
 `catchErrors()` wraps the header middleware and route. If an error skips the header middleware's return path, its
 headers are not automatically added to the fallback error response.
 
-The [HTTP guide](../../../docs/server/04-http.md) extends this same greeting API with custom middleware, error checks,
+The [HTTP guide](../../../docs/server/http/README.md) extends this same greeting API with custom middleware, error checks,
 and a mounted URL prefix. It includes a complete version of every file needed for that workflow.
 
 ## Choose the next capability for a concrete need
@@ -177,10 +177,10 @@ and a mounted URL prefix. It includes a complete version of every file needed fo
 | Reuse input/output rules and validate requests against schemas       | [Endpoint](../endpoint/README.md) and [Service](../service/README.md)                        |
 | Keep an existing Hono application and reuse compatible HTTP behavior | [Hono adapter](../../hono/README.md)                                                         |
 | Forward requests to a different network service                      | [Gateway](../gateway/README.md)                                                              |
-| Reuse this application below a URL prefix in the same process        | [Mounting in the HTTP guide](../../../docs/server/04-http.md#give-the-greeting-api-a-prefix) |
+| Reuse this application below a URL prefix in the same process        | [Mounting in the HTTP guide](../../../docs/server/http/README.md#give-the-greeting-api-a-prefix) |
 
 For CORS, request identifiers, access observation, timing, and response/path helpers, use the guide’s
-[HTTP helper choices](../../../docs/server/04-http.md#choose-other-http-behavior-when-a-concrete-need-appears). The
+[HTTP helper choices](../../../docs/server/http/README.md#choose-other-http-behavior-when-a-concrete-need-appears). The
 [public export list](./mod.ts) links every exported helper and its source documentation.
 
 Continue with this module while ordinary request handlers solve the task. Add another capability when its specific
@@ -190,9 +190,9 @@ contract is needed; routing a greeting does not require learning the rest of the
 
 | Your next task | Complete workflow |
 | --- | --- |
-| Receive JSON or form data, authenticate a callback, report readiness | [POST, forms and signed webhooks](../../../docs/server/09-http-input.md) |
-| Send records as they arrive, cancel work and handle replay cursors | [NDJSON and retained SSE](../../../docs/server/10-http-streaming.md) |
-| Let an AI client discover and call the greeting | [MCP tool with a pinned SDK](../../../docs/server/11-mcp.md) |
+| Receive JSON or form data, authenticate a callback, report readiness | [POST, forms and signed webhooks](../../../docs/server/http/input.md) |
+| Send records as they arrive, cancel work and handle replay cursors | [NDJSON and retained SSE](../../../docs/server/http/streaming.md) |
+| Let an AI client discover and call the greeting | [MCP tool with a pinned SDK](../../../docs/server/mcp.md) |
 
 These examples keep the same greeting result while adding input, transport and lifetime decisions. Each states what is
 local demonstration, what is tested, and which durable storage, authorization or deployment behavior the application
@@ -200,5 +200,5 @@ must supply.
 
 For a long-lived two-way connection, the [WebSocket greeting](../../../examples/websocket/README.md)
 shows the runtime's upgrade step alongside the Utils HTTP router. For an AI
-application calling named operations, the [MCP walkthrough](../../../docs/server/11-mcp.md)
+application calling named operations, the [MCP walkthrough](../../../docs/server/mcp.md)
 explains tools, discovery, versions and authorization before extending its checked greeting.

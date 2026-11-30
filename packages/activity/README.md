@@ -146,8 +146,8 @@ options and types.
 | -------------------------- | ------------------------------------------------------------------------ | ------------------------ |
 | `@okikio/activity`         | Use the package entry shown in the complete examples above.              | [Contract](./mod.ts)     |
 | `@okikio/activity/engine`  | Declare execution targets and select placement without starting a host.  | [Contract](./engine.ts)  |
-| `@okikio/activity/http` | Call an authenticated HTTP activity service; the application owns its listener and durable claims. | [Contract](./http/mod.ts), [guide](./http.md) |
-| `@okikio/activity/http/duplex` | Let a remote activity call its original authorities through paired HTTP requests; sessions are temporary. | [Contract](./http/duplex.ts), [guide](./http/duplex.md) |
+| `@okikio/activity/http` | Call an authenticated HTTP activity service; the application owns its listener and durable claims. | [Contract](./http/mod.ts), [guide](../../docs/activity/http.md) |
+| `@okikio/activity/http/duplex` | Let a remote activity call its original authorities through paired HTTP requests; sessions are temporary. | [Contract](./http/duplex.ts), [guide](../../docs/activity/duplex.md) |
 | `@okikio/activity/local`   | Bind activity implementations to the process-local engine.               | [Contract](./local.ts)   |
 | `@okikio/activity/process` | Run activities in an owned pool of child processes.                      | [Contract](./process.ts) |
 | `@okikio/activity/selection` | Validate physical host references and recognize busy/lost selection. | [Contract](./selection.ts) |
@@ -224,10 +224,10 @@ comparisons, raw report collection and the limits of local measurements.
 
 ## Send short attempts to an HTTP service
 
-Use the optional [authenticated HTTP adapter](./http.md) to connect an existing Fetch service to an activity engine.
+Use the optional [authenticated HTTP adapter](../../docs/activity/http.md) to connect an existing Fetch service to an activity engine.
 The application owns authentication, authorization, listener lifetime and durable claim recovery. The unary transport
 does not forward Scheduler heartbeat, permission or effect calls; the receiving host supplies those authorities.
-The optional [duplex HTTP adapter](./http/duplex.md) forwards those calls to the original caller through authenticated paired requests.
+The optional [duplex HTTP adapter](../../docs/activity/duplex.md) forwards those calls to the original caller through authenticated paired requests.
 
 ## Select a host inside a provider
 
@@ -241,5 +241,5 @@ identity, bounded admission, errors and resource-session ownership.
 
 ## Read further
 
-The [Activity guide](https://github.com/okikio/utils/blob/main/docs/activity.md) explains the model, manual
+The [Activity guide](https://github.com/okikio/utils/blob/main/docs/activity/README.md) explains the model, manual
 alternatives, and composition.

@@ -24,7 +24,7 @@ call.
 For shared terms such as `await` and `await using`, see
 [the short glossary](https://github.com/okikio/utils/blob/main/docs/02-learn.md#read-the-small-amount-of-code-you-need).
 
-For control, observation, and cancellation details, read the [Task guide](../../docs/task/01-guide.md).
+For control, observation, and cancellation details, read the [Task guide](../../docs/task/README.md).
 
 For work accepted by a service and resumed after worker loss, use the
 [saved background-work path](https://github.com/okikio/utils/blob/main/docs/workflows/01-basics.md). A local Task
@@ -94,7 +94,7 @@ signal itself. A Task does not save progress for a later process.
 
 Emit `task.ProgressEffect` through `effect.emit(ctx, task.ProgressEffect, report)` for standard progress. No key or
 `progress` option is needed. Read `work.progress` or subscribe to `work.updates`; await `work.done` for the result. See
-the [progress guide](../../docs/task/03-progress.md).
+the [progress guide](../../docs/task/progress.md).
 
 ## Connect local controls to a visible operation
 
@@ -293,8 +293,8 @@ progress report.
 
 ## Read further
 
-The [Task guide](https://github.com/okikio/utils/blob/main/docs/task/01-guide.md) explains the model, manual
+The [Task guide](https://github.com/okikio/utils/blob/main/docs/task/README.md) explains the model, manual
 alternatives, and composition.
 
-See [progress reports](https://github.com/okikio/utils/blob/main/docs/task/03-progress.md) for effect-based reports
+See [progress reports](https://github.com/okikio/utils/blob/main/docs/task/progress.md) for effect-based reports
 through `updates`. `done` still owns the result.

@@ -142,7 +142,7 @@ flowchart TD
 
 A lost acknowledgement can lead to repeat delivery, so the recipient must deduplicate by the logical key where needed.
 This diagram omits persistence: the memory queue below loses items on restart. For atomic business writes and durable
-announcements, use the [transactional outbox guide](../../../docs/postgres/02-outbox.md).
+announcements, use the [transactional outbox guide](../../../docs/storage/outbox.md).
 
 ```ts runnable=queued-save.ts
 import * as context from '@okikio/context';
@@ -184,7 +184,7 @@ Delivered after drain: asset-1 1
 `emit()` accepts into the queue; `drain()` claims the queued occurrence and awaits its exact handler before acknowledging
 it. The example owns the queue and outbox separately: closing the outbox does not close its borrowed queue. A durable
 queue can preserve acceptance across restart, but saving a picture and emitting afterward still are two commits.
-Use the [transactional PostgreSQL outbox](../../../docs/postgres/02-outbox.md) when the picture update and announcement
+Use the [transactional PostgreSQL outbox](../../../docs/storage/outbox.md) when the picture update and announcement
 must commit together. Stable keys support retry identity; the recipient still owns duplicate-safe business effects.
 
 ## Choose what acceptance must guarantee
@@ -242,9 +242,9 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-The [numbered guide](https://github.com/okikio/utils/blob/main/docs/effect/01-guide.md) explains the model, manual
+The [numbered guide](https://github.com/okikio/utils/blob/main/docs/capability/effect/README.md) explains the model, manual
 alternatives, and composition.
 
-Use [`observe()`](https://github.com/okikio/utils/blob/main/docs/effect/01-guide.md) to expose accepted effects through
+Use [`observe()`](https://github.com/okikio/utils/blob/main/docs/capability/effect/README.md) to expose accepted effects through
 `@okikio/observables`. Selected progress reports remain declared effects, while the Task or workflow result stays
 separate.

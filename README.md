@@ -19,7 +19,7 @@ that combine packages and guides that explain what happens when something fails.
 | Write readable time settings or convert units             | [Duration](packages/duration/README.md)         | Context needs a deadline or an operation needs a retry delay.                          |
 | Validate filters, sorting and pagination in an HTTP query | [Query](packages/query/README.md)               | A server or storage adapter executes the validated request.                            |
 | Stop related work and observe its progress                | [Context](packages/context/README.md)           | Work needs a resource, explicit requirements, or a recorded workflow.                  |
-| Save a draft or progress value and reopen it              | [Stored state](docs/context/03-stored-state.md) | Storage supplies the chosen memory, browser or PostgreSQL backing.                     |
+| Save a draft or progress value and reopen it              | [Stored state](docs/context/state.md) | Storage supplies the chosen memory, browser or PostgreSQL backing.                     |
 | Validate values and share JSON Schema representations     | [Schema](packages/schema/README.md)             | A tool consumes a Standard Schema validator or a separate input/output JSON converter. |
 | Borrow resources, enforce requirements or deliver effects | [Capability](packages/capability/README.md)     | Task or Activity needs the same composed capabilities.                                 |
 | Select named definitions or transform structured data     | [Collection](packages/collection/README.md)     | Schema validates a value's meaning or another package uses the selected definitions.   |
@@ -156,7 +156,7 @@ requires starting a task or workflow.
 Use `state.open()` when that observed value needs a backing store. Its asynchronous writes save before publishing;
 readers keep the same synchronous observation API. Memory supports reopening within one process, Web Storage follows the
 supplied browser storage lifetime, and PostgreSQL supports reopening from another process. Conflicts require an explicit
-reload. The [stored-state guide](docs/context/03-stored-state.md) explains these guarantees, cancellation, and how to
+reload. The [stored-state guide](docs/context/state.md) explains these guarantees, cancellation, and how to
 supply another backing without changing callers.
 
 ## Collect input before deciding its meaning

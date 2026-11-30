@@ -127,7 +127,7 @@ different contracts; the benchmark reports timing and source identity, not a pea
 Use the first example when the application already holds a small complete document. `locations()` returns every parsed
 location, including child sitemap addresses, and discards each record's kind. Use `parse()` and check `record.kind` when
 pages and child sources need different actions. For unknown-size downloads, skip whole-text collection and use the
-[complete streaming discovery program](../../../docs/packages/21-sitemap.md#use-with-other-utilities). That program
+[complete streaming discovery program](../../../docs/format/sitemap.md#use-with-other-utilities). That program
 supplies the byte stream, byte cap, awaited record sink, abort owner and cleanup receipt. Start with one supplied source;
 add recursive index fetching only after choosing depth, visited-source and total download budgets. A parser cap cannot
 bound your entire crawl. [Retain complete-input failure evidence](#retain-complete-input-failure-evidence) explains how to
@@ -148,7 +148,7 @@ producer that supplied the bytes.
 ## Follow index records without losing source ownership
 
 - Supply Sitemap addresses and acquire their sources in your application. Apply application crawl policy to discovered
-  page candidates. The [complete streaming example](../../../docs/packages/21-sitemap.md#use-with-other-utilities) uses
+  page candidates. The [complete streaming example](../../../docs/format/sitemap.md#use-with-other-utilities) uses
   supplied bytes.
 - Pair streamed discovery with a [Context](../../context/README.md) signal and an awaited `onRecord` sink. A slow sink
   can make the parser wait rather than forcing your application to retain every record at once.
@@ -162,5 +162,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-The [numbered guide](https://github.com/okikio/utils/blob/main/docs/packages/21-sitemap.md) explains the model, manual
+The [numbered guide](https://github.com/okikio/utils/blob/main/docs/format/sitemap.md) explains the model, manual
 alternatives, and composition.

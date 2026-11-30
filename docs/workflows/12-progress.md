@@ -1,4 +1,4 @@
-# 12 — Observe saved progress
+# Observe saved progress
 
 A customer starts an import and sees a report that 200 rows have been written. The service can restart and still show
 that report. To tell the customer whether the whole import succeeded, the service reads the run's final outcome, called
@@ -312,7 +312,7 @@ recognize a saved database write, record that fact in the same transaction as th
 another system, use the provider's key for repeat requests or an outbox that records the request for delivery.
 Saving a progress message cannot provide either safeguard.
 
-Local Tasks use `progress`, `updates`, and `done` as shown in [Task progress](../task/03-progress.md). A local activity
+Local Tasks use `progress`, `updates`, and `done` as shown in [Task progress](../task/progress.md). A local activity
 can instead receive an `effect.observe()` recipient through its existing effect binding. Neither local mechanism
 survives process loss. The PostgreSQL worker owns persistence; the Observable only presents what it reads.
 
@@ -322,5 +322,5 @@ also checks that stopping observation does not cancel the activity and that a re
 report.
 
 For elapsed attempt time, report freshness, queued work, worker capacity, and a resumable lifecycle timeline, use the
-[PostgreSQL inspector](../postgres/03-inspection.md). Its operational history complements this latest-value progress
+[PostgreSQL inspector](../storage/inspection.md). Its operational history complements this latest-value progress
 feed. It does not turn intermediate progress values into business checkpoints or retain every replaced report body.

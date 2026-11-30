@@ -102,5 +102,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 ## Read further
 
-Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/server/08-service.md) for composition,
+Continue in the [numbered guide](https://github.com/okikio/utils/blob/main/docs/server/service.md) for composition,
 ownership, and failure behavior.

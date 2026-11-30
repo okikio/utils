@@ -80,7 +80,7 @@ These are correctness and resource-pressure tests, not throughput benchmarks or 
 Eight stalled readers occupy every slot in this fixture. A real service may need to limit how many slots each
 account can use, decide who gets a free slot next, and close connections that take too long to write. Before
 disconnecting a reader, save a position it can use to resume. The
-[durable greeting feed](../server/10-http-streaming.md#recover-the-same-feed-after-the-http-process-dies) checks replay
+[durable greeting feed](../server/http/streaming.md#recover-the-same-feed-after-the-http-process-dies) checks replay
 separately. The event IDs in this load test alone cannot restore a reader's position after a restart.
 
 ## Follow an event through nginx and the gateway

@@ -132,7 +132,7 @@ Invalid ISO text, non-finite counts, mixed-sign records, fractional calendar cou
 values outside Temporal's range throw. Structured records retain Temporal's integral-field rule, so use `sec(2.5)` or
 `{ seconds: 2, milliseconds: 500 }` instead of `{ seconds: 2.5 }`.
 
-Continue with the [Duration cookbook](../../docs/packages/05-duration.md) for exact deadlines, rounding, UTC records,
+Continue with the [Duration cookbook](../../docs/packages/duration.md) for exact deadlines, rounding, UTC records,
 and composition with other utilities.
 [Temporal's duration reference](https://tc39.es/proposal-temporal/docs/duration.html) specifies the underlying calendar
 model.

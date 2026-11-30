@@ -192,8 +192,8 @@ The Observable attaches a listener when subscribed. Unsubscription removes that 
 it and completes the observation. `once` also removes it before completion, including for a mock that emits while
 registering. Observing a socket does not acquire ownership of the socket itself.
 
-Read the [usage guide](../../docs/context/01-guide.md) for ownership, exact time, observer failures, transport, and
-cancellation rules, and the [stored-state guide](../../docs/context/03-stored-state.md) for commits, codecs, and
+Read the [usage guide](../../docs/context/README.md) for ownership, exact time, observer failures, transport, and
+cancellation rules, and the [stored-state guide](../../docs/context/state.md) for commits, codecs, and
 restart. Source contracts are in [types.ts](./types.ts), [state.ts](./state/mod.ts), and [events.ts](./events.ts).
 
 ## Choose the owner for each operation

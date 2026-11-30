@@ -353,5 +353,5 @@ references on these operations; see [Physical hosts](../../docs/workflows/19-hos
 
 ## Read further
 
-The [Pool guide](https://github.com/okikio/utils/blob/main/docs/pool.md) explains the model, manual alternatives, and
+The [Pool guide](https://github.com/okikio/utils/blob/main/docs/packages/pool.md) explains the model, manual alternatives, and
 composition.
