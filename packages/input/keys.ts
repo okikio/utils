@@ -275,11 +275,15 @@ function isKeyEvent(value: unknown): value is KeyEvent {
 
 /** Index-based evidence excludes live callbacks and target state. */
 export interface ConflictType {
+	/** The left of this conflict. */
 	readonly left: number;
+	/** The right of this conflict. */
 	readonly right: number;
 	/** Layout means a physical-code/logical-key pair can overlap on a host layout; it is not a proven collision. */
 	readonly kind: 'equal' | 'prefix' | 'layout';
+	/** The scope in which this conflict applies. */
 	readonly scope: string;
+	/** The priority of this conflict. A higher number wins. */
 	readonly priority: number;
 }
 /**
@@ -348,16 +352,24 @@ export function conflicts<Event extends KeyEvent>(
 
 /** Callback-free binding data. Resolve command identity through the application's typed catalog. */
 export interface MappingType {
+	/** The command that this mapping runs. */
 	readonly command: string;
+	/** The sequence of this mapping. */
 	readonly sequence: readonly Stroke[];
+	/** The scope in which this mapping applies. */
 	readonly scope?: string;
+	/** The priority of this mapping. A higher number wins. */
 	readonly priority?: number;
+	/** Whether the mapping is repeat. */
 	readonly repeat?: boolean;
+	/** Whether the mapping is editable. */
 	readonly editable?: boolean;
 }
 /** Versioned user binding document, separate from live command callbacks and eligibility. */
 export interface RemappingType {
+	/** The format version of this remapping. */
 	readonly version: 1;
+	/** The bindings of this remapping. */
 	readonly bindings: readonly MappingType[];
 }
 /**

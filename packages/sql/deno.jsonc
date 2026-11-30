@@ -16,7 +16,8 @@
 		"./postgres/drizzle": "./postgres/drizzle/mod.ts",
 		"./postgres/kysely": "./postgres/kysely.ts",
 		"./postgres/pg": "./postgres/pg.ts",
-		"./postgres/postgresjs": "./postgres/postgresjs.ts"
+		"./postgres/postgresjs": "./postgres/postgresjs.ts",
+		"./types": "./types.ts"
 	},
 	"imports": {
 	},

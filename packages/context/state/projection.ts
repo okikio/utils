@@ -11,7 +11,7 @@ export interface Projection<Value> extends Reader<Value>, Disposable {
 	readonly error: unknown;
 }
 /** Infer each borrowed reader's current payload without granting write authority. */
-type ValuesType<Readers extends readonly Reader<unknown>[]> = {
+export type ValuesType<Readers extends readonly Reader<unknown>[]> = {
 	readonly [Key in keyof Readers]: Readers[Key] extends Reader<infer Value> ? Value : never;
 };
 

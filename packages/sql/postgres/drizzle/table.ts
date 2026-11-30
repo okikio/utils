@@ -26,24 +26,34 @@ import * as types from '../types/mod.ts';
 import type { IntervalType } from '../types/mod.ts';
 
 /** The phantom type Drizzle keeps on each column. */
-interface ColumnTypeInfo {
+export interface ColumnTypeInfo {
+	/** The column type of this column type info. */
 	readonly columnType: string;
+	/** Whether the column type info is not null. */
 	readonly notNull: boolean;
+	/** Whether it has default. */
 	readonly hasDefault: boolean;
+	/** The data of this column type info. */
 	readonly data: unknown;
+	/** The enum values of this column type info. */
 	readonly enumValues: unknown;
+	/** The base column of this column type info. */
 	readonly baseColumn?: unknown;
+	/** The identity of this column type info. */
 	readonly identity?: 'always' | 'byDefault' | undefined;
+	/** The generated of this column type info. */
 	readonly generated?: unknown;
 }
 
 /** A Drizzle column, as far as this module reads it. */
 export interface DrizzleColumn {
+	/** The  of this drizzle column. */
 	readonly _: ColumnTypeInfo;
 }
 
 /** A Drizzle PostgreSQL table, as far as this module reads it. */
 export interface DrizzleTable {
+	/** The  of this drizzle table. */
 	readonly _: {
 		readonly name: string;
 		readonly schema: string | undefined;
@@ -53,51 +63,89 @@ export interface DrizzleTable {
 
 /** What `getTableConfig` from `drizzle-orm/pg-core` returns, as far as this module reads it. */
 export interface DrizzleConfig {
+	/** The name of this drizzle config. */
 	readonly name: string;
+	/** The database schema that holds this drizzle config. */
 	readonly schema?: string | undefined;
+	/** The columns of this drizzle config. */
 	readonly columns: readonly RuntimeColumn[];
+	/** The primary keys of this drizzle config. */
 	readonly primaryKeys: readonly { readonly columns: readonly RuntimeColumn[] }[];
 }
 
 /** A Drizzle column at run time. */
-interface RuntimeColumn {
+export interface RuntimeColumn {
+	/** The name of this runtime column. */
 	readonly name: string;
+	/** The column type of this runtime column. */
 	readonly columnType: string;
+	/** Whether the runtime column is not null. */
 	readonly notNull: boolean;
+	/** Whether the runtime column is primary. */
 	readonly primary: boolean;
+	/** The default of this runtime column. */
 	readonly default?: unknown;
+	/** The default fn of this runtime column. */
 	readonly defaultFn?: (() => unknown) | undefined;
+	/** The on update fn of this runtime column. */
 	readonly onUpdateFn?: (() => unknown) | undefined;
+	/** The enum values of this runtime column. */
 	readonly enumValues?: readonly string[] | undefined;
+	/** The enum of this runtime column. */
 	readonly enum?: { readonly enumName: string; readonly schema?: string | undefined };
+	/** Whether the runtime column is with timezone. */
 	readonly withTimezone?: boolean;
+	/** The base column of this runtime column. */
 	readonly baseColumn?: RuntimeColumn;
+	/** The generated of this runtime column. */
 	readonly generated?: unknown;
+	/** The generated identity of this runtime column. */
 	readonly generatedIdentity?: { readonly type: 'always' | 'byDefault' } | undefined;
 }
 
 /** The value each Drizzle column type has in this package. */
-interface Values {
+export interface Values {
+	/** The pg integer of this values. */
 	PgInteger: number;
+	/** The pg small int of this values. */
 	PgSmallInt: number;
+	/** The pg serial of this values. */
 	PgSerial: number;
+	/** The pg small serial of this values. */
 	PgSmallSerial: number;
+	/** The pg real of this values. */
 	PgReal: number;
+	/** The pg double precision of this values. */
 	PgDoublePrecision: number;
+	/** The pg big int53 of this values. */
 	PgBigInt53: number;
+	/** The pg big serial53 of this values. */
 	PgBigSerial53: number;
+	/** The pg big int64 of this values. */
 	PgBigInt64: bigint;
+	/** The pg big serial64 of this values. */
 	PgBigSerial64: bigint;
+	/** The pg numeric of this values. */
 	PgNumeric: string;
+	/** The pg numeric number of this values. */
 	PgNumericNumber: string;
+	/** The pg numeric big int of this values. */
 	PgNumericBigInt: string;
+	/** Whether the values is pg boolean. */
 	PgBoolean: boolean;
+	/** The pg uuid of this values. */
 	PgUUID: string;
+	/** The pg timestamp of this values. */
 	PgTimestamp: Temporal.Instant;
+	/** The pg timestamp string of this values. */
 	PgTimestampString: Temporal.Instant;
+	/** The pg date of this values. */
 	PgDate: Temporal.PlainDate;
+	/** The pg date string of this values. */
 	PgDateString: Temporal.PlainDate;
+	/** The pg time of this values. */
 	PgTime: Temporal.PlainTime;
+	/** The pg interval of this values. */
 	PgInterval: IntervalType;
 }
 
@@ -112,7 +160,7 @@ export type ValueOf<I> = I extends { readonly columnType: infer K } ? K extends 
 	: never;
 
 /** Whether the database writes the column: an identity `always`, or a generated column. */
-type LockedOf<I extends ColumnTypeInfo> = I['identity'] extends 'always' ? true
+export type LockedOf<I extends ColumnTypeInfo> = I['identity'] extends 'always' ? true
 	: undefined extends I['generated'] ? false
 	: true;
 

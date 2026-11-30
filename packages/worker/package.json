@@ -18,7 +18,8 @@
 		"./protocol": "./protocol.ts",
 		"./supervisor": "./supervisor.ts",
 		"./stream": "./stream/mod.ts",
-		"./stream/types": "./stream/types.ts"
+		"./stream/types": "./stream/types.ts",
+		"./types": "./types.ts"
 	},
 	"dependencies": {
 		"@okikio/observables": "^1.4.0",

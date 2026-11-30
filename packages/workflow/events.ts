@@ -10,13 +10,16 @@ import type { EventResult, WorkflowContext, WorkflowEventCommand, WorkflowSignal
 
 /** Caller-owned event inbox used by a local scheduler. Closing it releases all waiting work. */
 export interface EventInbox extends Disposable {
+	/** Send for this event inbox. */
 	send<Value>(
 		run: string,
 		event: WorkflowSignal<Value>,
 		value: Value,
 		options: { readonly key: string },
 	): Promise<void>;
+	/** Wait for this event inbox. */
 	wait(ctx: WorkflowContext, command: WorkflowEventCommand, path: string): Promise<EventResult<unknown>>;
+	/** Close for this event inbox. */
 	close(): void;
 }
 /** One slot per run, event name, and key. Retain terminal slots to preserve deduplication until close. */

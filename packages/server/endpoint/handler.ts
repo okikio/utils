@@ -100,8 +100,9 @@ export function handler(
 }
 
 /** Compose direct bindings and complete handler sets into one immutable list. */
-type EndpointHandlerEntry = AnyEndpointHandlerBinding | EndpointHandlerSet;
-type EndpointHandlerInput = EndpointHandlerEntry | readonly EndpointHandlerInput[];
+export type EndpointHandlerEntry = AnyEndpointHandlerBinding | EndpointHandlerSet;
+/** One handler entry, or a nested list of entries, that `handlers()` flattens. */
+export type EndpointHandlerInput = EndpointHandlerEntry | readonly EndpointHandlerInput[];
 
 /** Flatten handler bindings while rejecting duplicate operation implementations. */
 export function handlers(
@@ -141,14 +142,16 @@ export function handlers(
 	return Object.freeze(result);
 }
 
-type HandlerMap<Endpoint extends EndpointDefinition, Host extends object, Values extends EndpointRequestValues> = {
-	readonly [Method in Endpoint['operations'][number]['method']]: EndpointHandler<
-		Endpoint,
-		Extract<Endpoint['operations'][number], { readonly method: Method }>,
-		Host,
-		Values
-	>;
-};
+/** The handler that each HTTP method of an endpoint needs, keyed by method. */
+export type HandlerMap<Endpoint extends EndpointDefinition, Host extends object, Values extends EndpointRequestValues> =
+	{
+		readonly [Method in Endpoint['operations'][number]['method']]: EndpointHandler<
+			Endpoint,
+			Extract<Endpoint['operations'][number], { readonly method: Method }>,
+			Host,
+			Values
+		>;
+	};
 
 /**
  * Erases only generic handler types after exact endpoint identity has already been captured for heterogeneous composition.

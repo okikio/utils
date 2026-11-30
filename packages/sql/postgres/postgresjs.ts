@@ -11,18 +11,22 @@ import type { BeginOptions, Database, Executor, IsolationType, RawRow, RunOption
 
 /** A running Postgres.js query. `cancel` asks the server to stop it. */
 export interface PendingType extends PromiseLike<readonly RawRow[]> {
+	/** Cancel for this pending. */
 	cancel?(): unknown;
 }
 
 /** The Postgres.js calls this binding uses: the tag, and `begin` on a pool. */
 export interface Client {
 	(strings: TemplateStringsArray, ...values: never[]): PendingType;
+	/** The unsafe of this client. */
 	readonly unsafe: unknown;
 }
 
 /** A Postgres.js pool, which can also open transactions. */
 export interface Pool extends Client {
+	/** Begin for this pool. */
 	begin<T>(work: (tx: Client) => Promise<T>): PromiseLike<T>;
+	/** Begin for this pool. */
 	begin<T>(options: string, work: (tx: Client) => Promise<T>): PromiseLike<T>;
 }
 

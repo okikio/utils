@@ -1,7 +1,9 @@
 /** Optional process-owned probe listener; importing this module binds no network. */
 
 /** Fixed operational codes prevent dependency errors or customer data entering probes. */
-export const degradedReasons = Object.freeze(['dependency-unavailable', 'recovering', 'paused'] as const);
+export const degradedReasons: readonly ['dependency-unavailable', 'recovering', 'paused'] = Object.freeze(
+	['dependency-unavailable', 'recovering', 'paused'] as const,
+);
 /** Safe fixed readiness reasons suitable for public probes. */
 export type DegradedReasonType = (typeof degradedReasons)[number];
 /** Current process readiness; successful liveness is independent. */

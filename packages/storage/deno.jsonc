@@ -19,7 +19,8 @@
 		"./state/postgres": "./state/postgres.ts",
 		"./session/postgres": "./session/postgres.ts",
 		"./outbox/postgres": "./outbox/postgres.ts",
-		"./outbox/effect": "./outbox/effect.ts"
+		"./outbox/effect": "./outbox/effect.ts",
+		"./types": "./types.ts"
 	},
 	"imports": {
 	},

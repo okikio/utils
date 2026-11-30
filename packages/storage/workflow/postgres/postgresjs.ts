@@ -105,8 +105,11 @@ export interface Receipt<Value> {
 }
 /** One bounded maintenance pass. The budget counts every deleted runtime row, not only runs. */
 export interface PruneResult {
+	/** The deleted of this prune result. */
 	readonly deleted: number;
+	/** The runs of this prune result. */
 	readonly runs: number;
+	/** The families of this prune result. */
 	readonly families: number;
 	/** Another eligible family or a partly pruned family remains; concurrent maintenance can change this hint. */
 	readonly more: boolean;
@@ -178,6 +181,7 @@ const transactions = new WeakMap<object, { database: Source; active: boolean }>(
  * On a Postgres.js pool `tx` is the native transaction; on any other database it is an `Executor`.
  */
 export function begin<Value>(database: Sql, callback: (tx: Transaction) => Promise<Value>): Promise<Value>;
+/** Open a transaction on any other database. `tx` is an `Executor` that `client.in(tx)` can join. */
 export function begin<Value>(database: Database, callback: (tx: Executor) => Promise<Value>): Promise<Value>;
 export async function begin<Value>(database: Source, callback: (tx: never) => Promise<Value>): Promise<Value> {
 	const work = async (tx: Tx) => {
@@ -370,9 +374,11 @@ export function open(options: OpenOptions<Source>): Store<Tx> {
 export interface OpenOptions<D extends Source> {
 	/** The borrowed pool or database. The store never closes it. */
 	readonly database: D;
+	/** The namespace of this open options. */
 	readonly namespace: string;
 	/** Wake workers through `LISTEN`. Defaults to on for a Postgres.js pool, and must be off otherwise. */
 	readonly notifications?: boolean;
+	/** The instrument of this open options. */
 	readonly instrument?: telemetry.Instrument;
 }
 

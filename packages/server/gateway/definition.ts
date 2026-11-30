@@ -172,7 +172,10 @@ function observerHandler<Definition extends GatewayObserverDefinition>(
  * for telemetry, security auditing, and completion accounting; they cannot
  * mutate a request or response.
  */
-export const observer = Object.freeze({ define: defineObserver, handler: observerHandler });
+export const observer: Readonly<{ define: typeof defineObserver; handler: typeof observerHandler }> = Object.freeze({
+	define: defineObserver,
+	handler: observerHandler,
+});
 
 /** Select exact mounts from one gateway without copying routes. */
 export function select<Gateway extends GatewayDefinition>(

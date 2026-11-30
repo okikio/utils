@@ -33,6 +33,7 @@ export class PoolAcquireTimeoutError extends Error {
 export class PoolWaitLimitError extends Error {
 	/** Configured waiting admission bound; zero disables queueing. */
 	readonly maximumWaiting: number;
+	/** Create a pool wait limit error. */
 	constructor(maximumWaiting: number) {
 		super(`Pool waiting limit of ${maximumWaiting} reached.`);
 		this.name = 'PoolWaitLimitError';
@@ -44,6 +45,7 @@ export class PoolWaitLimitError extends Error {
 export class PoolSelectionError extends Error {
 	/** Busy includes acquisition/return transitions; missing includes retired or unknown values. */
 	readonly code: 'busy' | 'missing';
+	/** Create a pool selection error. */
 	constructor(code: 'busy' | 'missing') {
 		super(`Pool value is ${code}.`);
 		this.name = 'PoolSelectionError';

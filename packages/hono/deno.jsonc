@@ -9,7 +9,8 @@
 		]
 	},
 	"exports": {
-		".": "./mod.ts"
+		".": "./mod.ts",
+		"./types": "./types.ts"
 	},
 	"imports": {
 	},

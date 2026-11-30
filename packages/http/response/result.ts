@@ -41,7 +41,9 @@ type NormalizedCreateOptions = Readonly<
 		readonly url?: string;
 	}
 >;
-type CreatedResponseBody<Definition extends ResponseDefinition> = Definition['mode'] extends 'empty' | 'redirect' ? null
+/** The body that `create()` accepts for a definition: `null` for empty and redirect responses. */
+export type CreatedResponseBody<Definition extends ResponseDefinition> = Definition['mode'] extends 'empty' | 'redirect'
+	? null
 	: Exclude<ResponseBody<Definition>, undefined>;
 
 export const defaultParameters = Object.freeze(

@@ -19,7 +19,7 @@ export interface ProgressType {
 }
 
 /** Validate bounded progress with the same owned schema and JSON rules used by other capabilities. */
-const ProgressValue: schema.JsonReader<
+export const ProgressValue: schema.JsonReader<
 	{
 		completed?: number | undefined;
 		total?: number | undefined;

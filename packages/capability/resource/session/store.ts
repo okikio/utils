@@ -43,6 +43,7 @@ function expire(row: RecordType, now: number): RecordType {
 export class Registry {
 	/** The registry borrows this authority and never closes an injected database or store. */
 	readonly #store: Store;
+	/** Create a registry. */
 	constructor(store: Store) {
 		this.#store = store;
 	}

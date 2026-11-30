@@ -19,12 +19,12 @@ export interface Cue {
 }
 
 /** One elapsed duration in milliseconds. Calendar durations must be converted before persistence. */
-const MillisecondsSchema: schema.JsonReader<number, number> = schema.number({ minimum: 0, maximum: 60_000 });
+export const MillisecondsSchema: schema.JsonReader<number, number> = schema.number({ minimum: 0, maximum: 60_000 });
 /** Amplitude and motor intensity use an inclusive zero-to-one ratio. */
-const IntensitySchema: schema.JsonReader<number, number> = schema.number({ minimum: 0, maximum: 1 });
+export const IntensitySchema: schema.JsonReader<number, number> = schema.number({ minimum: 0, maximum: 1 });
 
 /** Keep optional object-field inference exact while exposing an explicit, inexpensive JSR declaration. */
-type OptionalObject<Fields extends schema.Shape> = schema.JsonReader<
+export type OptionalObject<Fields extends schema.Shape> = schema.JsonReader<
 	schema.ObjectOutput<Fields> | undefined,
 	schema.ObjectInput<Fields> | undefined
 >;

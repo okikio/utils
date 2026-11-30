@@ -184,6 +184,7 @@ options and types.
 | `@okikio/result/fault/types`   | Import public types for this capability; this entry does not start work. | [Contract](./fault/types.ts)   |
 | `@okikio/result/async` | Await a transformation of the selected success branch; preserve callback rejections. | [Contract](./async.ts) |
 | `@okikio/result`               | Use the package entry shown in the complete examples above.              | [Contract](./mod.ts)           |
+| `@okikio/result/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 ## Aggregate expected results
 

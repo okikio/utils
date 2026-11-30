@@ -18,14 +18,23 @@ import { output } from './slab.ts';
 
 /** The functions every family module exports. */
 export interface ExportsType {
+	/** The memory of this exports. */
 	readonly memory: WebAssembly.Memory;
+	/** Window for this exports. */
 	window(): number;
+	/** Init for this exports. */
 	init(id: number, param: number, key: number): number;
+	/** Update for this exports. */
 	update(slot: number, len: number): number;
+	/** Finish for this exports. */
 	finish(slot: number): number;
+	/** Read for this exports. */
 	read(slot: number, len: number): number;
+	/** Fork for this exports. */
 	fork(slot: number): number;
+	/** Dispose for this exports. */
 	dispose(slot: number): number;
+	/** Oneshot for this exports. */
 	oneshot(id: number, param: number, key: number, len: number): number;
 }
 

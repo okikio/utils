@@ -221,20 +221,27 @@ export function listen<Event, Value>(
 
 /** Exact schema path mapped to one native field name. Bracket/dot spellings are never inferred. */
 export interface FieldMapType {
+	/** The name of this field map. */
 	readonly name: string;
+	/** The path of this field map. */
 	readonly path: readonly (string | number)[];
 }
 /** Bounded UI-facing validation evidence; the application owns whether messages are suitable for display. */
 export interface IssueType {
+	/** The message of this issue. */
 	readonly message: string;
+	/** The path of this issue. */
 	readonly path: readonly (string | number)[];
 	/** Unsupported/deep paths or shortened messages remain explicit instead of matching the wrong field. */
 	readonly truncated: boolean;
 }
 /** Mapped and unmatched issues stay separate; no focus, ARIA state, control value or submission is changed. */
 export interface IssuesType {
+	/** The fields of this issues. */
 	readonly fields: Readonly<Record<string, readonly IssueType[]>>;
+	/** The unmapped of this issues. */
 	readonly unmapped: readonly IssueType[];
+	/** Whether the issues is capped. */
 	readonly capped: boolean;
 }
 /**
@@ -321,6 +328,7 @@ export function issues(
 
 /** Comparison is descriptive only; defaults and current values remain borrowed and unchanged. */
 export interface DirtyType {
+	/** Whether the dirty is dirty. */
 	readonly dirty: boolean;
 	/** Names with missing, additional or unequal occurrences, in first-current then first-default order. */
 	readonly fields: readonly string[];

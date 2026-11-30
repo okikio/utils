@@ -705,3 +705,10 @@ export interface QueryInspection<Fields extends QueryFields = QueryFields> {
 	/** Tree grammar or measured structural information for the authored expression. */
 	readonly expression: QueryExpressionInspection;
 }
+export type { Codec } from '@okikio/schema/codec/types';
+export type { Output } from '@okikio/schema/types';
+export type { Input } from '@okikio/schema/types';
+export type { DurationInput } from '@okikio/duration/types';
+export type { Contract } from '@okikio/schema/codec/types';
+export type { ContractOutput } from '@okikio/schema/codec/types';
+export type { Decoded } from '@okikio/schema/codec/types';

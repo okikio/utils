@@ -56,3 +56,10 @@ export type MeterSelection<
 export type MeterDefinitions = CatalogDefinitionInput<MeterDefinition>;
 
 export type { MeterReadingType } from './schema.ts';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { Catalog } from '@okikio/collection/catalog/types';
+export type { CatalogSelection } from '@okikio/collection/catalog/types';
+export type { ObjectReader } from '@okikio/schema/types';
+export type { JsonReader } from '@okikio/schema';
+export type { Output } from '@okikio/schema/types';

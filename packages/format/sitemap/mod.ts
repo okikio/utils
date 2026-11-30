@@ -113,9 +113,13 @@ const XML_MAX_ATTRIBUTES = 4_096;
 
 /** Complete supplied source. The application owns fetching, decompression and the input string. */
 export interface SitemapInputType {
+	/** The text of this sitemap input. */
 	readonly text: string;
+	/** The url of this sitemap input. */
 	readonly url: string;
+	/** The content type of this sitemap input. */
 	readonly contentType?: string;
+	/** The policy of this sitemap input. */
 	readonly policy?: SitemapParsePolicy;
 }
 
@@ -133,10 +137,13 @@ export interface SitemapLimitsType {
 
 /** Complete-input result distinguishes valid empty input, syntax failure and deliberate truncation. */
 export interface SitemapInspectionType {
+	/** The records of this sitemap inspection. */
 	readonly records: readonly SitemapRecord[];
+	/** The format of this sitemap inspection. */
 	readonly format?: SitemapFormat;
 	/** A policy bound discarded input, records or diagnostic evidence. */
 	readonly capped: boolean;
+	/** The problems of this sitemap inspection. */
 	readonly problems: readonly SitemapProblem[];
 }
 

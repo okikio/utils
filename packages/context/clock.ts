@@ -5,7 +5,7 @@ import { delay } from './mod.ts';
 import type { Clock } from './types.ts';
 
 /** Clock backed by the selected local Temporal implementation and the runtime's timer queue. */
-export const SystemClock = Object.freeze(
+export const SystemClock: Readonly<Clock> = Object.freeze(
 	{
 		now: (): Temporal.Instant => temporal.Now.instant(),
 		sleep: (milliseconds: number, signal: AbortSignal | undefined): Promise<void> => delay(milliseconds, signal),

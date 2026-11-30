@@ -13,33 +13,43 @@
 import type { Dialect } from './dialect.ts';
 
 /** One trusted SQL text piece, created only by this package. */
-interface TextPart {
+export interface TextPart {
+	/** Discriminant: always `'text'`. */
 	readonly kind: 'text';
+	/** The text of this text part. */
 	readonly text: string;
 }
 
 /** A checked name: a schema, table, column, index, function or result name. The dialect quotes it. */
-interface NamePart {
+export interface NamePart {
+	/** Discriminant: always `'name'`. */
 	readonly kind: 'name';
+	/** The name of this name part. */
 	readonly name: string;
 }
 
 /** One parameter value; `type` is the SQL type it is sent as. */
-interface ParamPart {
+export interface ParamPart {
+	/** Discriminant: always `'param'`. */
 	readonly kind: 'param';
+	/** The value of this param part. */
 	readonly value: unknown;
+	/** The SQL type of this param part. */
 	readonly type: string;
 }
 
 /** A column reference. A statement writes it with its owner; DDL writes the bare column name. */
-interface ColumnPart {
+export interface ColumnPart {
+	/** Discriminant: always `'column'`. */
 	readonly kind: 'column';
 	/** Schema and table, or a single alias. */
 	readonly owner: readonly string[];
+	/** The name of this column part. */
 	readonly name: string;
 }
 
-type Part = TextPart | NamePart | ParamPart | ColumnPart;
+/** One part of a SQL fragment: text, a quoted name, a parameter or a column reference. */
+export type Part = TextPart | NamePart | ParamPart | ColumnPart;
 
 /** A piece of SQL. Fragments nest by concatenation and never hold caller text. */
 export type Fragment = readonly Part[];

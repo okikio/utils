@@ -422,3 +422,10 @@ export interface GatewayRuntime {
 	/** Fetch-compatible request entry; its host owns listeners and transport shutdown. */
 	readonly fetch: (request: Request) => Promise<Response>;
 }
+export type { ProblemDefinition } from '@okikio/http/problem/types';
+export type { ProblemExtensionContract } from '@okikio/http/problem/types';
+export type { CatalogEntryIdentity } from '@okikio/collection/catalog/types';
+export type { DefinitionInput } from '@okikio/collection/catalog/types';
+export type { RequestCorrelation } from '@okikio/http/request';
+export type { ProblemResult } from '@okikio/http/problem/types';
+export type { problemCatalog } from '@okikio/http/problem';

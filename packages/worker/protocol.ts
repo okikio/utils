@@ -33,9 +33,13 @@ export interface Protocol<Request, Response, Notice = never, CallRequest = never
 
 /** Parent request identity and a portable execution-context snapshot. */
 export interface Request<Value> {
+	/** The SQL type of this request. */
 	readonly type: 'request';
+	/** The id of this request. */
 	readonly id: string;
+	/** The context of this request. */
 	readonly context: Snapshot;
+	/** The request that this request handles. */
 	readonly request: Value;
 }
 
@@ -140,7 +144,9 @@ export async function settle<Value>(
 
 /** Cooperative checkpoints retain one bounded set of waiting continuations per request. */
 export interface Pause {
+	/** Whether the pause is paused. */
 	paused: boolean;
+	/** The waiters of this pause. */
 	readonly waiters: Set<() => void>;
 }
 

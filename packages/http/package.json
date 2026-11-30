@@ -28,7 +28,8 @@
 		"./headers": "./headers.ts",
 		"./retry": "./retry.ts",
 		"./signature": "./signature.ts",
-		"./events": "./events.ts"
+		"./events": "./events.ts",
+		"./types": "./types.ts"
 	},
 	"dependencies": {
 		"@okikio/collection": "workspace:^1.0.0",

@@ -21,7 +21,8 @@
 		"./csv/validate": "./csv/validate.ts",
 		"./csv/source": "./csv/source.ts",
 		"./sitemap": "./sitemap/mod.ts",
-		".": "./mod.ts"
+		".": "./mod.ts",
+		"./types": "./types.ts"
 	},
 	"imports": {
 		"@std/csv": "jsr:@std/csv@^1.0.6",

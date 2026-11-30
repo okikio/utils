@@ -27,6 +27,7 @@
  *
  * @module
  */
+import { builtinCrypto } from './builtin.ts';
 import { type InputType, view } from './bytes.ts';
 import { output } from '../wasm/slab.ts';
 import { type Hasher, type StateType, wrap } from './hasher.ts';
@@ -36,11 +37,13 @@ import { type AlgorithmType, families, type FamilyType, type NameType } from '..
 
 /** Thrown by a synchronous call that needs a module which is not loaded yet. Await `ready()` first. */
 export class NotReadyError extends Error {
+	/** The name of this not ready error. */
 	override name = 'NotReadyError';
 }
 
 /** Thrown when no backend on this host implements the algorithm with these options. */
 export class UnsupportedError extends Error {
+	/** The name of this unsupported error. */
 	override name = 'UnsupportedError';
 }
 
@@ -96,13 +99,8 @@ let host: { crypto: CryptoType | undefined; hashes: Set<string> } | undefined;
 function nodeCrypto(): { crypto: CryptoType | undefined; hashes: Set<string> } {
 	if (host) return host;
 	let crypto: CryptoType | undefined;
-	try {
-		const process = (globalThis as { process?: { getBuiltinModule?(id: string): unknown } }).process;
-		const found = process?.getBuiltinModule?.('node:crypto') as Partial<CryptoType> | undefined;
-		if (typeof found?.createHash === 'function') crypto = found as CryptoType;
-	} catch {
-		// No usable node:crypto on this host.
-	}
+	const found = builtinCrypto() as Partial<CryptoType> | undefined;
+	if (typeof found?.createHash === 'function') crypto = found as CryptoType;
 	return host = { crypto, hashes: new Set(crypto?.getHashes() ?? []) };
 }
 
@@ -136,6 +134,7 @@ function nodeState(hash: NodeHashType): StateType {
 
 /** Thrown by `sha1-checked` for input that carries a known SHA-1 collision attack. */
 export class CollisionError extends Error {
+	/** The name of this collision error. */
 	override name = 'CollisionError';
 }
 

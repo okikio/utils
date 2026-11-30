@@ -248,6 +248,7 @@ export class Registry {
 	/** Current boundary incarnations outlive host departures to prevent generation rollback. */
 	readonly #nodes = new Map<string, BoundaryType>();
 
+	/** Register for this registry. */
 	register(lineage: readonly BoundaryType[]): void {
 		for (const node of lineage) {
 			const previous = this.#nodes.get(node.id);

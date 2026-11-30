@@ -188,3 +188,9 @@ export interface CsvStreamOptions extends Omit<CsvParseOptions, 'maximumCharacte
 	/** Maximum bytes read while detecting encoding and delimiter. @default 262144 */
 	maximumPeekBytes?: number;
 }
+export type { CleanupOutcome } from '@okikio/streams/reader';
+export type { ObjectReader } from '@okikio/schema/types';
+export type { JsonReader } from '@okikio/schema';
+export type { Output } from '@okikio/schema/types';
+export type { Failure } from '@okikio/schema/types';
+export type { Schema } from '@okikio/schema/types';

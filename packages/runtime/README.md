@@ -133,6 +133,7 @@ options and types.
 | `@okikio/runtime/browser/worker`   | Supply the browser Worker adapter.                                       | [Contract](./browser/worker.ts)   |
 | `@okikio/runtime/inspect`          | Inspect host API availability without acquiring resources.               | [Contract](./inspect.ts)          |
 | `@okikio/runtime/deno/inspect`     | Query exact Deno permission descriptors without requesting grants.       | [Contract](./deno/inspect.ts)     |
+| `@okikio/runtime/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 ## Inspect host evidence without acquisition
 

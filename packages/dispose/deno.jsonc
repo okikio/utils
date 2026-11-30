@@ -13,7 +13,8 @@
 		".": "./mod.ts",
 		"./polyfill": "./polyfill.ts",
 		"./ponyfill": "./ponyfill.ts",
-		"./run": "./run.ts"
+		"./run": "./run.ts",
+		"./types": "./types.ts"
 	},
 	"imports": {
 	},

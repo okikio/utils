@@ -194,6 +194,7 @@ options and types.
 | `@okikio/capability/execution`              | Attach borrowed capabilities to a caller-owned execution lifetime.                  | [Contract](./execution.ts)              |
 | `@okikio/capability`                        | Use the package entry shown in the complete examples above.                         | [Contract](./mod.ts)                    |
 | `@okikio/capability/resilience/attempt`     | Retry an ordinary operation under an explicit safety classifier and time budget.    | [Contract](./resilience/attempt.ts)     |
+| `@okikio/capability/types` | Import public types for this capability; this entry does not start work. | [Contract](./types.ts) |
 
 Resource owners can inspect lifetime categories without acquiring a value:
 

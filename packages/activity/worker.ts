@@ -33,7 +33,7 @@ import type { ActivityDefinition, ActivityImplementation } from './types.ts';
 import type { EngineDefinition } from './engine.ts';
 
 /** Runtime values stored for one request while reverse calls remain valid. */
-interface Active {
+export interface Active {
 	/** Exact activity contract associated with this in-flight Worker request. */
 	readonly activity: ActivityDefinition;
 	/** Fenced Scheduler attempt whose reverse calls remain valid while this request is active. */
@@ -43,7 +43,7 @@ interface Active {
 }
 
 /** One reusable Worker plus the active attempt correlation it owns. */
-interface Host {
+export interface Host {
 	/** Assigned once; PID, thread ID and pool position are not stable replacement fences. */
 	readonly reference: HostReferenceType;
 	/** Stable lifetime for one pooled Worker host. It outlives individual acquisitions. */
