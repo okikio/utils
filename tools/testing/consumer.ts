@@ -241,8 +241,8 @@ await copyPackage('worker', ['thread/mod.test.ts']);
 // Inspection is implemented internally but the schemas are intentionally exported
 // by the Postgres entry. Exercise that real public route in the installed fixture.
 shared.push(
-	await copy('packages/storage/workflow/postgres/inspect.test.ts', 'storage/inspection.test.ts', [
-		["from './inspect.ts'", "from '@okikio/storage/workflow/postgres'"],
+	await copy('packages/storage/workflow/postgres/inspect/mod.test.ts', 'storage/inspection.test.ts', [
+		["from './mod.ts'", "from '@okikio/storage/workflow/postgres'"],
 	]),
 );
 for (const name of ['mod', 'reader', 'cancellation', 'json']) {
