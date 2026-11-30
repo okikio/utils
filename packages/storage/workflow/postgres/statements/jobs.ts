@@ -8,6 +8,7 @@ import * as sql from '@okikio/sql/postgres';
 import { json, types } from '@okikio/sql/postgres';
 import { attempts, hosts, jobs, runs } from '../schema/mod.ts';
 import { after, clock, live } from './shared.ts';
+import { room } from './capacity.ts';
 
 const j = jobs.c;
 const a = attempts.c;
@@ -41,7 +42,7 @@ export function slots(namespace: string, host: string) {
 
 /**
  * Up to 32 ready jobs this host may take, finalizers first. Runs that other hosts hold are skipped before the limit,
- * then each candidate is taken under its own run lock.
+ * then each candidate is taken under its own run lock. A job whose session has no free borrow is left out here.
  */
 export function candidates(
 	namespace: string,
@@ -70,6 +71,7 @@ export function candidates(
 				),
 			),
 			sql.or(j.affinity.isNull(), json.within(j.affinity, sql.value(host.affinity, types.jsonb()))),
+			room(j.location),
 		).orderBy(j.finalizer.desc(), j.available, j.id).limit(32).for({ of: [runs], skipLocked: true });
 }
 

@@ -271,6 +271,62 @@ async function lockFree(store: StoreScopeType, tx: Tx, owner: string, limit: num
 	return locked;
 }
 
+/**
+ * Lock one free borrow of a session for a job, or return `undefined` when every borrow is held now. This never waits:
+ * it locks with `SKIP LOCKED`, after the job's run is locked, and a busy session only means this job is passed over in
+ * this claim. The units exist already: `saveBorrows` makes them when the job is saved.
+ */
+export async function lockBorrow(
+	store: StoreScopeType,
+	tx: Tx,
+	session: placement.BorrowType,
+): Promise<number | undefined> {
+	const owner = capacity.session(session.id);
+	for (let pass = 0, except: number[] = []; pass < 4; pass++) {
+		const taken = await one(
+			tx,
+			capacity.take(store.namespace, owner, capacity.borrow, 1, true, except, session.borrows),
+		);
+		if (!taken) return undefined;
+		const free = await one(
+			tx,
+			capacity.confirm(store.namespace, owner, capacity.borrow, [taken.unit], session.borrows),
+		);
+		if (free) return free.unit;
+		except.push(taken.unit);
+	}
+	return undefined;
+}
+
+/**
+ * Make sure a session has a unit row for each of its `borrows`, so a claim only has to lock one. Units are made on
+ * demand, so a session needs no registration. Rows above a lower `borrows` stay but no longer admit work.
+ */
+export async function saveBorrows(store: StoreScopeType, tx: Tx, session: placement.BorrowType): Promise<void> {
+	const owner = capacity.session(session.id);
+	const present = (await one(tx, capacity.present(store.namespace, owner, capacity.borrow, session.borrows)))!.count;
+	if (present < session.borrows) {
+		await exec(tx, capacity.grow(store.namespace, owner, capacity.borrow, 0, session.borrows));
+	}
+}
+
+/** Hold a locked session borrow for a claimed job. */
+export async function holdBorrow(
+	store: StoreScopeType,
+	tx: Tx,
+	session: placement.BorrowType,
+	unit: number,
+	claim: Pick<Claim, 'jobId' | 'generation'>,
+): Promise<void> {
+	await exec(
+		tx,
+		capacity.hold(store.namespace, capacity.session(session.id), capacity.borrow, unit, {
+			id: claim.jobId,
+			generation: claim.generation,
+		}),
+	);
+}
+
 /** Hold the first locked unit of each owner for each claimed job, in claim order. Unused locked units stay free. */
 export async function holdUnits(
 	store: StoreScopeType,
@@ -331,6 +387,8 @@ export async function saveJob(
 	affinity?: EngineAffinityType,
 ): Promise<string> {
 	const id = crypto.randomUUID();
+	const location = placement.intersect(run.location, selection);
+	if (location?.session !== undefined) await saveBorrows(store, tx, location.session);
 	await exec(
 		tx,
 		jobs.add({
@@ -344,7 +402,7 @@ export async function saveJob(
 			state: 'ready',
 			budget: rules.maxAttempts,
 			finalizer,
-			location: placement.intersect(run.location, selection) ?? null,
+			location: location ?? null,
 			affinity: affinity ?? null,
 		}),
 	);

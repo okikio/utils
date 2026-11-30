@@ -71,7 +71,9 @@ import {
 	acceptQueued,
 	checkBudget,
 	checkCapacity,
+	holdBorrow,
 	holdUnits,
+	lockBorrow,
 	lockHost,
 	lockPlacement,
 	lockUnits,
@@ -594,6 +596,12 @@ class PostgresStore implements Store<Tx> {
 					!job || !['waiting', 'ready', 'advancing', 'settling'].includes(run.state) ||
 					(run.control.paused && !job.finalizer)
 				) continue;
+				const location = job.location == null ? undefined : placement.SelectionSchema.parse(job.location);
+				// A session that is busy now passes this job over; its run lock is dropped at commit.
+				const borrow = location?.session === undefined
+					? undefined
+					: await lockBorrow(this.#scope, tx, location.session);
+				if (location?.session !== undefined && borrow === undefined) continue;
 				const originPath = job.path.startsWith('cleanup:') ? job.path.slice(8) : job.path;
 				// A job's admission fingerprint is its instruction's, or the run's own for a root activity.
 				const origin = await one(tx, history.instruction(this.namespace, run.id, originPath));
@@ -613,13 +621,15 @@ class PostgresStore implements Store<Tx> {
 					}),
 				);
 				await exec(tx, jobs.start(this.namespace, job.id, generation, sequence));
+				const claim = this.#claim(run, job.id, generation, sequence, host);
+				if (borrow !== undefined) await holdBorrow(this.#scope, tx, location!.session!, borrow, claim);
 				taken.push({
-					claim: this.#claim(run, job.id, generation, sequence, host),
+					claim,
 					ref: referenceOf(this.#scope, run),
 					trace: run.trace,
 					input: job.input as ReturnType<typeof encode>,
 					// Preserve the activity-specific intersection, which can be narrower than its parent run.
-					...(job.location == null ? {} : { location: placement.SelectionSchema.parse(job.location) }),
+					...(location === undefined ? {} : { location }),
 					policy: run.policy,
 					definition: identity(job.definition as IdentityType),
 					attempt: rules,
