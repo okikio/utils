@@ -156,5 +156,5 @@ instrument. `restore` creates a new local owner using the supplied clock, signal
 cancellation through an explicit protocol when required; serialization alone cannot propagate it.
 
 The [package examples](../../packages/context/README.md) are runnable modules. Full field contracts are documented in
-[types.ts](../../packages/context/types.ts); the [state](../../packages/context/state.ts) and
+[types.ts](../../packages/context/types.ts); the [state](../../packages/context/state/mod.ts) and
 [event](../../packages/context/events.ts) subpaths describe their independent APIs.

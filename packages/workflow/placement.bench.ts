@@ -1,6 +1,6 @@
 /** Same fixed work set with flat versus nested registration and shared ancestor admission. */
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import * as context from '@okikio/context';
 import * as dispatch from './dispatch.ts';
 import * as placement from './placement.ts';

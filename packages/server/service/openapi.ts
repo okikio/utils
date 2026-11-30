@@ -1,7 +1,7 @@
 import { compileDefinition } from './compile.ts';
 import * as requirement from '@okikio/capability/requirement';
 import * as record from '@okikio/collection/record';
-import { freeze as freezeOpenApi } from '../openapi/value.ts';
+import { freeze as freezeOpenApi } from '../openapi.ts';
 import * as endpoint from '@okikio/server/endpoint';
 import type {
 	EndpointDefinition,

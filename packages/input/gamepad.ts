@@ -2,7 +2,7 @@
 import type { Observable } from '@okikio/observables/observable';
 import type { BindingHandle, ErrorReporter } from './types.ts';
 import * as ownership from './ownership.ts';
-import * as callback from './callback.ts';
+import * as callback from './report.ts';
 import * as sources from './observe.ts';
 
 /** Explicit per-axis calibration; no device profile is guessed or persisted. */

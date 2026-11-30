@@ -11,7 +11,7 @@
 import { deepStrictEqual, rejects, strictEqual } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { bench, do_not_optimize, group } from 'mitata';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 import { digest } from './digest.ts';
 import * as sync from './sync.ts';
 import * as stream from './stream.ts';

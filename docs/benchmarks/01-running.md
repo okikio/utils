@@ -94,21 +94,21 @@ Use the [installed Mitata API](https://github.com/evanwashere/mitata#readme) del
 - Consume outputs with `do_not_optimize()`. Preserve the runner's `throw: true` policy so a failed trial fails the task.
   Retain GC mode and runtime metadata when interpreting samples.
 
-Compare complete results before timing. The [Collection workload](../../packages/collection/collection.bench.ts)
+Compare complete results before timing. The [Collection workload](../../packages/collection/record/mod.bench.ts)
 checks the value for every key, then checks that the result is immutable and has no prototype. Its JSON check
 compares decoded values and key order. A sum or row count could match even if values went to the wrong keys.
 The native mapping comparison does not protect keys or make the output immutable.
 
-Resource cleanup is part of the selected measurement boundary. The [Pool workload](../../packages/pool/pool.bench.ts)
+Resource cleanup is part of the selected measurement boundary. The [Pool workload](../../packages/pool/mod.bench.ts)
 times lease return and joins accepted borrowers even if admission checks fail. Its warm pool is prepared once; rotation
 scenarios include construction and shutdown. The [SQL outbox workload](../../bench/outbox.bench.ts) verifies exact keys
 and payloads before measuring fixed sixteen-message cycles; each cycle includes acknowledgement and pruning, while its
 connection pool and migration stay outside timing.
 
 A registered callback can run long after its registration loop ends. The
-[Task workload](../../packages/task/task.bench.ts) retains progress sources and projections in a module-owned
+[Task workload](../../packages/task/mod.bench.ts) retains progress sources and projections in a module-owned
 `DisposableStack` until `await run()` completes. A loop-local `using` would close them before measurement starts. The
-[Context workload](../../packages/context/progress.bench.ts) uses the same ownership boundary for steady readers, while
+[Context workload](../../packages/context/state/progress.bench.ts) uses the same ownership boundary for steady readers, while
 each attach/publish/dispose trial owns a separate short-lived fixture. Check mode proves the untimed oracle; an actual
 timed run is still needed to exercise the registered callbacks and generators.
 
@@ -167,9 +167,9 @@ mise run bench
 Select one workload while retaining the same measurement metadata:
 
 ```sh
-mise run bench -- .tmp/artifacts/bench/convenience-deno --runtime=deno --program=packages/duration/duration.bench.ts
-mise run bench -- .tmp/artifacts/bench/convenience-node --runtime=node --program=packages/duration/duration.bench.ts
-mise run bench -- .tmp/artifacts/bench/convenience-bun --runtime=bun --program=packages/duration/duration.bench.ts
+mise run bench -- .tmp/artifacts/bench/convenience-deno --runtime=deno --program=packages/duration/mod.bench.ts
+mise run bench -- .tmp/artifacts/bench/convenience-node --runtime=node --program=packages/duration/mod.bench.ts
+mise run bench -- .tmp/artifacts/bench/convenience-bun --runtime=bun --program=packages/duration/mod.bench.ts
 ```
 
 The default complete suite runs on Deno because it includes Deno host fixtures. Node and Bun can run the focused

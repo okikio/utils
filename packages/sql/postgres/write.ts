@@ -11,7 +11,7 @@
  * @module
  */
 import type { Dialect } from '../dialect.ts';
-import { type Column, type Expr, type Input, lift, type OwnersOf } from '../expr.ts';
+import { type Column, type Expr, type Input, lift, type OwnersOf } from '../expression.ts';
 import { type Fragment, identifier, join, keyword } from '../fragment.ts';
 import { and } from '../logic.ts';
 import {

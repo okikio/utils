@@ -3,7 +3,7 @@
  *
  * @module
  */
-import { type AnyExpr, Column, Expr, type Input, lift, type OwnersOf, type OwnersOfAll, union } from '../expr.ts';
+import { type AnyExpr, Column, Expr, type Input, lift, type OwnersOf, type OwnersOfAll, union } from '../expression.ts';
 import { type Fragment, group, identifier, join, keyword } from '../fragment.ts';
 import type { CallSourceType } from '../statement.ts';
 import { dialect } from './dialect.ts';

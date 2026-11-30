@@ -4,7 +4,7 @@ import type { DurationInput } from '@okikio/duration';
 import type { BindingHandle, ErrorReporter, HostEvent, PointerInput, PointerTarget } from './types.ts';
 import * as pointer from './pointer.ts';
 import * as ownership from './ownership.ts';
-import * as callback from './callback.ts';
+import * as callback from './report.ts';
 import * as targets from './targets.ts';
 
 /** A point or vector in CSS pixels, unless the containing field documents another unit. */

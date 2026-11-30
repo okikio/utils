@@ -3,7 +3,7 @@ import { deepStrictEqual, strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import * as context from '@okikio/context';
 import * as stream from './stream/mod.ts';
-import { run } from './fixtures/bench.ts';
+import { run } from '@okikio/tools/bench/package';
 
 for (const count of [16, 128]) {
 	const policy = { maximumChunkBytes: 1024, maximumChunks: count, maximumBytes: count * 1024 };

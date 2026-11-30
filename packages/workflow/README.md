@@ -322,7 +322,7 @@ options and types.
 | `@okikio/workflow/types`     | Import public types for this capability; this entry does not start work. | [Contract](./types.ts)        |
 | `@okikio/workflow/execution` | Use the saved execution contracts shared by clients and stores.          | [Contract](./execution.ts)    |
 | `@okikio/workflow/testing`   | Record and archive bounded completed workflow fixtures.                  | [Contract](./testing.ts)      |
-| `@okikio/workflow/replay`    | Check saved completions against the current exact workflow definition.   | [Contract](./replay/check.ts) |
+| `@okikio/workflow/replay`    | Check saved completions against the current exact workflow definition.   | [Contract](./replay/mod.ts) |
 
 ## Record a bounded fixture and check a code change
 

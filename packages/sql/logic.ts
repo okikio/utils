@@ -19,7 +19,7 @@ import {
 	type Subquery,
 	union,
 	type ValueOf,
-} from './expr.ts';
+} from './expression.ts';
 import { group, join, keyword } from './fragment.ts';
 import { nullable, type SqlType } from './type.ts';
 

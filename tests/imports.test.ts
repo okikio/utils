@@ -111,7 +111,7 @@ test('telemetry records without host globals or optional backend adapters', asyn
 	const entry = new URL('../packages/telemetry/mod.ts', import.meta.url);
 	await excludes(entry, [
 		'/packages/telemetry/logtape.ts',
-		'/packages/telemetry/otel.ts',
+		'/packages/telemetry/otel/mod.ts',
 		'/packages/telemetry/server.ts',
 		'/packages/telemetry/lifecycle.ts',
 	]);

@@ -1,5 +1,5 @@
 /** Server delay advice is data; this module never sleeps, retries, clones or consumes a request body. @module */
-import { date } from './_date.ts';
+import { date } from './date.ts';
 /** Missing, invalid and usable advice remain distinguishable. All delay units are milliseconds. */
 export type RetryPlanType =
 	| Readonly<{ readonly kind: 'missing' | 'invalid' }>

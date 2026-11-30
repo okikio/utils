@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import { expect } from '@std/expect';
-import { Budget } from './_budget.ts';
+import { Budget } from './budget.ts';
 const policy = { maximumMessageBytes: 600, maximumInFlightBytes: 1000, maximumNodes: 100 };
 it('charges UTF-8 and binary backing stores once per message, keeps detached liabilities and replaces representations', () => {
 	const buffer = new ArrayBuffer(512), view = new Uint8Array(buffer, 1, 2);

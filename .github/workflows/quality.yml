@@ -65,7 +65,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
         run: node tools/workspace/evidence.ts baseline --head "$HEAD_SHA" --run-id "$RUN_ID"
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         with:
           stores: pnpm deno
       - run: mise run prepare:node
@@ -95,7 +95,7 @@ jobs:
       # Skip the rest of this job when a trusted run already passed the same inputs.
       - name: Skip when these inputs already passed
         id: passed
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: check
           lane: source
@@ -106,7 +106,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         if: steps.passed.outputs.hit != 'true'
         with:
           stores: pnpm deno
@@ -114,7 +114,7 @@ jobs:
         if: steps.passed.outputs.hit != 'true'
       - name: Restore native Deno compiler state
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/deno-cache
+        uses: $/.github/actions/cache/deno
         with:
           mode: restore
           cohort: utils-source
@@ -126,21 +126,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Save native Deno compiler state
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/deno-cache
+        uses: $/.github/actions/cache/deno
         with:
           mode: save
           cohort: utils-source
           bypass: ${{ inputs.fresh }}
       - name: Save dependency downloads after successful checks
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/dependency-cache
+        uses: $/.github/actions/cache/dependency
         with:
           mode: save
           stores: pnpm deno
 
       - name: Record this pass for identical inputs
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: record
           lane: source
@@ -163,7 +163,7 @@ jobs:
       # Skip the rest of this job when a trusted run already passed the same inputs.
       - name: Skip when these inputs already passed
         id: passed
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: check
           lane: rust
@@ -174,7 +174,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         if: steps.passed.outputs.hit != 'true'
         with:
           stores: pnpm
@@ -184,7 +184,7 @@ jobs:
         if: steps.passed.outputs.hit != 'true'
       - name: Record this pass for identical inputs
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: record
           lane: rust
@@ -212,7 +212,7 @@ jobs:
       # Skip the rest of this job when a trusted run already passed the same inputs.
       - name: Skip when these inputs already passed
         id: passed
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: check
           lane: runtimes-${{ matrix.runtime }}
@@ -223,7 +223,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         if: steps.passed.outputs.hit != 'true'
         with:
           stores: pnpm deno
@@ -231,7 +231,7 @@ jobs:
         if: steps.passed.outputs.hit != 'true'
       - name: Restore native Deno compiler state
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/deno-cache
+        uses: $/.github/actions/cache/deno
         with:
           mode: restore
           cohort: utils-runtime-${{ matrix.runtime }}
@@ -253,21 +253,21 @@ jobs:
           retention-days: 14
       - name: Save native Deno compiler state
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/deno-cache
+        uses: $/.github/actions/cache/deno
         with:
           mode: save
           cohort: utils-runtime-${{ matrix.runtime }}
           bypass: ${{ inputs.fresh }}
       - name: Save dependency downloads after successful checks
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/dependency-cache
+        uses: $/.github/actions/cache/dependency
         with:
           mode: save
           stores: pnpm deno
 
       - name: Record this pass for identical inputs
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: record
           lane: runtimes-${{ matrix.runtime }}
@@ -288,7 +288,7 @@ jobs:
       # Skip the rest of this job when a trusted run already passed the same inputs.
       - name: Skip when these inputs already passed
         id: passed
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: check
           lane: browser
@@ -299,7 +299,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         if: steps.passed.outputs.hit != 'true'
         with:
           stores: pnpm deno
@@ -348,14 +348,14 @@ jobs:
           retention-days: 14
       - name: Save dependency downloads after successful checks
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/dependency-cache
+        uses: $/.github/actions/cache/dependency
         with:
           mode: save
           stores: pnpm deno
 
       - name: Record this pass for identical inputs
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: record
           lane: browser
@@ -376,7 +376,7 @@ jobs:
       # Skip the rest of this job when a trusted run already passed the same inputs.
       - name: Skip when these inputs already passed
         id: passed
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: check
           lane: packages
@@ -387,7 +387,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         if: steps.passed.outputs.hit != 'true'
         with:
           stores: pnpm deno
@@ -410,7 +410,7 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: utils-playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.os }}-${{ steps.playwright.outputs.version }}-all
-      - run: mise run fixture:browser --with-deps
+      - run: mise run prepare:browser --with-deps
         if: steps.passed.outputs.hit != 'true'
       - run: mise run ci:run -- --lane packages
         if: steps.passed.outputs.hit != 'true'
@@ -447,14 +447,14 @@ jobs:
           retention-days: 14
       - name: Save dependency downloads after successful checks
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/dependency-cache
+        uses: $/.github/actions/cache/dependency
         with:
           mode: save
           stores: pnpm deno
 
       - name: Record this pass for identical inputs
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: record
           lane: packages
@@ -484,7 +484,7 @@ jobs:
       # Skip the rest of this job when a trusted run already passed the same inputs.
       - name: Skip when these inputs already passed
         id: passed
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: check
           lane: postgres
@@ -495,7 +495,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         if: steps.passed.outputs.hit != 'true'
         with:
           stores: pnpm deno
@@ -504,7 +504,7 @@ jobs:
       - name: Load the pinned container images
         id: images
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/image-cache
+        uses: $/.github/actions/cache/image
       - name: Start PostgreSQL
         if: steps.passed.outputs.hit != 'true'
         env:
@@ -541,14 +541,14 @@ jobs:
           retention-days: 14
       - name: Save dependency downloads after successful checks
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/dependency-cache
+        uses: $/.github/actions/cache/dependency
         with:
           mode: save
           stores: pnpm deno
 
       - name: Record this pass for identical inputs
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: record
           lane: postgres
@@ -582,7 +582,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         with:
           stores: pnpm deno
       - run: mise run prepare:node
@@ -632,7 +632,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         with:
           stores: pnpm deno
       - run: mise run prepare:node
@@ -661,7 +661,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Save dependency downloads after successful checks
-        uses: $/.github/actions/dependency-cache
+        uses: $/.github/actions/cache/dependency
         with:
           mode: save
           stores: pnpm deno
@@ -723,7 +723,7 @@ jobs:
       # Skip the rest of this job when a trusted run already passed the same inputs.
       - name: Skip when these inputs already passed
         id: passed
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: check
           lane: containers
@@ -734,7 +734,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         if: steps.passed.outputs.hit != 'true'
         with:
           stores: pnpm deno
@@ -743,7 +743,7 @@ jobs:
       - name: Load the pinned container images
         id: images
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/image-cache
+        uses: $/.github/actions/cache/image
       # Browser revisions follow the installed Playwright version, not unrelated lockfile changes.
       # Only the shard that runs a browser test restores or installs the engines.
       - name: Identify native Playwright downloads
@@ -803,14 +803,14 @@ jobs:
           retention-days: 14
       - name: Save dependency downloads after successful checks
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/dependency-cache
+        uses: $/.github/actions/cache/dependency
         with:
           mode: save
           stores: pnpm deno
 
       - name: Record this pass for identical inputs
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: record
           lane: containers
@@ -832,7 +832,7 @@ jobs:
       # Skip the rest of this job when a trusted run already passed the same inputs.
       - name: Skip when these inputs already passed
         id: passed
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: check
           lane: benchmark
@@ -843,7 +843,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         if: steps.passed.outputs.hit != 'true'
         with:
           stores: pnpm deno
@@ -865,14 +865,14 @@ jobs:
         run: mise run test:examples -- --runtime bun
       - name: Save dependency downloads after successful checks
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/dependency-cache
+        uses: $/.github/actions/cache/dependency
         with:
           mode: save
           stores: pnpm deno
 
       - name: Record this pass for identical inputs
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: record
           lane: benchmark
@@ -898,13 +898,13 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         with:
           stores: pnpm deno
       - run: mise run prepare:node
       - run: mise run "check:${{ matrix.kind }}"
       - name: Save dependency downloads after successful checks
-        uses: $/.github/actions/dependency-cache
+        uses: $/.github/actions/cache/dependency
         with:
           mode: save
           stores: pnpm deno
@@ -922,7 +922,7 @@ jobs:
       # Skip the rest of this job when a trusted run already passed the same inputs.
       - name: Skip when these inputs already passed
         id: passed
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: check
           lane: docs
@@ -933,7 +933,7 @@ jobs:
         with:
           version: 2026.11.12
           cache: true
-      - uses: $/.github/actions/dependency-cache
+      - uses: $/.github/actions/cache/dependency
         if: steps.passed.outputs.hit != 'true'
         with:
           stores: pnpm deno
@@ -941,7 +941,7 @@ jobs:
         if: steps.passed.outputs.hit != 'true'
       - name: Restore native Deno compiler state
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/deno-cache
+        uses: $/.github/actions/cache/deno
         with:
           mode: restore
           cohort: utils-docs
@@ -950,21 +950,21 @@ jobs:
         if: steps.passed.outputs.hit != 'true'
       - name: Save native Deno compiler state
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/deno-cache
+        uses: $/.github/actions/cache/deno
         with:
           mode: save
           cohort: utils-docs
           bypass: ${{ inputs.fresh }}
       - name: Save dependency downloads after successful checks
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/dependency-cache
+        uses: $/.github/actions/cache/dependency
         with:
           mode: save
           stores: pnpm deno
 
       - name: Record this pass for identical inputs
         if: steps.passed.outputs.hit != 'true'
-        uses: $/.github/actions/result-cache
+        uses: $/.github/actions/cache/result
         with:
           mode: record
           lane: docs

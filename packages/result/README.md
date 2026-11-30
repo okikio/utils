@@ -215,7 +215,7 @@ console.log(result.unwrap(value));
 `flatMap()` accepts a callback returning another result and retains both failure types. A failed input skips either
 callback and preserves its exact wrapper. Thrown values and rejected promises remain rejections, including `undefined`.
 Use `captureAsync()` explicitly when that conversion is intended. These operations do not start parallel work or create
-a cancellation owner. The [source contract](./async.ts) and [benchmark](./result-async.bench.ts) distinguish branch
+a cancellation owner. The [source contract](./async.ts) and [benchmark](./async.bench.ts) distinguish branch
 costs from concurrency.
 
 ## Measure aggregation and early failure

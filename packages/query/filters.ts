@@ -3,8 +3,8 @@ import type { QueryExpression } from './expression.ts';
 import { inspectExpression } from './expression.ts';
 import { isFilter } from './normalize.ts';
 import type { QueryFields, QueryFilter, QueryIssue, QueryOperator, QueryOperatorName, QueryPolicy } from './types.ts';
-import { implicitOperator, listValues, scalarValues } from './values.ts';
-import { decodeValue, isTagged } from './value-codec.ts';
+import { implicitOperator, listValues, scalarValues } from './url/operators.ts';
+import { decodeValue, isTagged } from './url/value.ts';
 import { issue } from './validation.ts';
 
 /** Accepted wire spellings map to one canonical operator name before permission checks. */

@@ -3,4 +3,4 @@
 #MISE hide=true
 #MISE depends=[]
 set -euo pipefail
-exec node tools/packages/wasm.ts --lint
+exec node tools/packages/wasm/mod.ts --lint

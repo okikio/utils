@@ -4,7 +4,7 @@ import * as ownership from './ownership.ts';
 import * as targets from './targets.ts';
 import * as schema from '@okikio/schema';
 import * as codec from '@okikio/schema/codec';
-import * as callback from './callback.ts';
+import * as callback from './report.ts';
 
 /** Exact modifier policy for one key in a sequence. Omitted modifiers must be released. */
 export interface Modifiers {
