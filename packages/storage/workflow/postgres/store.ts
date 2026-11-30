@@ -1,0 +1,109 @@
+/** The public contract of the PostgreSQL workflow store: the store, its transactions, receipts and open options. @module */
+import * as telemetry from '@okikio/telemetry/instrument';
+import type { TransactionSql } from 'postgres';
+import type { Contract } from '@okikio/schema/codec';
+import type { Claim, ExecutionStore } from '@okikio/workflow';
+import { type Source } from './connection.ts';
+
+/** Native Postgres.js transaction. It remains usable by domain SQL, not just the adapter. */
+export type Transaction = TransactionSql;
+
+/**
+ * Identify one business write and describe how to read its result.
+ * Reuse the same key, input, and contract on retry so a committed receipt can be recognized.
+ */
+export interface WriteOptions<Input, Value> {
+	/** Stable key within this activity job. Reusing it with changed input or contract causes a conflict. */
+	readonly key: string;
+	/** Plain data used to fingerprint the write. Retries must supply the same data; do not pass live resources. */
+	readonly input: Input;
+	/**
+	 * Schema or codec that encodes and validates the saved result. Keep the result within the policy byte
+	 * limit.
+	 */
+	readonly result: Contract<unknown, Value>;
+	/**
+	 * Stable version for the meaning of this write. Defaults to `key`.
+	 * Changing the result schema alone does not change the saved contract identity.
+	 */
+	readonly contract?: string;
+}
+
+/**
+ * A saved write result. A newly returned receipt remains provisional until its enclosing transaction
+ * commits.
+ */
+export interface ReceiptType<Value> {
+	/** Validated committed value, or a provisional value until the enclosing transaction commits. */
+	readonly value: Value;
+}
+
+/**
+ * Read or save a result inside `store.transaction`.
+ * Call `get()` before changing business data. If it returns a receipt, return that
+ * receipt from the callback. Otherwise do the write and return `save(value)`.
+ *
+ * These methods accept calls only while the callback is running. Calls execute
+ * in order and finish before commit or rollback. A failed call aborts the transaction
+ * even if the callback catches its error or does not await its promise.
+ */
+export interface Receipt<Value> {
+	/**
+	 * Read this write's saved result in the current transaction. A miss means the application must do the
+	 * write.
+	 */
+	get(): Promise<ReceiptType<Value> | undefined>;
+	/** Validate and save a provisional receipt in this same native transaction, never in another connection. */
+	save(value: Value): Promise<ReceiptType<Value>>;
+}
+
+/** One bounded maintenance pass. The budget counts every deleted runtime row, not only runs. */
+export interface PruneResult {
+	/** The deleted of this prune result. */
+	readonly deleted: number;
+	/** The runs of this prune result. */
+	readonly runs: number;
+	/** The families of this prune result. */
+	readonly families: number;
+	/** Another eligible family or a partly pruned family remains; concurrent maintenance can change this hint. */
+	readonly more: boolean;
+}
+
+/**
+ * Borrowed store with transactional domain writes. No pool is opened or migrated by construction. `T` is the
+ * transaction domain SQL receives: the native Postgres.js transaction, or an `Executor` on another database.
+ */
+export interface Store<T = Transaction> extends ExecutionStore {
+	/** Explicitly delete expired, wholly terminal families using a total row budget of 1..1000. */
+	prune(options: { readonly limit: number }): Promise<PruneResult>;
+	/**
+	 * Check the claim, then commit business SQL and its receipt together.
+	 * The callback must return a receipt from its own `get()` or `save()` call.
+	 * Wait for this method to succeed before treating a newly saved value as committed.
+	 */
+	transaction<Input, Value>(
+		claim: Claim | undefined,
+		options: WriteOptions<Input, Value>,
+		callback: (tx: T, receipt: Receipt<Value>) => Promise<ReceiptType<Value>>,
+	): Promise<ReceiptType<Value>>;
+	/**
+	 * Read an existing write receipt while this attempt has permission, before reopening source bytes or
+	 * calling a receiver.
+	 */
+	getReceipt<Input, Value>(
+		claim: Claim | undefined,
+		options: WriteOptions<Input, Value>,
+	): Promise<ReceiptType<Value> | undefined>;
+}
+
+/** Options for {@link open}. */
+export interface OpenOptions<D extends Source> {
+	/** The borrowed pool or database. The store never closes it. */
+	readonly database: D;
+	/** The namespace of this open options. */
+	readonly namespace: string;
+	/** Wake workers through `LISTEN`. Defaults to on for a Postgres.js pool, and must be off otherwise. */
+	readonly notifications?: boolean;
+	/** The instrument of this open options. */
+	readonly instrument?: telemetry.Instrument;
+}
