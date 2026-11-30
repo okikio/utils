@@ -12,6 +12,7 @@
  * | `jobs.ts` | `jobs`, `attempts`, `receipts`, `progress` |
  * | `history.ts` | `instructions`, `cleanups` |
  * | `scopes.ts` | `nodes`, `scopes`, `constraints` |
+ * | `operations.ts` | `dispatches`, `changes` |
  *
  * @module
  */
@@ -20,6 +21,7 @@ import { cleanups, instructions } from './history.ts';
 import { attempts, jobs, progress, receipts } from './jobs.ts';
 import { audit, events, runEvents, runs } from './runs.ts';
 import { constraints, nodes, scopes } from './scopes.ts';
+import { changes, dispatches } from './operations.ts';
 
 export * from './space.ts';
 export * from './hosts.ts';
@@ -27,6 +29,7 @@ export * from './runs.ts';
 export * from './jobs.ts';
 export * from './history.ts';
 export * from './scopes.ts';
+export * from './operations.ts';
 
 /** Every table, in the order the migration creates them. */
 export const tables = [
@@ -47,4 +50,6 @@ export const tables = [
 	scopes,
 	constraints,
 	capacity,
+	dispatches,
+	changes,
 ] as const;

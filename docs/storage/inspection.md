@@ -54,6 +54,11 @@ database timestamp, and an explicit `next` cursor. Schemas and their derived Typ
 | `history(ref, options?)`                | Durable run, job, and operator transitions, with retention coverage and a resumable cursor                                     | Per-run event sequence          |
 | `queue({ scope, states?, ...options })` | Runs in one authorized scope, matching totals, and oldest accepted/due times                                                   | Acceptance timestamp, then UUID |
 | `hosts(options?)`                       | Namespace-wide host registrations, generations, leases, and activation/activity capacity counts                                | Host ID                         |
+| `scopes({ prefix?, ...options }?)` | Scope policies at or under a prefix: weight, limits, top band, pause, revision, and live ready and claimed counts | Scope path |
+| `constraints(options?)` | Constraint keys with their limits and the live claims that name each key | Key |
+| `capacity(options?)` | Capacity units of each owner and dimension, and how many live claims hold now | Owner, then dimension |
+| `dispatches({ scope, from, to, ...options })` | Per-minute claim totals of one scope prefix: jobs, cost, and total and longest wait | Minute |
+| `explain(ref, job)` | Each claim test for one job of the run, in claim order, with a reason and the time it can pass next | Claim order (not paged) |
 
 `inspect` returns `jobs` instead of the generic `items` field. Its `totals` cover the full run regardless of the page
 size. These include total/ready/claimed jobs, unresolved saved waits, attempts, latest progress records, lifecycle event
@@ -237,6 +242,36 @@ between limit and active, and is zero for an expired or draining host. Parked wo
 capacity. These are saved admission counts; they do not measure CPU use, thread availability, or reserved
 control/finalizer capacity as separate dimensions. Aggregate across the appropriate registered hosts when the
 application uses separate registrations for those lanes.
+
+## Ask why a job does not run
+
+`explain(ref, job)` runs the tests a fair claim makes on one job and reports each one, so an operator sees every
+reason at once, not only the first:
+
+| Check | Passes when |
+| --- | --- |
+| `available` | The job is ready and its available time has come |
+| `paused` | Its run is not paused, or the job is a finalizer |
+| `lane` | A live host that is not draining serves its definition |
+| `scope` | No scope on its path is paused, at `maxActive` or out of rate starts |
+| `constraint` | No constraint key it names is paused, at `maxActive` or out of rate starts |
+| `capacity` | A serving host has a free slot, with a free unit on every compute node above it, and its session has a free borrow |
+| `band` | Always; the detail says when a scope's top band lowered the band the run asked for |
+| `turn` | No ready job of its leaf comes first (`continue` work first, then the oldest) |
+
+A failed rate check sets `nextAt` to the time the rate allows its next start. The answer is one snapshot: a claim on
+another host can change it a moment later.
+
+## Read fairness and claim totals
+
+`scopes()` lists only scopes that have a saved policy. Its `ready` and `claimed` counts cover the whole subtree in
+every band and come from the jobs table, so they match what a claim sees. `capacity()` counts a unit as held only while
+the job it names is still claimed with the saved generation.
+
+A fair claim adds each batch to `dispatches`: one row per scope prefix of at most 3 segments and per minute, where
+`''` counts every claim in the namespace. A deeper scope, such as `acme/sales/emea/west`, is counted in its first three
+levels only. Waits run from a job's available time to its claim. `prune()` deletes rows older than 14 days, outside
+its row budget.
 
 ## Limits and verification
 
