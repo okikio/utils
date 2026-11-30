@@ -1,0 +1,235 @@
+{
+	"id": "capability.session.reference",
+	"version": 1,
+	"area": "capability/session",
+	"description": "A saved reference to one resource session: never the resource itself or a borrow token.",
+	"profile": "portable",
+	"read": "exact",
+	"write": "exact",
+	"directions": {
+		"input": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 192
+				},
+				"resource": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 192
+				},
+				"owner": {
+					"type": "object",
+					"properties": {
+						"id": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 192
+						},
+						"generation": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 9007199254740991
+						}
+					},
+					"required": [
+						"id",
+						"generation"
+					],
+					"additionalProperties": false
+				},
+				"incarnation": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 192
+				},
+				"host": {
+					"type": "object",
+					"properties": {
+						"pool": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 192
+						},
+						"id": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 192
+						}
+					},
+					"required": [
+						"pool",
+						"id"
+					],
+					"additionalProperties": false
+				}
+			},
+			"required": [
+				"id",
+				"resource",
+				"owner",
+				"incarnation"
+			],
+			"additionalProperties": false
+		},
+		"output": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 192
+				},
+				"resource": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 192
+				},
+				"owner": {
+					"type": "object",
+					"properties": {
+						"id": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 192
+						},
+						"generation": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 9007199254740991
+						}
+					},
+					"required": [
+						"id",
+						"generation"
+					],
+					"additionalProperties": false
+				},
+				"incarnation": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 192
+				},
+				"host": {
+					"type": "object",
+					"properties": {
+						"pool": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 192
+						},
+						"id": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 192
+						}
+					},
+					"required": [
+						"pool",
+						"id"
+					],
+					"additionalProperties": false
+				}
+			},
+			"required": [
+				"id",
+				"resource",
+				"owner",
+				"incarnation"
+			],
+			"additionalProperties": false
+		}
+	},
+	"rules": [],
+	"limits": {
+		"bytes": 4096,
+		"depth": 3
+	},
+	"fixtures": {
+		"accept": [
+			{
+				"name": "without host",
+				"input": {
+					"id": "s-1",
+					"resource": "browser",
+					"owner": {
+						"id": "worker-a",
+						"generation": 3
+					},
+					"incarnation": "r-9"
+				}
+			},
+			{
+				"name": "with host",
+				"input": {
+					"id": "s-2",
+					"resource": "browser",
+					"owner": {
+						"id": "worker-a",
+						"generation": 1
+					},
+					"incarnation": "r-1",
+					"host": {
+						"pool": "pool-a",
+						"id": "host-7"
+					}
+				}
+			}
+		],
+		"reject": [
+			{
+				"name": "null host",
+				"input": {
+					"id": "s",
+					"resource": "r",
+					"owner": {
+						"id": "o",
+						"generation": 1
+					},
+					"incarnation": "i",
+					"host": null
+				}
+			},
+			{
+				"name": "generation zero",
+				"input": {
+					"id": "s",
+					"resource": "r",
+					"owner": {
+						"id": "o",
+						"generation": 0
+					},
+					"incarnation": "i"
+				}
+			},
+			{
+				"name": "empty id",
+				"input": {
+					"id": "",
+					"resource": "r",
+					"owner": {
+						"id": "o",
+						"generation": 1
+					},
+					"incarnation": "i"
+				}
+			},
+			{
+				"name": "unknown field",
+				"input": {
+					"id": "s",
+					"resource": "r",
+					"owner": {
+						"id": "o",
+						"generation": 1
+					},
+					"incarnation": "i",
+					"token": "x"
+				}
+			}
+		]
+	},
+	"opaque": []
+}

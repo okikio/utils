@@ -1,0 +1,162 @@
+{
+	"id": "capability.meter.reading",
+	"version": 1,
+	"area": "capability/meter",
+	"description": "One meter reading: a finite number, the RFC 3339 instant it was observed and optional attributes.",
+	"profile": "portable",
+	"read": "preserve",
+	"write": "exact",
+	"directions": {
+		"input": {
+			"type": "object",
+			"properties": {
+				"value": {
+					"type": "number"
+				},
+				"at": {
+					"type": "string",
+					"format": "date-time",
+					"x-rule": {
+						"name": "rfc3339-instant"
+					}
+				},
+				"attributes": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "number"
+							},
+							{
+								"type": "boolean"
+							}
+						]
+					}
+				}
+			},
+			"required": [
+				"value",
+				"at"
+			],
+			"additionalProperties": true
+		},
+		"output": {
+			"type": "object",
+			"properties": {
+				"value": {
+					"type": "number"
+				},
+				"at": {
+					"type": "string",
+					"format": "date-time",
+					"x-rule": {
+						"name": "rfc3339-instant"
+					}
+				},
+				"attributes": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "number"
+							},
+							{
+								"type": "boolean"
+							}
+						]
+					}
+				}
+			},
+			"required": [
+				"value",
+				"at"
+			],
+			"additionalProperties": true
+		}
+	},
+	"rules": [
+		"rfc3339-instant"
+	],
+	"limits": {
+		"bytes": 65536,
+		"depth": 4
+	},
+	"fixtures": {
+		"accept": [
+			{
+				"name": "utc",
+				"input": {
+					"value": 12.5,
+					"at": "2026-11-30T12:00:00Z"
+				}
+			},
+			{
+				"name": "offset and attributes",
+				"input": {
+					"value": 3,
+					"at": "2024-02-29T23:59:59.123456789123+05:30",
+					"attributes": {
+						"region": "eu",
+						"cores": 4,
+						"cached": true
+					}
+				}
+			}
+		],
+		"reject": [
+			{
+				"name": "no offset",
+				"input": {
+					"value": 1,
+					"at": "2026-11-30T12:00:00"
+				}
+			},
+			{
+				"name": "not a leap year",
+				"input": {
+					"value": 1,
+					"at": "2026-02-29T00:00:00Z"
+				}
+			},
+			{
+				"name": "leap second",
+				"input": {
+					"value": 1,
+					"at": "2026-12-31T23:59:60Z"
+				}
+			},
+			{
+				"name": "text value",
+				"input": {
+					"value": "1",
+					"at": "2026-11-30T12:00:00Z"
+				}
+			},
+			{
+				"name": "nested attribute",
+				"input": {
+					"value": 1,
+					"at": "2026-11-30T12:00:00Z",
+					"attributes": {
+						"a": {
+							"b": 1
+						}
+					}
+				}
+			}
+		]
+	},
+	"opaque": []
+}

@@ -9,12 +9,14 @@
 		"#tools/*": "./*"
 	},
 	"dependencies": {
+		"@okikio/capability": "workspace:*",
 		"@okikio/context": "workspace:*",
 		"@okikio/dispose": "workspace:*",
 		"@okikio/duration": "workspace:*",
 		"@okikio/format": "workspace:*",
 		"@okikio/input": "workspace:*",
 		"@okikio/runtime": "workspace:*",
+		"@okikio/schema": "workspace:*",
 		"@okikio/storage": "workspace:*",
 		"@okikio/worker": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",

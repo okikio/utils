@@ -49,6 +49,7 @@ if (values.help) {
 					'tests',
 					'versions',
 					'wasm',
+					'contracts',
 					'actions',
 					'shell',
 					'tasks',
