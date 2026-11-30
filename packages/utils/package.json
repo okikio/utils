@@ -36,6 +36,7 @@
 		"./capability/effect": "./capability/effect.ts",
 		"./capability/effect/meter": "./capability/effect/meter.ts",
 		"./capability/effect/meter/schema": "./capability/effect/meter/schema.ts",
+		"./capability/effect/meter/standard": "./capability/effect/meter/standard.ts",
 		"./capability/effect/meter/types": "./capability/effect/meter/types.ts",
 		"./capability/effect/observe": "./capability/effect/observe.ts",
 		"./capability/effect/types": "./capability/effect/types.ts",

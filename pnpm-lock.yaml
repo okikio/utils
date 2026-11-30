@@ -524,6 +524,9 @@ importers:
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
+      '@okikio/runtime':
+        specifier: workspace:^1.0.0
+        version: link:../runtime
       '@okikio/scheduler':
         specifier: workspace:^1.0.0
         version: link:../scheduler
