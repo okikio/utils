@@ -26,12 +26,11 @@ const lock = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
  * Advisory lock keys. Each key names one kind of decision. The lock name adds the narrow subject, such as one
  * idempotency key, one policy, one host or one compute node, so unrelated decisions do not wait for each other.
  *
- * Lock order, when one transaction takes several: `usage`, then `admission`; `capacity` (host), then `node`
- * (compute ancestors, root first). Registration takes `placement` per node, root first, before it writes rows.
+ * Lock order, when one transaction takes several: `capacity` (host), then `node` (compute ancestors, root first).
+ * Registration takes `placement` per node, root first, before it writes rows. Duplicate submissions are decided by the
+ * unique dedupe index, not by a lock. Key 776161004 was the retired namespace-wide admission lock; do not reuse it.
  */
 export const keys = {
-	/** One idempotency key: decides whether a submission creates a run or returns the saved one. */
-	admission: 776161004n,
 	/** One host's free-slot check. */
 	capacity: 776161005n,
 	/** One compute node's registration and replacement. */
