@@ -293,6 +293,7 @@ options and types.
 | `@okikio/telemetry/node`            | Open Node-specific collection explicitly.                                | [Contract](./node.ts)            |
 | `@okikio/telemetry/instrument`      | Describe portable instrumentation without installing a backend.          | [Contract](./instrument.ts)      |
 | `@okikio/telemetry/otel/instrument` | Bind portable instrumentation to OpenTelemetry and LogTape.              | [Contract](./otel/instrument.ts) |
+| `@okikio/telemetry/progress` | Report progress and stage spans; keep the latest snapshot per run ([guide](../../docs/telemetry/progress.md)). | [Contract](./progress/mod.ts) |
 | `@okikio/telemetry/observe`         | Publish read-only observations without transferring work authority.      | [Contract](./observe.ts)         |
 
 ## Set global retention and projection limits
