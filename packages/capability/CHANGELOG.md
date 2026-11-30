@@ -19,7 +19,7 @@
   progress and instrumentation without giving observers authority over completed work.
 - [9db605a](https://github.com/okikio/utils/commit/9db605ab14a6b042425c2759da37e4a4ef79aca1) Move entitlement checks to authz/entitlement, usage recording to capability/effect/meter, and codecs to schema/codec.
   Retire the three standalone packages and their old umbrella paths. Entitlement checks retain trusted definitions,
-  ordered policy batches, denial errors, and limits from the Core scenario.
+  ordered policy batches, denial errors, and limits from the import scenario.
   
   Use env.define() and resource.document() instead of their redundant aliases. Share cancellation observation and snapshot
   validation across worker transports. See docs/maintenance/04-consolidation.md for migration steps and ownership limits.
@@ -27,7 +27,7 @@
 ### Minor changes
 
 - [9db605a](https://github.com/okikio/utils/commit/9db605ab14a6b042425c2759da37e4a4ef79aca1) Introduced the first shared Okikio utility release, reconciling duplicate implementations and regression fixes from the
-  existing Platform, Crawl, and MediaD utility trees into one maintained source.
+  existing utility trees into one maintained source.
 - [9db605a](https://github.com/okikio/utils/commit/9db605ab14a6b042425c2759da37e4a4ef79aca1) Request activities and child workflows through context triggers, including background acceptance through effects. Add
   standard latest-value progress reports, direct typed resource definitions, and durable cleanup registrations. Reuse
   process and thread providers for saved activity execution. Cover service integration, worker crashes, cleanup,

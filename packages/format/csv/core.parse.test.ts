@@ -3,7 +3,7 @@ import { expect } from '@std/expect';
 
 import * as csv from './mod.ts';
 
-describe('CSV retained Core admission', () => {
+describe('CSV retained import admission', () => {
 	it('enforces each collecting safety limit at the public boundary', () => {
 		expect(() => csv.parse('Company,Domain\nOne,one.example\nTwo,two.example', { maximumRows: 1 }))
 			.toThrow(csv.CsvParseError);

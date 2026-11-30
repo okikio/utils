@@ -22,7 +22,7 @@
 
 - [d1f378e](https://github.com/okikio/utils/commit/d1f378e49417fcda06cf6671281e1f0c1f2e669b) Compose filters with and, or, none, nor, nand, binary xor and xnor using the existing bounded expression representation. Preserve all/any aliases, URL encoding and SQL NULL semantics; document repeated exclusive leaf costs.
 - [9db605a](https://github.com/okikio/utils/commit/9db605ab14a6b042425c2759da37e4a4ef79aca1) Introduced the first shared Okikio utility release, reconciling duplicate implementations and regression fixes from the
-  existing Platform, Crawl, and MediaD utility trees into one maintained source.
+  existing utility trees into one maintained source.
 
 ### Patch changes
 

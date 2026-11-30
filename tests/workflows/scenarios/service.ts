@@ -10,8 +10,8 @@ import * as workflow from '@okikio/workflow';
 import { identity } from '@okikio/workflow/execution';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import { digest, ResearchInputSchema } from './contracts.ts';
-import { CorePolicy, Parse } from './core.ts';
-import { Acquire, IntelligencePolicy } from './intelligence.ts';
+import { ImportPolicy, Parse } from './import.ts';
+import { Acquire, ResearchPolicy } from './research.ts';
 
 import { configure, reset } from '@logtape/logtape';
 import * as telemetry from '@okikio/telemetry/node';
@@ -69,8 +69,8 @@ const sql = postgresjs(databaseUrl, {
 });
 try {
 	await using store = postgres.open({ database: sql, namespace, instrument: collection?.instrument });
-	const imports = workflow.client({ store, instrument: collection?.instrument, policy: CorePolicy });
-	const research = workflow.client({ store, instrument: collection?.instrument, policy: IntelligencePolicy });
+	const imports = workflow.client({ store, instrument: collection?.instrument, policy: ImportPolicy });
+	const research = workflow.client({ store, instrument: collection?.instrument, policy: ResearchPolicy });
 	let closing = false;
 	const server = createServer(async (req, res) => {
 		try {

@@ -9,7 +9,7 @@ hold permission, when retry is allowed, and how long its saved answers remain av
 policy saved with that job, even if its next deployment uses different defaults.
 
 The short snippets on this page are call-site excerpts, not standalone programs. `store` is an already opened workflow
-store, `CorePolicy` is its checked policy, and `Parse` is the registered activity. The complete runnable assembly is
+store, `ImportPolicy` is its checked policy, and `Parse` is the registered activity. The complete runnable assembly is
 linked from [the consumer guide](./02-consumers.md); keep that assembly when changing one setting below.
 
 ## Accept and inspect work
@@ -17,7 +17,7 @@ linked from [the consumer guide](./02-consumers.md); keep that assembly when cha
 Construct a client with a borrowed store and an explicit policy:
 
 ```ts
-const client = workflow.client({ store, policy: CorePolicy });
+const client = workflow.client({ store, policy: ImportPolicy });
 const ref = await client.submit(Parse, input, { scope: input.scope, key: 'import:123' });
 const status = await client.get(Parse, ref);
 const result = await client.wait(Parse, ref, { signal });
@@ -89,8 +89,8 @@ multiply when each segment can promise more work; a per-segment limit alone does
 
 Reservations stop a full root queue from preventing work that an accepted run already promised. The policy must describe
 a finite tree of those promises. Recursive reservation cycles are rejected. The
-[complete Core policy](../../tests/workflows/scenarios/core.ts) shows one permitted successor and one exit activity. The
-[Intelligence policy](../../tests/workflows/scenarios/intelligence.ts) shows two permitted child runs. Their subsecond
+[complete import policy](../../tests/workflows/scenarios/import.ts) shows one permitted successor and one exit activity. The
+[research policy](../../tests/workflows/scenarios/research.ts) shows two permitted child runs. Their subsecond
 worker-permission timings are test values. Choose production values from measured execution and database delays.
 
 Each attempt counts toward `maxAttempts` as soon as it starts, even if the worker dies. The worker can try again

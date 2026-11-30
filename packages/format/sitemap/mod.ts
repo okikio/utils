@@ -329,7 +329,7 @@ export async function parseStream(input: {
 		}
 	} catch (error) {
 		if (error instanceof SitemapByteLimitReached) {
-			// Deliberate Crawl policy truncation is reported through `capped`.
+			// Deliberate caller policy truncation is reported through `capped`.
 		} else if (input.signal?.aborted) {
 			throw input.signal.reason ?? error;
 		} else if (error instanceof XmlSyntaxError) {

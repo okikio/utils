@@ -14,10 +14,10 @@ The matching `@okikio/utils/authz/entitlement`, `@okikio/utils/capability/effect
 `@okikio/utils/schema/codec` paths forward those same implementations. Their `types` subpaths move with them. Existing
 meter IDs and effect IDs retain their meaning. Codec decode and encode types stay independent.
 
-Entitlements remain different from member permissions. Core's richer entitlement contracts informed the trusted
+Entitlements remain different from member permissions. A private application's richer entitlement contracts informed the trusted
 definitions, requirement catalogs, checker batching, denial errors, and limits now available here. This repository
-contains the generic mechanism. Application plan policy and persistence remain outside it. Core, Intelligence, and
-Signals have not been migrated by this change.
+contains the generic mechanism. Application plan policy and persistence remain outside it. The private applications have not been migrated by
+this change.
 
 Use `env.define()` to create environment definitions. The redundant `env.environment()` spelling is removed, including
 from the Zod and Valibot adapters. Use `resource.document()`; its `manifest` alias is removed. Environment manifests

@@ -90,7 +90,7 @@ plus actual runtime and machine details. It checks prepared hashes before and af
 
 ## Interpret the result within its limits
 
-Measurements describe synchronous batch averages, not service-tail latency or Crawl throughput. Process-level ranges
+Measurements describe synchronous batch averages, not service-tail latency or crawler throughput. Process-level ranges
 keep independent runs visible. A five-percent investigation threshold is a triage rule, not a significance test or
 authorization to weaken mutation contracts. These fixtures establish neither retained-memory bounds nor distributed
 reliability.

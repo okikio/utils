@@ -38,12 +38,12 @@ terms belong in the recovery reference and internal comments. They should not be
 submission example.
 
 A **projection** is an application view derived from other data, such as accounts derived from source rows. It is not
-another required workflow runtime object. The Core guide calls it resolved accounts and identifies the source rows that
+another required workflow runtime object. The import guide calls it resolved accounts and identifies the source rows that
 determine it.
 
 ## Where Inngest fits
 
-Here, Inngest means the external workflow product used by Intelligence. Data ingestion means the import or collection
+Here, Inngest means the external workflow product. Data ingestion means the import or collection
 work itself. An activity can do that work with either scheduler.
 
 Inngest is a separate durable execution system. It records step results, schedules work, retries failed steps, and
@@ -52,8 +52,7 @@ scheduling owner instead of utils' PostgreSQL worker loop. See the official
 [durable workflow explanation](https://www.inngest.com/docs/durable-execution/durable-workflows) and
 [Connect worker guide](https://www.inngest.com/docs/durable-execution/deploying-functions/connect).
 
-The current Intelligence consumer demonstrates that arrangement in `workers/knowledge/src/functions.ts` and
-`workers/knowledge/src/host.ts` in the Intelligence repository. Its Inngest function invokes one utils activity attempt
+An application can use that arrangement. Its Inngest function invokes one utils activity attempt
 per native step. The activity validates input and result, checks its declared dependencies, and awaits cleanup. The host
 opens datastores and the Connect connection. Inngest owns step delivery, saved results, and retries. Application storage
 still owns exact input bytes, grants, and publication visibility.
