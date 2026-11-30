@@ -3,11 +3,11 @@
  *
  * @module
  */
-import { SchemaValidationError } from '../validation.ts';
 import type { Reader } from '../validation.ts';
 import type { Input, Output } from '../types.ts';
 import { canonical } from './canonical.ts';
 import { scan } from './profile.ts';
+import { run } from './fixtures.ts';
 import type {
 	AcceptType,
 	ContractDocumentType,
@@ -110,31 +110,6 @@ export function define<Definition extends Reader<unknown>>(
 		return profile === 'portable' ? result().issues : result().issues.filter((issue) => issue.kind === 'unsupported');
 	}
 
-	/** Run every case through the TypeScript reader, so a fixture never disagrees with the reader it describes. */
-	function verify(): void {
-		for (const entry of accept) {
-			let output: unknown;
-			try {
-				output = definition.parse(entry.input);
-			} catch (error) {
-				throw new ContractError(id, `case ${entry.name} must be accepted: ${(error as Error).message}`);
-			}
-			const expected = entry.output === undefined ? entry.input : entry.output;
-			if (canonical(output) !== canonical(expected)) {
-				throw new ContractError(id, `case ${entry.name} returned ${canonical(output)}, not ${canonical(expected)}.`);
-			}
-		}
-		for (const entry of reject) {
-			try {
-				definition.parse(entry.input);
-			} catch (error) {
-				if (error instanceof SchemaValidationError || error instanceof TypeError) continue;
-				throw error;
-			}
-			throw new ContractError(id, `case ${entry.name} must be rejected.`);
-		}
-	}
-
 	function document(): ContractDocumentType {
 		const found = issues();
 		if (found.length > 0) {
@@ -146,9 +121,11 @@ export function define<Definition extends Reader<unknown>>(
 				found,
 			);
 		}
-		verify();
 		const { directions, rules } = result();
-		return Object.freeze({
+		if (read === 'preserve' && directions.input?.additionalProperties === false) {
+			throw new ContractError(id, 'read preserve needs a reader that keeps unknown fields, such as wire.object().');
+		}
+		const value: ContractDocumentType = Object.freeze({
 			id,
 			version,
 			area,
@@ -162,6 +139,15 @@ export function define<Definition extends Reader<unknown>>(
 			fixtures: Object.freeze({ accept, reject }),
 			opaque: profile === 'portable' ? Object.freeze([]) : result().issues,
 		});
+		// Every case, the derived newer-writer cases too, must agree with the reader it describes.
+		const failed = run(value, definition).find((entry) => !entry.passed);
+		if (failed !== undefined) {
+			throw new ContractError(
+				id,
+				`case ${failed.name} must be ${failed.expect === 'accept' ? 'accepted' : 'rejected'}: ${failed.reason}`,
+			);
+		}
+		return value;
 	}
 
 	return Object.freeze({ id, version, area, profile, schema: definition, issues, document });
