@@ -35,7 +35,10 @@ import * as effects from '../mod.ts';
 import { assertScale, MeterReadingSchema, readingSchema } from './schema.ts';
 import type { MeterValueReadingType } from './schema.ts';
 import { encodeValue } from './value.ts';
+import * as attributes from './attributes.ts';
 import type {
+	AttributeDeclarationType,
+	AttributeSchemaType,
 	MeterCatalog,
 	MeterDefinition,
 	MeterInputValueType,
@@ -57,12 +60,19 @@ export function define(input: MeterOptions): MeterDefinition {
 	} else if (input.scale !== undefined) {
 		throw new TypeError('Only a decimal meter accepts a scale.');
 	}
+	if (input.attributes !== undefined) attributes.assertSchema(input.attributes);
 	const effect = effects.define({
 		id: `meter:${input.id}`,
 		description: input.description === undefined ? `Records ${input.id}.` : `Records ${input.description}`,
 		value: readingSchema(kind, input.scale),
 	});
-	return Object.freeze({ kind: 'meter', ...input, value: kind, effect });
+	return Object.freeze({
+		kind: 'meter',
+		...input,
+		value: kind,
+		...(input.attributes === undefined ? {} : { attributes: freezeSchema(input.attributes) }),
+		effect,
+	});
 }
 
 /** Create a named immutable meter catalog. */
@@ -111,22 +121,24 @@ export async function record(
 	options: MeterRecordOptions,
 ): Promise<EffectOccurrence> {
 	assertDefinition(definition);
-	const reading = build(definition, value, ctx.clock.now().toString(), options);
+	const reading = build(ctx, definition, value, options);
 	return await effects.emit(ctx, definition.effect, reading, { key: options.key });
 }
 
-/** Build one wire reading. Text values mark the reading as revision 2. */
+/** Build one wire reading with checked attributes. Text values mark the reading as revision 2. */
 function build(
+	ctx: EffectContext,
 	definition: MeterDefinition,
 	input: MeterInputValueType,
-	at: string,
 	options: MeterRecordOptions,
 ): MeterValueReadingType {
 	const wire = encodeValue(definition, input);
+	const now = ctx.clock.now();
+	const checked = attributes.check(ctx, definition, options.attributes, now.epochMilliseconds);
 	return {
 		value: wire,
-		at,
-		...(options.attributes === undefined ? {} : { attributes: options.attributes }),
+		at: now.toString(),
+		...(checked === undefined ? {} : { attributes: checked }),
 		...(typeof wire === 'string' ? { revision: 2 as const } : {}),
 	};
 }
@@ -182,7 +194,7 @@ export async function recordBatch(
 		}
 		const occurrence = await effects.create(
 			definition.effect,
-			build(definition, reading.value, ctx.clock.now().toString(), reading),
+			build(ctx, definition, reading.value, reading),
 			{ key: reading.key },
 		);
 		bytes += encoder.encode(JSON.stringify(await effects.encode(occurrence))).byteLength;
@@ -198,6 +210,18 @@ export async function recordBatch(
 		}
 	}
 	return Object.freeze({ status: 'accepted', accepted: Object.freeze(accepted) });
+}
+
+/** Copy and freeze declared attributes so later caller changes cannot alter the definition. */
+function freezeSchema(input: AttributeSchemaType): AttributeSchemaType {
+	const output: Record<string, AttributeDeclarationType> = {};
+	for (const [name, declaration] of Object.entries(input)) {
+		output[name] = Object.freeze({
+			...declaration,
+			...(declaration.deprecated === undefined ? {} : { deprecated: Object.freeze({ ...declaration.deprecated }) }),
+		});
+	}
+	return Object.freeze(output);
 }
 
 /** Return whether a value is an exact meter definition. */
@@ -219,6 +243,9 @@ function assertIdentifier(id: string): void {
 }
 
 export type {
+	AttributeDeclarationType,
+	AttributeSchemaType,
+	AttributeValueType,
 	MeterAggregationType,
 	MeterCatalog,
 	MeterDefinition,
@@ -236,3 +263,4 @@ export type {
 
 export { MeterReadingSchema, readingSchema };
 export { encodeValue, value } from './value.ts';
+export { group as groupAttributes, read as readAttributes } from './attributes.ts';
