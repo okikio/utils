@@ -5,6 +5,8 @@ import type { Contract } from '@okikio/schema/codec';
 import type { Claim, ExecutionStore } from '@okikio/workflow';
 import { type Source } from './connection.ts';
 import type { KeyPolicyType, ScopePolicyType } from './limits.ts';
+import type { AuditType, CancelFilterType, CancelResultType } from './controls.ts';
+import type { ReferenceType } from '@okikio/workflow';
 
 /** Native Postgres.js transaction. It remains usable by domain SQL, not just the adapter. */
 export type Transaction = TransactionSql;
@@ -81,10 +83,45 @@ export interface Store<T = Transaction> extends ExecutionStore {
 	 * Set the fairness policy of one scope path, or of the namespace with `''`: its weight among siblings, `maxActive`,
 	 * a start `rate`, `topBand` and `paused`. Fields left out go back to their defaults. A limit applies to the whole
 	 * subtree in every band from the next claim on.
+	 *
+	 * With `audit`, the change writes a `changes` row, and a given `audit.revision` must equal the scope's current
+	 * revision (0 for a scope without a policy) or the call fails with `control_conflict`. Returns the new revision.
 	 */
-	configureScope(scope: string, policy: ScopePolicyType): Promise<void>;
-	/** Set the limits of one constraint key, such as `host:example.com`: `maxActive`, a start `rate` and `paused`. */
-	configureConstraint(key: string, policy: KeyPolicyType): Promise<void>;
+	configureScope(scope: string, policy: ScopePolicyType, audit?: AuditType): Promise<{ revision: number }>;
+	/**
+	 * Set the limits of one constraint key, such as `host:example.com`: `maxActive`, a start `rate` and `paused`. `audit`
+	 * works as in {@link configureScope}.
+	 */
+	configureConstraint(key: string, policy: KeyPolicyType, audit?: AuditType): Promise<{ revision: number }>;
+	/**
+	 * Stop new claims on one host's current generation, by host ID. Its running claims keep their leases. Fails with
+	 * `not_found` for an unknown host.
+	 */
+	drainHost(id: string, audit: AuditType): Promise<{ generation: number }>;
+	/**
+	 * Accept a new run with the definition, input, policy, scope, priority and placement of a root run that completed,
+	 * failed or was cancelled. The old run does not change, and its audit names the new run. Other runs fail with
+	 * `control_closed`. A given `audit.revision` is checked against the run's control revision.
+	 */
+	rerun(ref: ReferenceType, audit: AuditType): Promise<ReferenceType>;
+	/**
+	 * Move one ready job of a run to another band, from 1 (first) to 5 (last). An operator may pass the scope's top band.
+	 * The next claim reads the new band. A job that is not ready fails with `control_closed`.
+	 */
+	promote(
+		ref: ReferenceType,
+		job: string,
+		band: 1 | 2 | 3 | 4 | 5,
+		audit: AuditType,
+	): Promise<{ readonly leaf: string }>;
+	/**
+	 * Cancel up to `limit` (1 to 1000) unfinished runs under a scope prefix, oldest first, each in its own transaction.
+	 * With `dryRun`, only count them. One `changes` row records the filter and the result.
+	 */
+	cancelWhere(
+		filter: CancelFilterType,
+		options: AuditType & { readonly limit: number; readonly dryRun?: boolean },
+	): Promise<CancelResultType>;
 	/** Explicitly delete expired, wholly terminal families using a total row budget of 1..1000. */
 	prune(options: { readonly limit: number }): Promise<PruneResult>;
 	/**
