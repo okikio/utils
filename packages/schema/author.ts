@@ -143,7 +143,7 @@ interface RecursiveFrameType {
 }
 
 /** Bounds for recursive native schemas, independent of retained error-report limits. */
-export interface RecursionOptionsType {
+export interface RecursionOptions {
 	/** Maximum nested plain-record/array depth and nested lazy calls, 1 through 128. */
 	readonly maximumDepth: number;
 	/** Maximum visited values, including leaves and repeated references. */
@@ -165,7 +165,7 @@ export interface RecursionOptionsType {
  */
 export function lazy<Value, InputValue = Value>(
 	factory: () => Reader<Value, InputValue>,
-	options: RecursionOptionsType,
+	options: RecursionOptions,
 ): JsonReader<Value, InputValue> {
 	const { maximumDepth, maximumNodes } = options;
 	if (

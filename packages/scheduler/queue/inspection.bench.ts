@@ -10,7 +10,7 @@ for (const count of [1000, 10000]) {
 		capacity: count,
 		retention: { limit: count, duration: { hours: 1 } },
 	}));
-	let source!: queue.QueueRef;
+	let source!: queue.QueueReference;
 	for (let index = 0; index < count; index++) {
 		source = await jobs.add(ctx, index);
 		if (index % 2 === 0) await jobs.cancel(ctx, source);

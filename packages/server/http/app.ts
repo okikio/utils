@@ -1,6 +1,6 @@
 import * as httpResponse from '@okikio/http/response';
 import * as recordCore from '@okikio/collection/record';
-import type { App, CreateOptionsType, Handler, Middleware, MountOptions, RoutePlanInput, RouteType } from './types.ts';
+import type { App, CreateOptions, Handler, Middleware, MountOptions, RoutePlanInput, RouteType } from './types.ts';
 import { normalizePath } from './path.ts';
 import { matchMount, matchRoute, normalizeMountPath, prepare, routeKey, stripMountPrefix } from './router.ts';
 
@@ -67,7 +67,7 @@ export function compose(handler: Handler, middleware: readonly Middleware[] = []
 }
 
 /** Create a framework-neutral HTTP application from a prepared route plan and exact handlers. */
-export function create(options: CreateOptionsType = {}): App {
+export function create(options: CreateOptions = {}): App {
 	recordCore.assert(options, 'HTTP application options');
 	const routes = routeList(options.routes ?? []);
 	const plan = options.plan ?? prepare(routes.map(routeDescriptor));

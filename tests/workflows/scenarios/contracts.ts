@@ -2,7 +2,7 @@
 import * as resource from '@okikio/capability/resource';
 import * as failures from '@okikio/result/failure';
 import * as workflow from '@okikio/workflow';
-import type { StoreType } from '@okikio/storage/workflow/postgres';
+import type { Store as WorkflowStore } from '@okikio/storage/workflow/postgres';
 import type { Sql } from 'postgres';
 import * as schemaCore from '@okikio/schema';
 
@@ -158,7 +158,7 @@ export const CaptureRejected = failures.define({
 		status: schemaCore.refine(schemaCore.number(), Number.isSafeInteger, 'Expected a safe integer.'),
 	}),
 });
-export const Store = resource.define<Pick<StoreType, 'transaction' | 'getReceipt'>>()({
+export const Store = resource.define<Pick<WorkflowStore, 'transaction' | 'getReceipt'>>()({
 	id: 'fixture.store',
 	description: 'Save application writes and receipts after checking current attempt permission.',
 });

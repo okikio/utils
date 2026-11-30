@@ -8,7 +8,7 @@ import type { WorkerTerminationType } from './thread/types.ts';
 
 await using owner = context.create({ id: 'supervisor-bench', clock: new context.TestClock() });
 const terminal = Promise.withResolvers<WorkerTerminationType>();
-const generation: supervisor.GenerationType<number, number> = {
+const generation: supervisor.Generation<number, number> = {
 	closed: terminal.promise,
 	async request(_ctx, value) {
 		return value;

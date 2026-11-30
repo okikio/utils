@@ -14,6 +14,8 @@ import {
 	type ConflictType,
 	type InsertRow,
 	type InsertSelect,
+	onInsert,
+	onUpdate,
 	type OwnersOfConflict,
 	type OwnersOfRow,
 	returning,
@@ -21,8 +23,6 @@ import {
 	type UpdateRow,
 	values,
 	where,
-	withInsertValues,
-	withUpdateValues,
 	writable,
 	Write,
 	type WriteState,
@@ -54,7 +54,7 @@ export class Insert<
 	/** What to do when a row with the same key exists. */
 	onConflict<const X extends ConflictType<C>>(conflict: X): Insert<C, K, S, Used | OwnersOfConflict<X>> {
 		const filled = conflict.action === 'update'
-			? { ...conflict, set: withUpdateValues(this.#state.table, conflict.set) }
+			? { ...conflict, set: onUpdate(this.#state.table, conflict.set) }
 			: conflict;
 		return new Insert({ ...this.#state, conflict: filled });
 	}
@@ -171,9 +171,9 @@ export function insert<C extends Columns>(
 ): Insert<C> {
 	same(dialect, table.dialect);
 	const list = Array.isArray(rows)
-		? rows.map((row) => withInsertValues(table, row))
+		? rows.map((row) => onInsert(table, row))
 		: brand in (rows as object)
 		? rows as InsertSelect<C>
-		: [withInsertValues(table, rows as InsertRow<C>)];
+		: [onInsert(table, rows as InsertRow<C>)];
 	return new Insert({ table, rows: list, with: [], where: [] });
 }

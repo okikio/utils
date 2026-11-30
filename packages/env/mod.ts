@@ -24,10 +24,10 @@
  * @module
  */
 export {
+	ambient,
 	blank,
 	compose,
 	define,
-	env,
 	EnvironmentError,
 	EnvironmentValidatorError,
 	example,

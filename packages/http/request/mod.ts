@@ -23,7 +23,7 @@ export { externalUrl } from './forwarded.ts';
 export { parseHeaders, redactHeaders } from './headers.ts';
 export { parseContentLength } from './length.ts';
 export { formatPath, normalizePath, validationDetail, validationDetails } from './issues.ts';
-export { DefaultRequestParsingLimits, limits } from './limits.ts';
+export { DefaultLimits, limits } from './limits.ts';
 export { dispose as disposeMemo, invalidate as invalidateMemo, memoize } from './memo.ts';
 export { parseParameters } from './parameters.ts';
 export {

@@ -76,7 +76,7 @@ async function claims(database: Sql, count: number) {
 }
 
 /** A duplicate is observable: the business table deliberately has no uniqueness constraint. */
-async function write(store: storage.StoreType, claim: Parameters<storage.StoreType['transaction']>[0], id: string) {
+async function write(store: storage.Store, claim: Parameters<storage.Store['transaction']>[0], id: string) {
 	return await store.transaction(claim, { key: id, input: id, result: schema.string() }, async (tx, receipt) => {
 		const prior = await receipt.get();
 		if (prior !== undefined) return prior;

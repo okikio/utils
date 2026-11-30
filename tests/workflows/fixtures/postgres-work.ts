@@ -103,8 +103,8 @@ export function transient(error: unknown): boolean {
  * to reconciliation. The short SQL sleep adds contention while holding the transaction.
  */
 export async function write(
-	store: storage.StoreType,
-	claim: Parameters<storage.StoreType['transaction']>[0],
+	store: storage.Store,
+	claim: Parameters<storage.Store['transaction']>[0],
 	id: string,
 ) {
 	return await store.transaction(claim, { key: id, input: id, result: schema.string() }, async (tx, receipt) => {

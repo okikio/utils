@@ -29,7 +29,7 @@
  */
 import { type InputType, view } from './bytes.ts';
 import { output } from '../wasm/slab.ts';
-import { type HasherType, type StateType, wrap } from './hasher.ts';
+import { type Hasher, type StateType, wrap } from './hasher.ts';
 import type { Engine, State } from '../wasm/engine.ts';
 import type { SourceType } from '../wasm/load.ts';
 import { type AlgorithmType, families, type FamilyType, type NameType } from '../wasm/registry.ts';
@@ -199,7 +199,7 @@ export interface RuntimeType<F extends FamilyType, S = SourceType> {
 	/** Hash complete input synchronously. Text is UTF-8. */
 	hash(name: NameType<F>, input: InputType, options?: HashOptionsType): Uint8Array;
 	/** Start an incremental state. */
-	create(name: NameType<F>, options?: HashOptionsType): HasherType;
+	create(name: NameType<F>, options?: HashOptionsType): Hasher;
 	/** The backend that the next call for `name` would use, for tests and diagnostics. */
 	backend(name: NameType<F>, length?: number, options?: HashOptionsType): 'native' | 'wasm' | 'portable' | 'none';
 }

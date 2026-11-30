@@ -1,4 +1,4 @@
-import { compareRouteSpecificity, normalizePath } from './path.ts';
+import { comparePaths, normalizePath } from './path.ts';
 import type { RoutePlan, RoutePlanInput } from './types.ts';
 
 /** Runtime indexes derived once from an immutable route plan. */
@@ -128,7 +128,7 @@ function runtimeIndex(plan: RoutePlan): RouteIndexType {
 	// authoritative when a generic earlier route also matches a deeper prefix.
 	const partitions = new Map<string, PrefixType>();
 	for (const [key, bucket] of dynamic) {
-		bucket.sort((a, b) => compareRouteSpecificity(b.path, a.path));
+		bucket.sort((a, b) => comparePaths(b.path, a.path));
 		const root = prefix();
 		for (const [order, route] of bucket.entries()) {
 			const parts = routeParts(route.path);

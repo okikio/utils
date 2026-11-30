@@ -101,7 +101,7 @@ const namespace = 'docs-save-note-v1';
 
 // Describe where the activity can run and which borrowed resource it needs.
 const Local = engine.define({ id: 'notes.local' });
-const Store = resource.define<postgres.StoreType>()({
+const Store = resource.define<postgres.Store>()({
 	id: 'notes.store',
 	description: 'Borrow the workflow store for guarded SQL.',
 });

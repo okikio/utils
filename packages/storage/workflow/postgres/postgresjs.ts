@@ -31,7 +31,7 @@ import type {
 	AttemptType,
 	Claim,
 	ContinuationType,
-	ControlOptions,
+	ControlOptionsType,
 	ControlType,
 	ExecutionStore,
 	HostType,
@@ -115,7 +115,7 @@ export interface PruneResult {
  * Borrowed store with transactional domain writes. No pool is opened or migrated by construction. `T` is the
  * transaction domain SQL receives: the native Postgres.js transaction, or an `Executor` on another database.
  */
-export interface StoreType<T = Transaction> extends ExecutionStore {
+export interface Store<T = Transaction> extends ExecutionStore {
 	/** Explicitly delete expired, wholly terminal families using a total row budget of 1..1000. */
 	prune(options: { readonly limit: number }): Promise<PruneResult>;
 	/**
@@ -349,13 +349,13 @@ const terminal = ['completed', 'failed', 'cancelled', 'continued'];
  * starting workers.
 
  */
-export function open(options: OpenOptions<Sql>): StoreType;
+export function open(options: OpenOptions<Sql>): Store;
 /**
  * Create a store view on any `@okikio/sql` database, such as a `pg` pool bound by `@okikio/sql/postgres/pg`.
  * Domain SQL receives an `Executor`, and workers poll: `notifications` must stay off, since the port has no `LISTEN`.
  */
-export function open(options: OpenOptions<Database>): StoreType<Executor>;
-export function open(options: OpenOptions<Source>): StoreType<Tx> {
+export function open(options: OpenOptions<Database>): Store<Executor>;
+export function open(options: OpenOptions<Source>): Store<Tx> {
 	if (!options.namespace.trim() || options.namespace.length > 128) {
 		throw new TypeError('Namespace must contain 1..128 characters.');
 	}
@@ -363,7 +363,7 @@ export function open(options: OpenOptions<Source>): StoreType<Tx> {
 	if (options.notifications && !pool) {
 		throw new TypeError('Notifications need a Postgres.js pool; other databases poll.');
 	}
-	return new Store(options.database, options.namespace, options.notifications ?? pool, telemetry.get(options));
+	return new PostgresStore(options.database, options.namespace, options.notifications ?? pool, telemetry.get(options));
 }
 
 /** Options for {@link open}. */
@@ -377,7 +377,7 @@ export interface OpenOptions<D extends Source> {
 }
 
 /** Save queue and progress changes. Closing this adapter view never closes the borrowed SQL pool. */
-class Store implements StoreType<Tx> {
+class PostgresStore implements Store<Tx> {
 	readonly namespace: string;
 	readonly capabilities = Object.freeze([
 		'postgres.transactions',
@@ -1570,18 +1570,18 @@ class Store implements StoreType<Tx> {
 		for (const child of children) await this.cancel(this.#ref(RunSchema.parse(child)), 'Parent cancelled.');
 	}
 	/** Pause future admissions without revoking already granted execution permission. */
-	pause(ref: ReferenceType, options: ControlOptions): Promise<ControlType> {
+	pause(ref: ReferenceType, options: ControlOptionsType): Promise<ControlType> {
 		return this.#control(ref, options, true);
 	}
 	/** Resume future admissions; blocked repair requirements remain unchanged. */
-	resume(ref: ReferenceType, options: ControlOptions): Promise<ControlType> {
+	resume(ref: ReferenceType, options: ControlOptionsType): Promise<ControlType> {
 		return this.#control(ref, options, false);
 	}
 	/**
 	 * Compare the inspected revision under the run lock and save operator attribution with an actual
 	 * pause/resume change.
 	 */
-	async #control(ref: ReferenceType, input: ControlOptions, paused: boolean): Promise<ControlType> {
+	async #control(ref: ReferenceType, input: ControlOptionsType, paused: boolean): Promise<ControlType> {
 		this.#reference(ref);
 		const options = ControlOptionsSchema.parse(input);
 		return await this.#transaction(async (tx) => {

@@ -10,7 +10,7 @@ import type {
 	QueueClaim,
 	QueueClaimHandle,
 	QueueClaimOptions,
-	QueueRef,
+	QueueReference,
 	QueueRetryOptions,
 	QueueTakeOptions,
 } from './types.ts';
@@ -62,11 +62,11 @@ export function fifo<Input, Output>(
 			return claim === undefined ? undefined : taken(queue, owner, claim);
 		},
 		/** Cancel one item through the adapter-owned context. */
-		cancel(ref: QueueRef, reason?: unknown) {
+		cancel(ref: QueueReference, reason?: unknown) {
 			return queue.cancel(owner, ref, reason);
 		},
 		/** Wait for one result through the adapter-owned context. */
-		result(ref: QueueRef) {
+		result(ref: QueueReference) {
 			return queue.result(owner, ref);
 		},
 		/** Reuse the underlying queue stats snapshot. */

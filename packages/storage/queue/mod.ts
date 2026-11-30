@@ -8,7 +8,7 @@ export type {
 	QueueClaim,
 	QueuePruneOptions,
 	QueuePruneResult,
-	QueueRef,
+	QueueReference,
 	QueueRetentionOptions,
 } from '@okikio/scheduler/queue';
 export type { Contract, ContractEncoded, ContractInput, ContractOutput } from '@okikio/schema/codec';

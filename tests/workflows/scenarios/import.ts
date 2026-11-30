@@ -159,7 +159,7 @@ export const Parse = activity.define({
 });
 
 /** Bind the client used to accept resolution or verification inside the final source transaction. */
-export function bindParse(importClient: workflow.ClientType) {
+export function bindParse(importClient: workflow.Client) {
 	return activity.implement(Parse, {
 		async run(ctx) {
 			const { sql } = await ctx.get(Database);

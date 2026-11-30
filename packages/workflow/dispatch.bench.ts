@@ -26,7 +26,7 @@ async function cycle(verify = false): Promise<import('@okikio/workflow/types').A
 		protocolVersion: 1,
 	});
 	const snapshot = context.snapshot(ctx);
-	const refs: import('@okikio/workflow/types').ActivityRefType[] = [];
+	const refs: import('@okikio/workflow/types').ActivityItemReference[] = [];
 
 	for (let index = 0; index < ITEMS; index += 1) {
 		const item = Object.freeze(

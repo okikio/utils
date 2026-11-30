@@ -40,7 +40,7 @@ import type {
 	QueuePruneOptions,
 	QueuePruneResult,
 	QueueRedriveOptions,
-	QueueRef,
+	QueueReference,
 	QueueRetryOptions,
 	QueueStats,
 } from './types.ts';
@@ -312,18 +312,19 @@ class Runtime<Input, Output> {
 			events: observe(this.#events, { onError: options.onObserverError }),
 			add: (ctx: Context, input: Input, addOptions?: QueueAddOptions) => this.#add(ctx, input, addOptions),
 			claim: (ctx: Context, claimOptions?: QueueClaimOptions) => this.#claim(ctx, claimOptions),
-			wait: (ctx: Context, ref: QueueRef) => this.#wait(ctx, ref),
+			wait: (ctx: Context, ref: QueueReference) => this.#wait(ctx, ref),
 			complete: (ctx: Context, claim: QueueClaim<Input>, output: Output) => this.#complete(ctx, claim, output),
 			fail: (ctx: Context, claim: QueueClaim<Input>, failure: EncodedFailure) => this.#fail(ctx, claim, failure),
 			retry: (ctx: Context, claim: QueueClaim<Input>, retryOptions?: QueueRetryOptions) =>
 				this.#retry(ctx, claim, retryOptions),
-			cancel: (ctx: Context, owner: QueueRef | QueueClaim<Input>, reason?: unknown) => this.#cancel(ctx, owner, reason),
-			result: (ctx: Context, ref: QueueRef) => this.#result(ctx, ref),
+			cancel: (ctx: Context, owner: QueueReference | QueueClaim<Input>, reason?: unknown) =>
+				this.#cancel(ctx, owner, reason),
+			result: (ctx: Context, ref: QueueReference) => this.#result(ctx, ref),
 			renew: (ctx: Context, claim: QueueClaim<Input>, duration: Temporal.Duration | Temporal.DurationLike | string) =>
 				this.#renew(ctx, claim, duration),
 			stats: async () => this.#stats(),
 			inspect: async (options: QueueInspectOptions) => this.#inspect(options),
-			redrive: (ctx: Context, ref: QueueRef, options: QueueRedriveOptions) => this.#redrive(ctx, ref, options),
+			redrive: (ctx: Context, ref: QueueReference, options: QueueRedriveOptions) => this.#redrive(ctx, ref, options),
 			prune: async (options?: QueuePruneOptions) => this.#prune(pruneLimit(options?.limit)),
 			close: (reason?: unknown) => this.#close(reason),
 			[Symbol.asyncDispose]: () => this.#close('Queue was disposed.'),
@@ -336,7 +337,12 @@ class Runtime<Input, Output> {
 	}
 
 	/** Admit one logical item after idempotency and active-capacity checks. */
-	async #add(ctx: Context, input: Input, options: QueueAddOptions = {}, redrivenFrom?: string): Promise<QueueRef> {
+	async #add(
+		ctx: Context,
+		input: Input,
+		options: QueueAddOptions = {},
+		redrivenFrom?: string,
+	): Promise<QueueReference> {
 		context.check(ctx);
 		this.#open();
 		this.#prune(1000);
@@ -375,7 +381,7 @@ class Runtime<Input, Output> {
 	}
 
 	/** Retained terminal source is read synchronously before add atomically records the copy. */
-	async #redrive(ctx: Context, ref: QueueRef, options: QueueRedriveOptions): Promise<QueueRef> {
+	async #redrive(ctx: Context, ref: QueueReference, options: QueueRedriveOptions): Promise<QueueReference> {
 		context.check(ctx);
 		this.#open();
 		assertKey(options.key);
@@ -458,7 +464,7 @@ class Runtime<Input, Output> {
 	}
 
 	/** Wait for one exact item to become claimable or terminal without taking ownership. */
-	async #wait(ctx: Context, ref: QueueRef): Promise<'claimable' | 'terminal'> {
+	async #wait(ctx: Context, ref: QueueReference): Promise<'claimable' | 'terminal'> {
 		while (true) {
 			context.check(ctx);
 			this.#open();
@@ -522,7 +528,7 @@ class Runtime<Input, Output> {
 	}
 
 	/** Cancel one logical item using producer authority or one still-live consumer claim. */
-	async #cancel(ctx: Context, owner: QueueRef | QueueClaim<Input>, reason?: unknown): Promise<void> {
+	async #cancel(ctx: Context, owner: QueueReference | QueueClaim<Input>, reason?: unknown): Promise<void> {
 		context.check(ctx);
 		const item = 'itemId' in owner ? this.#claimed(owner) : this.#item(owner.id);
 		if (item.state === 'cancelled' || item.state === 'completed' || item.state === 'failed') return;
@@ -535,7 +541,7 @@ class Runtime<Input, Output> {
 	}
 
 	/** Wait for terminal output without acquiring or extending consumer ownership. */
-	async #result(ctx: Context, ref: QueueRef): Promise<Output> {
+	async #result(ctx: Context, ref: QueueReference): Promise<Output> {
 		context.check(ctx);
 		const item = this.#item(ref.id);
 		while (true) {
@@ -1024,7 +1030,7 @@ export type {
 	QueuePruneOptions,
 	QueuePruneResult,
 	QueueRedriveOptions,
-	QueueRef,
+	QueueReference,
 	QueueRetentionOptions,
 	QueueRetryOptions,
 	QueueStateType,

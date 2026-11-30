@@ -3,7 +3,7 @@ import { deepStrictEqual, ok, rejects, strictEqual } from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 
-import { mapPooledOrdered, mapPooledUnordered, runBoundedQueue } from '@okikio/scheduler/concurrency/bounded';
+import { each, mapOrdered, mapUnordered } from '@okikio/scheduler/concurrency/bounded';
 
 describe('pooled mapper failure values', () => {
 	for (const operation of ['queue', 'ordered', 'unordered'] as const) {
@@ -38,13 +38,13 @@ describe('pooled mapper failure values', () => {
 				};
 				const input = { items: [1, 2, 3], concurrency: 2, map };
 				const pending = operation === 'queue'
-					? runBoundedQueue({
+					? each({
 						...input,
 						run: async (value, ctx) => {
 							await map(value, ctx);
 						},
 					})
-					: Array.fromAsync(operation === 'ordered' ? mapPooledOrdered(input) : mapPooledUnordered(input));
+					: Array.fromAsync(operation === 'ordered' ? mapOrdered(input) : mapUnordered(input));
 				await rejects(pending, (error: unknown) => Object.is(error, reason));
 				deepStrictEqual(started, [1, 2]);
 				strictEqual(siblingSettled, true);
@@ -60,14 +60,14 @@ describe('pooled mapper failure values', () => {
 	}
 });
 
-describe('runBoundedQueue', () => {
+describe('each', () => {
 	it('keeps active operations within the configured std pool size', async () => {
 		let active = 0;
 		let maximumActive = 0;
 		let admitted = 0;
 		let release!: () => void;
 		const overlap = new Promise<void>((resolve) => release = resolve);
-		await runBoundedQueue({
+		await each({
 			items: [1, 2, 3, 4, 5, 6],
 			concurrency: 2,
 			async run() {
@@ -86,7 +86,7 @@ describe('runBoundedQueue', () => {
 	it('stops scheduling new work after cooperative cancellation', async () => {
 		const completed: number[] = [];
 		let stopped = false;
-		await runBoundedQueue({
+		await each({
 			items: [1, 2, 3, 4],
 			concurrency: 1,
 			shouldStop: () => stopped,
@@ -100,7 +100,7 @@ describe('runBoundedQueue', () => {
 
 	it('rejects invalid concurrency instead of silently coercing it', async () => {
 		await rejects(
-			runBoundedQueue({
+			each({
 				items: [1],
 				concurrency: Number.NaN,
 				run: () => Promise.resolve(),
@@ -111,7 +111,7 @@ describe('runBoundedQueue', () => {
 
 	it('processes undefined values as data', async () => {
 		const values: Array<number | undefined> = [];
-		await runBoundedQueue({
+		await each({
 			items: [undefined, 1],
 			concurrency: 1,
 			async run(value) {
@@ -127,7 +127,7 @@ describe('runBoundedQueue', () => {
 		let siblingReason: unknown;
 		const reason = new Error('worker failed');
 		await rejects(
-			runBoundedQueue({
+			each({
 				items: [1, 2, 3, 4],
 				concurrency: 2,
 				async run(value, { signal }) {
@@ -151,7 +151,7 @@ describe('runBoundedQueue', () => {
 	});
 });
 
-describe('mapPooledOrdered', () => {
+describe('mapOrdered', () => {
 	it('joins a cancelled sibling before reporting source cleanup failure on consumer return', async () => {
 		const cleanup = new Error('source cleanup failed');
 		const siblingReady = Promise.withResolvers<void>();
@@ -170,7 +170,7 @@ describe('mapPooledOrdered', () => {
 				await Promise.reject(cleanup);
 			}
 		}
-		const iterator = mapPooledOrdered({
+		const iterator = mapOrdered({
 			items: source(),
 			concurrency: 2,
 			async map(value, { signal }) {
@@ -236,7 +236,7 @@ describe('mapPooledOrdered', () => {
 					await Promise.reject(cleanup);
 				}
 			}
-			const pending = Array.fromAsync(mapPooledOrdered({
+			const pending = Array.fromAsync(mapOrdered({
 				items: source(),
 				concurrency: 1,
 				async map() {
@@ -263,7 +263,7 @@ describe('mapPooledOrdered', () => {
 				await Promise.reject(undefined);
 			}
 		}
-		const iterator = mapPooledOrdered({
+		const iterator = mapOrdered({
 			items: source(),
 			concurrency: 1,
 			map: (value) => Promise.resolve(value),
@@ -278,7 +278,7 @@ describe('mapPooledOrdered', () => {
 		let siblingAborted = false;
 		let siblingReason: unknown;
 		const reason = new TypeError('detector parse failed');
-		const values = mapPooledOrdered({
+		const values = mapOrdered({
 			items: [1, 2],
 			concurrency: 2,
 			async map(value, { signal }) {
@@ -307,12 +307,12 @@ describe('mapPooledOrdered', () => {
 	});
 });
 
-describe('mapPooledUnordered', () => {
+describe('mapUnordered', () => {
 	it('yields values in completion order while std pooledMap owns admission', async () => {
 		const releases = new Map<number, () => void>();
 		const admitted = Promise.withResolvers<void>();
 		const values: number[] = [];
-		const iterator = mapPooledUnordered({
+		const iterator = mapUnordered({
 			items: [1, 2, 3],
 			concurrency: 3,
 			async map(value) {
@@ -339,7 +339,7 @@ describe('mapPooledUnordered', () => {
 	it('cancels admitted transforms when the consumer stops early', async () => {
 		let secondAborted = false;
 		for await (
-			const value of mapPooledUnordered({
+			const value of mapUnordered({
 				items: [1, 2],
 				concurrency: 2,
 				async map(item, { signal }) {
@@ -362,7 +362,7 @@ describe('mapPooledUnordered', () => {
 	});
 	it('does not reuse a pool slot until an acknowledged completion is consumed', async () => {
 		const started: number[] = [];
-		const iterator = mapPooledUnordered({
+		const iterator = mapUnordered({
 			items: [1, 2],
 			concurrency: 1,
 			acknowledgeCompletions: true,
@@ -404,13 +404,13 @@ describe('producer failure ownership', () => {
 			};
 			const input = { items: source(), concurrency: 2, map };
 			const pending = operation === 'queue'
-				? runBoundedQueue({
+				? each({
 					...input,
 					run: async (value, ctx) => {
 						await map(value, ctx);
 					},
 				})
-				: Array.fromAsync(operation === 'ordered' ? mapPooledOrdered(input) : mapPooledUnordered(input));
+				: Array.fromAsync(operation === 'ordered' ? mapOrdered(input) : mapUnordered(input));
 			await rejects(pending, (error: unknown) => error === reason);
 			strictEqual(joined, true);
 			strictEqual(closed, true);

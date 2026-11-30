@@ -52,7 +52,7 @@ export type { ByteRange, PreconditionsType, RepresentationType } from './http.ts
 export type { ResponseCompletion } from './completion.ts';
 export { appendHeaders, headerEntries, headers, headerValues, mergeHeaders, mergeVary, toHeaders } from './headers.ts';
 export {
-	any as statusAny,
+	any as anyStatus,
 	clientError as clientErrorStatus,
 	contentful as contentfulStatus,
 	contentless as contentlessStatus,

@@ -158,7 +158,7 @@ export async function answer(
 	if (call.requests.length > checker.maximumChecks) {
 		throw new permissions.PermissionCheckLimitError(call.requests.length, checker.maximumChecks);
 	}
-	const definitions = getPermissions(activity);
+	const definitions = reachablePermissions(activity);
 	const requests: PermissionRequest[] = [];
 	for (const wire of call.requests) {
 		const definition = definitions.find((candidate) => candidate.id === wire.id);
@@ -218,7 +218,7 @@ export async function wire(activity: ActivityDefinition, value: ActivityAttemptR
  * contributed by reachable resources. The function does not authorize an actor.
  * It only resolves the declarations that a remote attempt is allowed to check.
  */
-export function getPermissions(activity: ActivityDefinition): readonly permissions.PermissionDefinition[] {
+export function reachablePermissions(activity: ActivityDefinition): readonly permissions.PermissionDefinition[] {
 	const reachable = requirement.compose(activity.requirements, resource.reachable(activity.resources));
 	return Object.freeze(
 		reachable.filter((entry) => entry.family === 'permission').map((entry) =>

@@ -5,7 +5,7 @@ import { check } from '@okikio/context';
 import type { WorkerTerminationType } from './thread/types.ts';
 
 /** A factory transfers one worker generation only after startup has succeeded. */
-export interface GenerationType<Request, Response> {
+export interface Generation<Request, Response> {
 	/** Authoritative terminal receipt after native termination, not an event projection. */
 	readonly closed: Promise<WorkerTerminationType>;
 	/** Dispatch exactly once; the underlying owner validates payloads and owns transfers. */
@@ -46,10 +46,10 @@ export interface OutcomeType {
 }
 
 /** Dispatch was refused before a request was sent; retry admission is the caller's decision. */
-export class UnavailableError extends Error {
+export class RefusedError extends Error {
 	constructor() {
 		super('Supervisor has no ready generation or its request capacity is full.');
-		this.name = 'UnavailableError';
+		this.name = 'RefusedError';
 	}
 }
 
@@ -65,7 +65,7 @@ export class UncertainRequestError extends Error {
 }
 
 /** One explicitly owned generation at a time; use Pool separately for leasing several supervisors. */
-export interface SupervisorType<Request, Response> extends AsyncDisposable {
+export interface Supervisor<Request, Response> extends AsyncDisposable {
 	/** Resolves after the first ready generation, or rejects if supervision ends first. */
 	readonly ready: Promise<void>;
 	/** Terminal lifecycle receipt, independent of observation subscriptions. */
@@ -92,9 +92,9 @@ export function create<Request, Response>(
 	factory: (
 		generation: number,
 		signal: AbortSignal,
-	) => GenerationType<Request, Response> | PromiseLike<GenerationType<Request, Response>>,
+	) => Generation<Request, Response> | PromiseLike<Generation<Request, Response>>,
 	options: OptionsType,
-): SupervisorType<Request, Response> {
+): Supervisor<Request, Response> {
 	check(ctx);
 	const { maximumRestarts, maximumRequests, backoff } = options;
 	if (
@@ -107,7 +107,7 @@ export function create<Request, Response>(
 	void ready.promise.catch(() => {});
 	const terminal = Promise.withResolvers<OutcomeType>();
 	let status: EventType = Object.freeze({ status: 'starting', generation: 0 });
-	let active: GenerationType<Request, Response> | undefined;
+	let active: Generation<Request, Response> | undefined;
 	/** Abort listeners can be removed after each request; terminal promise reactions cannot. */
 	let activeLoss: AbortController | undefined;
 	let attempts = 0;
@@ -136,7 +136,7 @@ export function create<Request, Response>(
 	ctx.signal.addEventListener('abort', abort, { once: true });
 	if (ctx.signal.aborted) abort();
 	/** A generation is cleared only after its stop and terminal receipt both confirm release. */
-	const retire = async (generation: GenerationType<Request, Response>, reason: unknown): Promise<void> => {
+	const retire = async (generation: Generation<Request, Response>, reason: unknown): Promise<void> => {
 		await generation.stop(reason);
 		const outcome = await generation.closed;
 		if (outcome.status === 'failed') throw outcome.reason;
@@ -236,7 +236,7 @@ export function create<Request, Response>(
 			if (
 				stopping || status.status !== 'ready' || selected === undefined || loss === undefined ||
 				requests >= maximumRequests
-			) throw new UnavailableError();
+			) throw new RefusedError();
 			requests++;
 			let unlink = (): void => {};
 			try {

@@ -49,7 +49,7 @@ export function duration(value: Temporal.Duration | Temporal.DurationLike | stri
  *
  * @internal
  */
-export function assertOperation(value: unknown): asserts value is WorkflowOperation<unknown, unknown> {
+export function operation(value: unknown): asserts value is WorkflowOperation<unknown, unknown> {
 	if (
 		typeof value !== 'object' || value === null ||
 		typeof (value as WorkflowOperation<unknown, unknown>)[Symbol.iterator] !== 'function'
@@ -64,7 +64,7 @@ export function assertOperation(value: unknown): asserts value is WorkflowOperat
  *
  * @internal
  */
-export function assertInstruction(value: unknown): asserts value is WorkflowInstruction {
+export function instruction(value: unknown): asserts value is WorkflowInstruction {
 	if (typeof value !== 'object' || value === null) {
 		throw new TypeError('Workflow program yielded a non-instruction value.');
 	}
@@ -85,7 +85,7 @@ export function assertInstruction(value: unknown): asserts value is WorkflowInst
  *
  * @internal
  */
-export function assertIdentifier(value: string, label: string): void {
+export function identifier(value: string, label: string): void {
 	if (!/^[a-z0-9][a-z0-9._:-]*$/i.test(value)) throw new TypeError(`Invalid ${label} id ${JSON.stringify(value)}.`);
 }
 
@@ -94,7 +94,7 @@ export function assertIdentifier(value: string, label: string): void {
  *
  * @internal
  */
-export function assertStableKey(value: string): void {
+export function stableKey(value: string): void {
 	if (value.trim().length === 0) throw new TypeError('Workflow instruction keys must not be empty.');
 	if (value.length > 512) throw new TypeError('Workflow instruction keys must not exceed 512 characters.');
 }
@@ -104,7 +104,7 @@ export function assertStableKey(value: string): void {
  *
  * @internal
  */
-export function boundedConcurrency(value: number, label: string): number {
+export function concurrency(value: number, label: string): number {
 	const concurrency = positive(value, label);
 	if (concurrency > MAX_ACTIVE_CHILDREN) {
 		throw new RangeError(`${label} cannot exceed ${MAX_ACTIVE_CHILDREN}.`);

@@ -4,7 +4,7 @@ import { bench, do_not_optimize, group } from 'mitata';
 import * as context from '@okikio/context';
 import * as pool from '@okikio/pool';
 import * as queue from '@okikio/scheduler/queue';
-import { mapPooledOrdered } from '@okikio/scheduler/concurrency';
+import { mapOrdered } from '@okikio/scheduler/concurrency';
 
 const JOBS = 100;
 
@@ -29,11 +29,11 @@ async function cycle(
 		},
 	});
 	await using jobs = queue.memory<number, number>({ clock });
-	const refs: queue.QueueRef[] = [];
+	const refs: queue.QueueReference[] = [];
 	for (let index = 0; index < JOBS; index += 1) refs.push(await jobs.add(owner, index));
 	const claims = await jobs.claim(owner, { limit: JOBS, owner: 'bench' });
 	for await (
-		const _completed of mapPooledOrdered({
+		const _completed of mapOrdered({
 			items: claims,
 			concurrency: 4,
 			async map(claim) {

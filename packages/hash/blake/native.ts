@@ -14,12 +14,12 @@
  */
 import type { InputType } from '../backend/bytes.ts';
 import { type HashOptionsType, runtime } from '../backend/family.ts';
-import type { HasherType } from '../backend/hasher.ts';
+import type { Hasher } from '../backend/hasher.ts';
 import type { SourceType } from '../wasm/load.ts';
 import { fallbacks } from '../backend/fallback/blake.ts';
 export { CollisionError, NotReadyError, UnsupportedError } from '../backend/family.ts';
 export type { HashOptionsType } from '../backend/family.ts';
-export type { HasherType } from '../backend/hasher.ts';
+export type { Hasher } from '../backend/hasher.ts';
 export type { InputType } from '../backend/bytes.ts';
 export type { SourceType } from '../wasm/load.ts';
 
@@ -43,6 +43,6 @@ export function hash(name: AlgorithmType, input: InputType, options?: HashOption
 }
 
 /** Start an incremental state with this backend only. */
-export function create(name: AlgorithmType, options?: HashOptionsType): HasherType {
+export function create(name: AlgorithmType, options?: HashOptionsType): Hasher {
 	return family.create(name, options);
 }

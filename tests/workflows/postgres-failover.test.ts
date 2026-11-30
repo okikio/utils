@@ -27,7 +27,7 @@ import * as images from '../fixtures/images.ts';
 
 const command = promisify(execFile);
 const Local = engine.define({ id: 'failover.local' });
-const Store = resource.define<workflows.StoreType>()({
+const Store = resource.define<workflows.Store>()({
 	id: 'failover.store',
 	description: 'Borrow guarded SQL receipt writes.',
 });
