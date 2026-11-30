@@ -24,7 +24,9 @@ console.log(typeof used.cpu.userNs === 'bigint' || used.cpu.userNs === 'unavaila
 true
 ```
 
-On Deno, run with `--allow-read=/proc,/sys/fs/cgroup`. The module asks for no other permission.
+Deno 2 treats `/proc` and `/sys` as privileged paths. It reads them only with `--allow-all`; `--allow-read` is not
+enough. Without that permission, every counter is `'unavailable'`. The module never throws for a denied read. Node and
+Bun need no flag.
 
 ## What a reading holds
 

@@ -6,8 +6,8 @@
  * interval. Every counter is an exact bigint. A counter this host cannot read is `'unavailable'`, never zero, so a
  * caller cannot mistake a missing reading for no usage.
  *
- * Deno needs `--allow-read=/proc,/sys/fs/cgroup`. The module asks for no other permission. Hosts other than Linux give
- * readings whose counters are all unavailable.
+ * Deno 2 reads `/proc` and `/sys` only with `--allow-all`. Without it, and on hosts other than Linux, every counter is
+ * `'unavailable'`; a denied read never throws.
  *
  * @example
  * ```ts
