@@ -5,12 +5,14 @@
 export { begin, migrate, migrationStatus, open, planMigrations } from './postgresjs.ts';
 export type {
 	FairnessOptionsType,
+	KeyPolicyType,
 	MigrationPlanType,
 	MigrationStatusType,
 	OpenOptions,
 	PruneResult,
 	Receipt,
 	ReceiptType,
+	ScopePolicyType,
 	Store,
 	Transaction,
 	WriteOptions,

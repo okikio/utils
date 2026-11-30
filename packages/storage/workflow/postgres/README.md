@@ -336,6 +336,22 @@ job that waited longer than 60 s, from any scope; `open({ fairness: { every, age
 recovery makes a lost claim's job ready again, the claim's charge is returned, so the job is charged once. The order
 matches `@okikio/scheduler/fair` on the same input; a test checks this.
 
+### Limits on scopes and shared keys
+
+```ts
+await store.configureScope('acme', { weight: 2000, maxActive: 20, rate: { perSecond: 5, burst: 10 } });
+await store.configureScope('acme/sales', { paused: true });
+await store.configureConstraint('host:example.com', { maxActive: 2 });
+```
+
+A scope limit applies to the scope's whole subtree in every band, so a child never exceeds its parent. `maxActive`
+counts live claims read from `jobs`, so a settled or recovered job frees its place at once. `rate` is a GCRA limit on
+starts: `burst` jobs may start at once after an idle period, then one every `1 / perSecond` seconds. A paused scope,
+or one whose rate has no start due, is passed over for the whole claim. A constraint key limits the jobs that name it in
+`constraints`, whatever their scope; a job whose key holds it is passed over and the claim tries the next job of the
+leaf. A claim locks a limited scope or key row with `SKIP LOCKED` before it counts or spends it, so counts are exact
+and two claims never wait for each other on one row. Fields left out of a policy go back to their defaults.
+
 Locks are taken in one fixed order (policy, then key; host, then node units from root to leaf), so these operations do not
 deadlock each other. One caller transaction that submits several runs takes their locks in call order. Two such transactions that submit
 the same keys in opposite orders can deadlock. PostgreSQL then rolls one back with SQLSTATE `40P01`. Submit keys in a

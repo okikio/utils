@@ -9,7 +9,7 @@ import type { Options, Sql } from 'postgres';
 import * as codec from '@okikio/schema/codec';
 
 import * as record from '@okikio/collection/record';
-import { ExecutionError, placement } from '@okikio/workflow';
+import { ExecutionError, partition, placement } from '@okikio/workflow';
 import type { ComputeType, EngineAffinityType } from '@okikio/workflow';
 import {
 	address,
@@ -43,7 +43,7 @@ import { isClient } from '@okikio/sql/postgres/postgresjs';
 import * as tables from './schema/mod.ts';
 import type { Database, Executor } from '@okikio/sql/postgres';
 import { type Source } from './connection.ts';
-import { cleanups, history, hosts, jobs, maintenance, runs, shared } from './statements/mod.ts';
+import { cleanups, history, hosts, jobs, limits, maintenance, runs, shared } from './statements/mod.ts';
 import * as continuation from './continuation.ts';
 import {
 	type FairnessOptionsType,
@@ -87,11 +87,13 @@ import {
 } from './admission.ts';
 import { applyOutcome, exitRun, finishCleanup, recordOutcome, settleRun, startCleanup } from './finish.ts';
 import { saveInstruction } from './instructions.ts';
+import { type KeyPolicyType, limitsOf, scopeOf, type ScopePolicyType } from './limits.ts';
 import { type CandidateType, fairBatch, frontier, nextRun, refund, settle } from './claim.ts';
 import { lane } from './fairness.ts';
 export { migrate, migrationStatus, planMigrations } from './migrations.ts';
 export type { MigrationPlanType, MigrationStatusType } from './migrations.ts';
 export { begin } from './queries.ts';
+export type { KeyPolicyType, ScopePolicyType } from './limits.ts';
 export type {
 	FairnessOptionsType,
 	OpenOptions,
@@ -104,7 +106,6 @@ export type {
 } from './store.ts';
 
 /**
-
  * Create a store view for one namespace. Borrow the application pool without querying, migrating, or
 
  * starting workers.
@@ -619,9 +620,10 @@ class PostgresStore implements Store<Tx> {
 			};
 			// Leaves with ready work in this host's lanes, and the tree above them. Capacity is locked only for as many
 			// jobs as the leaves hold, so an idle namespace locks nothing.
-			const tree = await frontier(tx, this.namespace, definitions.map(lane), finalizer);
-			if (tree === undefined) return taken;
-			room = Math.min(room, tree.root.ready);
+			const found = await frontier(tx, this.namespace, definitions.map(lane), finalizer);
+			if (found === undefined) return taken;
+			room = Math.min(room, found.tree.root.ready);
+			if (room <= 0) return taken;
 			const units = await lockUnits(this.#scope, tx, lineage, room, options.wait === false);
 			for (const held of units.values()) room = Math.min(room, held.length);
 			if (room <= 0) return taken;
@@ -636,7 +638,7 @@ class PostgresStore implements Store<Tx> {
 					sweep: this.#fairness,
 					picks,
 					take: (candidate) => this.#takeOne(tx, host, candidate),
-				}, tree),
+				}, found),
 			);
 			this.#picks = picks.count;
 			await holdUnits(this.#scope, tx, units, taken.map((job) => job.claim));
@@ -988,6 +990,26 @@ class PostgresStore implements Store<Tx> {
 				}),
 			);
 			return { paused, revision };
+		});
+	}
+	/** Set the fairness policy of one scope path, or of the namespace with `''`. See {@link Store.configureScope}. */
+	async configureScope(scope: string, policy: ScopePolicyType): Promise<void> {
+		this.#assert();
+		if (scope !== '') partition.scope(scope);
+		const row = scopeOf(policy);
+		await this.#transaction(async (tx) => {
+			await exec(tx, limits.configureScope(this.namespace, scope, row));
+		});
+	}
+	/** Set the limits of one constraint key. See {@link Store.configureConstraint}. */
+	async configureConstraint(key: string, policy: KeyPolicyType): Promise<void> {
+		this.#assert();
+		if (typeof key !== 'string' || key.length === 0 || key.length > 256) {
+			throw new RangeError('A constraint key has 1 to 256 characters.');
+		}
+		const row = limitsOf(policy);
+		await this.#transaction(async (tx) => {
+			await exec(tx, limits.configureKey(this.namespace, key, row));
 		});
 	}
 	/** Preserve every member until the whole terminal family has outlived all promised retention windows. */
