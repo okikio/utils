@@ -5,7 +5,7 @@ its actual fields at runtime. TypeScript types help the author before execution;
 operation from values it cannot use.
 
 Run the profile below first. Use the [package examples](../../packages/schema/README.md) when choosing native builders or
-an existing validator. Continue with the [codec guide](codec.md) when a saved timestamp string must become a Date and
+an existing validator. Read the [wire guide](wire.md) to change stored data without breaking readers. Continue with the [codec guide](codec.md) when a saved timestamp string must become a Date and
 be converted back again.
 
 ## Validate a value through one contract

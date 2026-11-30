@@ -3937,6 +3937,7 @@
             "npm:@standard-schema/spec@^1.1.0",
             "npm:ajv-formats@3.0.1",
             "npm:ajv@8.20.0",
+            "npm:fast-check@^4.11.0",
             "npm:mitata@^1.0.34",
             "npm:typebox@1.4.7",
             "npm:zod@^4.6.7"

@@ -1072,6 +1072,9 @@ importers:
       ajv-formats:
         specifier: 3.0.1
         version: 3.0.1(ajv@8.20.0)
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
       mitata:
         specifier: ^1.0.34
         version: 1.0.34
