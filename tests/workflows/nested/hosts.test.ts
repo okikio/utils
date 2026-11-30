@@ -97,7 +97,7 @@ for (const kind of ['thread', 'process'] as const) {
 /** Own an entire POSIX process group so a killed coordinator cannot leave a child provider behind. */
 async function start(namespace: string, kind: string) {
 	const child = spawn(process.execPath, [new URL('../../fixtures/nested/coordinator.ts', import.meta.url).pathname], {
-		cwd: new URL('../../', import.meta.url),
+		cwd: new URL('../../../', import.meta.url),
 		detached: true,
 		stdio: ['ignore', 'pipe', 'pipe'],
 		env: {

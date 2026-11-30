@@ -25,8 +25,10 @@ before(async () => {
 	output = await scratch('utils-nested-');
 	const results = (await build({
 		config: false,
-		cwd: fileURLToPath(new URL('../../', import.meta.url)),
-		entry: ['nested-coordinator', 'nested-thread', 'nested-process'].map((name) => `tests/fixtures/${name}.ts`),
+		cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+		entry: Object.fromEntries(
+			['coordinator', 'thread', 'process'].map((name) => [`nested-${name}`, `tests/fixtures/nested/${name}.ts`]),
+		),
 		outDir: output,
 		platform: 'node',
 		target: 'node26',
