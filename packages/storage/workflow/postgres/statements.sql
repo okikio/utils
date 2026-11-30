@@ -130,6 +130,30 @@ select ("utils_workflow"."cleanups"."path")::text as "path" from "utils_workflow
 -- cleanups.unfinished.scope
 select ("utils_workflow"."cleanups"."path")::text as "path" from "utils_workflow"."cleanups" where ("utils_workflow"."cleanups"."namespace" = $1::text) and ("utils_workflow"."cleanups"."run" = ($2::text)::uuid) and (("utils_workflow"."cleanups"."scope" = $3::text) or starts_with("utils_workflow"."cleanups"."scope", $4::text)) and ("utils_workflow"."cleanups"."state" <> $5::text) limit $6::bigint;
 
+-- controls.counted
+select ((count(*))::int4)::int4 as "count" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = $1::text) and ("utils_workflow"."runs"."state" in ($2::text, $3::text)) and ("utils_workflow"."runs"."outcome" is null) and ("utils_workflow"."runs"."continuation" is null) and (("utils_workflow"."runs"."scope" = $4::text) or starts_with("utils_workflow"."runs"."scope", $5::text));
+
+-- controls.host
+select ("utils_workflow"."hosts"."generation")::int4 as "generation", ("utils_workflow"."hosts"."draining")::boolean as "draining" from "utils_workflow"."hosts" where ("utils_workflow"."hosts"."namespace" = $1::text) and ("utils_workflow"."hosts"."id" = $2::text) for update;
+
+-- controls.job
+select ("utils_workflow"."jobs"."state")::text as "state", ("utils_workflow"."jobs"."leaf")::text as "leaf" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."run" = ($2::text)::uuid) and ("utils_workflow"."jobs"."id" = ($3::text)::uuid) for update;
+
+-- controls.keyRevision
+select ("utils_workflow"."constraints"."revision")::int4 as "revision" from "utils_workflow"."constraints" where ("utils_workflow"."constraints"."namespace" = $1::text) and ("utils_workflow"."constraints"."key" = $2::text) for update;
+
+-- controls.matching
+select ("utils_workflow"."runs"."id")::text as "id", ("utils_workflow"."runs"."scope")::text as "scope", ("utils_workflow"."runs"."kind")::text as "kind", ("utils_workflow"."runs"."definition")::text as "definition", ("utils_workflow"."runs"."version")::text as "version" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = $1::text) and ("utils_workflow"."runs"."state" in ($2::text)) and ("utils_workflow"."runs"."outcome" is null) and ("utils_workflow"."runs"."continuation" is null) and (("utils_workflow"."runs"."scope" = $3::text) or starts_with("utils_workflow"."runs"."scope", $4::text)) and ("utils_workflow"."runs"."kind" = $5::text) and ("utils_workflow"."runs"."definition" = $6::text) and ("utils_workflow"."runs"."version" = $7::text) and ("utils_workflow"."runs"."created" < ($8::text)::timestamptz) order by "utils_workflow"."runs"."created" asc, "utils_workflow"."runs"."id" asc limit $9::bigint;
+
+-- controls.matching.all
+select ("utils_workflow"."runs"."id")::text as "id", ("utils_workflow"."runs"."scope")::text as "scope", ("utils_workflow"."runs"."kind")::text as "kind", ("utils_workflow"."runs"."definition")::text as "definition", ("utils_workflow"."runs"."version")::text as "version" from "utils_workflow"."runs" where ("utils_workflow"."runs"."namespace" = $1::text) and ("utils_workflow"."runs"."state" in ($2::text, $3::text, $4::text, $5::text)) and ("utils_workflow"."runs"."outcome" is null) and ("utils_workflow"."runs"."continuation" is null) order by "utils_workflow"."runs"."created" asc, "utils_workflow"."runs"."id" asc limit $6::bigint;
+
+-- controls.move
+update "utils_workflow"."jobs" set "leaf" = $1::text where ("utils_workflow"."jobs"."namespace" = $2::text) and ("utils_workflow"."jobs"."id" = ($3::text)::uuid) and ("utils_workflow"."jobs"."state" = $4::text);
+
+-- controls.scopeRevision
+select ("utils_workflow"."scopes"."revision")::int4 as "revision" from "utils_workflow"."scopes" where ("utils_workflow"."scopes"."namespace" = $1::text) and ("utils_workflow"."scopes"."path" = $2::text) for update;
+
 -- explain.ahead
 select ((count(*))::int4)::int4 as "count" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."leaf" = $2::text) and ("utils_workflow"."jobs"."state" = $3::text) and ("utils_workflow"."jobs"."available" <= clock_timestamp()) and (("utils_workflow"."jobs"."class" < $4::text) or (("utils_workflow"."jobs"."class" = $5::text) and (("utils_workflow"."jobs"."available" < ($6::text)::timestamptz) or (("utils_workflow"."jobs"."available" = ($7::text)::timestamptz) and ("utils_workflow"."jobs"."id" < ($8::text)::uuid)))));
 
