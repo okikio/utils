@@ -36,61 +36,11 @@ import type {
 	ProcessServeOptions,
 	ProcessServer,
 } from './types.ts';
+import { ChannelClosedError, ChannelFailureError, ChannelFaultError, ChannelProtocolError } from './errors.ts';
+import { frames, writeFrame } from './frame.ts';
 
 /** Default hard limit for one newline-framed protocol message. */
 const DEFAULT_MAXIMUM_FRAME_BYTES = 1_048_576;
-
-/** A framed process peer returned an expected encoded failure. */
-export class ChannelFailureError extends Error {
-	/** Encoded declared failure returned by the child request. */
-	readonly failure: EncodedFailure;
-
-	/** Create one parent-side error for a declared child failure envelope. */
-	constructor(failure: EncodedFailure) {
-		super(failure.message);
-		this.name = 'ChannelFailureError';
-		this.failure = failure;
-	}
-}
-
-/** The child process reported an unexpected request fault. */
-export class ChannelFaultError extends Error {
-	/** Cloneable unexpected fault reported by the child process. */
-	readonly fault: unknown;
-
-	/** Create one parent-side error for an unexpected child fault. */
-	constructor(fault: unknown) {
-		super('Process channel request faulted.', { cause: fault });
-		this.name = 'ChannelFaultError';
-		this.fault = fault;
-	}
-}
-
-/** Framing, correlation, or schema validation no longer makes the process channel trustworthy. */
-export class ChannelProtocolError extends Error {
-	/** Invalid frame or payload value that made request correlation untrustworthy. */
-	readonly value: unknown;
-
-	/** Create one protocol error and retain the invalid value for local diagnostics. */
-	constructor(message: string, value?: unknown) {
-		super(message);
-		this.name = 'ChannelProtocolError';
-		this.value = value;
-	}
-}
-
-/** The channel closed before one pending request reached a terminal response. */
-export class ChannelClosedError extends Error {
-	/** Local or remote reason associated with channel shutdown. */
-	readonly reason: unknown;
-
-	/** Create one terminal error for a request attempted after channel shutdown. */
-	constructor(reason?: unknown) {
-		super('Process channel closed before the request completed.', reason === undefined ? undefined : { cause: reason });
-		this.name = 'ChannelClosedError';
-		this.reason = reason;
-	}
-}
 
 /** Parent-side pending request state retained only until terminal settlement. */
 interface Pending<Response> {
@@ -934,84 +884,6 @@ export function serve<Request, Response, Notice = never, CallRequest = never, Ca
 	return new Server(options).server;
 }
 
-/** Parse bounded newline-delimited JSON frames without materializing an unbounded child stdout buffer. */
-async function* frames(
-	input: ReadableStream<Uint8Array>,
-	maximumBytes: number,
-	signal?: AbortSignal,
-): AsyncIterable<unknown> {
-	const reader = input.getReader();
-	const decoder = new TextDecoder('utf-8', { fatal: true });
-	let parts: Uint8Array[] = [];
-	let size = 0;
-	const abort = (): void => {
-		// Cancelling the dedicated protocol reader releases a pending `read()`.
-		// The process owner still owns the process lifetime itself.
-		void reader.cancel(signal?.reason).catch(() => {});
-	};
-	try {
-		if (signal !== undefined) {
-			signal.addEventListener('abort', abort, { once: true });
-			if (signal.aborted) abort();
-		}
-		while (true) {
-			const next = await reader.read();
-			if (next.done) break;
-			let start = 0;
-			for (let index = 0; index < next.value.byteLength; index++) {
-				if (next.value[index] !== 10) continue;
-				const part = next.value.subarray(start, index);
-				size += part.byteLength;
-				if (size > maximumBytes) throw new ChannelProtocolError(`Process channel frame exceeds ${maximumBytes} bytes.`);
-				if (part.byteLength > 0) parts.push(part);
-				// Decode only a complete bounded frame. A UTF-8 character can span input
-				// chunks, so decoding each pipe chunk separately would corrupt valid JSON.
-				const bytes = concat(parts, size);
-				parts = [];
-				size = 0;
-				start = index + 1;
-				if (bytes.byteLength === 0) continue;
-				let value: unknown;
-				try {
-					value = JSON.parse(decoder.decode(bytes));
-				} catch (error) {
-					throw new ChannelProtocolError('Process channel frame is not valid UTF-8 JSON.', error);
-				}
-				yield value;
-			}
-			if (start < next.value.byteLength) {
-				const rest = next.value.subarray(start);
-				size += rest.byteLength;
-				if (size > maximumBytes) throw new ChannelProtocolError(`Process channel frame exceeds ${maximumBytes} bytes.`);
-				parts.push(rest);
-			}
-		}
-		if (size !== 0) throw new ChannelProtocolError('Process channel closed with an unterminated JSON frame.');
-	} finally {
-		signal?.removeEventListener('abort', abort);
-		reader.releaseLock();
-	}
-}
-
-/** Write one JSON frame after enforcing the configured UTF-8 byte limit. */
-async function writeFrame(
-	writer: WritableStreamDefaultWriter<Uint8Array>,
-	frame: unknown,
-	maximumBytes: number,
-): Promise<void> {
-	let json: string;
-	try {
-		json = JSON.stringify(frame);
-	} catch (error) {
-		throw new ChannelProtocolError('Process channel frame is not JSON serializable.', error);
-	}
-	const bytes = new TextEncoder().encode(`${json}\n`);
-	if (bytes.byteLength - 1 > maximumBytes) {
-		throw new ChannelProtocolError(`Process channel frame exceeds ${maximumBytes} bytes.`, frame);
-	}
-	await writer.write(bytes);
-}
-
 /** Validate the configured frame bound before any stream ownership is acquired. */
 function limit(value: number | undefined): number {
 	const resolved = value ?? DEFAULT_MAXIMUM_FRAME_BYTES;
@@ -1049,17 +921,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
 
-/** Concatenate one already-bounded process protocol frame. */
-function concat(parts: readonly Uint8Array[], total: number): Uint8Array {
-	const bytes = new Uint8Array(total);
-	let offset = 0;
-	for (const part of parts) {
-		bytes.set(part, offset);
-		offset += part.byteLength;
-	}
-	return bytes;
-}
-
 /** Observe promise settlement without propagating it into the caller's cleanup path. */
 async function settles(value: Promise<unknown>): Promise<void> {
 	try {
@@ -1068,3 +929,5 @@ async function settles(value: Promise<unknown>): Promise<void> {
 }
 
 export type * from './types.ts';
+
+export { ChannelClosedError, ChannelFailureError, ChannelFaultError, ChannelProtocolError } from './errors.ts';
