@@ -62,14 +62,35 @@ export async function frontier(
  * Take up to `room` jobs in fair order from `tree`, then write the pass changes. Returns the jobs taken. A leaf whose
  * jobs this host cannot take now (another host holds their runs, a session is busy, the location does not match) is
  * marked exhausted for this batch, so the walk moves on to the next leaf.
+ *
+ * Each leaf's candidates are read once, as many as the batch can still use, and taken in order. A leaf is read again
+ * only when its list runs out, so a batch of 16 from one leaf costs one candidate query, not 16.
  */
 export async function fairBatch(batch: FairBatchType, tree: Tree): Promise<JobType[]> {
 	const { tx, namespace, filter, sweep } = batch;
 	const taken: JobType[] = [];
-	const charge = async (leaf: string | null, cost: number, id: string, head?: number) => {
+	/** Jobs this batch took or tried, so a later read of the same leaf skips them. */
+	const tried = new Set<string>();
+	/** Unread candidates of each leaf, oldest first. */
+	const queued = new Map<string, CandidateType[]>();
+	/** Jobs taken, by the cost charged for them, saved in one statement per cost at the end. */
+	const charged = new Map<number, string[]>();
+	const charge = (leaf: string | null, cost: number, id: string, head?: number) => {
 		const node = leaf === null ? undefined : tree.nodes.get(`${leaf}/.`);
 		if (node !== undefined) tree.charge(node, cost, head);
-		await exec(tx, claim.charged(namespace, id, cost));
+		charged.set(cost, [...charged.get(cost) ?? [], id]);
+	};
+	/** The next untried candidate of a leaf, reading the leaf again when its list is empty. */
+	const next = async (leaf: string): Promise<CandidateType | undefined> => {
+		let list = queued.get(leaf) ?? [];
+		if (list.length === 0) {
+			const limit = Math.min(64, batch.room - taken.length + tried.size + 4);
+			list = (await readCandidates(tx, namespace, { ...filter, leaf, limit })).filter((row) => !tried.has(row.id));
+		}
+		const candidate = list.shift();
+		queued.set(leaf, list);
+		if (candidate !== undefined) tried.add(candidate.id);
+		return candidate;
 	};
 	while (taken.length < batch.room) {
 		batch.picks.count += 1;
@@ -81,27 +102,35 @@ export async function fairBatch(batch: FairBatchType, tree: Tree): Promise<JobTy
 			});
 			let swept: JobType | undefined;
 			for (const candidate of old) {
+				if (tried.has(candidate.id)) continue;
+				tried.add(candidate.id);
 				swept = await batch.take(candidate);
 				if (swept === undefined) continue;
 				taken.push(swept);
-				await charge(candidate.leaf, candidate.cost, candidate.id);
+				charge(candidate.leaf, candidate.cost, candidate.id);
 				break;
 			}
 			if (swept !== undefined) continue;
 		}
 		const node = tree.choose();
 		if (node === undefined) break;
-		const list = await readCandidates(tx, namespace, { ...filter, leaf: node.leaf!, limit: 4 });
-		let index = 0, job: JobType | undefined;
-		for (; index < list.length && job === undefined; index++) job = await batch.take(list[index]!);
+		let job: JobType | undefined, candidate: CandidateType | undefined;
+		for (let attempt = 0; attempt < 4 && job === undefined; attempt++) {
+			candidate = await next(node.leaf!);
+			if (candidate === undefined) break;
+			job = await batch.take(candidate);
+			// A failed take can mean the read is stale (a session borrow this batch took, a run another host locked since):
+			// read the leaf again, which leaves those jobs out.
+			if (job === undefined) queued.delete(node.leaf!);
+		}
 		if (job === undefined) {
 			tree.exhaust(node);
 			continue;
 		}
-		const candidate = list[index - 1]!;
 		taken.push(job);
-		await charge(candidate.leaf, candidate.cost, candidate.id, list[index]?.head);
+		charge(candidate!.leaf, candidate!.cost, candidate!.id, queued.get(node.leaf!)?.[0]?.head);
 	}
+	for (const [cost, ids] of charged) await exec(tx, claim.charged(namespace, ids, cost));
 	for (const change of tree.changes()) await exec(tx, claim.charge(namespace, change.path, change));
 	return taken;
 }
@@ -150,5 +179,5 @@ export async function refund(tx: Tx, namespace: string, job: string): Promise<vo
 	const row = await one(tx, claim.status(namespace, job));
 	if (row === undefined || row.state !== 'ready' || row.leaf === null || row.charged === null) return;
 	await adjust(tx, namespace, row.leaf, -row.charged);
-	await exec(tx, claim.charged(namespace, job, null));
+	await exec(tx, claim.charged(namespace, [job], null));
 }

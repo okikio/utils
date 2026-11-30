@@ -81,9 +81,9 @@ export function charge(namespace: string, path: string, change: { readonly pass:
 	}).where(n.namespace.eq(namespace), n.path.eq(path));
 }
 
-/** Record what a claim charged for a job, so its settle can correct the charge. */
-export function charged(namespace: string, job: string, cost: number | null) {
-	return sql.update(jobs, { charged: cost }).where(j.namespace.eq(namespace), j.id.eq(job));
+/** Record what a claim charged for each of `ids`, so a settle can correct the charge. */
+export function charged(namespace: string, ids: readonly string[], cost: number | null) {
+	return sql.update(jobs, { charged: cost }).where(j.namespace.eq(namespace), j.id.in([...ids]));
 }
 
 /**
