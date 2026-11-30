@@ -43,15 +43,38 @@ export function slots(namespace: string, host: string) {
 /**
  * Up to 32 ready jobs this host may take, finalizers first. Runs that other hosts hold are skipped before the limit,
  * then each candidate is taken under its own run lock. A job whose session has no free borrow is left out here.
+ *
+ * With `leaf`, only jobs of that fairness leaf are read, `limit` at a time, work of started runs (`continue`) first.
+ * With `before` (epoch milliseconds), only jobs that became available before it are read, oldest first: the age sweep
+ * of a fair claim.
  */
 export function candidates(
 	namespace: string,
-	host: { definitions: readonly unknown[]; lineage: readonly unknown[]; affinity: unknown; finalizer?: boolean },
+	host: {
+		definitions: readonly unknown[];
+		lineage: readonly unknown[];
+		affinity: unknown;
+		finalizer?: boolean;
+		leaf?: string;
+		before?: number;
+		limit?: number;
+	},
 ) {
+	const order = host.leaf !== undefined
+		? [j.class, j.available, j.id]
+		: host.before !== undefined
+		? [j.available, j.id]
+		: [j.finalizer.desc(), j.available, j.id];
 	const d = json.elements(sql.value(host.definitions, types.jsonb()), 'd');
 	const within = sql.coalesce(json.get(j.location, 'within'), sql.value([], types.jsonb()));
 	const on = json.get(j.location, 'on');
-	return sql.select({ id: j.id, run: j.run }).from(jobs).join(
+	return sql.select({
+		id: j.id,
+		run: j.run,
+		leaf: j.leaf,
+		cost: j.cost,
+		head: sql.fn.epochMilliseconds(j.available),
+	}).from(jobs).join(
 		runs,
 		sql.and(r.namespace.eq(j.namespace), r.id.eq(j.run)),
 	)
@@ -72,7 +95,9 @@ export function candidates(
 			),
 			sql.or(j.affinity.isNull(), json.within(j.affinity, sql.value(host.affinity, types.jsonb()))),
 			room(j.location),
-		).orderBy(j.finalizer.desc(), j.available, j.id).limit(32).for({ of: [runs], skipLocked: true });
+			...(host.leaf === undefined ? [] : [j.leaf.eq(host.leaf)]),
+			...(host.before === undefined ? [] : [sql.fn.epochMilliseconds(j.available).lt(host.before)]),
+		).orderBy(...order).limit(host.limit ?? 32).for({ of: [runs], skipLocked: true });
 }
 
 /** One ready, due job, locked for the claim. */

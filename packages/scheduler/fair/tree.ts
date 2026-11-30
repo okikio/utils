@@ -185,6 +185,14 @@ export function weight<Value>(target: NodeType<Value>): number {
 	return field(target.shared, 'weight') ?? Weight;
 }
 
+/**
+ * The pass added for `cost` units at `weight`: `Stride * cost / weight`, rounded away from 0 to a whole number. Passes
+ * stay integers, so a store that keeps them in a `bigint` column computes the same values as this scheduler.
+ */
+export function step(cost: number, weight: number): number {
+	return Math.sign(cost) * Math.ceil(Math.abs(cost) * Stride / weight);
+}
+
 /** Pass compared at selection: an idle node does not keep credit from before it was idle. */
 export function effective<Value>(target: NodeType<Value>): number {
 	return Math.max(target.pass, target.parent?.vtime ?? 0);
@@ -419,7 +427,7 @@ export function charge<Value>(taken: EntryType<Value>, cost: number): void {
 		if (parent === undefined) continue;
 		const before = effective(current);
 		parent.vtime = before;
-		current.pass = before + Stride * cost / weight(current);
+		current.pass = before + step(cost, weight(current));
 	}
 }
 
@@ -427,7 +435,7 @@ export function charge<Value>(taken: EntryType<Value>, cost: number): void {
 export function release<Value>(leaf: NodeType<Value>, delta: number): void {
 	for (let current: NodeType<Value> | undefined = leaf; current !== undefined; current = current.parent) {
 		current.active -= 1;
-		if (current.parent !== undefined && delta !== 0) current.pass += Stride * delta / weight(current);
+		if (current.parent !== undefined && delta !== 0) current.pass += step(delta, weight(current));
 	}
 }
 

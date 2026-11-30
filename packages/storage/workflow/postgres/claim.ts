@@ -1,0 +1,154 @@
+/**
+ * The fair order of a claim batch. The batch still takes each job under its run lock and checks capacity as before;
+ * this module only decides which leaf the next job comes from, and saves what each take costs the tree.
+ *
+ * ```text
+ * ready leaves ──► tree of their nodes ──► choose a leaf ──► read up to 4 jobs of it ──► take one
+ *                                              ▲                                          │
+ *                                              └──── charge its path, or mark it exhausted ◄┘
+ * every 16th pick: take the oldest job that waited longer than the age limit, from any leaf
+ * at the end: add each touched node's pass change, in path order
+ * ```
+ *
+ * @module
+ */
+import type { JobType } from '@okikio/workflow';
+import { claim, jobs } from './statements/mod.ts';
+import * as fair from '@okikio/scheduler/fair';
+import { exec, one, rows, type Tx } from './queries.ts';
+import { lineage, paths, Tree } from './pick.ts';
+
+/** One candidate row of `jobs.candidates`. */
+export type CandidateType = Awaited<ReturnType<typeof readCandidates>>[number];
+
+/** What a fair batch needs from the store's claim. */
+export interface FairBatchType {
+	readonly namespace: string;
+	readonly tx: Tx;
+	/** Lanes of the host's definitions, as `<kind>:<id>@<version>`. */
+	readonly lanes: readonly string[];
+	/** The candidate filter of this host: definitions, lineage, affinity and finalizer. */
+	readonly filter: Omit<Parameters<typeof jobs.candidates>[1], 'leaf' | 'before' | 'limit'>;
+	/** Jobs to take at most. */
+	readonly room: number;
+	/** Age sweep settings. */
+	readonly sweep: { readonly every: number; readonly ageLimitMs: number };
+	/** Picks the store view made before this batch; advanced by this batch. */
+	readonly picks: { count: number };
+	/** Take one candidate under its run lock, or return `undefined` when it cannot run now. */
+	readonly take: (candidate: CandidateType) => Promise<JobType | undefined>;
+}
+
+function readCandidates(tx: Tx, namespace: string, filter: Parameters<typeof jobs.candidates>[1]) {
+	return rows(tx, jobs.candidates(namespace, filter));
+}
+
+/** The leaves with ready work and the tree above them, or `undefined` when no leaf has ready work. */
+export async function frontier(
+	tx: Tx,
+	namespace: string,
+	lanes: readonly string[],
+	finalizer: boolean | undefined,
+): Promise<Tree | undefined> {
+	const ready = await rows(tx, claim.ready(namespace, lanes, finalizer));
+	if (ready.length === 0) return undefined;
+	const { nodes, scopes } = paths(ready.map((entry) => entry.leaf));
+	const states = await rows(tx, claim.states(namespace, nodes));
+	const weights = scopes.length === 0 ? [] : await rows(tx, claim.weights(namespace, scopes));
+	return new Tree(ready, states, new Map(weights.map((row) => [row.path, row.weight])));
+}
+
+/**
+ * Take up to `room` jobs in fair order from `tree`, then write the pass changes. Returns the jobs taken. A leaf whose
+ * jobs this host cannot take now (another host holds their runs, a session is busy, the location does not match) is
+ * marked exhausted for this batch, so the walk moves on to the next leaf.
+ */
+export async function fairBatch(batch: FairBatchType, tree: Tree): Promise<JobType[]> {
+	const { tx, namespace, filter, sweep } = batch;
+	const taken: JobType[] = [];
+	const charge = async (leaf: string | null, cost: number, id: string, head?: number) => {
+		const node = leaf === null ? undefined : tree.nodes.get(`${leaf}/.`);
+		if (node !== undefined) tree.charge(node, cost, head);
+		await exec(tx, claim.charged(namespace, id, cost));
+	};
+	while (taken.length < batch.room) {
+		batch.picks.count += 1;
+		if (sweep.every > 0 && batch.picks.count % sweep.every === 0) {
+			const old = await readCandidates(tx, namespace, {
+				...filter,
+				before: Date.now() - sweep.ageLimitMs,
+				limit: 4,
+			});
+			let swept: JobType | undefined;
+			for (const candidate of old) {
+				swept = await batch.take(candidate);
+				if (swept === undefined) continue;
+				taken.push(swept);
+				await charge(candidate.leaf, candidate.cost, candidate.id);
+				break;
+			}
+			if (swept !== undefined) continue;
+		}
+		const node = tree.choose();
+		if (node === undefined) break;
+		const list = await readCandidates(tx, namespace, { ...filter, leaf: node.leaf!, limit: 4 });
+		let index = 0, job: JobType | undefined;
+		for (; index < list.length && job === undefined; index++) job = await batch.take(list[index]!);
+		if (job === undefined) {
+			tree.exhaust(node);
+			continue;
+		}
+		const candidate = list[index - 1]!;
+		taken.push(job);
+		await charge(candidate.leaf, candidate.cost, candidate.id, list[index]?.head);
+	}
+	for (const change of tree.changes()) await exec(tx, claim.charge(namespace, change.path, change));
+	return taken;
+}
+
+/** Add `cost` units to the pass of every node above `leaf`, in path order so it cannot deadlock with a claim. */
+async function adjust(tx: Tx, namespace: string, leaf: string, cost: number): Promise<void> {
+	if (cost === 0) return;
+	const scopes = paths([leaf]).scopes;
+	const weights = scopes.length === 0 ? [] : await rows(tx, claim.weights(namespace, scopes));
+	const nodes = lineage(leaf, new Map(weights.map((row) => [row.path, row.weight])));
+	nodes.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+	for (const node of nodes) await exec(tx, claim.correct(namespace, node.path, fair.step(cost, node.weight)));
+}
+
+/**
+ * Correct the charge of a settled job toward the time it really held its units. `expected` keeps the moving average
+ * held time per lane for this store view. The correction is bounded (see `@okikio/scheduler/fair` `correct()`), so
+ * one slow job cannot freeze its tenant.
+ */
+export async function settle(
+	tx: Tx,
+	namespace: string,
+	job: {
+		readonly id: string;
+		readonly generation: number;
+		readonly leaf: string | null;
+		readonly lane: string | null;
+		readonly charged: number | null;
+	},
+	expected: Map<string, number>,
+): Promise<void> {
+	if (job.leaf === null || job.charged === null) return;
+	const ms = (await one(tx, claim.held(namespace, job.id, job.generation)))?.ms;
+	if (ms === undefined || ms === null) return;
+	const group = job.lane ?? '';
+	const delta = fair.correct(job.charged, ms, expected.get(group) ?? ms);
+	expected.set(group, fair.average(expected.get(group), ms));
+	await adjust(tx, namespace, job.leaf, delta);
+}
+
+/**
+ * Return the charge of a lost claim whose job is ready again, so the job's next claim is its only charge. A lost claim
+ * whose job ends or blocks keeps its charge.
+ */
+export async function refund(tx: Tx, namespace: string, job: string): Promise<void> {
+	const row = await one(tx, claim.status(namespace, job));
+	if (row === undefined || row.state !== 'ready' || row.leaf === null || row.charged === null) return;
+	await adjust(tx, namespace, row.leaf, -row.charged);
+	await exec(tx, claim.charged(namespace, job, null));
+}

@@ -23,7 +23,20 @@ after(async () => {
 	await client.end({ timeout: 2 });
 });
 
-const { capacity, chain, cleanups, history, hosts, inspect, jobs, maintenance, runs, scopes, shared } = groups;
+const {
+	capacity,
+	chain,
+	claim: fairClaim,
+	cleanups,
+	history,
+	hosts,
+	inspect,
+	jobs,
+	maintenance,
+	runs,
+	scopes,
+	shared,
+} = groups;
 const committed = new URL('../../packages/storage/workflow/postgres/statements.sql', import.meta.url);
 
 /** Sample values; `describe` never sends them. */
@@ -70,6 +83,8 @@ const helpers = new Set([
 	'capacity.borrow',
 	'capacity.session',
 	'capacity.room',
+	'claim.queue',
+	'claim.self',
 ]);
 
 const catalog: sql.CatalogType = {
@@ -139,6 +154,23 @@ const catalog: sql.CatalogType = {
 	'capacity.present': capacity.present(ns, 'session:s', capacity.borrow, 2),
 	'jobs.candidates': jobs.candidates(ns, { definitions: [definition], lineage: [], affinity: {} }),
 	'jobs.candidates.finalizer': jobs.candidates(ns, { definitions: [], lineage: [], affinity: {}, finalizer: true }),
+	'jobs.candidates.leaf': jobs.candidates(ns, {
+		definitions: [],
+		lineage: [],
+		affinity: {},
+		leaf: 'band:3/s',
+		limit: 4,
+	}),
+	'jobs.candidates.before': jobs.candidates(ns, { definitions: [], lineage: [], affinity: {}, before: 0, limit: 4 }),
+	'claim.ready': fairClaim.ready(ns, ['activity:d@1']),
+	'claim.ready.finalizer': fairClaim.ready(ns, ['activity:d@1'], false),
+	'claim.states': fairClaim.states(ns, ['', 'band:3']),
+	'claim.weights': fairClaim.weights(ns, ['s']),
+	'claim.charge': fairClaim.charge(ns, 'band:3', { pass: 10, vtime: 5 }),
+	'claim.charged': fairClaim.charged(ns, id, 1),
+	'claim.correct': fairClaim.correct(ns, 'band:3', -10),
+	'claim.held': fairClaim.held(ns, id, 1),
+	'claim.status': fairClaim.status(ns, id),
 	'jobs.due': jobs.due(ns, id),
 	'jobs.claim': jobs.claim(ns, id, { sequence: 1, ...claim, lease: 1000, deadline: 2000 }),
 	'jobs.start': jobs.start(ns, id, 1, 1),
