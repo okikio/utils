@@ -24,10 +24,35 @@ export interface MeterOptions {
 	readonly value?: MeterValueKindType;
 	/** Largest count of fraction digits of a `decimal` meter, from 0 to 38. Required for `decimal` only. */
 	readonly scale?: number;
+	/** Declared reading attributes. Omit it to keep a free record of scalar attributes. */
+	readonly attributes?: AttributeSchemaType;
 }
 
+/** Scalar value of one reading attribute. */
+export type AttributeValueType = string | number | boolean;
+
+/** Declaration of one reading attribute. */
+export interface AttributeDeclarationType {
+	/** Value type. `integer` means a safe integer number. */
+	readonly type: 'string' | 'integer' | 'boolean';
+	/** Reject a reading that omits this attribute. */
+	readonly required?: boolean;
+	/**
+	 * `low` (default): a rollup may group by it, and it keeps at most `limit` distinct values per meter per hour.
+	 * `high`: an identity such as an operation id. It stays on the raw reading and never becomes a rollup group.
+	 */
+	readonly cardinality?: 'low' | 'high';
+	/** Distinct values per hour of a `low` attribute. Later new values become `other`. @default 64 */
+	readonly limit?: number;
+	/** Still read, but replaced: `use` names the attribute that takes its value on read. */
+	readonly deprecated?: { readonly since: string; readonly use?: string };
+}
+
+/** Attribute declarations of one meter, by attribute name. */
+export type AttributeSchemaType = Readonly<Record<string, AttributeDeclarationType>>;
+
 /** Common aggregation names. Other text stays allowed, so old definitions keep their meaning. */
-export type MeterAggregationType = 'sum' | 'max' | 'min' | 'last' | 'histogram' | (string & {});
+export type MeterAggregationType = 'sum' | 'max' | 'min' | 'last' | 'histogram' | (string & Record<never, never>);
 
 /** Immutable meter contract and its declared effect definition. */
 export interface MeterDefinition extends CatalogEntryIdentity {
@@ -43,6 +68,8 @@ export interface MeterDefinition extends CatalogEntryIdentity {
 	readonly value: MeterValueKindType;
 	/** Largest count of fraction digits; present only for a `decimal` meter. */
 	readonly scale?: number;
+	/** Declared reading attributes, when the meter declares them. */
+	readonly attributes?: AttributeSchemaType;
 	/** Effect declared for runtimes that record one measurement. */
 	readonly effect: EffectDefinition;
 }
@@ -52,7 +79,7 @@ export interface MeterRecordOptions {
 	/** Caller-stable key used for deterministic identity or keyed coordination. */
 	readonly key: string;
 	/** Additional bounded dimensions attached to the recorded meter fact. */
-	readonly attributes?: Readonly<Record<string, string | number | boolean>>;
+	readonly attributes?: Readonly<Record<string, AttributeValueType>>;
 }
 
 /** Named meter catalog. */

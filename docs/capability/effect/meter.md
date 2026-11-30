@@ -190,6 +190,34 @@ instead of reading a wrong number. A meter defined without a kind keeps `number`
 Use `meter.readingSchema(kind, scale)` to check a stored reading of any kind, and `meter.value(definition, reading)` to
 get its exact value.
 
+## Declare reading attributes
+
+Two writers can name one dimension in two ways, such as `region` and `zone`. Declare the attributes of a meter to give
+each one a single name and type:
+
+```ts
+const Requests = meter.define({
+	id: 'request.count',
+	value: 'integer',
+	attributes: {
+		region: { type: 'string', required: true },
+		zone: { type: 'string', deprecated: { since: '1.2.0', use: 'region' } },
+		operation: { type: 'string', cardinality: 'high' },
+	},
+});
+```
+
+| Case | Result |
+| --- | --- |
+| A required attribute is missing, or a value has the wrong type | `record()` rejects |
+| The reading has an attribute the meter does not declare | The attribute stays; one `meter.attribute.unknown` warning per name |
+| A `low` attribute gets more than `limit` (default 64) distinct values in one hour | Later new values become `other`; one `meter.attribute.overflow` warning per hour |
+| A stored reading has a deprecated attribute with `use` | `meter.readAttributes()` copies its value to the new name |
+
+Warnings go to the context instrument, so they are telemetry, not part of the reading. Use `meter.groupAttributes()`
+to get the attributes a rollup may group by: the current `low` attributes. `high` attributes, such as an operation id,
+stay on the raw reading.
+
 ## Catalogs
 
 Use `catalog()`, `select()`, and `compose()` to list, choose, and combine named meters. They use the same rules
