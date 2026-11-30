@@ -13,11 +13,11 @@ import { algorithm, output } from './backend/output.ts';
 import type { AlgorithmType, EncodingType } from './digest.ts';
 import { wrap } from './backend/hasher.ts';
 import { portable } from './backend/portable.ts';
-import type { HasherType } from './backend/hasher.ts';
-export type { HasherType } from './backend/hasher.ts';
+import type { Hasher } from './backend/hasher.ts';
+export type { Hasher } from './backend/hasher.ts';
 export type { AlgorithmType, EncodingType, InputType } from './digest.ts';
 /** Allocate one incremental state; the owner must finalize or destroy it. */
-export function create(name: AlgorithmType = 'sha256'): HasherType {
+export function create(name: AlgorithmType = 'sha256'): Hasher {
 	if (native.provider) {
 		algorithm(name);
 		return wrap(native.state(native.provider.createHash(name)));

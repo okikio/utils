@@ -1,7 +1,7 @@
 /** Cancellation must prevent late source values from starting new side effects. @module */
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
-import { mapPooledOrdered } from './bounded.ts';
+import { mapOrdered } from './bounded.ts';
 
 describe('ordered mapper admission', () => {
 	it('closes a source value arriving after caller cancellation without invoking its mapper', async () => {
@@ -20,7 +20,7 @@ describe('ordered mapper admission', () => {
 				closed = true;
 			}
 		}
-		const values = Array.fromAsync(mapPooledOrdered({
+		const values = Array.fromAsync(mapOrdered({
 			items: source(),
 			concurrency: 1,
 			signal: controller.signal,
@@ -54,7 +54,7 @@ describe('ordered mapper admission', () => {
 				closed = true;
 			}
 		}
-		const values = Array.fromAsync(mapPooledOrdered({
+		const values = Array.fromAsync(mapOrdered({
 			items: source(),
 			concurrency: 2,
 			async map(value, { signal }) {

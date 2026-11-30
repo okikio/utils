@@ -65,7 +65,7 @@ One level deeper: the constructors call `Object.freeze()` on those small wrapper
 and read either `value` or `failure`. There is no scheduler, automatic retry or hidden exception conversion.
 
 Keeping failure as data makes a normal absence visible in the function's return type. Unexpected exceptions can still
-throw. Use `getOr()` for an explicit fallback or `getOrElse()` when creating that fallback should happen only on
+throw. Use `unwrapOr()` for an explicit fallback or `unwrapOrElse()` when creating that fallback should happen only on
 failure.
 
 ## Add validation and recognizable failure reasons

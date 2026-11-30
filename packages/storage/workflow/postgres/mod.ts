@@ -10,7 +10,7 @@ export type {
 	PruneResult,
 	Receipt,
 	ReceiptType,
-	StoreType,
+	Store,
 	Transaction,
 	WriteOptions,
 } from './postgresjs.ts';

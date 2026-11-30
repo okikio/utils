@@ -23,9 +23,9 @@ describe('result', () => {
 		const success: result.Result<() => string, Error> = result.ok(stored);
 		const failure: result.Result<() => string, Error> = result.fail(new Error('missing'));
 
-		expect(result.getOr(success, fallback)).toBe(stored);
-		expect(result.getOr(failure, fallback)).toBe(fallback);
-		expect(result.getOrElse(failure, () => fallback)).toBe(fallback);
+		expect(result.unwrapOr(success, fallback)).toBe(stored);
+		expect(result.unwrapOr(failure, fallback)).toBe(fallback);
+		expect(result.unwrapOrElse(failure, () => fallback)).toBe(fallback);
 	});
 
 	it('throws the exact failure occurrence when unwrapping a failed result', () => {

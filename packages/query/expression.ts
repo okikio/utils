@@ -202,7 +202,7 @@ export function evaluate<Leaf>(
 	limits: QueryExpressionLimits = {},
 ): boolean {
 	// Validate the whole tree first. Short-circuit evaluation must not hide an invalid unvisited branch.
-	inspectExpression(value, isLeaf, undefined, limits);
+	inspect(value, isLeaf, undefined, limits);
 	return visit(value);
 	/** Evaluate only after complete structural preflight, then short-circuit comparisons in authored order. */
 	function visit(entry: QueryExpression<Leaf>): boolean {
@@ -227,20 +227,20 @@ export function evaluate<Leaf>(
  * or storage. Domain packages keep those semantics and can use the visit path
  * for precise validation errors.
  */
-export function inspectExpression<Leaf>(
+export function inspect<Leaf>(
 	value: QueryExpression<NoInfer<Leaf>>,
 	isLeaf: (value: unknown) => value is Leaf,
 	onLeaf?: (visit: QueryExpressionLeafVisit<Leaf>) => void,
 	limits?: QueryExpressionLimits,
 ): QueryExpressionInspection;
 /** Inspect a domain predicate that accepts the caller's already typed expression. */
-export function inspectExpression<Leaf>(
+export function inspect<Leaf>(
 	value: QueryExpression<Leaf>,
 	isLeaf: QueryExpressionLeafPredicate<Leaf>,
 	onLeaf?: (visit: QueryExpressionLeafVisit<Leaf>) => void,
 	limits?: QueryExpressionLimits,
 ): QueryExpressionInspection;
-export function inspectExpression<Leaf>(
+export function inspect<Leaf>(
 	value: QueryExpression<Leaf>,
 	isLeaf: QueryExpressionLeafPredicate<Leaf>,
 	onLeaf?: (visit: QueryExpressionLeafVisit<Leaf>) => void,
@@ -256,12 +256,12 @@ export function inspectExpression<Leaf>(
 	for (const [name, count] of Object.entries(bounds)) {
 		if (!Number.isSafeInteger(count) || count < 1) throw new RangeError(`${name} must be a positive safe integer.`);
 	}
-	inspect(value, isLeaf, onLeaf, [], 1, state, bounds, new Set());
+	walk(value, isLeaf, onLeaf, [], 1, state, bounds, new Set());
 	return { ...state } satisfies QueryExpressionInspection;
 }
 
 /** Check node shape, active-path cycles, and bounds before visiting its descendants or admitting a leaf. */
-function inspect<Leaf>(
+function walk<Leaf>(
 	value: QueryExpression<Leaf>,
 	isLeaf: QueryExpressionLeafPredicate<Leaf>,
 	onLeaf: ((visit: QueryExpressionLeafVisit<Leaf>) => void) | undefined,
@@ -293,7 +293,7 @@ function inspect<Leaf>(
 	active.add(node);
 	try {
 		if (node.kind === 'not') {
-			inspect(node.filter, isLeaf, onLeaf, [...path, 'filter'], depth + 1, state, limits, active);
+			walk(node.filter, isLeaf, onLeaf, [...path, 'filter'], depth + 1, state, limits, active);
 			return;
 		}
 		if ((node.kind !== 'all' && node.kind !== 'any') || !Array.isArray(node.filters) || node.filters.length === 0) {
@@ -304,12 +304,10 @@ function inspect<Leaf>(
 		}
 		state.maximumSiblings = Math.max(state.maximumSiblings, node.filters.length);
 		for (const [index, child] of node.filters.entries()) {
-			inspect(child, isLeaf, onLeaf, [...path, 'filters', index], depth + 1, state, limits, active);
+			walk(child, isLeaf, onLeaf, [...path, 'filters', index], depth + 1, state, limits, active);
 		}
 	} finally {
 		// Shared subtrees are valid repeated occurrences; only ancestry cycles are forbidden.
 		active.delete(node);
 	}
 }
-
-export { inspectExpression as inspect };

@@ -115,7 +115,7 @@ await using document = await csv.parseStream(new Response(input).body!, {
 const companies = new Map<string, string>();
 
 for await (const rows of streams.batch(document.rows, { maximumItems: 2, signal: owner.signal })) {
-	const accounts = concurrency.mapPooledOrdered({
+	const accounts = concurrency.mapOrdered({
 		items: rows,
 		concurrency: 2,
 		signal: owner.signal,

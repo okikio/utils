@@ -68,11 +68,11 @@ describe('environment value sources', () => {
 		});
 	});
 
-	it('reads ambient values lazily through env.env', () => {
+	it('reads ambient values lazily through env.ambient', () => {
 		const key = `EXAMPLE_ENV_TEST_${crypto.randomUUID().replaceAll('-', '_')}`;
 		try {
 			process.env[key] = 'runtime-value';
-			expect(env.env.get(key)).toBe('runtime-value');
+			expect(env.ambient.get(key)).toBe('runtime-value');
 		} finally {
 			delete process.env[key];
 		}

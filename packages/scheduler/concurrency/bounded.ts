@@ -16,7 +16,7 @@ export interface PooledOperationContext {
  * The original thrown value is retained, including `undefined`; native abort
  * signals can normalize that value without changing the terminal rejection.
  */
-export async function runBoundedQueue<T>(input: {
+export async function each<T>(input: {
 	readonly items: Iterable<T> | AsyncIterable<T>;
 	readonly concurrency: number;
 	readonly shouldStop?: () => boolean;
@@ -81,7 +81,7 @@ export async function runBoundedQueue<T>(input: {
  * first and cleanup second, with the operation as cause. A sole failure keeps its
  * exact value, including undefined.
  */
-export async function* mapPooledOrdered<T, R>(input: {
+export async function* mapOrdered<T, R>(input: {
 	readonly items: Iterable<T> | AsyncIterable<T>;
 	readonly concurrency: number;
 	readonly signal?: AbortSignal;
@@ -203,7 +203,7 @@ async function* iterate<T>(items: Iterable<T> | AsyncIterable<T>): AsyncIterable
  * carries completions while `pooledMap()` continues to own admission. No custom
  * semaphore or Promise-race scheduler is maintained here.
  */
-export async function* mapPooledUnordered<T, R>(input: {
+export async function* mapUnordered<T, R>(input: {
 	readonly items: Iterable<T> | AsyncIterable<T>;
 	readonly concurrency: number;
 	readonly shouldStop?: () => boolean;

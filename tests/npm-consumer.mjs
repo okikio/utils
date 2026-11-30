@@ -44,7 +44,7 @@ import { execFileSync } from 'node:child_process';
 			maximumRequestBytes: 4096,
 			maximumResponseBytes: 4096,
 		}).call(Route.operations[0], {}),
-		(error) => error instanceof client.ClientResponseError && error.status === 200 && error.cause instanceof Error,
+		(error) => error instanceof client.ProtocolError && error.status === 200 && error.cause instanceof Error,
 	);
 }
 console.log('Packed Server preserves plain fields, selects media and retains validation status.');
@@ -104,7 +104,7 @@ console.log('Packed Server preserves plain fields, selects media and retains val
 				baseUrl: 'https://packed.invalid',
 				fetch: () => Response.json({ meta: { source: 'handler' } }),
 			}).call(Route.operations[0], {}),
-			(error) => error instanceof client.ClientResponseError && error.status === 200,
+			(error) => error instanceof client.ProtocolError && error.status === 200,
 		);
 	}
 }
@@ -310,7 +310,7 @@ for (const specifier of paths) {
 for (const load of [async (name) => import(name)]) {
 	const result = await load('@okikio/result');
 	assert.equal(result.unwrap(result.ok('asset-42')), 'asset-42');
-	assert.equal(result.getOr(result.fail('missing'), 'fallback'), 'fallback');
+	assert.equal(result.unwrapOr(result.fail('missing'), 'fallback'), 'fallback');
 	const umbrella = await load('@okikio/utils/result');
 	assert.equal(umbrella.unwrap(umbrella.ok(42)), 42);
 	const duration = await load('@okikio/duration');

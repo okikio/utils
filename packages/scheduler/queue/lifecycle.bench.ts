@@ -18,7 +18,7 @@ async function cycle(verify = false): Promise<queue.QueueStats> {
 	await using ctx = context.create({ id: 'queue-benchmark', clock });
 	await using jobs = queue.memory<number, number>({ clock, id: ids() });
 
-	const refs: queue.QueueRef[] = [];
+	const refs: queue.QueueReference[] = [];
 	for (let index = 0; index < ITEMS; index += 1) refs.push(await jobs.add(ctx, index));
 	const claims = await jobs.claim(ctx, { limit: ITEMS, owner: 'benchmark' });
 	if (verify && (claims.length !== ITEMS || !claims.every((claim, index) => claim.value === index))) {

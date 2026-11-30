@@ -233,7 +233,7 @@ an authoritative `closed` receipt. Thread handles now expose that receipt: it se
 correlation release, separately from cooperative shutdown messages and Observable lifecycle notifications.
 
 Await `ready` before the first call. `request` sends once to the current ready generation; startup, backoff and full
-capacity reject `UnavailableError`. There is no waiting queue. A lost generation rejects outstanding calls with
+capacity reject `RefusedError`. There is no waiting queue. A lost generation rejects outstanding calls with
 `UncertainRequestError`; an external side effect may already have committed. Reconcile with application-owned stable
 operation IDs before deciding whether to resend. Late old-generation replies cannot complete calls in a replacement.
 

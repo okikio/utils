@@ -1,6 +1,6 @@
 /** Adapter-independent environment field normalization. @module */
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { defineEnvironmentField } from './definition.ts';
+import { defineField } from './definition.ts';
 import { resolveMetadata } from './metadata.ts';
 import type { EnvironmentField, EnvironmentFieldMetadata, EnvironmentFieldMetadataInput } from './types.ts';
 
@@ -36,7 +36,7 @@ export function normalize<Schema extends StandardSchemaV1>(
 	const schema = input as Schema;
 	const existing = variables.get(schema);
 	if (existing) return existing;
-	const field = defineEnvironmentField('variable', schema, metadata('variable', native(schema), undefined, key));
+	const field = defineField('variable', schema, metadata('variable', native(schema), undefined, key));
 	variables.set(schema, field);
 	return field;
 }

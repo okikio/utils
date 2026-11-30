@@ -70,8 +70,8 @@ Use a mapper when values only need bounded local execution. These data URLs supp
 service.
 
 ```ts runnable=focused-example.ts
-import { mapPooledOrdered } from '@okikio/scheduler/concurrency';
-const values = mapPooledOrdered({
+import { mapOrdered } from '@okikio/scheduler/concurrency';
+const values = mapOrdered({
 	items: ['data:text/plain,first', 'data:text/plain,second', 'data:text/plain,third'],
 	concurrency: 2,
 	async map(url, { signal }) {
@@ -187,7 +187,7 @@ exposing these methods.
 
 ## Measure scheduling and queue pressure
 
-The mapping benchmark compares public `map()` with `mapPooledOrdered()` or `mapPooledUnordered()` at concurrency
+The mapping benchmark compares public `map()` with `mapOrdered()` or `mapUnordered()` at concurrency
 1, 8 and 64. Both paths use the same ordering and consumer-acknowledgement rules and check exact output multiplicity.
 An ordered slow first result can delay delivery even when later results are ready.
 

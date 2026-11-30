@@ -5,7 +5,7 @@ import { algorithm } from '../backend/output.ts';
 import type { AlgorithmType } from '../digest.ts';
 export type { AlgorithmType, InputType } from '../digest.ts';
 /** A reusable non-extractable native key, owned by this signer rather than a global cache. */
-export interface SignerType {
+export interface Signer {
 	/** Copy the admitted message before signing. Output is the complete tag. */
 	sign(input: InputType): Promise<Uint8Array>;
 	/** Copy message and tag before verification; malformed tag lengths return false. */
@@ -16,7 +16,7 @@ export interface SignerType {
  * garbage collection; Web Crypto provides no explicit key erasure operation.
  * Keys are bytes, not passwords; choose random keys of at least the digest size.
  */
-export async function create(name: AlgorithmType, secret: Uint8Array): Promise<SignerType> {
+export async function create(name: AlgorithmType, secret: Uint8Array): Promise<Signer> {
 	const raw = copy(secret);
 	if (raw.length === 0) throw new RangeError('HMAC key must not be empty.');
 	let key: CryptoKey;

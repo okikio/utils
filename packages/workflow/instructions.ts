@@ -53,7 +53,6 @@ import type {
 	WorkflowSleepCommand,
 	WorkflowWaitCommand,
 } from './types.ts';
-import { assertIdentifier, assertInstruction, assertOperation, assertStableKey, boundedConcurrency } from './assert.ts';
 import { CancelledError, FaultError } from './errors.ts';
 
 /** Version shared by the built-in workflow instruction envelopes in this source revision. */
@@ -66,7 +65,7 @@ const operationInstructions = new WeakMap<object, WorkflowInstruction>();
 
 /** Create an author-facing operation backed by one instruction. */
 export function operation<Value, Failure = never>(instruction: WorkflowInstruction): WorkflowOperation<Value, Failure> {
-	assertInstruction(instruction);
+	assert.instruction(instruction);
 	const value = Object.freeze({
 		/**
 		 * Returns the native iterator view used by synchronous iteration protocols.
@@ -148,7 +147,7 @@ export function waitForEvent<Value>(
 	definition: WorkflowSignal<Value>,
 	options: WorkflowCommandOptions & { readonly key?: string; readonly until?: string } = {},
 ): WorkflowOperation<import('./types.ts').EventResult<Value>> {
-	assertIdentifier(definition.id, 'workflow event');
+	assert.identifier(definition.id, 'workflow event');
 	schema.assert(codec.input(definition.value), 'workflow event schema');
 	const eventKey = options.key ?? 'default';
 	if (!eventKey.trim() || eventKey.length > 512) throw new TypeError('Event key must contain 1..512 characters.');
@@ -308,7 +307,7 @@ export function defer(
 	cleanup: WorkflowOperation<unknown, unknown>,
 	options: WorkflowCommandOptions = {},
 ): WorkflowOperation<void> {
-	const cleanupInstruction = createdInstruction(cleanup, 'workflow.defer cleanup');
+	const cleanupInstruction = instructionOf(cleanup, 'workflow.defer cleanup');
 	if (
 		cleanupInstruction.category !== 'command' ||
 		(cleanupInstruction.type !== 'activity' && cleanupInstruction.type !== 'child-workflow')
@@ -370,7 +369,7 @@ export function parallel<Values extends WorkflowOperations>(
 			failure: options.failure ?? 'fail-fast',
 			...(options.concurrency === undefined
 				? {}
-				: { concurrency: boundedConcurrency(options.concurrency, 'parallel concurrency') }),
+				: { concurrency: assert.concurrency(options.concurrency, 'parallel concurrency') }),
 			...instructionMetadata(options),
 		} satisfies WorkflowParallelInstruction<Values>,
 	);
@@ -424,11 +423,11 @@ export function map<Item, Value, Failure>(
 	// factory callbacks must stay deterministic and must not perform external work.
 	const entries = Object.freeze(items.map((item, index): WorkflowMapEntry<Value, Failure> => {
 		const key = options.key(item, index);
-		assertStableKey(key);
+		assert.stableKey(key);
 		if (keys.has(key)) throw new TypeError(`Workflow map produced duplicate key ${JSON.stringify(key)}.`);
 		keys.add(key);
 		const childOperation = createOperation(item, index);
-		assertOperation(childOperation);
+		assert.operation(childOperation);
 		return Object.freeze({ key, operation: childOperation });
 	}));
 	const instruction = Object.freeze(
@@ -437,7 +436,7 @@ export function map<Item, Value, Failure>(
 			type: 'map',
 			version: builtInInstructionVersion,
 			entries,
-			concurrency: boundedConcurrency(options.concurrency, 'map concurrency'),
+			concurrency: assert.concurrency(options.concurrency, 'map concurrency'),
 			failure: options.failure ?? 'fail-fast',
 			...(options.instructionKey === undefined ? {} : { key: options.instructionKey }),
 			...(options.annotations === undefined ? {} : { annotations: freezeAnnotations(options.annotations) }),
@@ -452,7 +451,7 @@ export function retry<Value, Failure>(
 	options: WorkflowRetryOptions,
 ): WorkflowOperation<Value, Failure> {
 	recordCore.assert(options, 'workflow retry options');
-	assertOperation(childOperation);
+	assert.operation(childOperation);
 	const delay = options.delay === undefined ? undefined : temporal.Duration.from(options.delay);
 	const maximumDelay = options.maximumDelay === undefined ? undefined : temporal.Duration.from(options.maximumDelay);
 	const backoff = options.backoff ?? 1;
@@ -492,7 +491,7 @@ export function retry<Value, Failure>(
  * paths when the interpreter enters them.
  */
 export function describe(instruction: WorkflowInstruction, path: string): WorkflowInstructionDescription {
-	assertInstruction(instruction);
+	assert.instruction(instruction);
 	if (path.trim().length === 0) throw new TypeError('Workflow instruction path must not be empty.');
 	return Object.freeze({
 		path,
@@ -675,7 +674,7 @@ function instructionMetadata(
 	options: WorkflowCommandOptions,
 ): Readonly<{ readonly key?: string; readonly annotations?: WorkflowAnnotations }> {
 	recordCore.assert(options, 'workflow command options');
-	if (options.key !== undefined) assertStableKey(options.key);
+	if (options.key !== undefined) assert.stableKey(options.key);
 	return {
 		...(options.key === undefined ? {} : { key: options.key }),
 		...(options.annotations === undefined ? {} : { annotations: freezeAnnotations(options.annotations) }),
@@ -716,8 +715,8 @@ function assertOperations(value: WorkflowOperations): void {
 		throw new TypeError('Workflow control instruction requires at least one operation.');
 	}
 	for (const [key, childOperation] of recordCore.entries(value, 'workflow operation record')) {
-		assertStableKey(key);
-		assertOperation(childOperation);
+		assert.stableKey(key);
+		assert.operation(childOperation);
 	}
 }
 
@@ -729,8 +728,8 @@ function assertOperations(value: WorkflowOperations): void {
  *
  * @internal
  */
-export function createdInstruction(value: WorkflowOperation<unknown, unknown>, label: string): WorkflowInstruction {
-	assertOperation(value);
+export function instructionOf(value: WorkflowOperation<unknown, unknown>, label: string): WorkflowInstruction {
+	assert.operation(value);
 	const instruction = operationInstructions.get(value as object);
 	if (instruction === undefined) {
 		throw new TypeError(`${label} must come from a workflow or activity operation creator.`);

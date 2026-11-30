@@ -32,7 +32,7 @@ const Policy = workflow.PolicySchema.parse({
 });
 
 /** Compile-time consumer contract: input and result inference must survive the durable client boundary. */
-async function types(client: workflow.ClientType): Promise<void> {
+async function types(client: workflow.Client): Promise<void> {
 	const ref = await client.submit(Text, 'text', { scope: 'scope', key: 'key' });
 	const value: string = await client.wait(Text, ref, { signal: new AbortController().signal });
 	void value;
@@ -243,7 +243,7 @@ describe('durable client boundary', () => {
 			scope: 'scope',
 			definition: { kind: 'workflow', id: Text.id, version: Text.version },
 		};
-		const decisions: { action: string; options: workflow.ControlOptions }[] = [];
+		const decisions: { action: string; options: workflow.ControlOptionsType }[] = [];
 		const store: ClientStore = {
 			namespace: 'test',
 			async accept() {

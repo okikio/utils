@@ -197,7 +197,7 @@ function compareServiceRoutes(
 	left: ServiceRuntimeRoute,
 	right: ServiceRuntimeRoute,
 ): number {
-	const path = http.compareRouteSpecificity(left.path, right.path);
+	const path = http.comparePaths(left.path, right.path);
 	if (path !== 0) return -path;
 	if (left.path === right.path) {
 		if (left.method === 'HEAD' && right.method === 'GET') return -1;

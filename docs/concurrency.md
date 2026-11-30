@@ -22,8 +22,8 @@ Run from this checkout after `mise run prepare`. Save the runnable block as `exa
 `mise exec -- deno run example.ts`.
 
 ```ts runnable
-import { mapPooledOrdered } from '@okikio/scheduler/concurrency';
-const values = mapPooledOrdered({
+import { mapOrdered } from '@okikio/scheduler/concurrency';
+const values = mapOrdered({
 	items: ['data:text/plain,first', 'data:text/plain,second', 'data:text/plain,third'],
 	concurrency: 2,
 	/** Forward mapper cancellation to I/O so early consumer exit can stop outstanding reads. */
@@ -47,14 +47,14 @@ The byte counts show the input order. To see what happens when one request takes
 other two finish. The consumer still receives `first`, `second`, `third`:
 
 ```ts runnable=ordered-tasks.ts
-import { mapPooledOrdered } from '@okikio/scheduler/concurrency';
+import { mapOrdered } from '@okikio/scheduler/concurrency';
 
 const releaseFirst = Promise.withResolvers<void>();
 const tailsFinished = Promise.withResolvers<void>();
 const completed: string[] = [];
 
 // Collecting starts iteration. All three calls fit, but the first cannot finish yet.
-const delivered = Array.fromAsync(mapPooledOrdered({
+const delivered = Array.fromAsync(mapOrdered({
 	items: ['first', 'second', 'third'],
 	concurrency: 3,
 	async map(name) {
@@ -116,13 +116,13 @@ close it when you stop. Choose whether the reader gets results in input order or
 
 ## Run bounded work with explicit cancellation
 
-`mapPooledOrdered()` keeps at most `concurrency` mapper calls active and yields results in input order:
+`mapOrdered()` keeps at most `concurrency` mapper calls active and yields results in input order:
 
 ```ts
 import * as concurrency from '@okikio/scheduler/concurrency';
 
 for await (
-	const html of concurrency.mapPooledOrdered({
+	const html of concurrency.mapOrdered({
 		items: urls,
 		concurrency: 8,
 		async map(url, { signal }) {
@@ -138,11 +138,11 @@ for await (
 If one call fails, the utility signals the other active calls to stop. It waits for them to settle before throwing
 the first failure. If you stop reading early, it also closes the input iterator.
 
-Use `mapPooledUnordered()` when completed work should be handled immediately:
+Use `mapUnordered()` when completed work should be handled immediately:
 
 ```ts
 for await (
-	const result of concurrency.mapPooledUnordered({
+	const result of concurrency.mapUnordered({
 		items: urls,
 		concurrency: 8,
 		async map(url, { signal }) {
@@ -154,7 +154,7 @@ for await (
 }
 ```
 
-Use `runBoundedQueue()` when the operation has side effects and does not produce a value for the consumer.
+Use `each()` when the operation has side effects and does not produce a value for the consumer.
 
 ## Channels
 
@@ -187,7 +187,7 @@ import * as context from '@okikio/context';
 await using ctx = context.create({ id: 'asset-discovery' });
 
 for await (
-	const asset of concurrency.mapPooledUnordered({
+	const asset of concurrency.mapUnordered({
 		items: urls,
 		concurrency: 6,
 		signal: ctx.signal,
@@ -208,9 +208,9 @@ own batch. Limiting the batch does not change when the Context ends.
 
 | Convenience            | Manual equivalent                                                      | Utility-owned invariant                                |
 | ---------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------ |
-| `runBoundedQueue()`    | semaphore + iterator loop + abort controller + sibling failure cleanup | bounded side-effect execution                          |
-| `mapPooledOrdered()`   | bounded scheduler + result slots + failure draining                    | input-order results without unhandled sibling failures |
-| `mapPooledUnordered()` | scheduler + completion channel + early-consumer cancellation           | completion-order delivery with bounded admission       |
+| `each()`    | semaphore + iterator loop + abort controller + sibling failure cleanup | bounded side-effect execution                          |
+| `mapOrdered()`   | bounded scheduler + result slots + failure draining                    | input-order results without unhandled sibling failures |
+| `mapUnordered()` | scheduler + completion channel + early-consumer cancellation           | completion-order delivery with bounded admission       |
 | `Channel`              | waiter queues + capacity accounting + close/error propagation          | bounded async hand-off                                 |
 
 The package removes concurrency bookkeeping. It does not choose business priority, retry policy, queue durability, or

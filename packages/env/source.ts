@@ -61,7 +61,7 @@ export function record(values: EnvironmentRecord): EnvironmentSource {
  *
  * @example Runtime values with explicit overrides
  * ```ts
- * const source = env.merge(env.env, { PORT: '4321' });
+ * const source = env.merge(env.ambient, { PORT: '4321' });
  * ```
  *
  * @example Sparse override
@@ -113,7 +113,7 @@ function getRuntimeValue(key: string): string | undefined {
  * Browser and edge runtimes that expose neither ambient API behave as an empty
  * source; their composition root should pass deployment bindings explicitly.
  */
-export const env: EnvironmentSource = {
+export const ambient: EnvironmentSource = {
 	/**
 	 * Read this key lazily from the host; importing env performs no ambient read.
 	 *

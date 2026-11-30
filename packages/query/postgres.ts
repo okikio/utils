@@ -1,5 +1,5 @@
 /** Parameterized PostgreSQL SELECT statements for checked collection queries. @module */
-import { inspectExpression } from './expression.ts';
+import { inspect } from './expression.ts';
 import type { QueryExpression } from './expression.ts';
 import type { CursorCodec, QueryAdapterCapabilities, QueryFields, QueryFilter, QueryValue } from './types.ts';
 
@@ -236,7 +236,7 @@ export function compile<Fields extends QueryFields>(value: QueryValue<Fields>, o
 	let text = `SELECT ${selected} FROM ${relation}`;
 	const predicates: string[] = [];
 	if (value.filter !== undefined) {
-		inspectExpression(
+		inspect(
 			value.filter,
 			(node): node is QueryFilter<Fields> =>
 				typeof node === 'object' && node !== null && !('kind' in node) && 'field' in node && 'operator' in node,

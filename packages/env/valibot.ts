@@ -3,17 +3,12 @@ import { blank } from './value.ts';
 import type { GenericSchema, GenericSchemaAsync } from 'valibot';
 import { getDescription, getExamples, getMetadata as getValibotMetadata, getTitle } from 'valibot';
 
-import {
-	compose as composeStandard,
-	define as environmentStandard,
-	defineEnvironmentField,
-	requirement,
-} from './definition.ts';
+import { compose as composeStandard, define as environmentStandard, defineField, requirement } from './definition.ts';
 import { EnvironmentError } from './error.ts';
 import * as field from './field.ts';
 import { example, manifest, requirementReport } from './projection.ts';
 import * as recordCore from '@okikio/collection/record';
-import { env, isSource, merge, record, select } from './source.ts';
+import { ambient, isSource, merge, record, select } from './source.ts';
 import type {
 	EnvironmentDefinition,
 	EnvironmentField,
@@ -125,7 +120,7 @@ export function variable<const Schema extends ValibotEnvironmentSchema>(
 	schema: Schema,
 	metadataOverride?: EnvironmentFieldMetadataInput,
 ): EnvironmentField<Schema, 'variable'> {
-	return defineEnvironmentField(
+	return defineField(
 		'variable',
 		schema,
 		field.metadata('variable', getMetadata(schema), metadataOverride),
@@ -137,7 +132,7 @@ export function secret<const Schema extends ValibotEnvironmentSchema>(
 	schema: Schema,
 	metadataOverride?: EnvironmentFieldMetadataInput,
 ): EnvironmentField<Schema, 'secret'> {
-	return defineEnvironmentField(
+	return defineField(
 		'secret',
 		schema,
 		field.metadata('secret', getMetadata(schema), metadataOverride),
@@ -148,8 +143,8 @@ export function secret<const Schema extends ValibotEnvironmentSchema>(
 export const compose = composeStandard;
 
 export {
+	ambient,
 	blank,
-	env,
 	EnvironmentError,
 	example,
 	isSource,

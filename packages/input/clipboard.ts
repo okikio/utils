@@ -8,7 +8,7 @@ import * as pending from './pending.ts';
 import * as targets from './targets.ts';
 
 /** Bounded MIME selection never reads a Blob or prompts for clipboard permission. */
-export interface SelectOptionsType {
+export interface SelectOptions {
 	/** Ordered preferred MIME types; the first offered preference wins per item. */
 	readonly preferredTypes: readonly string[];
 	/** Maximum clipboard items inspected. */
@@ -20,7 +20,7 @@ export interface SelectOptionsType {
 /** Select one representation per item, retaining exact borrowed item identities and input order. */
 export function select<Value extends Item>(
 	items: readonly Value[],
-	options: SelectOptionsType,
+	options: SelectOptions,
 ): readonly Readonly<{ item: Value; type: string }>[] {
 	const { maximumItems, maximumTypes } = options;
 	if (
@@ -50,7 +50,7 @@ export type ReadOutcomeType<Value extends Item> =
 	| Readonly<{ status: 'denied' | 'failed'; error: unknown }>;
 
 /** Bound detached results before copying. The host still owns its initial allocation. */
-export interface AttemptOptionsType extends Options {
+export interface AttemptOptions extends Options {
 	/** Maximum returned items accepted by this read attempt. */
 	readonly maximumItems: number;
 }
@@ -62,7 +62,7 @@ export interface AttemptOptionsType extends Options {
  */
 export async function attempt<Value extends Item>(
 	host: Host<Value>,
-	options: AttemptOptionsType,
+	options: AttemptOptions,
 ): Promise<ReadOutcomeType<Value>> {
 	if (!Number.isSafeInteger(options.maximumItems) || options.maximumItems < 0) {
 		throw new RangeError('Clipboard maximumItems must be a non-negative safe integer.');

@@ -25,7 +25,7 @@ const claimable: sql.Expr<boolean, typeof items.key> = sql.or(
 );
 
 /** The exact live claim: same item, claim and owner, still claimed and not expired. */
-function live(namespace: string, claim: ClaimRef): sql.Expr<boolean, typeof items.key> {
+function live(namespace: string, claim: ClaimReference): sql.Expr<boolean, typeof items.key> {
 	return sql.and(
 		c.namespace.eq(namespace),
 		c.id.eq(claim.itemId),
@@ -40,7 +40,7 @@ function live(namespace: string, claim: ClaimRef): sql.Expr<boolean, typeof item
 const released = { claim: null, owner: null, claimed: null, expires: null } as const;
 
 /** The fields that identify a claim. */
-export interface ClaimRef {
+export interface ClaimReference {
 	readonly id: string;
 	readonly itemId: string;
 	readonly owner: string;
@@ -151,7 +151,7 @@ export function claim(options: {
 /** Put a live claim back in the queue, due at `available` or after `delay` milliseconds. */
 export function retry(
 	namespace: string,
-	claim: ClaimRef,
+	claim: ClaimReference,
 	options: { available?: Temporal.Instant; delay: number; priority?: number },
 ) {
 	return sql.update(items, {
@@ -163,14 +163,14 @@ export function retry(
 }
 
 /** Extend a live claim's lease from now. */
-export function renew(namespace: string, claim: ClaimRef, lease: number) {
+export function renew(namespace: string, claim: ClaimReference, lease: number) {
 	return sql.update(items, { expires: after(lease) }).where(live(namespace, claim)).returning(c);
 }
 
 /** End a live claim as completed or failed. */
 export function finish(
 	namespace: string,
-	claim: ClaimRef,
+	claim: ClaimReference,
 	result: { state: 'completed'; output: unknown } | { state: 'failed'; failure: unknown },
 ) {
 	return sql.update(items, {
@@ -181,7 +181,7 @@ export function finish(
 }
 
 /** Cancel an active item. With `claim`, only that live claim may cancel it. */
-export function cancel(namespace: string, id: string, reason: string | null, claim?: ClaimRef) {
+export function cancel(namespace: string, id: string, reason: string | null, claim?: ClaimReference) {
 	const conditions = claim === undefined
 		? [c.namespace.eq(namespace), c.id.eq(id), c.state.in(active)]
 		: [live(namespace, claim)];

@@ -21,7 +21,7 @@ export interface EntryAdapterType<Entry extends EntryType, Value extends FileVal
 }
 
 /** Per-walk limits count directories too, preventing unbounded empty-directory scans. */
-export interface WalkOptionsType {
+export interface WalkOptions {
 	/** Maximum number of nested directories; root entries have depth zero. */
 	readonly maximumDepth: number;
 	/** Maximum visited entries, including directories and duplicate paths. */
@@ -45,7 +45,7 @@ export interface WalkOptionsType {
 export async function* walk<Entry extends EntryType, Value extends FileValue>(
 	roots: Iterable<Entry> | AsyncIterable<Entry>,
 	adapter: EntryAdapterType<Entry, Value>,
-	options: WalkOptionsType,
+	options: WalkOptions,
 ): AsyncIterableIterator<Readonly<{ path: string; file: Value }>> {
 	const { maximumDepth, maximumEntries, maximumFiles, maximumBytes, signal } = options;
 	for (const value of [maximumDepth, maximumEntries, maximumFiles, maximumBytes]) {

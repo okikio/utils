@@ -177,7 +177,7 @@ const treeShakeCases = [
 		umbrella: 'packages/utils/result.ts',
 		owner: 'packages/result/',
 		source:
-			"import * as result from SOURCE; const reason = {}; const value = result.fail(reason); if (value.ok || value.failure !== reason || !Object.isFrozen(value)) throw new Error('failure wrapper changed'); if (result.getOr(value, 42) !== 42) throw new Error('fallback changed');",
+			"import * as result from SOURCE; const reason = {}; const value = result.fail(reason); if (value.ok || value.failure !== reason || !Object.isFrozen(value)) throw new Error('failure wrapper changed'); if (result.unwrapOr(value, 42) !== 42) throw new Error('fallback changed');",
 	},
 	{
 		name: 'http-request',

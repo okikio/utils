@@ -10,7 +10,7 @@ function generation() {
 	let stops = 0;
 	let calls = 0;
 	const response = Promise.withResolvers<number>();
-	const worker: supervisor.GenerationType<number, number> = {
+	const worker: supervisor.Generation<number, number> = {
 		closed: terminal.promise,
 		request() {
 			calls++;
@@ -53,7 +53,7 @@ describe('restart supervision without replay', () => {
 		await lifecycle.ready;
 		const request = lifecycle.request(owner, 1);
 		commits++;
-		await expect(lifecycle.request(owner, 2)).rejects.toBeInstanceOf(supervisor.UnavailableError);
+		await expect(lifecycle.request(owner, 2)).rejects.toBeInstanceOf(supervisor.RefusedError);
 		first.terminal.resolve({ status: 'stopped', forced: true, reason: 'transport lost after commit' });
 		await expect(request).rejects.toBeInstanceOf(supervisor.UncertainRequestError);
 		// A real owner clock controls backoff; allow its zero-millisecond host wait to run.
@@ -89,7 +89,7 @@ describe('restart supervision without replay', () => {
 	it('joins a late startup generation after stop without admitting requests', async () => {
 		await using owner = context.create({ id: 'late' });
 		const created = generation();
-		const startup = Promise.withResolvers<supervisor.GenerationType<number, number>>();
+		const startup = Promise.withResolvers<supervisor.Generation<number, number>>();
 		let started = false;
 		const lifecycle = supervisor.create(owner, (_generation, signal) => {
 			started = true;
@@ -104,7 +104,7 @@ describe('restart supervision without replay', () => {
 		});
 		await Promise.resolve();
 		expect(settled).toBe(false);
-		await expect(lifecycle.request(owner, 1)).rejects.toBeInstanceOf(supervisor.UnavailableError);
+		await expect(lifecycle.request(owner, 1)).rejects.toBeInstanceOf(supervisor.RefusedError);
 		startup.resolve(created.worker);
 		await stop;
 		expect(created.stops).toBe(1);
