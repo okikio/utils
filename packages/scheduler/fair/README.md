@@ -32,7 +32,8 @@ const leases = scheduler.take({}, 2);
 console.log(leases.map((lease) => lease.item.id).join(' '));
 // Settle each lease when its work ends; the held time corrects its charge.
 for (const lease of leases) scheduler.settle(lease, 100);
-console.log(JSON.stringify(scheduler.explain('a5').blocked));
+const why = scheduler.explain('a5');
+if (why.state === 'queued') console.log(JSON.stringify(why.blocked));
 ```
 
 Expected output:
