@@ -129,8 +129,17 @@ export const RunSchema = schema.define((input) => {
 		chain_index: integer(input.chain_index),
 		continued_to: nullableText(input.continued_to),
 		continuation: input.continuation ?? null,
+		/** Requested priority band, 1 to 5. A job's leaf may use a lower band, after the scope's `topBand`. */
+		priority: band(input.priority),
 	};
 });
+
+/** A stored band. Rows saved before revision 4 read as band 3. */
+function band(value: unknown): 1 | 2 | 3 | 4 | 5 {
+	if (value === undefined || value === null) return 3;
+	if (value === 1 || value === 2 || value === 3 || value === 4 || value === 5) return value;
+	schema.reject('Expected a stored priority band from 1 to 5.');
+}
 
 export type RunType = schema.Output<typeof RunSchema>;
 

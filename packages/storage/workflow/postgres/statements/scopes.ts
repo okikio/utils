@@ -14,7 +14,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { jobs, nodes as tree, pending, runs } from '../schema/mod.ts';
+import { jobs, nodes as tree, pending, runs, scopes } from '../schema/mod.ts';
 
 const r = runs.c;
 const j = jobs.c;
@@ -43,6 +43,15 @@ export function nodes(leaf: string): NodeType[] {
 /** Save the nodes that are missing. Rows that exist keep their passes. */
 export function ensure(namespace: string, list: readonly NodeType[]) {
 	return sql.insert(tree, list.map((node) => ({ namespace, ...node }))).onConflict({ action: 'nothing' });
+}
+
+/**
+ * The most restrictive `top_band` set on any of `paths`: the largest band number, or `null` when none is set. Pass a
+ * scope path and each of its prefixes, including `''` for the namespace.
+ */
+export function topBand(namespace: string, paths: readonly string[]) {
+	const s = scopes.c;
+	return sql.select({ band: sql.fn.max(s.top_band) }).from(scopes).where(s.namespace.eq(namespace), s.path.in(paths));
 }
 
 /** Up to `limit` distinct stored run scopes after `after`, in order, so a large table is read in pages. */

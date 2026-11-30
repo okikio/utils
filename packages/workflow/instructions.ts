@@ -12,6 +12,7 @@ import * as schema from '@okikio/schema';
 import { freeze as freezeAffinity } from './affinity.ts';
 import * as assert from './assert.ts';
 import * as placement from './placement.ts';
+import * as partition from './partition.ts';
 import * as durable from './durable.ts';
 import { MAX_ACTIVE_CHILDREN } from './scope.ts';
 import type {
@@ -488,6 +489,9 @@ function normalizeActivityOptions(options: ActivityCommandOptions): ActivityComm
 		...(options.key === undefined ? {} : { key: options.key }),
 		...(annotations === undefined ? {} : { annotations }),
 		...(affinity === undefined ? {} : { affinity }),
+		...(options.scope === undefined ? {} : { scope: partition.scope(options.scope) }),
+		...(options.demand === undefined ? {} : { demand: partition.demand(options.demand) }),
+		...(options.constraints === undefined ? {} : { constraints: partition.constraints(options.constraints) }),
 	});
 }
 
