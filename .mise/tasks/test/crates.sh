@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Format-check, lint and test the contract crates of the root Cargo workspace"
+#MISE depends=[]
+set -euo pipefail
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked

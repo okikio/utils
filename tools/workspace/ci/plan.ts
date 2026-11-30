@@ -31,8 +31,16 @@ export const PlanSchema = z.strictObject({
 /** Validated lane decisions and source owners for one exact candidate. */
 export type PlanType = z.infer<typeof PlanSchema>;
 
-/** Paths whose change can alter the Rust build of the hash WebAssembly modules. */
-export const rustInputs = ['rust-toolchain.toml', 'packages/hash/rust/', 'tools/packages/wasm'] as const;
+/** Paths whose change can alter a Rust build: the hash WebAssembly modules, or the contract crates and their cases. */
+export const rustInputs = [
+	'rust-toolchain.toml',
+	'packages/hash/rust/',
+	'tools/packages/wasm',
+	'Cargo.toml',
+	'Cargo.lock',
+	'crates/',
+	'packages/schema/contract/fixtures/',
+] as const;
 
 /** Unknown source ownership selects all lanes; documentation only selects its runnable examples. */
 export function plan(
@@ -62,7 +70,8 @@ export function plan(
 	let broad = full;
 	for (const path of paths) {
 		if (path.startsWith('.tmp/')) continue;
-		// The Rust toolchain, the hash crates and their build program decide the committed WebAssembly modules.
+		// The Rust toolchain, the hash crates and their build program decide the committed WebAssembly modules; the
+		// contract crates read the shared rule cases.
 		if (rustInputs.some((input) => path === input || path.startsWith(input))) lanes.rust = true;
 		if (path.startsWith('examples/')) {
 			lanes.examples = true;

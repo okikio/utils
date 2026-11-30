@@ -62,6 +62,9 @@ describe('affected CI work', () => {
 		expect(plan(['packages/hash/rust/sha2/src/lib.rs'], hash).lanes.rust).toBe(true);
 		expect(plan(['rust-toolchain.toml'], hash).lanes.rust).toBe(true);
 		expect(plan(['tools/packages/wasm/cargo.ts'], hash).lanes.rust).toBe(true);
+		expect(plan(['crates/contract/src/rules.rs'], hash).lanes.rust).toBe(true);
+		expect(plan(['Cargo.lock'], hash).lanes.rust).toBe(true);
+		expect(plan(['packages/schema/contract/fixtures/rules.json'], hash).lanes.rust).toBe(true);
 		expect(plan(['packages/hash/sha2/mod.ts'], hash).lanes.rust).toBe(false);
 		expect(plan(['docs/hash/01-backends.md'], hash).lanes.rust).toBe(false);
 	});
