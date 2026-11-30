@@ -28,7 +28,7 @@ import type {
 	Adapter,
 	ExecOptionsType,
 	OutputModeType,
-	Process,
+	OwnedProcess,
 	ProcessEventType,
 	ProcessExitType,
 	SignalType,
@@ -116,7 +116,7 @@ class Runtime {
 	#terminal = false;
 	/** Complete termination and local teardown, published before lifecycle observers can reenter. */
 	#disposal: Promise<void> | undefined;
-	readonly process: Process;
+	readonly process: OwnedProcess;
 
 	/** Parent cancellation requests process shutdown but does not synchronously throw into the signal handler. */
 	readonly #abort = (): void => void this.#stop(this.#ctx.signal.reason).catch(() => {});
@@ -147,6 +147,7 @@ class Runtime {
 			wait: () => this.#wait(),
 			signal: (signal: SignalType) => void this.#send(signal),
 			stop: (reason?: unknown) => this.#stop(reason),
+			joinTree: (timeoutMs: number) => this.#joinTree(timeoutMs),
 			[asyncDispose]: () => this.#dispose(),
 		});
 
@@ -212,6 +213,20 @@ class Runtime {
 			...(status.signal === undefined ? {} : { signal: status.signal }),
 		}));
 		return exit;
+	}
+
+	/**
+	 * Wait without signalling until the leader has exited and the owned group has no live member. A direct child has
+	 * no group to probe, and an adapter without a probe cannot prove absence, so both reject.
+	 */
+	async #joinTree(timeoutMs: number): Promise<boolean> {
+		if (!this.#ownsTree || this.#child.treeAlive === undefined) throw new UnsupportedTreeModeError(this.#resolved.tree);
+		if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
+			throw new RangeError('joinTree timeout must be finite and non-negative.');
+		}
+		const start = performance.now();
+		if (!await contextCore.settles(this.#child.status, timeoutMs)) return false;
+		return await treeSettlesWithin(this.#child.treeAlive, timeoutMs - (performance.now() - start));
 	}
 
 	/** Join termination and owned output without repeating wait()'s capture failure during cleanup. */
@@ -428,7 +443,7 @@ function spawnOptions(options: StartOptionsType, resolved: ResolvedStartOptions)
  * console.log(exit.success);
  * ```
  */
-export async function start(ctx: Context, adapter: Adapter, options: StartOptionsType): Promise<Process> {
+export async function start(ctx: Context, adapter: Adapter, options: StartOptionsType): Promise<OwnedProcess> {
 	contextCore.check(ctx);
 	const resolved = resolveStart(adapter, options);
 	const child = await adapter.spawn(spawnOptions(options, resolved));
@@ -524,6 +539,7 @@ export type {
 	Adapter,
 	ExecOptionsType,
 	OutputModeType,
+	OwnedProcess,
 	Process,
 	ProcessEventType,
 	ProcessExitType,

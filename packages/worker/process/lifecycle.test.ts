@@ -185,3 +185,53 @@ describe('denied process-group signals', () => {
 		}
 	});
 });
+
+describe('joining an owned process group', () => {
+	/** A group leader that has exited, and a probe that reports the group alive for `live` more checks. */
+	const group = (checks: number | undefined): Adapter => {
+		let live = checks ?? 0;
+		return {
+			trees: ['posix-process-group'],
+			signal: 'SIGTERM',
+			forceSignal: 'SIGKILL',
+			spawn: async () => ({
+				pid: 42,
+				status: Promise.resolve({ code: 0, success: true }),
+				kill() {},
+				isGone: () => false,
+				...(checks === undefined ? {} : { treeAlive: () => live-- > 0 }),
+			}),
+		};
+	};
+
+	it('waits for late descendants without signalling them', async () => {
+		await using ctx = context.create({ id: 'join-late-descendants' });
+		const handle = await process.start(ctx, group(3), { command: 'fixture', tree: 'posix-process-group' });
+		const signals: string[] = [];
+		using _observation = handle.events.subscribe((event) => {
+			if (event.type === 'signal') signals.push(String(event.signal));
+		});
+		await handle.wait();
+		expect(await handle.joinTree(1_000)).toBe(true);
+		expect(signals).toEqual([]);
+	});
+
+	it('reports a group that outlives the timeout', async () => {
+		await using ctx = context.create({ id: 'join-timeout' });
+		const handle = await process.start(ctx, group(Infinity), { command: 'fixture', tree: 'posix-process-group' });
+		await handle.wait();
+		expect(await handle.joinTree(30)).toBe(false);
+		await expect(handle.joinTree(-1)).rejects.toBeInstanceOf(RangeError);
+	});
+
+	it('refuses an adapter that cannot probe its group', async () => {
+		await using ctx = context.create({ id: 'join-no-probe' });
+		const handle = await process.start(ctx, group(undefined), {
+			command: 'fixture',
+			tree: 'posix-process-group',
+			shutdown: { graceMs: 1, forceMs: 1 },
+		});
+		await handle.wait();
+		await expect(handle.joinTree(10)).rejects.toBeInstanceOf(process.UnsupportedTreeModeError);
+	});
+});

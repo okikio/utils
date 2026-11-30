@@ -101,6 +101,60 @@ setInterval(() => {}, 1000);`,
 		await expectGone(descendant);
 	});
 
+	it('joins a group whose detached descendant exits after the leader', {
+		skip: nodeProcess.platform === 'win32',
+	}, async () => {
+		// The leader exits at once; its detached descendant keeps the group alive for about 200 ms.
+		const child = await process.start(ctx(), adapter, {
+			command: nodeProcess.execPath,
+			arguments: [
+				'-e',
+				`require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 200)'], { stdio: 'ignore' }).unref();`,
+			],
+			tree: 'posix-process-group',
+			stdout: { type: 'discard' },
+			stderr: { type: 'discard' },
+		});
+		await using _ = child;
+		expect((await child.wait()).success).toBe(true);
+		expect(await child.joinTree(5_000)).toBe(true);
+	});
+
+	it('reports a descendant that outlives the join, and leaves stopping to the caller', {
+		skip: nodeProcess.platform === 'win32',
+	}, async () => {
+		const child = await process.start(ctx(), adapter, {
+			command: nodeProcess.execPath,
+			arguments: [
+				'-e',
+				`const nested = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+process.stdout.write(String(nested.pid) + '\\n');
+nested.unref();`,
+			],
+			tree: 'posix-process-group',
+			stdout: { type: 'stream' },
+			stderr: { type: 'discard' },
+			shutdown: { graceMs: 500, forceMs: 5_000 },
+		});
+		const descendant = Number(await firstLine(child.stdout!));
+		await child.wait();
+		expect(await child.joinTree(100)).toBe(false);
+		await child.stop('descendant outlived the join');
+		await expectGone(descendant);
+	});
+
+	it('refuses to join a direct child, which has no group to probe', async () => {
+		const child = await process.start(ctx(), adapter, {
+			command: nodeProcess.execPath,
+			arguments: ['-e', ''],
+			stdout: { type: 'discard' },
+			stderr: { type: 'discard' },
+		});
+		await using _ = child;
+		await child.wait();
+		await expect(child.joinTree(100)).rejects.toBeInstanceOf(process.UnsupportedTreeModeError);
+	});
+
 	it('reports spawn failure without returning a partially owned handle', async () => {
 		await expect(process.start(ctx(), adapter, { command: '__utility_command_that_does_not_exist__' })).rejects
 			.toThrow();
