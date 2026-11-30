@@ -28,6 +28,7 @@ const {
 	chain,
 	claim: fairClaim,
 	cleanups,
+	controls,
 	explain,
 	history,
 	hosts,
@@ -88,6 +89,7 @@ const helpers = new Set([
 	'capacity.room',
 	'claim.queue',
 	'claim.self',
+	'controls.cancellable',
 ]);
 
 const catalog: sql.CatalogType = {
@@ -369,6 +371,14 @@ const catalog: sql.CatalogType = {
 		reason: 'r',
 		detail: {},
 	}),
+	'controls.scopeRevision': controls.scopeRevision(ns, 's'),
+	'controls.keyRevision': controls.keyRevision(ns, 'k'),
+	'controls.host': controls.host(ns, 'h'),
+	'controls.matching': controls.matching(ns, { scope: 's', states: ['ready'], definition, before: at }, 11),
+	'controls.matching.all': controls.matching(ns, { scope: '', states: [...controls.cancellable] }, 11),
+	'controls.counted': controls.counted(ns, { scope: 's', states: ['ready', 'waiting'] }),
+	'controls.job': controls.job(ns, id, other),
+	'controls.move': controls.move(ns, other, 'band:1/s'),
 	'explain.job': explain.job(ns, id, other),
 	'explain.servers': explain.servers(ns, definition),
 	'explain.ahead': explain.ahead(ns, { id, leaf: 'band:3/s', class: 'start', available: at }),

@@ -20,3 +20,4 @@ export * as claim from './claim.ts';
 export * as limits from './limits.ts';
 export * as operations from './operations.ts';
 export * as explain from './explain.ts';
+export * as controls from './controls.ts';

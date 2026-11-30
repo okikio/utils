@@ -118,6 +118,25 @@ omit free-form failure and operator-reason text. Full progress values remain ava
 client API. Timeline row storage is reported separately from the replay `historyBytes` budget. Long-lived runs can
 accumulate operational history; measure that storage, use finite chains, and schedule terminal-family retention.
 
+## Change fairness and work as an operator
+
+The PostgreSQL store has controls for operators. Each one takes an `audit` of `{ actor, reason, revision? }` and
+writes its audit row in the same transaction as the change. When you pass the `revision` you last read, the control
+fails with `control_conflict` and changes nothing if someone changed the same thing since.
+
+| Control | What it does | Revision it checks | Audit |
+| --- | --- | --- | --- |
+| `configureScope(scope, policy, audit?)` | Saves a scope's weight, limits, top band and pause | The scope's `revision` from `inspector.scopes()` | `changes` |
+| `configureConstraint(key, policy, audit?)` | Saves a key's limits and pause | The key's `revision` from `inspector.constraints()` | `changes` |
+| `drainHost(id, audit)` | Stops new claims on a host's current generation | None | `changes` |
+| `rerun(ref, audit)` | Accepts a new run like a root run that completed, failed or was cancelled | The run's control revision | The old run's audit |
+| `promote(ref, job, band, audit)` | Moves one ready job to band 1 (first) to 5 (last) | The run's control revision | The run's audit |
+| `cancelWhere(filter, options)` | Cancels up to `limit` (at most 1000) unfinished runs under a scope prefix, oldest first | None; use `dryRun` to count first | `changes` |
+
+`configureScope` and `configureConstraint` still work without `audit`, for code that sets defaults at startup. Run
+`cancelWhere` with `dryRun: true` first: it returns how many runs match, so you can check the filter before anything
+changes. Each run is cancelled in its own transaction, so a run that ends meanwhile is counted in `late`.
+
 ## Reserve capacity before running code
 
 `worker.state()` exposes phase, total active work, activation/activity/finalizer counts and capacities, and per-engine
