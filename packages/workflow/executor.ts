@@ -348,7 +348,7 @@ class ExecutorRuntime {
 			jobId: claim.itemId,
 			...(claim.value.location === undefined
 				? {}
-				: { location: placement.SelectionSchema.parse(claim.value.location) }),
+				: { location: placement.StoredSelectionSchema.parse(claim.value.location) }),
 			attempt: claim.attempt,
 			claimId: claim.id,
 			activityId: claim.value.activityId,

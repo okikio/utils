@@ -158,3 +158,25 @@ it('keeps exact physical identity through nested intersections and rejects confl
 	expect(() => placement.intersect(exact, placement.on({ ...executor, generation: 3 }))).toThrow();
 	expect(() => placement.SelectionSchema.parse({ within: [], host })).toThrow();
 });
+
+describe('stored placement selection', () => {
+	it('ignores unknown fields that caller input rejects', () => {
+		const saved = {
+			within: [{ id: 'rack', generation: 1, zone: 'eu' }],
+			on: { id: 'node', generation: 2 },
+			host: { pool: 'p', id: 'h', slot: 4 },
+			weight: 3,
+		};
+		expect(() => placement.SelectionSchema.parse(saved)).toThrow();
+		const read = placement.StoredSelectionSchema.parse(saved);
+		expect(read.within).toEqual([{ id: 'rack', generation: 1 }]);
+		expect(read.host).toEqual({ pool: 'p', id: 'h' });
+	});
+
+	it('keeps every other rule of the strict reader', () => {
+		expect(() => placement.StoredSelectionSchema.parse({ within: [], host: { pool: 'p', id: 'h' } })).toThrow();
+		expect(() =>
+			placement.StoredSelectionSchema.parse({ within: [{ id: 'a', generation: 1 }, { id: 'a', generation: 2 }] })
+		).toThrow();
+	});
+});

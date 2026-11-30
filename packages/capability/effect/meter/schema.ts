@@ -1,5 +1,6 @@
 /** Owned validation, inference and Standard JSON Schema projection for meter values. @module */
 import * as schema from '@okikio/schema';
+import * as wire from '@okikio/schema/wire';
 import { temporal } from '@okikio/duration/temporal';
 
 /**
@@ -27,7 +28,7 @@ const TimestampSchema: schema.JsonReader<string, string> = schema.refine(
 );
 
 /** The counter interval is independent of the instant when the recipient receives the reading. */
-const MeasurementSchema = schema.optional(schema.object({
+const MeasurementSchema = schema.optional(wire.object({
 	from: TimestampSchema,
 	to: TimestampSchema,
 	scope: schema.union([schema.literal('process'), schema.literal('cgroup')]),
@@ -43,7 +44,12 @@ const IssuesSchema = schema.optional(schema.record(
 	]),
 ));
 
-/** One contract supplies runtime validation, TypeScript inference and portable JSON Schema. */
+/**
+ * One contract supplies runtime validation, TypeScript inference and portable JSON Schema.
+ *
+ * A reading is stored data, so the reader keeps fields it does not know. A newer writer that adds a field does not
+ * make an older reader fail. `record()` writes only the declared fields.
+ */
 export const MeterReadingSchema: schema.ObjectReader<
 	{
 		readonly value: schema.JsonReader<number, number>;
@@ -55,8 +61,8 @@ export const MeterReadingSchema: schema.ObjectReader<
 			Partial<Record<string, string | number | boolean>> | undefined
 		>;
 	},
-	'reject'
-> = schema.object({
+	'preserve'
+> = wire.object({
 	value: schema.number(),
 	/** Observation instant with an explicit offset; original fractional text remains unchanged. */
 	at: TimestampSchema,
@@ -151,7 +157,7 @@ export function readingSchema(kind: MeterValueKindType, scale?: number): schema.
 > {
 	if (kind === 'number') return MeterReadingSchema as schema.JsonReader<MeterValueReadingType, MeterValueReadingType>;
 	const value = kind === 'integer' ? IntegerValueSchema : decimalValue(scale ?? 0);
-	return schema.object({
+	return wire.object({
 		value,
 		at: TimestampSchema,
 		measurement: MeasurementSchema,

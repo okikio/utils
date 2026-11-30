@@ -43,3 +43,29 @@ describe('inspection timestamp contracts', () => {
 		}
 	});
 });
+
+describe('inspection results from a newer writer', () => {
+	it('drops fields this release does not know instead of failing', () => {
+		const attempt = {
+			job: '00000000-0000-4000-8000-000000000001',
+			operation: 'step-1',
+			generation: 1,
+			attempt: 1,
+			state: 'success',
+			startedAt: '2026-01-01T00:00:00.000Z',
+			endedAt: '2026-01-01T00:00:01.000Z',
+			elapsedMs: 1000,
+			outcomeType: 'success',
+			queueWaitMs: 25,
+		};
+		const result = AttemptsSchema.parse({
+			observedAt: '2026-01-01T00:00:02.000Z',
+			items: [attempt],
+			next: null,
+			scope: 'acme/sales',
+		});
+		expect(result.items[0]!.elapsedMs).toBe(1000);
+		expect(Object.hasOwn(result.items[0]!, 'queueWaitMs')).toBe(false);
+		expect(Object.hasOwn(result, 'scope')).toBe(false);
+	});
+});
