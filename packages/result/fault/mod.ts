@@ -26,6 +26,13 @@ import type { FaultValue, Options } from './types.ts';
 
 /** Trusted engine accessor used only after excluding custom stack formatting. */
 const nativeStackGetter = Object.getOwnPropertyDescriptor(new Error(), 'stack')?.get;
+// DOMException keeps name and message behind native prototype getters, not own fields.
+// Retain those exact getters so a replaced accessor on one instance is never invoked.
+const NativeDOMException = typeof DOMException === 'undefined' ? undefined : DOMException;
+const nativeExceptionGetters = NativeDOMException === undefined ? undefined : {
+	name: Object.getOwnPropertyDescriptor(NativeDOMException.prototype, 'name')?.get,
+	message: Object.getOwnPropertyDescriptor(NativeDOMException.prototype, 'message')?.get,
+};
 
 /** Normalized internal limits used by one fault projection. @internal */
 interface Limits {
@@ -117,8 +124,9 @@ function visit(value: unknown, depth: number, path: WeakSet<object>, limits: Lim
 function errorValue(value: Error, depth: number, path: WeakSet<object>, limits: Limits): FaultValue {
 	const descriptors = Object.getOwnPropertyDescriptors(value);
 	const output: Record<string, FaultValue> = Object.create(null);
-	output.name = text(errorName(value), limits.maximumStringLength);
-	output.message = text(stringDescriptor(descriptors.message) ?? '', limits.maximumStringLength);
+	const native = domExceptionFields(value);
+	output.name = text(native?.name ?? errorName(value), limits.maximumStringLength);
+	output.message = text(stringDescriptor(descriptors.message) ?? native?.message ?? '', limits.maximumStringLength);
 	if (limits.includeStack) {
 		const stack = stringDescriptor(descriptors.stack) ?? nativeStack(value, descriptors);
 		if (stack !== undefined) output.stack = text(stack, limits.maximumStringLength);
@@ -136,6 +144,28 @@ function errorValue(value: Error, depth: number, path: WeakSet<object>, limits: 
 		output[key] = 'value' in descriptor ? visit(descriptor.value, depth + 1, path, limits) : marker('accessor');
 	}
 	return Object.freeze(output);
+}
+
+/**
+ * Read a native DOMException's name and message through the runtime's own getters.
+ * Timeouts and cancellations (`TimeoutError`, `AbortError`) are DOMExceptions, so
+ * without this they would encode as an unnamed `Error` with an empty message.
+ * @internal
+ */
+function domExceptionFields(value: Error): Readonly<{ name: string; message: string }> | undefined {
+	if (NativeDOMException === undefined || !(value instanceof NativeDOMException)) return undefined;
+	const name = nativeExceptionGetters?.name, message = nativeExceptionGetters?.message;
+	if (!name || !message) return undefined;
+	try {
+		const nativeName: unknown = Reflect.apply(name, value, []);
+		const nativeMessage: unknown = Reflect.apply(message, value, []);
+		if (typeof nativeName === 'string' && typeof nativeMessage === 'string') {
+			return { name: nativeName, message: nativeMessage };
+		}
+	} catch {
+		// Proxies or objects without the runtime's internal exception data are not native diagnostics.
+	}
+	return undefined;
 }
 
 /** Preserve inherited native Error names without evaluating overridden getters. @internal */

@@ -129,6 +129,10 @@ For example, an unavailable account can return a Result containing the declared 
 database exception follows the diagnostic path and becomes a Fault projection for logging. An exception does not become
 a declared Failure merely because it was caught. Result's root does not import either richer submodule.
 
+`fault.encode()` retains the native name and message of a `DOMException`, including `TimeoutError` and `AbortError`.
+It reads the runtime's original getters, so a getter replaced on one exception is not executed. The normal string limits
+still apply, and the diagnostic keeps no live exception reference.
+
 ## Keep an expected rejection recognizable across a transfer
 
 The trusted failure definition survives an encode/decode round trip by explicit lookup. No network or persistence is

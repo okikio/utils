@@ -60,7 +60,7 @@ function issuePath(issue: StandardSchemaV1.Issue): readonly PropertyKey[] | unde
 
 /**
  * Keep the authored field key and missing/invalid category, redacting secret
- * validator messages and paths that could embed the raw value.
+ * validator messages and paths that could embed a supplied raw value.
  *
  * @internal
  */
@@ -70,10 +70,12 @@ function normalizeIssue(
 	issue: StandardSchemaV1.Issue,
 	secret: boolean,
 ): EnvironmentIssue {
-	const path = secret ? undefined : issuePath(issue);
+	// A missing secret has no value to leak, so its authored message stays readable.
+	const redacted = secret && rawValue !== undefined;
+	const path = redacted ? undefined : issuePath(issue);
 	return {
 		key,
-		message: secret ? 'Invalid secret value.' : issue.message,
+		message: redacted ? 'Invalid secret value.' : issue.message,
 		...(path ? { path } : {}),
 		source: rawValue === undefined ? 'missing' : 'invalid',
 	};
