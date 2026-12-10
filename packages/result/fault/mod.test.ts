@@ -12,6 +12,30 @@ describe('fault', () => {
 		expect(Object.isFrozen(encoded)).toBe(true);
 	});
 
+	it('retains native timeout and cancellation names without invoking overridden DOMException getters', () => {
+		for (const name of ['TimeoutError', 'AbortError']) {
+			const error = new DOMException('The native operation ended.', name);
+			expect(fault.encode(error)).toMatchObject({ name, message: 'The native operation ended.' });
+			let reads = 0;
+			for (const field of ['name', 'message', 'stack']) {
+				Object.defineProperty(error, field, {
+					configurable: true,
+					get() {
+						reads++;
+						throw new Error('Unsafe getter.');
+					},
+				});
+			}
+			expect(fault.encode(error, { includeStack: false })).toMatchObject({
+				name,
+				message: 'The native operation ended.',
+			});
+			expect(reads).toBe(0);
+		}
+		expect(fault.encode(new DOMException('message', 'long-name'), { maximumStringLength: 4, includeStack: false }))
+			.toMatchObject({ name: 'lon…', message: 'mes…' });
+	});
+
 	it('distinguishes record diagnostics without treating arrays as records', () => {
 		const record = fault.encode(new Error('boom'));
 		const array = fault.encode([1, 2]);

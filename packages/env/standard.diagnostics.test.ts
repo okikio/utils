@@ -27,6 +27,14 @@ describe('environment diagnostic ownership', () => {
 		expect(() => definition.parseSync({ TOKEN: privateValue })).toThrow('Invalid secret value.');
 	});
 
+	it('keeps the authored message for a missing secret, which has no value to leak', () => {
+		const required = validator((value) =>
+			typeof value === 'string' ? { value } : { issues: [{ message: 'TOKEN is required.' }] }
+		);
+		const definition = env.define({ TOKEN: env.secret(required, { description: 'Access token.' }) });
+		expect(() => definition.parseSync({})).toThrow('TOKEN is required.');
+	});
+
 	for (const method of ['parseSync', 'safeParseSync', 'parse'] as const) {
 		it(`preserves the unexpected variable validator cause through ${method}`, async () => {
 			const original = new TypeError('validator defect');

@@ -114,6 +114,10 @@ The split is deliberate: a reusable library can describe its settings without re
 The executable decides when to parse and which overrides apply. Mark credentials with `secret()` for redacted package
 diagnostics; your code still receives the actual credential and must control where it is logged.
 
+When a secret is absent, parsing keeps the validator's authored message, such as `TOKEN is required.` A supplied
+secret still has its validator message and path redacted. An empty string counts as a supplied value. This lets an
+operator identify missing configuration without exposing a rejected credential.
+
 ## Check settings before starting a server or client
 
 - Parse the listener configuration before starting a [Server](../server/README.md). The executable chooses the source
