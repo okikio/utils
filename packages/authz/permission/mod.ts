@@ -34,7 +34,7 @@ import { decisions } from '../decisions.ts';
 import { is as isDeclaredDefinition } from './definition.ts';
 import * as catalogCore from '@okikio/collection/catalog';
 import * as contextCore from '@okikio/context';
-export { catalog, compose, define, is, require, select } from './definition.ts';
+export { catalog, compose, define, get, has, ids, is, require, requirements, select } from './definition.ts';
 import * as schema from '@okikio/schema';
 import type {
 	PermissionAll,
@@ -109,10 +109,10 @@ export function interpreter(
 	});
 }
 
-/** Validate and extract permission definitions from generic requirement entries. */
+/** Validate and extract permission definitions; a same-id copy that define() did not create is refused. */
 function definitionsOf(requirements: readonly PermissionRequirement[]): readonly PermissionDefinition[] {
 	return Object.freeze(requirements.map((entry) => {
-		if (entry.family !== 'permission' || entry.action !== 'require' || entry.definition.kind !== 'permission') {
+		if (entry.family !== 'permission' || entry.action !== 'require' || !isDeclaredDefinition(entry.definition)) {
 			throw new TypeError(`Invalid permission requirement ${JSON.stringify(entry.id)}.`);
 		}
 		return entry.definition;
@@ -501,9 +501,11 @@ export type {
 	PermissionDefinitions,
 	PermissionExpression,
 	PermissionExpressionInput,
+	PermissionIds,
 	PermissionOptions,
 	PermissionRequest,
 	PermissionRequirement,
+	PermissionRequirementCatalog,
 	PermissionRuntime,
 	PermissionScopeOptions,
 	PermissionSelection,

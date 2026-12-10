@@ -95,6 +95,17 @@ database-backed checker evaluate a page of assets together. The package owns val
 application owns who the actor is and what its policy means. The [public source contracts](./mod.ts) covers expressions
 such as `all()` and `any()` when one boolean question is no longer enough.
 
+## Keep permission declarations in one catalog
+
+A catalog keeps the same permission objects available to routes, policy code and inspection. `permission.has(catalog,
+definition)` checks exact membership; `permission.get(catalog, id)` returns the declared object or `undefined`.
+`permission.ids(catalog)` preserves the catalog's keys while projecting their IDs. `permission.requirements(catalog)`
+preserves those keys while producing the corresponding `require` entries. Both projections also accept a selection.
+
+Reuse the objects returned by `permission.define()`. A spread copy with the same ID is a different object and is refused
+when a requirement scope is created. Import `PermissionIds` and `PermissionRequirementCatalog` from
+`@okikio/authz/permission` or `@okikio/authz/permission/types` when an application needs to name the projected types.
+
 ## Use that decision in an ordinary HTTP response
 
 This complete version demonstrates the actual protected outcome. An allowed request returns the file text; a denied

@@ -2,11 +2,12 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type {
 	Catalog,
 	CatalogEntryIdentity,
+	CatalogIds,
 	CatalogSelection,
 	DefinitionInput as CatalogDefinitionInput,
 } from '@okikio/collection/catalog';
 import type { Context as BaseContext } from '@okikio/context';
-import type { RequirementDefinition } from '@okikio/capability/requirement';
+import type { RequirementCatalog, RequirementDefinition } from '@okikio/capability/requirement';
 
 /** Standard Schema contract used to validate one optional permission target. */
 export type PermissionSchema<Input = unknown, Output = Input> = StandardSchemaV1<Input, Output>;
@@ -153,6 +154,13 @@ export type PermissionCatalog<Entries extends Readonly<Record<PropertyKey, Permi
 	Entries[keyof Entries],
 	Entries
 >;
+
+/** Key-preserving permission identifiers projected from a canonical catalog. */
+export type PermissionIds<Entries extends Readonly<Record<PropertyKey, PermissionDefinition>>> = CatalogIds<Entries>;
+
+/** Named requirement catalog derived from one canonical permission catalog. */
+export type PermissionRequirementCatalog<Entries extends Readonly<Record<PropertyKey, PermissionDefinition>>> =
+	RequirementCatalog<'permission', 'require', Entries>;
 
 /** Key-preserving permission catalog selection. */
 export type PermissionSelection<

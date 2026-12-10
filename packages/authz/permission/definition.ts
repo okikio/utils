@@ -14,8 +14,10 @@ import * as schema from '@okikio/schema';
 import type {
 	PermissionCatalog,
 	PermissionDefinition,
+	PermissionIds,
 	PermissionOptions,
 	PermissionRequirement,
+	PermissionRequirementCatalog,
 	PermissionSelection,
 } from './types.ts';
 
@@ -77,10 +79,61 @@ export function compose<Entry extends PermissionDefinition>(
 	return composed;
 }
 
+/** Return whether one exact permission definition belongs to a source catalog or selection. */
+export function has<Entry extends PermissionDefinition>(
+	source: import('@okikio/collection/catalog').CatalogLike<Entry>,
+	definition: unknown,
+): definition is Entry {
+	return catalogCore.has(source, definition);
+}
+
+/** Resolve one stable permission ID back to an exact trusted definition. */
+export function get<Entry extends PermissionDefinition>(
+	input: CatalogDefinitionInput<Entry>,
+	id: string,
+): Entry | undefined {
+	return catalogCore.get(input, id);
+}
+
+/** Project stable permission identifiers while preserving catalog keys. */
+export function ids<const Entries extends Readonly<Record<PropertyKey, PermissionDefinition>>>(
+	source: PermissionCatalog<Entries>,
+): PermissionIds<Entries>;
+/** Project stable permission identifiers from a key-preserving selection. */
+export function ids<
+	Entry extends PermissionDefinition,
+	const Entries extends Readonly<Record<PropertyKey, Entry>>,
+>(source: PermissionSelection<Entry, Entries>): PermissionIds<Entries>;
+/** Build the permission identifier projection after catalog-kind narrowing. */
+export function ids(
+	source: import('@okikio/collection/catalog').CatalogLike<PermissionDefinition>,
+): Readonly<Record<string, string>> {
+	return catalogCore.ids(source as never);
+}
+
 /** Contribute the `require` requirement for one permission definition. */
 export function require(definition: PermissionDefinition): PermissionRequirement {
 	if (!is(definition)) throw new TypeError('Expected a permission created by define().');
 	return requirement.define({ family: 'permission', action: 'require', definition });
+}
+
+/** Derive a complete key-preserving `require` catalog from canonical permissions. */
+export function requirements<const Entries extends Readonly<Record<PropertyKey, PermissionDefinition>>>(
+	source: PermissionCatalog<Entries>,
+): PermissionRequirementCatalog<Entries>;
+/** Derive a key-preserving `require` catalog from a permission selection. */
+export function requirements<
+	Entry extends PermissionDefinition,
+	const Entries extends Readonly<Record<PropertyKey, Entry>>,
+>(source: PermissionSelection<Entry, Entries>): PermissionRequirementCatalog<Entries>;
+/** Project permission definitions into memoized generic requirements. */
+export function requirements(
+	source: import('@okikio/collection/catalog').CatalogLike<PermissionDefinition>,
+): PermissionRequirementCatalog<Readonly<Record<string, PermissionDefinition>>> {
+	return requirement.catalog(source as never, {
+		family: 'permission',
+		action: 'require',
+	}) as unknown as PermissionRequirementCatalog<Readonly<Record<string, PermissionDefinition>>>;
 }
 
 /** Reject an invalid stable permission identifier before it enters authoritative state. */
