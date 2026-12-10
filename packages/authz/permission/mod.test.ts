@@ -1,7 +1,7 @@
 import { expect } from '@std/expect';
 import { describe, it } from 'node:test';
 import type { Context } from '@okikio/context';
-import { apply, bind, scope as requirementScope } from '@okikio/capability/requirement';
+import { apply, bind, define as defineRequirement, scope as requirementScope } from '@okikio/capability/requirement';
 import * as permission from './mod.ts';
 /** Supply only the context shape used by permission checks; these inert instants cannot test clock arithmetic. */
 function baseContext(id: string): Context {
@@ -51,6 +51,24 @@ describe('@okikio/authz/permission definitions', () => {
 		expect(definition.kind).toBe('permission');
 		expect(permission.require(definition)).toBe(permission.require(definition));
 		expect(permission.require(definition)).toMatchObject({ family: 'permission', action: 'require', definition });
+	});
+
+	it('derives identifiers and complete requirement catalogs from canonical permissions', () => {
+		const read = permission.define({ id: 'reports:read' });
+		const write = permission.define({ id: 'reports:write' });
+		const definitions = permission.catalog('reports', { Read: read, Write: write });
+		const ids = permission.ids(definitions);
+		const requirements = permission.requirements(definitions);
+
+		expect(ids).toEqual({ Read: 'reports:read', Write: 'reports:write' });
+		expect(requirements.Read).toBe(permission.require(read));
+		expect(requirements.Write).toBe(permission.require(write));
+		expect(permission.has(definitions, read)).toBe(true);
+		expect(permission.get(definitions, write.id)).toBe(write);
+		expect(permission.get(definitions, 'missing')).toBeUndefined();
+		const selected = permission.select(definitions, ['Write'] as const);
+		expect(permission.ids(selected)).toEqual({ Write: 'reports:write' });
+		expect(permission.requirements(selected).Write).toBe(requirements.Write);
 	});
 
 	it('creates immutable all/any expressions without evaluating them', () => {
@@ -122,6 +140,12 @@ describe('@okikio/authz/permission runtime checks', () => {
 		// The explicit public scope operation still forbids nesting/replacement.
 		expect(() => permission.scope(ctx, { permissions: [WorkspaceAccess], checker })).toThrow(TypeError);
 		expect(family.scope!(ctx, [permission.require(WorkspaceAccess)])).toBe(ctx);
+	});
+
+	it('refuses a requirement that carries a copied permission object', () => {
+		const family = permission.interpreter();
+		const copy = defineRequirement({ family: 'permission', action: 'require', definition: { ...WorkspaceAccess } });
+		expect(() => family.scope!(baseContext('lookalike'), [copy])).toThrow(/Invalid permission requirement/);
 	});
 
 	it('validates targets and evaluates a composite expression with one provider call', async () => {
