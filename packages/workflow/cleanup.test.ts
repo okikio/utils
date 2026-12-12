@@ -97,3 +97,93 @@ describe('workflow cancellation and cleanup', () => {
 		expect(() => workflow.defer(workflow.sleep('PT1S'))).toThrow(TypeError);
 	});
 });
+
+/** Each iterator owns its registrations, even when a retry reuses the operation. */
+function branch(): workflow.WorkflowOperation<string> {
+	return {
+		*[Symbol.iterator]() {
+			yield* workflow.defer(operation('first'));
+			yield* workflow.defer(operation('second'));
+			yield* operation('body');
+			return 'done';
+		},
+	};
+}
+
+describe('local branch cleanup', () => {
+	it('closes each retry attempt in a map and gives it distinct cleanup paths', async () => {
+		const calls: string[] = [];
+		const paths: string[] = [];
+		const failure = await expected({}, 'retry');
+		await runProgram(function* () {
+			yield* workflow.map([1], () => workflow.retry(branch(), { maximumAttempts: 2 }), { concurrency: 1, key: String });
+			return 'done';
+		}, {
+			activity: async (_ctx, attempt) => {
+				calls.push(String(attempt.input));
+				paths.push(attempt.origin.instructionPath);
+				return calls.length === 1 ? workflow.failed(failure) : workflow.success(undefined);
+			},
+		});
+		expect(calls).toEqual(['body', 'second', 'first', 'body', 'second', 'first']);
+		expect(new Set(paths).size).toBe(6);
+	});
+
+	it('joins a cancelled race loser before returning the winner', async () => {
+		const ready = Promise.withResolvers<void>();
+		const calls: string[] = [];
+		await runProgram(function* () {
+			yield* workflow.race({ loser: branch(), winner: operation('win') });
+			calls.push('returned');
+			return 'done';
+		}, {
+			activity: async (ctx, attempt) => {
+				if (attempt.input === 'win') await ready.promise;
+				else if (attempt.input === 'body') {
+					ready.resolve();
+					if (!ctx.signal.aborted) {
+						await new Promise<void>((resolve) => ctx.signal.addEventListener('abort', () => resolve(), { once: true }));
+					}
+					return workflow.cancelled(ctx.signal.reason);
+				} else calls.push(String(attempt.input));
+				return workflow.success(undefined);
+			},
+		});
+		expect(calls).toEqual(['second', 'first', 'returned']);
+	});
+
+	it('reports the failed parallel branch and its cleanup together', async () => {
+		const primary = await expected({ phase: 'body' }, 'body');
+		const cleanup = await expected({ phase: 'second' }, 'second');
+		const error = await runProgram(function* () {
+			yield* workflow.parallel({ work: branch() });
+			return 'unreachable';
+		}, {
+			activity: async (_ctx, attempt) => {
+				if (attempt.input === 'body') return workflow.failed(primary);
+				if (attempt.input === 'second') return workflow.failed(cleanup);
+				return workflow.success(undefined);
+			},
+		}).catch((cause: unknown) => cause);
+		if (!(error instanceof workflow.FaultError && error.fault instanceof workflow.CleanupFailureError)) {
+			throw new Error('Expected the branch to report both failures.', { cause: error });
+		}
+		expect(error.fault.primary).toMatchObject({ data: { phase: 'body' } });
+		expect(error.fault.cleanupFailures).toMatchObject([{ data: { phase: 'second' } }]);
+	});
+
+	it('keeps cleanup failure terminal even when the branch could retry', async () => {
+		const calls: string[] = [];
+		const cleanup = await expected({}, 'cleanup');
+		await expect(runProgram(function* () {
+			yield* workflow.retry(branch(), { maximumAttempts: 2 });
+			return 'done';
+		}, {
+			activity: async (_ctx, attempt) => {
+				calls.push(String(attempt.input));
+				return attempt.input === 'second' ? workflow.failed(cleanup) : workflow.success(undefined);
+			},
+		})).rejects.toThrow(workflow.FaultError);
+		expect(calls).toEqual(['body', 'second', 'first']);
+	});
+});

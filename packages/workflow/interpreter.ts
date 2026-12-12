@@ -102,7 +102,10 @@ export async function run<Workflow extends WorkflowDefinition>(
 	return value!;
 }
 
-/** Execute one author-facing operation outside a complete workflow program. */
+/**
+ * A branch owns its deferred work until it returns or throws. Close it before the parent
+ * selects a result or retries. A cleanup defect must stop retries even if the body succeeded.
+ */
 async function resolveOperation<Value, Failure>(
 	childOperation: WorkflowOperation<Value, Failure>,
 	ctx: WorkflowContext,
@@ -110,7 +113,18 @@ async function resolveOperation<Value, Failure>(
 	path = `${ctx.workflow.id}@${ctx.version}/operation`,
 ): Promise<Value> {
 	assert.operation(childOperation);
-	return await driveIterator(childOperation[Symbol.iterator](), ctx, scheduler, path, []);
+	const cleanups: WorkflowOperation<unknown, unknown>[] = [];
+	let value: Value;
+	try {
+		value = await driveIterator(childOperation[Symbol.iterator](), ctx, scheduler, path, cleanups);
+	} catch (primary) {
+		const failures = await runCleanups(cleanups, ctx, scheduler, path);
+		if (failures.length > 0) throw new CleanupFailureError(primary, failures);
+		throw primary;
+	}
+	const failures = await runCleanups(cleanups, ctx, scheduler, path);
+	if (failures.length > 0) throw new FaultError(new AggregateError(failures, 'Branch cleanup failed.'));
+	return value;
 }
 
 /**
@@ -284,6 +298,7 @@ async function runCleanups(
 	cleanups: readonly WorkflowOperation<unknown, unknown>[],
 	ctx: WorkflowContext,
 	scheduler: Scheduler,
+	path = `${ctx.workflow.id}@${ctx.version}`,
 ): Promise<readonly unknown[]> {
 	if (cleanups.length === 0) return Object.freeze([]);
 	await using owned = contextCore.create({
@@ -301,7 +316,7 @@ async function runCleanups(
 				cleanups[index]!,
 				cleanupContext,
 				scheduler,
-				`${ctx.workflow.id}@${ctx.version}/cleanup/${index}`,
+				`${path}/cleanup/${index}`,
 			);
 		} catch (error) {
 			failures.push(error);
