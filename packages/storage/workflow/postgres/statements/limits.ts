@@ -65,6 +65,14 @@ export function lockScope(namespace: string, path: string) {
 
 /** Live claimed jobs under `scope`, in any band. */
 export function scopeActive(namespace: string, scope: string) {
+	// A namespace limit counts all live claims regardless of band or leaf.
+	if (scope === '') {
+		return sql.select({ count: sql.fn.count() }).from(jobs).where(
+			j.namespace.eq(namespace),
+			j.state.eq('claimed'),
+			j.expires.gt(clock),
+		);
+	}
 	const under = bands.flatMap((band) => [
 		j.leaf.eq(`band:${band}/${scope}`),
 		sql.fn.startsWith(j.leaf, `band:${band}/${scope}/`),
