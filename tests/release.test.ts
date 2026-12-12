@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect } from '@std/expect';
 import { candidates } from '#tools/releases/candidates.ts';
+import { checkLinks } from '#tools/releases/links.ts';
 import { versions } from '#tools/releases/versions.ts';
 
 /** Own a disposable repository partition; no assertion can write the actual package manifests. */
@@ -72,5 +73,32 @@ describe('npm candidate ownership', () => {
 			JSON.stringify({ ...artifact, publishConfig: { ...artifact.publishConfig, directory: '../other' } }),
 		);
 		await expect(candidates(scope.root)).rejects.toThrow('publication redirect');
+	});
+});
+
+describe('JSR repository links', () => {
+	const entry = {
+		scope: 'okikio',
+		name: 'utils',
+		isArchived: false,
+		githubRepository: { owner: 'okikio', name: 'utils' },
+	};
+
+	it('accepts a linked package before its first release', () => {
+		checkLinks(['@okikio/utils'], { total: 1, items: [entry] });
+	});
+
+	it('reports missing, archived and incorrectly linked names together', () => {
+		const items = [
+			{ ...entry, isArchived: true },
+			{ ...entry, name: 'http', githubRepository: null },
+			{ ...entry, name: 'hash', githubRepository: { owner: 'other', name: 'utils' } },
+		];
+		expect(() => checkLinks(['@okikio/sql', '@okikio/utils', '@okikio/http', '@okikio/hash'], { total: 3, items }))
+			.toThrow(/sql is missing.*utils is archived.*http needs a link.*hash needs a link/su);
+	});
+
+	it('rejects a partial response even if the requested name appears', () => {
+		expect(() => checkLinks(['@okikio/utils'], { total: 2, items: [entry] })).toThrow(/Incomplete/u);
 	});
 });

@@ -148,6 +148,13 @@ not authorize the rest. See [npm trusted publishing](https://docs.npmjs.com/trus
 [the npm trust CLI](https://docs.npmjs.com/cli/v11/commands/npm-trust/), and
 [JSR publication settings](https://jsr.io/docs/publishing-packages).
 
+Run `node tools/releases/links.ts` after `mise run prepare:node` to check the public JSR links. Both
+`validate` and `publish` run this check before either registry can receive a package. Create any missing names,
+review archived names and correct repository links in [the scope](https://jsr.io/@okikio). Check the
+[creation quota](https://jsr.io/docs/quotas-and-limits) before scheduling all 28 names. If the lookup fails,
+retry validation. A passing check confirms public links only. Each registry still checks publishing permissions.
+Complete the first successful npm publish within two days of setting up a trusted publisher or its configuration expires.
+
 The pinned CLI is `sampo@0.24.1`. It supports npm workspace releases, not a native JSR adapter. The JSR job is an explicit
 Deno step, not a claim of upstream JSR support. Registry configuration and real hosted publication need to be checked by
 the repository owner; local dry runs cannot prove those credentials or permissions.
