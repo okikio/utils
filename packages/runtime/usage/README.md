@@ -50,6 +50,9 @@ own namespace. In a shared namespace they include other processes. `net.scope` i
 - `delta(a, b)` subtracts two readings. A counter that went backwards gives `'unavailable'`. Memory keeps the larger
   peak and the second reading's levels.
 - `measure(ctx, target, fn)` reads before and after `fn`. Wall time comes from `performance.now()`.
+- `settle(ctx, target, fn)` retains the call outcome on failure. Check `result.ok` to choose between `value` and
+  `error`. Check `'usage' in result` before recording counters. A final read failure appears as `readingError` and
+  leaves the call outcome intact. If the first reading fails, the call never starts and `settle` rejects.
 - `sample(ctx, target, { intervalMs })` reads until the context ends. Each reading's peak is the largest memory seen.
 - `encode()` and `decode()` convert a reading to and from JSON, where counters are base-10 text. `UsageSchema` is the
   checked JSON form, and it keeps fields it does not know.
