@@ -39,9 +39,8 @@ export function due(policy: Pick<PolicyType, 'rateMilli' | 'burst'>, wait: numbe
 	return wait <= emission(policy.rateMilli) * ((policy.burst ?? 1) - 1);
 }
 
-/** Read the scope policies of `paths`. */
-export async function scopePolicies(tx: Tx, namespace: string, paths: readonly string[]) {
-	if (paths.length === 0) return new Map<string, PolicyType & { readonly weight: number }>();
+/** Read policies by path, or up to the given limit for a wide queue. */
+export async function scopePolicies(tx: Tx, namespace: string, paths: readonly string[] | { limit: number }) {
 	const found = await rows(tx, limits.policies(namespace, paths));
 	return new Map(found.map((row) => [row.path, row]));
 }

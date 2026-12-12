@@ -624,7 +624,7 @@ class PostgresStore implements Store<Tx> {
 			};
 			// Leaves with ready work in this host's lanes, and the tree above them. Capacity is locked only for as many
 			// jobs as the leaves hold, so an idle namespace locks nothing.
-			const found = await frontier(tx, this.namespace, definitions.map(lane), finalizer);
+			const found = await frontier(tx, this.namespace, definitions.map(lane), finalizer, room);
 			if (found === undefined) return taken;
 			room = Math.min(room, found.tree.root.ready);
 			if (room <= 0) return taken;

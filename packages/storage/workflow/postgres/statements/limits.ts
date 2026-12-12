@@ -42,9 +42,9 @@ function spent<O extends string>(tat: sql.Expr<Temporal.Instant | null, O>, emis
 	return sql.later(sql.fn.greatest(sql.coalesce(tat, now), now), emission) as sql.Expr<Temporal.Instant, never>;
 }
 
-/** Scope policy rows among `paths`, with the rate's current wait. */
-export function policies(namespace: string, paths: readonly string[]) {
-	return sql.select({
+/** Read policies and current waits for selected paths or a bounded namespace sample. A full sample may omit pauses. */
+export function policies(namespace: string, paths: readonly string[] | { limit: number }) {
+	const query = sql.select({
 		path: s.path,
 		weight: s.weight,
 		maxActive: s.max_active,
@@ -52,7 +52,8 @@ export function policies(namespace: string, paths: readonly string[]) {
 		burst: s.burst,
 		paused: s.paused,
 		wait: wait(s.tat),
-	}).from(scopes).where(s.namespace.eq(namespace), withinPaths(s.path, paths));
+	}).from(scopes).where(s.namespace.eq(namespace), ...('limit' in paths ? [] : [withinPaths(s.path, paths)]));
+	return 'limit' in paths ? query.limit(paths.limit) : query;
 }
 
 /** Lock one scope row, or return no row when another claim holds it now. */
