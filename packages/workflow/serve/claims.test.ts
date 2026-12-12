@@ -5,6 +5,10 @@ import { ExecutionError } from '../execution.ts';
 import type { ExecutionStore, HostType, IdentityType, JobType } from '../execution.ts';
 import { claim, type ClaimSourceType, MaximumBatch } from './claims.ts';
 
+const provider = (id: string, room = Infinity) => ({
+	definitions: [{ kind: 'activity', id, version: '1' } as IdentityType],
+	room: () => room,
+});
 const host: HostType = { id: 'h', generation: 1 };
 const job = (index: number) => ({ path: `job-${index}` }) as unknown as JobType;
 
@@ -15,8 +19,8 @@ function source(store: Partial<ExecutionStore>, overrides: Partial<ClaimSourceTy
 		host,
 		capacity: { activations: 1, activities: 40, finalizers: 2 },
 		workflows: [],
-		eligible: () => [{ kind: 'activity', id: 'a', version: '1' } as IdentityType],
-		room: () => Infinity,
+		providers: [provider('a')],
+		next: { activity: 0, finalizer: 0 },
 		active: () => 0,
 		running: () => true,
 		startActivation: () => {},
@@ -49,9 +53,28 @@ describe('claim pass', () => {
 				limits.push(options.limit);
 				return [];
 			},
-		}, { room: () => 3 });
+		}, { providers: [provider('a', 3)] });
 		await claim(value);
 		expect(limits).toEqual([3, 2]);
+	});
+
+	it('lets an idle engine, a full engine and local work share one worker without sharing a quota', async () => {
+		const calls: [string, number][] = [];
+		const { value } = source({
+			take: async (_host, definitions) => {
+				calls.push([definitions[0]!.id, 1]);
+				return undefined;
+			},
+			takeBatch: async (_host, definitions, options) => {
+				calls.push([definitions[0]!.id, options.limit]);
+				return Array.from({ length: options.limit }, (_, index) => job(index));
+			},
+		}, {
+			capacity: { activations: 0, activities: 6, finalizers: 0 },
+			providers: [provider('full', 0), provider('idle', 1), provider('other', 2), provider('local')],
+		});
+		expect(await claim(value)).toEqual({ started: 6, busy: false });
+		expect(calls).toEqual([['idle', 1], ['other', 2], ['local', 4]]);
 	});
 
 	it('reports busy instead of queueing when a shared capacity check is held', async () => {

@@ -159,14 +159,15 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 	// Reserve at dispatch, before policy hashing or any other asynchronous preflight.
 	// Provider invocation counters start too late to protect this admission decision.
 	const admitted = new Map(engines.map((entry) => [entry, 0]));
-	const eligible = (cleanup: boolean) =>
-		options.activities
-			.filter((entry) => {
-				const provider = remote.get(entry.definition);
-				return provider === undefined || admitted.get(provider)! <
-						provider.binding.capacity - (cleanup ? 0 : provider.binding.reserved ?? 0);
-			})
-			.map((entry) => identity(entry.definition));
+	// A claim can return only definitions that share one quota. Local activities have no remote quota.
+	const providers = [
+		{ definitions: input.activities.map((entry) => identity(entry.definition)), room: () => Infinity },
+		...engines.map((entry) => ({
+			definitions: entry.activities.map((activity) => identity(activity.definition)),
+			room: (cleanup: boolean) =>
+				entry.binding.capacity - (cleanup ? 0 : entry.binding.reserved ?? 0) - admitted.get(entry)!,
+		})),
+	].filter((provider) => provider.definitions.length > 0);
 	const hostLease = 15_000;
 	const host = await store.register(
 		options.hostId,
@@ -256,15 +257,8 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 		host,
 		capacity: options.capacity,
 		workflows: workflowIdentities,
-		eligible,
-		// A remote provider counts admissions one by one; a batch must not take more than any of them has room for.
-		room: (cleanup) =>
-			Math.min(
-				Infinity,
-				...engines.map((entry) =>
-					entry.binding.capacity - (cleanup ? 0 : entry.binding.reserved ?? 0) - admitted.get(entry)!
-				),
-			),
+		providers,
+		next: { activity: 0, finalizer: 0 },
 		active: (slot) => slot === 'activity' ? activityCount : slot === 'finalizer' ? finalizerCount : activationCount,
 		running: () => phase === 'running',
 		startActivation: (activation) =>
