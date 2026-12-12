@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { stringify } from '@okikio/collection/record/json';
 
 /**
  * Write a JSON value as canonical text.
@@ -19,22 +20,6 @@
  * @throws {TypeError} When the value is not JSON: `undefined`, a function, a symbol, a bigint or a non-finite number.
  */
 export function canonical(value: unknown): string {
-	if (value === null || typeof value === 'boolean') return String(value);
-	if (typeof value === 'number') {
-		if (!Number.isFinite(value)) throw new TypeError('Canonical JSON has no non-finite numbers.');
-		return Object.is(value, -0) ? '0' : JSON.stringify(value);
-	}
-	if (typeof value === 'string') return JSON.stringify(value);
-	if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-	if (typeof value === 'object') {
-		const keys = Object.keys(value).sort();
-		const parts: string[] = [];
-		for (const key of keys) {
-			const entry = (value as Record<string, unknown>)[key];
-			if (entry === undefined) continue;
-			parts.push(`${JSON.stringify(key)}:${canonical(entry)}`);
-		}
-		return `{${parts.join(',')}}`;
-	}
-	throw new TypeError(`Canonical JSON cannot hold a ${typeof value}.`);
+	// The shared JSON reader checks own data properties before sorting keys. Keep its depth and node limits.
+	return stringify(value, { maximumBytes: Number.MAX_SAFE_INTEGER });
 }

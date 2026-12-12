@@ -196,8 +196,18 @@ describe('@okikio/schema/contract define', () => {
 
 describe('@okikio/schema/contract canonical', () => {
 	it('sorts keys, drops undefined members and writes negative zero as zero', () => {
-		expect(contract.canonical({ b: 1, a: [true, null, -0], c: undefined })).toBe('{"a":[true,null,0],"b":1}');
+		expect(contract.canonical({ b: 1, a: [true, null, -0] })).toBe('{"a":[true,null,0],"b":1}');
 		expect(() => contract.canonical(Number.NaN)).toThrow(TypeError);
 		expect(() => contract.canonical(1n)).toThrow(TypeError);
+		expect(() => contract.canonical({ omitted: undefined })).toThrow(TypeError);
+		expect(() => contract.canonical(Array(2))).toThrow(TypeError);
+		let reads = 0;
+		const input = {
+			get value() {
+				return ++reads;
+			},
+		};
+		expect(() => contract.canonical(input)).toThrow(TypeError);
+		expect(reads).toBe(0);
 	});
 });
