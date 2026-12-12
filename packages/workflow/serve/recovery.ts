@@ -26,21 +26,22 @@ export interface RecoveryType {
 /** Start recovery: once now, then on the schedule above. */
 export function recovery(input: {
 	readonly recover: (limit: number) => Promise<void>;
-	/** Shortest spacing between scans. */
-	readonly everyMs: number;
+	/** Shortest spacing set by a served policy. A host without policies uses the idle timer. */
+	readonly everyMs: number | undefined;
 	/** Spacing while nothing asks for a scan. */
 	readonly idleMs: number;
 	readonly signal: AbortSignal;
 	recovered(): void;
 	failed(error: unknown, consecutive: number): void;
 }): RecoveryType {
-	let last = Number.NEGATIVE_INFINITY;
+	let next = Number.NEGATIVE_INFINITY;
 	let kicked: (() => void) | undefined;
 	let requested = false;
 	const run = async () => {
 		let consecutive = 0;
 		while (!input.signal.aborted) {
-			last = performance.now();
+			const last = performance.now();
+			next = last + (input.everyMs ?? input.idleMs);
 			requested = false;
 			try {
 				await input.recover(RecoveryBatch);
@@ -51,13 +52,17 @@ export function recovery(input: {
 				input.failed(error, ++consecutive);
 			}
 			try {
-				// After a failure, retry with backoff: 40 ms, 80 ms, and so on up to 1 s.
 				if (consecutive > 0) {
-					await pause(Math.min(input.everyMs, 1000, 20 * 2 ** consecutive), input.signal);
-					continue;
-				}
-				// Otherwise wait the idle spacing, cut short by kick(), but never less than everyMs.
-				if (!requested) {
+					const backoff = Math.min(1000, 20 * 2 ** consecutive);
+					// An idle host with no policies has no minimum retry interval. Its one-minute
+					// idle timer must not extend the retry budget when the store is unavailable.
+					if (input.everyMs === undefined) {
+						next = performance.now() + backoff;
+						await pause(backoff, input.signal);
+						continue;
+					}
+					next = Math.max(next, performance.now() + backoff);
+				} else if (!requested) {
 					// Cancel the losing timer when kick() wins, so no idle timer outlives its wait.
 					const stop = new AbortController();
 					const woken = new Promise<void>((resolve) => kicked = resolve);
@@ -74,8 +79,12 @@ export function recovery(input: {
 					input.signal.throwIfAborted();
 				}
 				kicked = undefined;
-				const minimum = last + input.everyMs - performance.now();
-				if (minimum > 0) await pause(minimum, input.signal);
+				// A timer can truncate a fractional delay or wake early. Only the monotonic clock can release a scan.
+				for (;;) {
+					const remaining = next - performance.now();
+					if (remaining <= 0) break;
+					await pause(Math.ceil(remaining), input.signal);
+				}
 			} catch {
 				return;
 			}
@@ -87,6 +96,6 @@ export function recovery(input: {
 			requested = true;
 			kicked?.();
 		},
-		delay: () => Math.max(0, last + input.everyMs - performance.now()),
+		delay: () => Math.max(0, next - performance.now()),
 	};
 }
