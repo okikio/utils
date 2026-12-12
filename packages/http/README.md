@@ -175,7 +175,7 @@ options and types.
 | `@okikio/http`                     | Use the package entry shown in the complete examples above.                     | [Contract](./mod.ts)                 |
 | `@okikio/http/cookie`              | Parse and serialize cookies with explicit attributes and value policy.          | [Contract](./cookie/mod.ts)          |
 | `@okikio/http/problem`             | Declare and render expected HTTP problems.                                      | [Contract](./problem/mod.ts)         |
-| `@okikio/http/problem/testing`     | Assert problem responses in contract tests.                                     | [Contract](./problem/testing/mod.ts) |
+| `@okikio/http/problem/testing`     | Assert problem responses in contract tests.                                     | [Contract](./problem/testing.ts) |
 | `@okikio/http/request`             | Read repeated query fields, bounded bodies, and forwarding metadata.            | [Contract](./request/mod.ts)         |
 | `@okikio/http/webhook`             | Verify signed request bytes before interpreting an event.                       | [Contract](./webhook/mod.ts)         |
 | `@okikio/http/webhook/standard`    | Use the Standard Webhooks signing and verification profile.                     | [Contract](./webhook/standard.ts)    |
