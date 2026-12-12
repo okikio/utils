@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect } from '@std/expect';
 import { candidates } from '#tools/releases/candidates.ts';
+import { jsrConfig, jsrMembers } from '#tools/releases/jsr.ts';
 import { checkLinks } from '#tools/releases/links.ts';
 import { versions } from '#tools/releases/versions.ts';
 
@@ -100,5 +101,49 @@ describe('JSR repository links', () => {
 
 	it('rejects a partial response even if the requested name appears', () => {
 		expect(() => checkLinks(['@okikio/utils'], { total: 2, items: [entry] })).toThrow(/Incomplete/u);
+	});
+});
+
+describe('first JSR batch', () => {
+	it('keeps root settings and removes the temporary workspace after use', async () => {
+		await using scope = await fixture();
+		const root = scope.root;
+		const names =
+			'collection dispose duration env schema sql result streams format telemetry context input pool scheduler worker hash runtime capability http query authz task workflow activity storage server hono utils'
+				.split(' ');
+		await writeFile(resolve(root, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+		await writeFile(resolve(root, 'package.json'), '{"private":true,"name":"root"}');
+		await writeFile(resolve(root, 'packages/example/package.json'), '{"private":true,"name":"example"}');
+		for (const name of names) {
+			const directory = resolve(root, 'packages', name);
+			await mkdir(directory);
+			await writeFile(
+				resolve(directory, 'package.json'),
+				JSON.stringify({ name: `@okikio/${name}`, version: '0.0.1-beta' }),
+			);
+		}
+		const source = { workspace: ['packages/*'], compilerOptions: { strict: true }, imports: { lib: './lib.ts' } };
+		await writeFile(resolve(root, 'deno.jsonc'), JSON.stringify(source));
+		const path = resolve(root, '.deno-beta.jsonc');
+		{
+			using config = jsrConfig(root, 'first');
+			expect(config?.args).toEqual(['--config', path]);
+			expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({
+				...source,
+				workspace: names.slice(0, 20).sort().map((name) => `packages/${name}`),
+			});
+			expect(() => jsrConfig(root, 'first')).toThrow(/EEXIST/u);
+		}
+		await expect(readFile(path)).rejects.toThrow(/ENOENT/u);
+		expect(jsrConfig(root, 'all')).toBeUndefined();
+		expect(jsrMembers(root, 'all')).toHaveLength(28);
+		await writeFile(
+			resolve(root, 'packages/http/package.json'),
+			JSON.stringify({
+				name: '@okikio/http',
+				dependencies: { '@okikio/task': 'workspace:*' },
+			}),
+		);
+		expect(() => jsrMembers(root, 'first')).toThrow(/http needs @okikio\/task/u);
 	});
 });
