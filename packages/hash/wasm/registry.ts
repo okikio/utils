@@ -2,7 +2,7 @@
  * Algorithm ids of the WebAssembly families.
  *
  * Each family is one module built from `packages/hash/rust/<family>/`. The ids here must match the
- * `match` arms in that crate's `src/lib.rs`; `wasm.test.ts` checks every entry against published test
+ * `match` arms in that crate's `src/lib.rs`; `wasm/mod.test.ts` checks every entry against published test
  * vectors, so a wrong id fails a test rather than hashing with the wrong algorithm.
  *
  * @module

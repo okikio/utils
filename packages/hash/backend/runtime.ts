@@ -17,7 +17,7 @@
  * ```
  *
  * The automatic entry starts loading its packed module on first use, so the first calls may run on a
- * fallback and later calls on WASM. Every backend returns the same bytes; `wasm.test.ts` and
+ * fallback and later calls on WASM. Every backend returns the same bytes; `wasm/mod.test.ts` and
  * `entries.test.ts` check that. The WASM entry loads nothing until `ready()` is called.
  *
  * This file imports no loader. The caller passes one: `backend/family.ts` passes the full loader (bytes, URLs,
