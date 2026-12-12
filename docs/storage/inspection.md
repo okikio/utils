@@ -277,7 +277,12 @@ its row budget.
 
 `@okikio/storage/workflow/postgres/admin` turns the inspector and the store's operator controls into HTTP routes.
 `routes({ inspector, store })` returns a plain list of routes, each with a method, a path, a permission, an input schema
-and a handler, so any framework can serve it. `handler(list, access)` serves the list as a Web Fetch handler:
+and a handler. In a custom adapter, check `route.permission` first. Then call `await route.handle(raw, actor)` with
+the query object or decoded JSON body. The route validates it before calling the store. Get the actor from the
+application session for controls and pass an empty string for reads. Leave parsing to the route so that query
+fields such as `limit` are converted from strings only once.
+
+`handler(list, access)` serves the list as a Web Fetch handler:
 
 ```ts
 import { Hono } from 'hono';

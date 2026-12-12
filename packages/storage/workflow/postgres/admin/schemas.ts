@@ -12,6 +12,7 @@ import * as schema from '@okikio/schema';
 import * as record from '@okikio/collection/record';
 import type { ReferenceType } from '@okikio/workflow/execution';
 import type { KeyPolicyType, ScopePolicyType } from '../limits.ts';
+import { type QueueOptions, QueueOptionsSchema } from '../inspection.ts';
 import type { CancelFilterType } from '../controls.ts';
 
 /** The fields a control route adds to its own input. */
@@ -71,12 +72,9 @@ export const ScopesQuerySchema: schema.Reader<{ prefix?: string; limit?: number;
 	});
 
 /** The query of `GET /queue`: a scope, states as a comma list, and a page. */
-export const QueueQuerySchema: schema.Reader<
-	{ scope: string; states?: string[]; limit?: number; after?: string },
-	unknown
-> = schema.define((input) => {
+export const QueueQuerySchema: schema.Reader<QueueOptions, unknown> = schema.define((input) => {
 	const { scope, states, ...page } = fields(input, ['scope', 'states', 'limit', 'after']);
-	return defined({
+	return QueueOptionsSchema.parse({
 		scope: text(scope, 'scope'),
 		states: optional(states, (value) => text(value, 'states', 128).split(',')),
 		...PageSchema.parse(page),

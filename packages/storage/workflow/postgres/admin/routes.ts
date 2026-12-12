@@ -32,7 +32,7 @@ import {
 /** What a route needs the caller to be allowed to do. */
 export type PermissionType = 'workflow.read' | 'workflow.control';
 
-/** One admin route. `handle` receives the parsed input and the actor the application named. */
+/** One admin route. Authorize the caller before passing raw input to `handle`. */
 export interface RouteType {
 	/** `GET` reads its input from the query string; `POST` reads a JSON body. */
 	readonly method: 'GET' | 'POST';
@@ -42,10 +42,10 @@ export interface RouteType {
 	readonly permission: PermissionType;
 	/** One line for a UI or API listing. */
 	readonly summary: string;
-	/** Checks the input; a failure is a 400 response. */
+	/** The schema for documentation and validation tools. The handler parses the raw input itself. */
 	readonly input: schema.Reader<unknown, unknown>;
-	/** Run the route. `actor` is set for control routes only. */
-	readonly handle: (input: never, actor: string) => Promise<unknown>;
+	/** Validate the query or JSON body and run the route. Supply the authenticated actor for controls. */
+	readonly handle: (raw: unknown, actor: string) => Promise<unknown>;
 }
 
 /** What the routes call. */
@@ -61,6 +61,7 @@ export interface AdminOptionsType {
 		& Required<Pick<Store, 'pause' | 'resume'>>;
 }
 
+/** Each callback consumes only the value its own schema produced, even in a list of different routes. */
 function route<Input>(
 	method: RouteType['method'],
 	path: string,
@@ -69,7 +70,16 @@ function route<Input>(
 	input: schema.Reader<Input, unknown>,
 	handle: (input: Input, actor: string) => Promise<unknown>,
 ): RouteType {
-	return Object.freeze({ method, path, permission, summary, input, handle: handle as RouteType['handle'] });
+	return Object.freeze({
+		method,
+		path,
+		permission,
+		summary,
+		input,
+		async handle(raw: unknown, actor: string) {
+			return await handle(input.parse(raw), actor);
+		},
+	});
 }
 
 /** Build the admin routes of one namespace. Nothing runs until a route is called. */
@@ -82,7 +92,7 @@ export function routes(options: AdminOptionsType): readonly RouteType[] {
 		route('GET', '/constraints', read, 'Constraint keys and live claims', PageSchema, (q) => inspector.constraints(q)),
 		route('GET', '/capacity', read, 'Capacity units per owner', PageSchema, (q) => inspector.capacity(q)),
 		route('GET', '/hosts', read, 'Registered hosts and their claims', PageSchema, (q) => inspector.hosts(q)),
-		route('GET', '/queue', read, 'Runs of one scope', QueueQuerySchema, (q) => inspector.queue(q as never)),
+		route('GET', '/queue', read, 'Runs of one scope', QueueQuerySchema, (q) => inspector.queue(q)),
 		route(
 			'GET',
 			'/dispatches',
@@ -216,9 +226,8 @@ export function handler(list: readonly RouteType[], access: AccessType): (reques
 		try {
 			if (!(await access.authorize(request, found.permission))) return json(403, { error: 'forbidden' });
 			const raw = found.method === 'GET' ? Object.fromEntries(url.searchParams) : await request.json();
-			const input = found.input.parse(raw);
 			const actor = found.permission === 'workflow.control' ? await access.actor(request) : '';
-			return json(200, await found.handle(input as never, actor));
+			return json(200, await found.handle(raw, actor));
 		} catch (error) {
 			if (error instanceof SyntaxError) return json(400, { error: 'invalid_json' });
 			return failure(error);

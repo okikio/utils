@@ -48,6 +48,23 @@ function app(store: postgres.Store) {
 }
 
 describe('admin routes', () => {
+	it('lets a custom adapter pass raw input directly and rejects invalid fields before a write', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		const inspector = postgres.inspector({ database: sql, namespace });
+		const routes = admin.routes({ store, inspector });
+		const save = routes.find((route) => route.path === '/scopes/configure')!;
+		const raw: unknown = { scope: 'acme', policy: { paused: true }, reason: 'Maintenance' };
+		await expect(save.handle({ scope: 'acme', policy: { paused: true } }, 'ana')).rejects.toThrow(TypeError);
+		expect((await inspector.scopes()).items).toEqual([]);
+		expect(await save.handle(raw, 'ana')).toEqual({ revision: 0 });
+		const queue = routes.find((route) => route.path === '/queue')!;
+		expect(await queue.handle({ scope: 'acme', states: 'ready,blocked', limit: '1' }, '')).toMatchObject({
+			scope: 'acme',
+		});
+		await expect(queue.handle({ scope: 'acme', states: 'unknown' }, '')).rejects.toThrow(TypeError);
+	});
+
 	it('serves reads to a viewer and refuses controls without the control permission', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace, notifications: false });
