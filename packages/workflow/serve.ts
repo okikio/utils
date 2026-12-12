@@ -203,7 +203,11 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 		}
 		throw error;
 	}
-	const recoverEvery = Math.min(...options.policies.map((entry) => entry.claims.recoverEveryMs), 60_000);
+	// A worker shares a scan across its policies. Honor the shortest requested interval.
+	let recoverEvery: number | undefined;
+	for (const { claims } of options.policies) {
+		recoverEvery = Math.min(recoverEvery ?? Infinity, claims.recoverEveryMs);
+	}
 	let activationCount = 0;
 	let activityCount = 0;
 	let finalizerCount = 0;
@@ -278,7 +282,7 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 	const recovering = recovery({
 		recover: (limit) => store.recover(limit),
 		everyMs: recoverEvery,
-		idleMs: Math.max(recoverEvery, pollInterval),
+		idleMs: Math.max(recoverEvery ?? 60_000, pollInterval),
 		signal: control.signal,
 		// Recovered rows send their own store notices when notifications are on. Waking the loop after every
 		// scan would turn an idle worker's recovery interval into a busy claim loop.

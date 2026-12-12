@@ -168,7 +168,14 @@ A worker runs three parts side by side, so none waits behind another:
 | --- | --- | --- |
 | Claim loop | When notified, when work is due, or every `pollIntervalMs` | Takes a workflow turn, then activities and finalizers. A store with `takeBatch()` fills up to 16 free slots in one transaction |
 | Renewal | Every second, also while idle or draining | Renews the host registration |
-| Recovery | At start, then every `claims.recoverEveryMs` | Returns expired claims and due waits to the queue. The rows it changes send notices that wake the claim loop |
+| Recovery | At start, then on the idle timer or when the claim loop asks | Returns expired claims and due waits to the queue. The rows it changes send notices that wake the claim loop |
+
+A worker uses the shortest `claims.recoverEveryMs` among the policies it serves as the minimum between scan
+starts. An idle worker uses the longer of that interval and `pollIntervalMs`. If the claim loop sees overdue
+work, it can shorten the idle wait to the minimum.
+After a failed scan the worker also waits for retry backoff, starting at 40 ms and doubling up to one second.
+The later deadline wins, even when another request arrives during the wait. A host with no policies uses
+a one-minute idle interval and only the retry backoff after failure.
 
 A notification wakes the claim loop after a further 5 ms, so a burst of inserts causes one scan. Renewing a lease and
 reporting progress do not send notifications. Neither action means new work became runnable. When the store reports
