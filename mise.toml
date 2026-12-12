@@ -32,6 +32,7 @@ description = "Check source contracts, package owners and repository workflows"
 depends = ["check:**"]
 
 [tasks."test"]
+alias = "test:deno"
 description = "Run source tests with the Deno host; other native hosts are test:node and test:bun"
 raw_args = true
 run = "node tools/testing/run.ts deno"
