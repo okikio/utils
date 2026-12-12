@@ -147,6 +147,14 @@ describe('limits', () => {
 		expect(() => sql.toQuery(sql.insert(wide, rows))).toThrow('at most 65535 parameters; this one sends 65536');
 	});
 
+	it('reports the whole statement count and bounds standalone placeholders', () => {
+		const rows = Array.from({ length: 32_769 }, (_, i) => ({ a: i, b: i }));
+		expect(() => sql.toQuery(sql.insert(wide, rows))).toThrow('this one sends 65538');
+		expect(sql.placeholder(65_535)).toBe('$65535');
+		expect(() => sql.placeholder(65_536)).toThrow(RangeError);
+		expect(() => sql.placeholder(0)).toThrow(RangeError);
+	});
+
 	it('shapes template pieces like a real template object', () => {
 		const { strings } = sql.toQuery(sql.select({ v: sql.value(1, types.integer) }));
 		expect(Object.isFrozen(strings)).toBe(true);

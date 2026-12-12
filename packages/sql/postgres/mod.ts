@@ -24,7 +24,7 @@ import { schema as core, type SchemaOptions, type SchemaType } from '../table.ts
 import { dialect } from './dialect.ts';
 
 export * from '../mod.ts';
-export { dialect } from './dialect.ts';
+export { dialect, placeholder, quote } from './dialect.ts';
 export * as types from './types/mod.ts';
 export * as json from './json.ts';
 export * as trigger from './trigger.ts';

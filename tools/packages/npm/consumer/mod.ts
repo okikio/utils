@@ -7,6 +7,7 @@ import { excluded } from '../source.ts';
 import type { SourceType } from '../source.ts';
 import { bundles } from './bundles.ts';
 import { scenarios } from './scenarios.ts';
+import { isolated } from './isolated.ts';
 import { types } from './types.ts';
 
 /** Install physical archives in an empty consumer, then execute the supported ESM exports. */
@@ -24,6 +25,7 @@ export async function consumer(workspace: SourceType): Promise<void> {
 	);
 	await writeFile(resolve(directory, '.npmrc'), '@jsr:registry=https://npm.jsr.io\n');
 	const archives = JSON.parse(await readFile(resolve(output, 'archives/manifest.json'), 'utf8')) as string[];
+	await isolated(workspace, archives);
 	await writeFile(resolve(directory, 'archives.json'), `${JSON.stringify(archives, null, 2)}\n`);
 	command(
 		workspace,

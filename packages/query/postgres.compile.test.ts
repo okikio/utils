@@ -17,6 +17,14 @@ const Search = query.define({
 const mapping = { table: ['public', 'people'], columns: { id: 'person_id', name: 'display_name' } } as const;
 
 describe('PostgreSQL query compilation', () => {
+	it('uses PostgreSQL byte limits and rejects unpaired surrogates for every table segment', async () => {
+		const checked = await Search.create({});
+		for (const name of ['x'.repeat(64), 'é'.repeat(32), '\ud800']) {
+			expect(() => compile(checked, { ...mapping, table: [name] })).toThrow(TypeError);
+		}
+		expect(compile(checked, { ...mapping, table: ['x'.repeat(63)] }).text).toContain('x'.repeat(63));
+	});
+
 	it('binds values and preserves nested Boolean structure, projection, ordering, and bounds', async () => {
 		expect(Search.validateAdapter(capabilities).valid).toBe(true);
 		const checked = await Search.create({

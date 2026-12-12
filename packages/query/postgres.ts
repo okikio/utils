@@ -1,4 +1,5 @@
 /** Parameterized PostgreSQL SELECT statements for checked collection queries. @module */
+import { placeholder, quote as identifier } from '@okikio/sql/postgres';
 import { inspect } from './expression.ts';
 import type { QueryExpression } from './expression.ts';
 import type { CursorCodec, QueryAdapterCapabilities, QueryFields, QueryFilter, QueryValue } from './types.ts';
@@ -168,7 +169,7 @@ export function compile<Fields extends QueryFields>(value: QueryValue<Fields>, o
 			throw new TypeError('PostgreSQL query operands must be finite scalar values or null.');
 		}
 		values.push(operand);
-		return `$${values.length}`;
+		return placeholder(values.length);
 	}
 	/** Resolve only own allowlisted columns, preventing prototype names from selecting hidden data. */
 	function column(field: string, ordering = false): string {
@@ -309,12 +310,4 @@ export function compile<Fields extends QueryFields>(value: QueryValue<Fields>, o
 	if (value.pagination.kind === 'offset') text += ` OFFSET ${bind(value.pagination.offset)}`;
 	if (values.length > 60_000) throw new RangeError('PostgreSQL query exceeds 60000 bound parameters.');
 	return Object.freeze({ text, values: Object.freeze(values), ...(before ? { reversed: true as const } : {}) });
-}
-
-/** Quote one trusted identifier segment; embedded quotes are escaped, never interpreted as SQL. */
-function identifier(value: string): string {
-	if (typeof value !== 'string' || value.length === 0 || value.includes('\0')) {
-		throw new TypeError('PostgreSQL identifiers must be nonempty and contain no NUL.');
-	}
-	return `"${value.replaceAll('"', '""')}"`;
 }
