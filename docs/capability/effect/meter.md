@@ -209,16 +209,28 @@ const Requests = meter.define({
 
 | Case | Result |
 | --- | --- |
-| A required attribute is missing, or a value has the wrong type | `record()` rejects |
+| A required attribute is missing, or a value has the wrong type | Keep the quantity and mark the attribute as `missing` or `invalid` in `issues` |
 | The reading has an attribute the meter does not declare | The attribute stays; one `meter.attribute.unknown` warning per name |
-| A `low` attribute gets more than `limit` (default 64) distinct values in one hour | Later new values become `other`; one `meter.attribute.overflow` warning per hour |
+| A `low` attribute gets more than `limit` (default 64) distinct values in one hour | Keep the raw value and mark `overflow`. Only grouped results use `other`. |
 | A stored reading has a deprecated attribute with `use` | `meter.readAttributes()` copies its value to the new name |
 
-Warnings go to the context instrument, so they are telemetry, not part of the reading. Use `meter.groupAttributes()`
-to get the attributes a rollup may group by: the current `low` attributes. `high` attributes, such as an operation id,
-stay on the raw reading.
+The context instrument receives warnings. Each reading keeps its own diagnostics even when telemetry is off.
+Use `meter.groupAttributes(definition, reading.attributes, reading.issues)` to group low-cardinality values.
+Keep missing or invalid dimensions out of attributed totals. High-cardinality values stay on the raw reading.
+
+Use `meter.observation(definition, occurrence)` to turn an accepted reading into a report row. For an integer
+meter the row value is a bigint, including when the stored quantity used decimal text. A row missing a required
+region still contributes to the total. Put it in an unattributed group and keep the original diagnostic.
 
 ## Record standard usage
+
+Each counter retains its source `measurement.from`, `measurement.to` and `measurement.scope`. The reading's
+`at` comes from the recording clock and can be later. The network meters declare `networkScope` as `namespace`
+because their byte counters can cover more than one process.
+
+Use `standard.usageBatch()` when you need to recover from partial delivery. It returns the accepted prefix and
+the original error at the first failed counter. The index counts available counters only. Reuse the original
+keys when retrying with an idempotent recipient. `standard.usage()` throws the original error.
 
 `@okikio/capability/effect/meter/standard` defines the usage meters once, so every product names them the same way.
 
