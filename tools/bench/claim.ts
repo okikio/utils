@@ -140,8 +140,8 @@ function table(): string {
 	const lines = [
 		`Claims of ${jobs} jobs, median of ${samples} fresh processes per row.`,
 		'',
-		'| Source | Topology | Hosts | Claims/s | take() p50 ms | p95 ms | p99 ms |',
-		'| --- | --- | ---: | ---: | ---: | ---: | ---: |',
+		'| Source | Topology | Hosts | Passed | Claims/s | take() p50 ms | p95 ms | p99 ms |',
+		'| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
 	];
 	for (const topology of topologies) {
 		for (const hosts of hostCounts) {
@@ -149,18 +149,18 @@ function table(): string {
 				const passed = cells.filter((cell) =>
 					cell.label === label && cell.topology === topology && cell.hosts === hosts && cell.status === 'pass'
 				);
-				if (passed.length === 0) {
-					lines.push(`| ${label} | ${topology} | ${hosts} | failed | | | |`);
+				// A failed process can be the slowest one. Its peers cannot stand in for the full sample.
+				const row = `| ${label} | ${topology} | ${hosts} | ${passed.length}/${samples} |`;
+				if (passed.length !== samples) {
+					lines.push(`${row} failed | | | |`);
 					continue;
 				}
 				const median = (pick: (cell: CellType) => number) =>
 					quantile(passed.map(pick).sort((a, b) => a - b), 0.5).toFixed(1);
 				lines.push(
-					`| ${label} | ${topology} | ${hosts} | ${median((cell) => cell.claimsPerSecond!)} | ${
-						median((cell) => cell.latencyMilliseconds!.p50)
-					} | ${median((cell) => cell.latencyMilliseconds!.p95)} | ${
-						median((cell) => cell.latencyMilliseconds!.p99)
-					} |`,
+					`${row} ${median((cell) => cell.claimsPerSecond!)} | ${median((cell) => cell.latencyMilliseconds!.p50)} | ${
+						median((cell) => cell.latencyMilliseconds!.p95)
+					} | ${median((cell) => cell.latencyMilliseconds!.p99)} |`,
 				);
 			}
 		}
