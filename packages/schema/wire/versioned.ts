@@ -89,10 +89,13 @@ export class RevisionError extends TypeError {
  */
 export function versioned<const Revisions extends readonly RevisionType<never, unknown>[]>(
 	id: string,
-	revisions: Revisions,
+	entries: Revisions,
 	options: VersionedOptionsType = {},
 ): VersionedType<Revisions> {
 	if (typeof id !== 'string' || id.length === 0) throw new TypeError('A versioned contract needs an id.');
+	// Own the sequence and each step. A retained entry must never change the migration or the schema
+	// that describes an already compiled reader. The readers and functions themselves keep their identity.
+	const revisions = Array.from(entries, ({ revision, schema, up }) => ({ revision, schema, up }));
 	if (revisions.length === 0) throw new TypeError(`Contract ${id} needs at least one revision.`);
 	for (const [index, entry] of revisions.entries()) {
 		if (entry.revision !== index + 1) throw new TypeError(`Contract ${id} revisions must be 1 to n in order.`);
