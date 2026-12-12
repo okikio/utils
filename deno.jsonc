@@ -56,6 +56,8 @@
 			// Hidden project profiles follow the same authored Markdown wrapping rule.
 			".agents/README.md",
 			".sampo/changesets/*.md",
+			// Sampo moves those same notes here during a prerelease.
+			".sampo/prerelease/*.md",
 			"**/.example-*/**",
 			".tmp/artifacts/**",
 			".tmp/**",
