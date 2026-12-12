@@ -118,7 +118,7 @@ jobs:
   # Publishing needs a recorded pass, not only this run's checks: the latest CI run for a push to
   # main on this exact commit must have succeeded.
   evidence:
-    name: Require passing main CI for this commit
+    name: Check main CI and JSR package links
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.operation == 'validate' || inputs.operation == 'publish')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -138,6 +138,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: node tools/workspace/evidence.ts release --sha "$SHA"
+      - run: mise run prepare:node
+      - name: Verify every JSR repository link before publishing to either registry
+        run: node tools/releases/links.ts
 
   npm:
     if: inputs.operation == 'publish'
