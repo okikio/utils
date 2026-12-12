@@ -6,7 +6,7 @@
  * ready(lanes)      leaf              head (oldest available)   ready
  *                   band:3/acme/.     1700000000000             9,998
  *                   band:3/zed/.      1700000004000             1
- * states(paths)     path, pass, vtime of every node on those paths
+ * states(paths)     path, pass, vtime of nodes with nonzero state
  * weights(scopes)   weight of every scope with a policy row
  * leaf(leaf)        the oldest takeable jobs of one leaf, continue class first
  * charge(...)       one node's pass and vtime, in path order
@@ -20,7 +20,7 @@
 import * as sql from '@okikio/sql/postgres';
 import { types } from '@okikio/sql/postgres';
 import { attempts, jobs, nodes, scopes } from '../schema/mod.ts';
-import { clock } from './shared.ts';
+import { clock, withinPaths } from './shared.ts';
 
 const j = jobs.c;
 const n = nodes.c;
@@ -54,11 +54,12 @@ export function ready(namespace: string, lanes: readonly string[], finalizer?: b
 	).groupBy(j.leaf);
 }
 
-/** The stride state of the given node paths. A path with no row has never been charged. */
+/** Return only nonzero stride state. The tree initializes absent and untouched nodes to zero. */
 export function states(namespace: string, paths: readonly string[]) {
 	return sql.select({ path: n.path, pass: n.pass, vtime: n.vtime }).from(nodes).where(
 		n.namespace.eq(namespace),
-		n.path.in([...paths]),
+		sql.or(n.pass.ne(0), n.vtime.ne(0)),
+		withinPaths(n.path, paths),
 	);
 }
 
@@ -66,7 +67,7 @@ export function states(namespace: string, paths: readonly string[]) {
 export function weights(namespace: string, paths: readonly string[]) {
 	return sql.select({ path: s.path, weight: s.weight }).from(scopes).where(
 		s.namespace.eq(namespace),
-		s.path.in([...paths]),
+		withinPaths(s.path, paths),
 	);
 }
 
@@ -118,7 +119,7 @@ export function status(namespace: string, job: string) {
 export function activations(namespace: string, paths: readonly string[]) {
 	return sql.select({ path: n.path, pass: n.apass, vtime: sql.value(0, types.long) }).from(nodes).where(
 		n.namespace.eq(namespace),
-		n.path.in([...paths]),
+		withinPaths(n.path, paths),
 	);
 }
 
@@ -131,7 +132,7 @@ export function activate(namespace: string, path: string, pass: number) {
 export function bands(namespace: string, paths: readonly string[]) {
 	return sql.select({ path: s.path, band: s.top_band }).from(scopes).where(
 		s.namespace.eq(namespace),
-		s.path.in([...paths]),
+		withinPaths(s.path, paths),
 		s.top_band.isNotNull(),
 	);
 }

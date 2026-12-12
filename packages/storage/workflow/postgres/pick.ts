@@ -45,7 +45,8 @@ export interface NodeType {
 	readonly parent: NodeType | undefined;
 	readonly children: NodeType[];
 	readonly weight: number;
-	readonly hash: number;
+	/** Only paths tied on both pass and age need a hash. */
+	hash?: number;
 	/** The stride state read from the database; `pass` and `vtime` below start from it. */
 	readonly read: { readonly pass: number; readonly vtime: number };
 	pass: number;
@@ -73,24 +74,27 @@ export function paths(leaves: readonly string[]): { readonly nodes: string[]; re
 	// The empty scope governs every band, even when all jobs belong to named scopes.
 	const scopes = new Set<string>(['']);
 	for (const leaf of leaves) {
-		const segments = queue(leaf).split('/');
-		for (let depth = 1; depth <= segments.length; depth++) {
-			nodes.add(segments.slice(0, depth).join('/'));
-			if (depth >= 2 && segments[depth - 1] !== self) scopes.add(segments.slice(1, depth).join('/'));
+		const scope = leaf.indexOf('/') + 1;
+		for (let end = leaf.indexOf('/'); end !== -1; end = leaf.indexOf('/', end + 1)) {
+			nodes.add(leaf.slice(0, end));
+			if (end >= scope) scopes.add(leaf.slice(scope, end));
 		}
+		nodes.add(leaf);
+		nodes.add(queue(leaf));
+		if (scope > 0) scopes.add(leaf.slice(scope));
 	}
 	return { nodes: [...nodes], scopes: [...scopes] };
 }
 
 /** The weight of a node path: a band's fixed weight, a scope's stored weight, or 1000. */
 function weigh(path: string, weights: ReadonlyMap<string, number>): number {
-	const segments = path.split('/');
-	if (segments.length === 1) {
-		const band = Number(segments[0]!.slice('band:'.length));
+	const slash = path.indexOf('/');
+	if (slash === -1) {
+		const band = Number(path.slice('band:'.length));
 		return fair.BandWeights[band - 1] ?? fair.Weight;
 	}
-	if (segments.at(-1) === self) return fair.Weight;
-	return weights.get(segments.slice(1).join('/')) ?? fair.Weight;
+	if (path.endsWith(`/${self}`)) return fair.Weight;
+	return weights.get(path.slice(slash + 1)) ?? fair.Weight;
 }
 
 /** The tree of one claim. */
@@ -115,7 +119,6 @@ export class Tree {
 				parent,
 				children: [],
 				weight: path === '' ? fair.Weight : weigh(path, weights),
-				hash: fair.hash(path === '' ? [] : path.split('/')),
 				read: { pass: state?.pass ?? 0, vtime: state?.vtime ?? 0 },
 				pass: state?.pass ?? 0,
 				vtime: state?.vtime ?? 0,
@@ -130,12 +133,13 @@ export class Tree {
 		};
 		this.root = make('', undefined);
 		for (const entry of ready) {
-			const segments = queue(entry.leaf).split('/');
+			const path = queue(entry.leaf);
 			let current = this.root;
-			for (let depth = 1; depth <= segments.length; depth++) {
-				const path = segments.slice(0, depth).join('/');
-				current = this.nodes.get(path) ?? make(path, current);
+			for (let end = path.indexOf('/'); end !== -1; end = path.indexOf('/', end + 1)) {
+				const prefix = path.slice(0, end);
+				current = this.nodes.get(prefix) ?? make(prefix, current);
 			}
+			current = this.nodes.get(path) ?? make(path, current);
 			for (let node: NodeType | undefined = current; node !== undefined; node = node.parent) {
 				node.ready += entry.ready;
 				node.head = Math.min(node.head, entry.head);
@@ -210,9 +214,14 @@ export class Tree {
 	}
 }
 
+/** Reuse the scheduler's tie break for siblings with equal pass and head time. */
+function hash(node: NodeType): number {
+	return node.hash ??= fair.hash(node.path.split('/'));
+}
+
 /** Sibling order: effective pass, then the older head, then the path hash. */
 function compare(a: NodeType, b: NodeType): number {
-	return Tree.effective(a) - Tree.effective(b) || a.head - b.head || a.hash - b.hash;
+	return Tree.effective(a) - Tree.effective(b) || a.head - b.head || hash(a) - hash(b);
 }
 
 /** The nodes of a queue path from the queue up to the band, with each node's weight, for a settle correction. */

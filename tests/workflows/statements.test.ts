@@ -11,6 +11,7 @@ import * as sql from '@okikio/sql/postgres';
 import { temporal } from '@okikio/duration/temporal';
 import * as store from '@okikio/storage/workflow/postgres';
 import * as tables from '../../packages/storage/workflow/postgres/schema/mod.ts';
+import { rows } from '../../packages/storage/workflow/postgres/queries.ts';
 import * as groups from '../../packages/storage/workflow/postgres/statements/mod.ts';
 
 const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
@@ -74,6 +75,7 @@ const run = {
 
 /** Helpers that build expressions or hold constants rather than statements. */
 const helpers = new Set([
+	'shared.withinPaths',
 	'shared.live',
 	'shared.clock',
 	'shared.after',
@@ -171,6 +173,7 @@ const catalog: sql.CatalogType = {
 	'jobs.candidates.before': jobs.candidates(ns, { definitions: [], lineage: [], affinity: {}, before: 0, limit: 4 }),
 	'claim.ready': fairClaim.ready(ns, ['activity:d@1']),
 	'claim.ready.finalizer': fairClaim.ready(ns, ['activity:d@1'], false),
+	'claim.states.wide': fairClaim.states(ns, Array.from({ length: 300 }, (_, i) => `band:3/s${i}`)),
 	'claim.states': fairClaim.states(ns, ['', 'band:3']),
 	'claim.weights': fairClaim.weights(ns, ['s']),
 	'claim.charge': fairClaim.charge(ns, 'band:3', { pass: 10, vtime: 5 }),
@@ -397,6 +400,23 @@ describe('workflow statements', () => {
 		const text = sql.render(catalog);
 		if (process.env.UPDATE_SQL === '1') writeFileSync(committed, text);
 		expect(text).toBe(readFileSync(committed, 'utf8'));
+	});
+
+	it('reads charged paths beyond the parameter limit without crossing namespaces', async () => {
+		const namespace = crypto.randomUUID();
+		const paths = Array.from({ length: 65_536 }, (_, index) => `band:3/t${index}`);
+		const last = paths.at(-1)!;
+		await client.begin(async (tx) => {
+			await tx`insert into utils_workflow.nodes (namespace, path, depth, pass, vtime)
+				values (${namespace}, ${last}, 2, 0, 7),
+					(${namespace}, ${paths[0]!}, 2, 0, 0),
+					(${namespace}, 'band:3/outside', 2, 10, 1),
+					(${namespace + '-other'}, ${last}, 2, 5, 1)`;
+			const expected = [{ path: last, pass: 0, vtime: 7 }];
+			expect(await rows(tx, fairClaim.states(namespace, paths))).toEqual(expected);
+			expect(await rows(tx, fairClaim.states(namespace, [paths[0]!, last]))).toEqual(expected);
+			await tx`delete from utils_workflow.nodes where namespace in (${namespace}, ${namespace + '-other'})`;
+		});
 	});
 
 	it('parse, plan and return their declared columns against the installed schema', async () => {

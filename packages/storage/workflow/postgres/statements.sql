@@ -80,7 +80,10 @@ select (coalesce("utils_workflow"."jobs"."leaf", $1::text))::text as "leaf", ((c
 select (coalesce("utils_workflow"."jobs"."leaf", $1::text))::text as "leaf", ((coalesce(min((extract(epoch from "utils_workflow"."jobs"."available") * 1000)::double precision), ($2::text)::double precision)) * 1000)::int8::text as "head", ((count(*))::int4)::int4 as "ready" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $3::text) and ("utils_workflow"."jobs"."state" = $4::text) and ("utils_workflow"."jobs"."available" <= clock_timestamp()) and ("utils_workflow"."jobs"."leaf" is not null) and ("utils_workflow"."jobs"."lane" in ($5::text)) and ("utils_workflow"."jobs"."finalizer" = $6::boolean) group by "utils_workflow"."jobs"."leaf";
 
 -- claim.states
-select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nodes"."pass")::text as "pass", ("utils_workflow"."nodes"."vtime")::text as "vtime" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $1::text) and ("utils_workflow"."nodes"."path" in ($2::text, $3::text));
+select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nodes"."pass")::text as "pass", ("utils_workflow"."nodes"."vtime")::text as "vtime" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $1::text) and (("utils_workflow"."nodes"."pass" <> ($2::text)::bigint) or ("utils_workflow"."nodes"."vtime" <> ($3::text)::bigint)) and ("utils_workflow"."nodes"."path" in ($4::text, $5::text));
+
+-- claim.states.wide
+select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nodes"."pass")::text as "pass", ("utils_workflow"."nodes"."vtime")::text as "vtime" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $1::text) and (("utils_workflow"."nodes"."pass" <> ($2::text)::bigint) or ("utils_workflow"."nodes"."vtime" <> ($3::text)::bigint)) and ((($4::text)::jsonb ->> "utils_workflow"."nodes"."path") is not null);
 
 -- claim.status
 select ("utils_workflow"."jobs"."state")::text as "state", ("utils_workflow"."jobs"."leaf")::text as "leaf", ("utils_workflow"."jobs"."charged")::int4 as "charged" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."id" = ($2::text)::uuid);

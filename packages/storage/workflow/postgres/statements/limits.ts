@@ -18,7 +18,7 @@
 import * as sql from '@okikio/sql/postgres';
 import { json, types } from '@okikio/sql/postgres';
 import { constraints, jobs, scopes } from '../schema/mod.ts';
-import { clock } from './shared.ts';
+import { clock, withinPaths } from './shared.ts';
 import type { Temporal } from '@okikio/duration/temporal';
 
 const j = jobs.c;
@@ -52,7 +52,7 @@ export function policies(namespace: string, paths: readonly string[]) {
 		burst: s.burst,
 		paused: s.paused,
 		wait: wait(s.tat),
-	}).from(scopes).where(s.namespace.eq(namespace), s.path.in([...paths]));
+	}).from(scopes).where(s.namespace.eq(namespace), withinPaths(s.path, paths));
 }
 
 /** Lock one scope row, or return no row when another claim holds it now. */

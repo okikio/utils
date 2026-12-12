@@ -4,7 +4,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { json, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { events, instructions, progress } from '../schema/mod.ts';
 
@@ -75,4 +75,19 @@ export function limits(): readonly sql.Statement<{ value: string }>[] {
 		sql.select({ value: sql.fn.setLocal('idle_in_transaction_session_timeout', '10000ms') }),
 		sql.select({ value: sql.fn.setLocal('transaction_timeout', '10000ms') }),
 	];
+}
+
+/**
+ * Bind a large path set once. A wide tree can exceed the PostgreSQL parameter limit when each
+ * path has its own placeholder. Short lists keep the indexed lookup used by ordinary claims.
+ * For wider lists the namespace filter still applies, but PostgreSQL can visit unrelated paths
+ * in that namespace. The JSON object holds only true values, so a missing key alone returns NULL.
+ */
+export function withinPaths<const O extends string>(
+	column: sql.Column<string, O>,
+	paths: readonly string[],
+): sql.Expr<boolean, NoInfer<O>> {
+	if (paths.length <= 256) return column.in([...paths]);
+	const keys = Object.fromEntries(paths.map((path) => [path, true]));
+	return json.text(sql.value(keys, types.jsonb()), column).isNotNull();
 }
