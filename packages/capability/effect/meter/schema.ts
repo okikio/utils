@@ -26,10 +26,29 @@ const TimestampSchema: schema.JsonReader<string, string> = schema.refine(
 	'Meter timestamp must be an RFC 3339 date-time with an offset.',
 );
 
+/** The counter interval is independent of the instant when the recipient receives the reading. */
+const MeasurementSchema = schema.optional(schema.object({
+	from: TimestampSchema,
+	to: TimestampSchema,
+	scope: schema.union([schema.literal('process'), schema.literal('cgroup')]),
+}));
+
+/** Preserve why a dimension could not contribute to a group without changing its raw value. */
+const IssuesSchema = schema.optional(schema.record(
+	schema.string(),
+	schema.union([
+		schema.literal('missing'),
+		schema.literal('invalid'),
+		schema.literal('overflow'),
+	]),
+));
+
 /** One contract supplies runtime validation, TypeScript inference and portable JSON Schema. */
 export const MeterReadingSchema: schema.ObjectReader<
 	{
 		readonly value: schema.JsonReader<number, number>;
+		readonly measurement: schema.JsonReader<MeterValueReadingType['measurement'], MeterValueReadingType['measurement']>;
+		readonly issues: schema.JsonReader<MeterValueReadingType['issues'], MeterValueReadingType['issues']>;
 		readonly at: schema.JsonReader<string, string>;
 		readonly attributes: schema.JsonReader<
 			Partial<Record<string, string | number | boolean>> | undefined,
@@ -41,6 +60,8 @@ export const MeterReadingSchema: schema.ObjectReader<
 	value: schema.number(),
 	/** Observation instant with an explicit offset; original fractional text remains unchanged. */
 	at: TimestampSchema,
+	measurement: MeasurementSchema,
+	issues: IssuesSchema,
 	attributes: schema.optional(schema.record(
 		schema.string(),
 		schema.union([
@@ -133,6 +154,8 @@ export function readingSchema(kind: MeterValueKindType, scale?: number): schema.
 	return schema.object({
 		value,
 		at: TimestampSchema,
+		measurement: MeasurementSchema,
+		issues: IssuesSchema,
 		attributes: AttributesSchema,
 		revision: schema.optional(schema.literal(2)),
 	}) as schema.JsonReader<MeterValueReadingType, MeterValueReadingType>;
@@ -144,6 +167,10 @@ export interface MeterValueReadingType {
 	readonly value: MeterValueType;
 	/** Observation instant with an explicit offset. */
 	readonly at: string;
+	/** Original counter interval and source, when the reading comes from a usage delta. */
+	readonly measurement?: { readonly from: string; readonly to: string; readonly scope: 'process' | 'cgroup' };
+	/** Diagnostics at recording time. These remain historical even if the declaration later changes. */
+	readonly issues?: Readonly<Partial<Record<string, 'missing' | 'invalid' | 'overflow'>>>;
 	/** Bounded dimensions of this reading. */
 	readonly attributes?: Partial<Record<string, string | number | boolean>>;
 	/** Present as 2 when `value` is text. Absent readings are revision 1. */

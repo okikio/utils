@@ -4,21 +4,22 @@
  * Two writers can name one dimension in two ways, such as `region` and `zone`. A declaration gives each attribute one
  * name, one type and a cardinality. Checks follow three rules:
  *
- * - A missing required attribute or a value of the wrong type rejects the reading.
+ * - A missing required attribute or a value of the wrong type adds a diagnostic to the reading.
  * - An attribute the meter does not declare stays on the reading. The meter warns once, so a newer writer does not
  *   break an older reader.
- * - A `low` attribute keeps at most `limit` distinct values per meter per hour. Later new values become `other`.
+ * - A `low` attribute keeps at most `limit` distinct values per meter per hour. Only the grouped view uses `other`.
  *
  * @module
  */
 import * as instrument from '@okikio/telemetry/instrument';
+import type { MeterValueReadingType } from './schema.ts';
 import type { Instrument } from '@okikio/telemetry/instrument';
 import type { AttributeDeclarationType, AttributeSchemaType, AttributeValueType, MeterDefinition } from './types.ts';
 
 /** Distinct values a `low` attribute keeps per hour when its declaration sets no limit. */
 export const DEFAULT_LIMIT = 64;
 
-/** Value that replaces a `low` attribute value above its hourly limit. */
+/** Group for excess values of a low-cardinality attribute. */
 export const OVERFLOW = 'other';
 
 /** Largest count of unknown attribute names one meter remembers for its warn-once rule. */
@@ -66,45 +67,51 @@ export function assertSchema(schema: AttributeSchemaType): void {
 	}
 }
 
-/**
- * Check and normalise the attributes of one reading before it is recorded.
- *
- * The result is a new object. Unknown attributes stay, and a warning is sent once per meter and name. A `low` value
- * above the hourly limit becomes `other`, and a warning is sent once per hour and attribute.
- *
- * @param at Epoch milliseconds of the reading, from the context clock.
- * @throws {TypeError} When a required attribute is missing or a value has the wrong type.
- */
+type Issue = 'missing' | 'invalid' | 'overflow';
+
+/** Prepare the names and deprecation links once per frozen declaration. */
+const declarations = new WeakMap<AttributeSchemaType, readonly [string, AttributeDeclarationType][]>();
+
+function entries(schema: AttributeSchemaType) {
+	let result = declarations.get(schema);
+	if (!result) {
+		result = Object.entries(schema);
+		declarations.set(schema, result);
+	}
+	return result;
+}
+
+/** Keep raw facts even when one dimension is missing, invalid or above its hourly group limit. */
 export function check(
 	ctx: { readonly instrument?: Instrument } | undefined,
 	definition: MeterDefinition,
 	attributes: Readonly<Record<string, AttributeValueType>> | undefined,
 	at: number,
-): Readonly<Record<string, AttributeValueType>> | undefined {
+): MeterValueReadingType['issues'] {
 	const schema = definition.attributes;
-	if (schema === undefined) return attributes;
-	const output: Record<string, AttributeValueType> = { ...attributes };
+	if (!schema) return;
 	const state = stateOf(definition, at);
 	const observe = instrument.get(ctx);
-	for (const [name, declaration] of Object.entries(schema)) {
-		const value = output[name];
+	const issues: Record<string, Issue> = Object.create(null);
+	const current = read(definition, attributes);
+	for (const [name, declaration] of entries(schema)) {
+		const value = current[name];
 		if (value === undefined) {
-			if (declaration.required === true) {
-				throw new TypeError(`Meter ${definition.id} requires attribute ${name}.`);
-			}
-			continue;
-		}
-		assertType(definition.id, name, declaration, value);
-		if ((declaration.cardinality ?? 'low') === 'low') {
-			output[name] = bound(observe, definition, state, name, declaration, value);
+			if (declaration.required) issues[name] = 'missing';
+		} else if (!valid(declaration, value)) {
+			issues[name] = 'invalid';
+		} else if (
+			declaration.cardinality !== 'high' && !withinLimit(observe, definition, state, name, declaration, value)
+		) {
+			issues[name] = 'overflow';
 		}
 	}
-	for (const name of Object.keys(output)) {
-		if (schema[name] !== undefined || state.unknown.has(name)) continue;
+	for (const name of Object.keys(attributes ?? {})) {
+		if (Object.hasOwn(schema, name) || state.unknown.has(name)) continue;
 		if (state.unknown.size < UNKNOWN_MEMORY) state.unknown.add(name);
 		observe.notice('meter.attribute.unknown', { meter: definition.id, attribute: name }, 'warning');
 	}
-	return output;
+	return Object.keys(issues).length ? Object.freeze(issues) : undefined;
 }
 
 /**
@@ -117,11 +124,11 @@ export function read(
 	definition: MeterDefinition,
 	attributes: Readonly<Partial<Record<string, AttributeValueType>>> | undefined,
 ): Readonly<Record<string, AttributeValueType>> {
-	const output: Record<string, AttributeValueType> = {};
+	const output: Record<string, AttributeValueType> = Object.create(null);
 	for (const [name, value] of Object.entries(attributes ?? {})) {
 		if (value !== undefined) output[name] = value;
 	}
-	for (const [name, declaration] of Object.entries(definition.attributes ?? {})) {
+	for (const [name, declaration] of definition.attributes ? entries(definition.attributes) : []) {
 		const use = declaration.deprecated?.use;
 		const value = output[name];
 		if (use !== undefined && value !== undefined && output[use] === undefined) output[use] = value;
@@ -138,13 +145,18 @@ export function read(
 export function group(
 	definition: MeterDefinition,
 	attributes: Readonly<Partial<Record<string, AttributeValueType>>> | undefined,
+	issues?: MeterValueReadingType['issues'],
 ): Readonly<Record<string, AttributeValueType>> {
-	const output: Record<string, AttributeValueType> = {};
+	const output: Record<string, AttributeValueType> = Object.create(null);
 	const current = read(definition, attributes);
-	for (const [name, declaration] of Object.entries(definition.attributes ?? {})) {
+	for (const [name, declaration] of definition.attributes ? entries(definition.attributes) : []) {
 		const value = current[name];
-		if ((declaration.cardinality ?? 'low') === 'low' && declaration.deprecated === undefined && value !== undefined) {
-			output[name] = value;
+		if (
+			(declaration.cardinality ?? 'low') === 'low' && declaration.deprecated === undefined && value !== undefined &&
+			valid(declaration, value)
+		) {
+			if (issues?.[name] === 'invalid' || issues?.[name] === 'missing') continue;
+			output[name] = issues?.[name] === 'overflow' ? OVERFLOW : value;
 		}
 	}
 	return output;
@@ -165,35 +177,34 @@ function stateOf(definition: MeterDefinition, at: number): StateType {
 	return state;
 }
 
-/** Reject a value whose type differs from its declaration. */
-function assertType(id: string, name: string, declaration: AttributeDeclarationType, value: AttributeValueType): void {
-	const valid = declaration.type === 'string'
+/** Check a stored scalar before treating it as a grouping dimension. */
+function valid(declaration: AttributeDeclarationType, value: AttributeValueType): boolean {
+	return declaration.type === 'string'
 		? typeof value === 'string'
 		: declaration.type === 'boolean'
 		? typeof value === 'boolean'
 		: typeof value === 'number' && Number.isSafeInteger(value);
-	if (!valid) throw new TypeError(`Meter ${id} attribute ${name} must be ${declaration.type}.`);
 }
 
-/** Keep a value inside the hourly distinct-value limit, or replace it with `other`. */
-function bound(
+/** Track the hourly group budget without overwriting a measured value. */
+function withinLimit(
 	observe: Instrument,
 	definition: MeterDefinition,
 	state: StateType,
 	name: string,
 	declaration: AttributeDeclarationType,
 	value: AttributeValueType,
-): AttributeValueType {
+): boolean {
 	let seen = state.seen.get(name);
 	if (seen === undefined) state.seen.set(name, seen = new Set());
-	if (seen.has(value)) return value;
+	if (seen.has(value)) return true;
 	if (seen.size < (declaration.limit ?? DEFAULT_LIMIT)) {
 		seen.add(value);
-		return value;
+		return true;
 	}
 	if (!state.overflowed.has(name)) {
 		state.overflowed.add(name);
 		observe.notice('meter.attribute.overflow', { meter: definition.id, attribute: name }, 'warning');
 	}
-	return OVERFLOW;
+	return false;
 }

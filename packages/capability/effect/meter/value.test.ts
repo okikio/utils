@@ -68,3 +68,23 @@ describe('meter value kinds', () => {
 		expect(meter.value(Credits, meter.readingSchema('decimal', 4).parse(decimal))).toBe('12.3456');
 	});
 });
+
+describe('reported meter observations', () => {
+	it('retains exact integer totals when a required dimension is missing', async () => {
+		const bytes = meter.define({
+			id: 'report.bytes',
+			unit: 'byte',
+			value: 'integer',
+			attributes: { region: { type: 'string', required: true } },
+		});
+		await using owner = context.create({ id: 'report' });
+		const ctx = effects.scope(owner, { effects: [bytes.effect], emitter: { async emit() {} } });
+		const rows = [];
+		for (const amount of [2, 9007199254740993n]) {
+			const fact = await meter.record(ctx, bytes, amount, { key: String(amount) });
+			rows.push(meter.observation(bytes, fact));
+		}
+		expect(rows.map((row) => row.issues?.region)).toEqual(['missing', 'missing']);
+		expect(rows.reduce((total, row) => total + BigInt(row.value), 0n)).toBe(9007199254740995n);
+	});
+});
