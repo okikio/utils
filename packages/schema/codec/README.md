@@ -152,3 +152,13 @@ Schema validates values; Codec distinguishes application and wire directions. An
 reverse transformation is available.
 
 The [package choice map](../README.md#choose-an-entry-point) lists the other public entries and when to use them.
+
+## Describe a composed codec
+
+Pass `definition.decode` or `definition.encode` to `schema.jsonSchema`. Choose `'input'` for the values a direction
+accepts and `'output'` for the values it returns. Object, array and nullable codecs pass that choice to their
+children. A stripping object accepts extra input fields and leaves them out of its output.
+
+Wrap a field with `codec.optional` to allow its absence. A present field still needs a JSON value. An optional
+codec on its own or as an array item cannot describe `undefined` as JSON. Projection throws for those cases and
+for a child direction with no JSON Schema converter. Validation continues to use the original codecs.
