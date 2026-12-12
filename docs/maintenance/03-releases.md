@@ -2,7 +2,7 @@
 
 A release starts with an explanation of a user-visible change. Sampo turns that explanation into package versions and
 changelogs. The Release workflow then tests one Git revision before publishing its ESM artifacts to npm and its
-TypeScript source to JSR. GitHub release notes appear only after both registry jobs succeed.
+TypeScript source to JSR. GitHub release notes wait for the full batch to succeed on both registries.
 
 For example, suppose you fix cancellation in `@okikio/streams`. A changeset is a small file that names the package,
 the version change, and the note for users. Add a patch changeset for this fix while it is still in review:
@@ -32,9 +32,19 @@ source and start again from main. Do not continue from partially generated files
 
 After the version PR lands, wait for successful push CI on that exact main commit. Run Release with `validate`
 and then `publish` on the same revision. CI publishes the tested npm artifacts with the `beta` distribution tag
-and sends the matching source workspace to JSR. GitHub prerelease records follow both jobs. Verify the public
-versions and the npm tag before sharing an install command. The first-launch version guard must be reviewed
-before publishing a later version.
+independently of the JSR quota. Select the same `jsr_batch` for validation and publication.
+
+- Choose `first` for the first 20 JSR names. Start with collection, dispose and duration. Add env, schema and sql,
+  then result, streams, format, telemetry and context. These support input, pool, scheduler, worker, hash and runtime.
+  The batch also includes capability, http and query. Testers can import these packages directly.
+- When the remaining names are linked, choose `all` on the same revision. Deno checks the full workspace and skips
+  existing versions. This adds authz, task, workflow, activity, storage, server, hono and finally utils. The umbrella
+  imports all 27 focused packages. GitHub prerelease records wait for this run.
+
+Check each published version and the npm beta tag before sharing an install command. Review the version guard before
+publishing a later version. To rehearse the first batch after version preparation, run
+`JSR_BATCH=first mise run release:publish -- --target jsr --check`. The temporary root config keeps the original
+imports and compiler options. If an interruption leaves `.deno-beta.jsonc`, inspect it before removing it and retrying.
 
 ## From a changeset to a version PR
 
@@ -148,8 +158,9 @@ not authorize the rest. See [npm trusted publishing](https://docs.npmjs.com/trus
 [the npm trust CLI](https://docs.npmjs.com/cli/v11/commands/npm-trust/), and
 [JSR publication settings](https://jsr.io/docs/publishing-packages).
 
-Run `node tools/releases/links.ts` after `mise run prepare:node` to check the public JSR links. Both
-`validate` and `publish` run this check before either registry can receive a package. Create any missing names,
+Run `JSR_BATCH=first node tools/releases/links.ts` after `mise run prepare:node` to check the first 20 public
+JSR links. Omit the variable to check all 28. Validation checks the selected links. During publication the JSR
+job checks them again before uploading. A missing link stops that job while npm can still proceed. Create any missing names,
 review archived names and correct repository links in [the scope](https://jsr.io/@okikio). Check the
 [creation quota](https://jsr.io/docs/quotas-and-limits) before scheduling all 28 names. If the lookup fails,
 retry validation. A passing check confirms public links only. Each registry still checks publishing permissions.

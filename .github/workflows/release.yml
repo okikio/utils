@@ -11,6 +11,11 @@ on:
         type: choice
         options: [validate, prepare, first-beta, publish]
         default: validate
+      jsr_batch:
+        description: Select the first 20 JSR names or complete the full release. npm always targets all packages.
+        type: choice
+        options: [first, all]
+        default: first
       fresh:
         description: Run every selected lane even if the same inputs passed, and rebuild Deno compiler state
         type: boolean
@@ -26,6 +31,7 @@ concurrency:
 # rust-toolchain.toml makes Rust a Mise tool; these jobs do not build Rust.
 env:
   MISE_DISABLE_TOOLS: rust
+  JSR_BATCH: ${{ inputs.jsr_batch }}
 
 jobs:
   identity:
@@ -138,8 +144,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: node tools/workspace/evidence.ts release --sha "$SHA"
-      - run: mise run prepare:node
-      - name: Verify every JSR repository link before publishing to either registry
+      - if: inputs.operation == 'validate'
+        run: mise run prepare:node
+      - name: Verify the selected JSR repository links
+        if: inputs.operation == 'validate'
         run: node tools/releases/links.ts
 
   npm:
@@ -208,10 +216,12 @@ jobs:
         with:
           stores: pnpm deno
       - run: mise run prepare:node
+      - run: node tools/releases/links.ts
       - name: Publish source from the same tested revision
         run: mise run release:publish --target jsr
 
   releases:
+    if: inputs.jsr_batch == 'all'
     needs: [npm, jsr]
     runs-on: ubuntu-latest
     timeout-minutes: 10

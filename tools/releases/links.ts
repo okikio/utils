@@ -1,7 +1,7 @@
-/** Check public JSR package settings before either registry can accept a version. @module */
+/** Check public JSR package settings before the selected source upload. @module */
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { packages } from '../packages/source.ts';
+import { jsrMembers } from './jsr.ts';
 
 /** Unpublished names can already have a repository link. Version counts do not establish permission. */
 const ScopeSchema = z.object({
@@ -32,7 +32,7 @@ export function checkLinks(names: readonly string[], response: unknown): void {
 }
 
 if (import.meta.main) {
-	const members = packages(fileURLToPath(new URL('../../', import.meta.url)));
+	const members = jsrMembers(fileURLToPath(new URL('../../', import.meta.url)), process.env.JSR_BATCH);
 	const response = await fetch('https://api.jsr.io/scopes/okikio/packages?limit=100', {
 		signal: AbortSignal.timeout(15_000),
 	});
