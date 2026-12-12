@@ -305,6 +305,9 @@ A worker calls `takeBatch()` with `wait: false`. When every free unit of a share
 call rejects with `ExecutionError('capacity_busy')` at once, and the worker retries after 5 to 25 ms instead of
 queueing behind a whole batch. `take()` waits for the lowest free unit instead.
 
+With `wait: false`, PostgreSQL skips locked jobs before counting the batch limit. A worker can take a later
+job or return an empty batch if all matching jobs are busy. A single `take()` can wait for the selected job.
+
 A session borrow is a unit too. When a job's placement comes from `placement.session({ ...reference, borrows })`, the
 session `session:<id>` gets one `borrow` unit row for each of its `borrows` when the job is saved. A claim locks
 one free borrow with `SKIP LOCKED` after it locks the job's run, and never waits for one: when every borrow is held,

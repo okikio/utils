@@ -616,6 +616,7 @@ class PostgresStore implements Store<Tx> {
 			const registered = (await one(tx, hosts.placement(this.namespace, host.id)))!;
 			const lineage = registered.compute as placement.BoundaryType[];
 			const filter = {
+				wait: options.wait ?? true,
 				definitions: [...definitions],
 				lineage,
 				affinity: registered.affinity,

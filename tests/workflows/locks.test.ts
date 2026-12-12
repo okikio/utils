@@ -60,6 +60,25 @@ async function admit(store: postgres.Store, count: number, scope = 'locks'): Pro
 }
 
 describe('narrow claim and admission locks', () => {
+	it('skips a locked job before counting the nonblocking batch limit', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await admit(store, 2);
+		const host = await store.register('worker', [identity(Work)], Engine.id, { activations: 1, activities: 1 }, 60_000);
+		const held = await sql.reserve();
+		try {
+			await held`begin`;
+			const [job] = await held<{ id: string }[]>`select id from utils_workflow.jobs
+				where namespace = ${namespace} order by class, available, id limit 1 for update`;
+			const batch = await store.takeBatch(host, [identity(Work)], { limit: 1, wait: false });
+			expect(batch).toHaveLength(1);
+			expect(batch[0]!.claim.jobId).not.toBe(job!.id);
+		} finally {
+			await held`rollback`;
+			held.release();
+		}
+	});
+
 	it('leaves the next run available while one host waits on its only job', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace, notifications: false });
