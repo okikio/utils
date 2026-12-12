@@ -19,10 +19,13 @@ export interface ClaimSourceType {
 	readonly host: HostType;
 	readonly capacity: { readonly activations: number; readonly activities: number; readonly finalizers: number };
 	readonly workflows: readonly IdentityType[];
-	/** Definitions with room now. `cleanup` selects finalizer room. */
-	eligible(cleanup: boolean): readonly IdentityType[];
-	/** Most jobs remote providers can still admit for these definitions; Infinity with no remote provider. */
-	room(cleanup: boolean): number;
+	/** Each group shares one admission limit. Local definitions use the worker's free slots. */
+	readonly providers: readonly {
+		readonly definitions: readonly IdentityType[];
+		room(cleanup: boolean): number;
+	}[];
+	/** Rotate the first provider when the worker has fewer slots than eligible providers. */
+	readonly next: { activity: number; finalizer: number };
 	/** Attempts in progress in one slot kind. */
 	active(slot: SlotType): number;
 	/** False once the worker drains. */
@@ -76,17 +79,26 @@ export async function claim(source: ClaimSourceType): Promise<PassType> {
 	for (const slot of ['activity', 'finalizer'] as const) {
 		if (!source.running()) break;
 		const cleanup = slot === 'finalizer';
-		const free = (cleanup ? source.capacity.finalizers : source.capacity.activities) - source.active(slot);
-		const limit = Math.min(free, MaximumBatch, source.room(cleanup));
-		if (limit < 1) continue;
-		const taken = await take(source.store, source.host, source.eligible(cleanup), cleanup, limit);
-		if (taken === 'busy') {
-			busy = true;
-			continue;
-		}
-		for (const job of taken) {
-			source.startJob(job, slot);
-			started++;
+		let free = Math.min(
+			MaximumBatch,
+			(cleanup ? source.capacity.finalizers : source.capacity.activities) - source.active(slot),
+		);
+		const first = source.next[slot];
+		for (let offset = 0; offset < source.providers.length && free > 0 && source.running(); offset++) {
+			const index = (first + offset) % source.providers.length;
+			const provider = source.providers[index]!;
+			const limit = Math.min(free, provider.room(cleanup));
+			if (limit < 1) continue;
+			const taken = await take(source.store, source.host, provider.definitions, cleanup, limit);
+			if (taken === 'busy') {
+				busy = true;
+				continue;
+			}
+			// Even if shutdown began during the read, every committed job must enter the owned attempt lifecycle.
+			for (const job of taken) source.startJob(job, slot);
+			if (taken.length > 0) source.next[slot] = (index + 1) % source.providers.length;
+			started += taken.length;
+			free -= taken.length;
 		}
 	}
 	return { started, busy };
@@ -94,10 +106,12 @@ export async function claim(source: ClaimSourceType): Promise<PassType> {
 
 /** Milliseconds until the store expects work for the slots that have room, or undefined. */
 export async function due(source: ClaimSourceType): Promise<number | undefined> {
+	const eligible = (cleanup: boolean) =>
+		source.providers.flatMap((provider) => provider.room(cleanup) > 0 ? provider.definitions : []);
 	const open = (slot: SlotType, capacity: number) => source.running() && source.active(slot) < capacity;
 	return await source.store.next?.({
 		workflows: open('activation', source.capacity.activations) ? source.workflows : [],
-		activities: open('activity', source.capacity.activities) ? source.eligible(false) : [],
-		finalizers: open('finalizer', source.capacity.finalizers) ? source.eligible(true) : [],
+		activities: open('activity', source.capacity.activities) ? eligible(false) : [],
+		finalizers: open('finalizer', source.capacity.finalizers) ? eligible(true) : [],
 	});
 }
