@@ -153,9 +153,13 @@ export class Tree {
 	 */
 	level(node: NodeType = this.root): void {
 		if (node.queue) return;
-		const passes = node.children.filter((child) => child.ready > 0).map((child) => child.pass);
-		if (passes.length > 0) node.vtime = Math.min(...passes);
-		for (const child of node.children) this.level(child);
+		// A scope may have more children than the runtime permits in one function call.
+		let first = Infinity;
+		for (const child of node.children) {
+			if (child.ready > 0) first = Math.min(first, child.pass);
+			this.level(child);
+		}
+		if (first !== Infinity) node.vtime = first;
 	}
 
 	/** The pass a node competes with: an idle node does not keep credit from before it was idle. */
@@ -195,7 +199,11 @@ export class Tree {
 		node.head = head;
 		for (let current: NodeType | undefined = node; current !== undefined; current = current.parent) {
 			current.ready -= 1;
-			if (current !== node) current.head = Math.min(...current.children.map((child) => child.head));
+			if (current !== node) {
+				let oldest = Infinity;
+				for (const child of current.children) oldest = Math.min(oldest, child.head);
+				current.head = oldest;
+			}
 			const parent = current.parent;
 			if (parent === undefined) continue;
 			const before = Tree.effective(current);

@@ -238,6 +238,23 @@ describe('parity with the in-memory scheduler', () => {
 		}
 	});
 
+	it('levels and charges a wide scope without spreading every child into one call', () => {
+		const count = 150_000;
+		const leaves = Array.from({ length: count }, (_, index) => ({
+			leaf: `band:3/acme/${index}`,
+			ready: 1,
+			head: index,
+		}));
+		const tree = new Tree(leaves, [], new Map());
+		tree.level();
+		const first = tree.choose()!;
+		expect(first.leaf).toBe('band:3/acme/0');
+		tree.charge(first, 1);
+		expect(tree.root.ready).toBe(count - 1);
+		expect(tree.root.head).toBe(1);
+		expect(tree.choose()?.leaf).toBe('band:3/acme/1');
+	});
+
 	it('picks the same order on the same input', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = open(namespace);
