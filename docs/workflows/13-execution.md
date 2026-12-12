@@ -246,8 +246,12 @@ The runner sees each yielded instruction even through delegated generators. Save
 supplies recorded answers. It does not restore its stack. Keep instruction order, keys, and deadlines stable. Put time
 reads and external work in activities or workflow input so replay does not change the request.
 
-`defer()` still registers cleanup. It does not mean sleep or delayed execution. Local cleanup runs when the scheduler
-closes the program. Durable `defer()` saves activity or child cleanup. Require `workflow.cleanup` in policy and reserve
+`defer()` registers cleanup in the current scope. Local branches run their cleanup in reverse order before returning.
+For example, a retry releases the previous attempt's resources before starting the next attempt. A race waits for
+cancelled branches to finish cleanup before returning the winner. If cleanup fails, the retry stops. If the work
+also failed, the resulting fault retains both causes.
+
+Durable `defer()` saves activity or child cleanup. Require `workflow.cleanup` in policy and reserve
 cleanup slots. A killed process cannot run generator `finally` blocks. Use activity receipts or idempotency keys to make
 repeated external writes safe.
 
