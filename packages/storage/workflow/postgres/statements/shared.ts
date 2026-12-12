@@ -80,8 +80,8 @@ export function limits(): readonly sql.Statement<{ value: string }>[] {
 /**
  * Bind a large path set once. A wide tree can exceed the PostgreSQL parameter limit when each
  * path has its own placeholder. Short lists keep the indexed lookup used by ordinary claims.
- * For wider lists the namespace filter still applies, but PostgreSQL can visit unrelated paths
- * in that namespace. The JSON object holds only true values, so a missing key alone returns NULL.
+ * For wider lists the scalar subquery lets PostgreSQL parse the parameter once. Without it a
+ * generic plan can repeat the text-to-JSON conversion for every node. Only absent keys yield NULL.
  */
 export function withinPaths<const O extends string>(
 	column: sql.Column<string, O>,
@@ -89,5 +89,6 @@ export function withinPaths<const O extends string>(
 ): sql.Expr<boolean, NoInfer<O>> {
 	if (paths.length <= 256) return column.in([...paths]);
 	const keys = Object.fromEntries(paths.map((path) => [path, true]));
-	return json.text(sql.value(keys, types.jsonb()), column).isNotNull();
+	const lookup = sql.scalar(sql.select({ keys: sql.value(keys, types.jsonb()) }));
+	return json.text(lookup, column).isNotNull();
 }

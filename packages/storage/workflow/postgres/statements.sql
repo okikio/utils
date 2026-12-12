@@ -86,7 +86,7 @@ select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nod
 select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nodes"."pass")::text as "pass", ("utils_workflow"."nodes"."vtime")::text as "vtime" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $1::text) and (("utils_workflow"."nodes"."pass" <> ($2::text)::bigint) or ("utils_workflow"."nodes"."vtime" <> ($3::text)::bigint)) limit $4::bigint;
 
 -- claim.states.wide
-select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nodes"."pass")::text as "pass", ("utils_workflow"."nodes"."vtime")::text as "vtime" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $1::text) and (("utils_workflow"."nodes"."pass" <> ($2::text)::bigint) or ("utils_workflow"."nodes"."vtime" <> ($3::text)::bigint)) and ((($4::text)::jsonb ->> "utils_workflow"."nodes"."path") is not null);
+select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nodes"."pass")::text as "pass", ("utils_workflow"."nodes"."vtime")::text as "vtime" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $1::text) and (("utils_workflow"."nodes"."pass" <> ($2::text)::bigint) or ("utils_workflow"."nodes"."vtime" <> ($3::text)::bigint)) and (((select ($4::text)::jsonb as "keys") ->> "utils_workflow"."nodes"."path") is not null);
 
 -- claim.status
 select ("utils_workflow"."jobs"."state")::text as "state", ("utils_workflow"."jobs"."leaf")::text as "leaf", ("utils_workflow"."jobs"."charged")::int4 as "charged" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."id" = ($2::text)::uuid);

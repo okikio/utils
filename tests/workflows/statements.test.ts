@@ -420,6 +420,11 @@ describe('workflow statements', () => {
 					(${namespace}, ${paths[0]!}, 2, 0, 0),
 					(${namespace}, 'band:3/outside', 2, 10, 1),
 					(${namespace + '-other'}, ${last}, 2, 5, 1)`;
+			// A generic plan must parse the path set once even when many charged rows miss it.
+			await tx`set local plan_cache_mode = force_generic_plan`;
+			await tx`set local statement_timeout = '5000ms'`;
+			await tx`insert into utils_workflow.nodes (namespace, path, depth, pass, vtime)
+				select ${namespace}, 'band:3/idle' || i, 2, 1, 0 from generate_series(1, 1000) as i`;
 			const expected = [{ path: last, pass: 0, vtime: 7 }];
 			expect(await rows(tx, fairClaim.states(namespace, paths))).toEqual(expected);
 			expect(await rows(tx, fairClaim.states(namespace, [paths[0]!, last]))).toEqual(expected);
