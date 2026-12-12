@@ -116,8 +116,6 @@ interface State {
 	readonly shapes: Map<string, { readonly demand: AdmissionRequest; count: number }>;
 	readonly maximumPending: number;
 	readonly now: () => number;
-	/** The fastest configured rate per scope or constraint key, in starts per second. */
-	readonly rates: Map<string, number>;
 	timer: ReturnType<typeof setTimeout> | undefined;
 	draining: boolean;
 }
@@ -153,7 +151,6 @@ export function create(limits: AdmissionLimits, options: FairPoolOptionsType = {
 		shapes: new Map(),
 		maximumPending,
 		now,
-		rates: new Map(),
 		timer: undefined,
 		draining: false,
 	});
@@ -243,7 +240,6 @@ export function tryAcquire(pool: FairPool, request: FairRequestType): FairLeaseT
 export function configure(pool: FairPool, scope: string, policy: NodePolicyType | undefined): void {
 	const state = stateFor(pool);
 	state.scheduler.configure(scope, policy);
-	track(state, `scope:${scope}`, policy);
 	drain(state);
 }
 
@@ -251,7 +247,6 @@ export function configure(pool: FairPool, scope: string, policy: NodePolicyType 
 export function configureConstraint(pool: FairPool, key: string, policy: ConstraintPolicyType | undefined): void {
 	const state = stateFor(pool);
 	state.scheduler.configureConstraint(key, policy);
-	track(state, `constraint:${key}`, policy);
 	drain(state);
 }
 
@@ -358,31 +353,19 @@ function grant(state: State, taken: LeaseType<Waiter>): void {
 }
 
 /**
- * Wake the pool when a rate limit may let a waiter start. Capacity is freed by `release()`, which drains by itself,
- * so only rates need a timer. Asking the scheduler why each waiter waits costs a walk per waiter, so the pool instead
- * retries after the shortest rate interval it was given, while requests still wait.
+ * Recompute after every queue or policy change. If nothing fits, only a release can make progress.
+ * A newly queued request may be due before an existing timer.
  */
 function reschedule(state: State): void {
-	if (state.waiters.size === 0 || state.rates.size === 0) {
-		if (state.timer !== undefined) clearTimeout(state.timer);
-		state.timer = undefined;
-		return;
-	}
-	if (state.timer !== undefined) return;
-	let interval = Infinity;
-	for (const perSecond of state.rates.values()) interval = Math.min(interval, 1000 / perSecond);
+	if (state.timer !== undefined) clearTimeout(state.timer);
+	state.timer = undefined;
+	if (!fits(state, state.limits)) return;
+	const at = state.scheduler.nextReady();
+	if (at === undefined) return;
 	state.timer = setTimeout(() => {
 		state.timer = undefined;
 		drain(state);
-	}, Math.max(1, Math.ceil(interval)));
-}
-
-/** Record the fastest rate a policy sets, so `reschedule()` knows how soon to retry. */
-function track(state: State, key: string, policy: NodePolicyType | ConstraintPolicyType | undefined): void {
-	const rates = [policy?.rate?.perSecond, (policy as NodePolicyType | undefined)?.inherit?.rate?.perSecond]
-		.filter((rate): rate is number => rate !== undefined && rate > 0);
-	if (rates.length === 0) state.rates.delete(key);
-	else state.rates.set(key, Math.max(...rates));
+	}, Math.min(2_147_483_647, Math.max(1, Math.ceil(at - state.now()))));
 }
 
 function available(pool: FairPool, state: State): AdmissionLimits {

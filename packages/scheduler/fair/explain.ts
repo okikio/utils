@@ -94,3 +94,34 @@ export function explain<Value>(view: ViewType<Value>, id: string, requested?: Ba
 	}
 	return answer({ reason: 'queue', ahead });
 }
+
+/**
+ * Earliest clock time at which an item can start without a release or a policy change.
+ * Every rate on a path must have room, so the last deadline wins for one item. Across items the
+ * first deadline wins. A full resource, a pause or a concurrency limit needs an event instead.
+ */
+export function nextReady<Value>(view: ViewType<Value>): number | undefined {
+	const free = Object.fromEntries(
+		Object.entries(view.capacity).map(([name, total]) => [name, total - (view.used[name] ?? 0)]),
+	);
+	let earliest = Infinity;
+	items: for (const entry of view.entries.values()) {
+		if (tree.short(entry.demand, free) !== undefined) continue;
+		let at = view.now;
+		for (let node: tree.NodeType<Value> | undefined = entry.leaf; node; node = node.parent) {
+			if (!node.shared) continue;
+			const block = tree.limit(node.shared, view.now);
+			if (!block) continue;
+			if (block.reason !== 'rate') continue items;
+			at = Math.max(at, block.until);
+		}
+		for (const key of entry.item.constraints ?? []) {
+			const block = tree.constrained([key], view.constraints, view.now);
+			if (!block) continue;
+			if (block.reason !== 'constraint' || block.until === undefined) continue items;
+			at = Math.max(at, block.until);
+		}
+		earliest = Math.min(earliest, at);
+	}
+	return Number.isFinite(earliest) ? earliest : undefined;
+}

@@ -197,6 +197,8 @@ export interface FairType<Value> {
 	configureConstraint(key: string, policy: ConstraintPolicyType | undefined): void;
 	/** The tree, with passes, shares and counters. */
 	snapshot(): FairSnapshotType;
+	/** Earliest start on the scheduler clock across all lanes, or undefined if a release or policy change is required. */
+	nextReady(): number | undefined;
 	/** Why this item is not taken now. */
 	explain(id: string): ExplainType;
 }
