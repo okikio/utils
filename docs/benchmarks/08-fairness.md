@@ -48,3 +48,25 @@ whole tree in memory, so a one-job claim grows with the number of leaves.
   these rows serialize the commits. The plan's F10 per-host charge buffer applies here. Before this run, a settle wrote
   its correction first and held those rows for its whole transaction, and settles failed with lock timeouts; the
   correction is now the last write of the transaction, and that run saw no further timeouts. Check both timeout counts on each rerun.
+
+## Large path sets
+
+A claim now binds more than 256 paths as one JSON object. Each path is a key with value `true`.
+This keeps the number of parameters bounded even when a claim needs 65,536 paths. PostgreSQL can still
+visit unrelated rows within the namespace, so compare a namespace with historical work to a fresh one.
+The tree treats missing stride state as zero, which lets the query skip nodes whose pass and virtual time
+are both zero. The tree hashes sibling paths only when both pass and age tie.
+
+A local `many` run on the integrated stack with PostgreSQL 17.9 and Node 26.13.1 measured the following
+single claims. The machine and database differ from the earlier Linux run. Use these values to locate
+the remaining cost. They do not establish a portable speedup.
+
+| Ready leaves | Median | p99 | Meets both targets |
+| --- | ---: | ---: | --- |
+| 100 | 4.99 ms | 14.87 ms | Yes |
+| 1,000 | 11.40 ms | 17.30 ms | No |
+| 3,000 | 19.54 ms | 26.20 ms | No |
+
+At 3,000 leaves the ready query alone took 1.87 ms at the median. The claim still builds the full tree.
+Repeat the same run after changing which children the claim reads, and rerun the weighted and nested
+scope cases before accepting a faster selection order.

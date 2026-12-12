@@ -12,6 +12,7 @@ import * as postgres from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
 import * as fair from '@okikio/scheduler/fair';
 import { encode, identity } from '@okikio/workflow/execution';
+import { Tree } from '../../packages/storage/workflow/postgres/pick.ts';
 import { Policy, Program, Work } from './scenarios/execution.ts';
 import { Engine } from './scenarios/events.ts';
 
@@ -204,6 +205,23 @@ describe('fair claim', () => {
 });
 
 describe('parity with the in-memory scheduler', () => {
+	it('breaks equal pass and age ties by path regardless of row order', () => {
+		const scopes = ['alpha', 'beta', 'gamma'];
+		const expected = scopes.map((scope) => ['band:3', scope])
+			.sort((a, b) => fair.hash(a) - fair.hash(b))
+			.map((path) => path.join('/'));
+		const leaves = expected.map((leaf) => ({ leaf, head: 1, ready: 1 }));
+		for (const input of [leaves, leaves.toReversed()]) {
+			const tree = new Tree(input, [], new Map());
+			for (const leaf of expected) {
+				const node = tree.choose()!;
+				expect(node.leaf).toBe(leaf);
+				tree.charge(node, 1);
+			}
+			expect(tree.choose()).toBeUndefined();
+		}
+	});
+
 	it('picks the same order on the same input', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = open(namespace);
