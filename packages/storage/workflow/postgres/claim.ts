@@ -65,12 +65,23 @@ export async function frontier(
 	namespace: string,
 	lanes: readonly string[],
 	finalizer: boolean | undefined,
+	room: number,
 ): Promise<FrontierType | undefined> {
 	const ready = await rows(tx, claim.ready(namespace, lanes, finalizer));
 	if (ready.length === 0) return undefined;
-	const { nodes, scopes } = paths(ready.map((entry) => entry.leaf));
-	const states = await rows(tx, claim.states(namespace, nodes));
-	const policies = await scopePolicies(tx, namespace, scopes);
+	// Wide queues often have few charged nodes and no custom policies. Read those rows directly
+	// instead of sending every path back to PostgreSQL. At the limit we cannot know whether
+	// another row exists, so repeat that read with the exact paths before selecting any job.
+	const limit = 256;
+	const wide = room === 1 && ready.length > limit;
+	const selected = wide ? undefined : paths(ready.map((entry) => entry.leaf));
+	let states = await rows(tx, claim.states(namespace, selected?.nodes ?? { limit }));
+	let policies = await scopePolicies(tx, namespace, selected?.scopes ?? { limit });
+	if (wide && (states.length === limit || policies.size === limit)) {
+		const { nodes, scopes } = paths(ready.map((entry) => entry.leaf));
+		if (states.length === limit) states = await rows(tx, claim.states(namespace, nodes));
+		if (policies.size === limit) policies = await scopePolicies(tx, namespace, scopes);
+	}
 	const tree = new Tree(ready, states, new Map([...policies].map(([path, row]) => [path, row.weight])));
 	for (const [path, policy] of policies) if (held(policy)) hold(tree, path);
 	return { tree, policies };

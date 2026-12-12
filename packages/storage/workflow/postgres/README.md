@@ -339,6 +339,11 @@ job that waited longer than 60 s, from any scope; `open({ fairness: { every, age
 recovery makes a lost claim's job ready again, the claim's charge is returned, so the job is charged once. The order
 matches `@okikio/scheduler/fair` on the same input; a test checks this.
 
+When a host has room for one job and more than 256 leaves are ready, the store first reads up to 256 charged
+nodes and 256 scope policies in the namespace. This avoids sending thousands of paths back to PostgreSQL when most
+nodes still have default values. If either read fills its limit, the store repeats that read for all relevant paths before
+choosing a job. A partial result must never hide a pause or erase a tenant's charge.
+
 ### Limits on scopes and shared keys
 
 ```ts

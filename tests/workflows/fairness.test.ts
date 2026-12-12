@@ -83,6 +83,22 @@ async function weigh(namespace: string, scope: string, weight: number): Promise<
 }
 
 describe('fair claim', () => {
+	it('respects every pause and charge when more than 256 leaves are ready', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		for (let index = 0; index < 257; index++) await admit(store, `tenant${index}`, 1);
+		const host = await register(store);
+		await sql`insert into utils_workflow.scopes (namespace, path, paused)
+			select ${namespace}, 'tenant' || i, true from generate_series(0, 256) as i`;
+		expect(await order(store, host, 1)).toEqual([]);
+
+		// A truncated state read would let a charged tenant start with a pass of zero.
+		await sql`update utils_workflow.scopes set paused = false where namespace = ${namespace}`;
+		await sql`update utils_workflow.nodes set pass = case when path = 'band:3/tenant256' then 1 else 100 end
+			where namespace = ${namespace} and path like 'band:3/tenant%'`;
+		expect(await order(store, host, 1)).toEqual(['tenant256']);
+	});
+
 	it('starts a light tenant at once behind a heavy one', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = open(namespace);

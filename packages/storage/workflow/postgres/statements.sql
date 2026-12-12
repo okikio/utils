@@ -82,6 +82,9 @@ select (coalesce("utils_workflow"."jobs"."leaf", $1::text))::text as "leaf", ((c
 -- claim.states
 select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nodes"."pass")::text as "pass", ("utils_workflow"."nodes"."vtime")::text as "vtime" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $1::text) and (("utils_workflow"."nodes"."pass" <> ($2::text)::bigint) or ("utils_workflow"."nodes"."vtime" <> ($3::text)::bigint)) and ("utils_workflow"."nodes"."path" in ($4::text, $5::text));
 
+-- claim.states.sample
+select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nodes"."pass")::text as "pass", ("utils_workflow"."nodes"."vtime")::text as "vtime" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $1::text) and (("utils_workflow"."nodes"."pass" <> ($2::text)::bigint) or ("utils_workflow"."nodes"."vtime" <> ($3::text)::bigint)) limit $4::bigint;
+
 -- claim.states.wide
 select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nodes"."pass")::text as "pass", ("utils_workflow"."nodes"."vtime")::text as "vtime" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $1::text) and (("utils_workflow"."nodes"."pass" <> ($2::text)::bigint) or ("utils_workflow"."nodes"."vtime" <> ($3::text)::bigint)) and ((($4::text)::jsonb ->> "utils_workflow"."nodes"."path") is not null);
 
@@ -405,6 +408,9 @@ select ("utils_workflow"."scopes"."path")::text as "path", ((cast((extract(epoch
 
 -- limits.policies
 select ("utils_workflow"."scopes"."path")::text as "path", ("utils_workflow"."scopes"."weight")::int4 as "weight", ("utils_workflow"."scopes"."max_active")::int4 as "maxActive", ("utils_workflow"."scopes"."rate_milli")::int4 as "rateMilli", ("utils_workflow"."scopes"."burst")::int4 as "burst", ("utils_workflow"."scopes"."paused")::boolean as "paused", ((cast((extract(epoch from greatest(coalesce("utils_workflow"."scopes"."tat", clock_timestamp()), clock_timestamp())) * 1000)::double precision - (extract(epoch from clock_timestamp()) * 1000)::double precision as double precision)) * 1000)::int8::text as "wait" from "utils_workflow"."scopes" where ("utils_workflow"."scopes"."namespace" = $1::text) and ("utils_workflow"."scopes"."path" in ($2::text));
+
+-- limits.policies.sample
+select ("utils_workflow"."scopes"."path")::text as "path", ("utils_workflow"."scopes"."weight")::int4 as "weight", ("utils_workflow"."scopes"."max_active")::int4 as "maxActive", ("utils_workflow"."scopes"."rate_milli")::int4 as "rateMilli", ("utils_workflow"."scopes"."burst")::int4 as "burst", ("utils_workflow"."scopes"."paused")::boolean as "paused", ((cast((extract(epoch from greatest(coalesce("utils_workflow"."scopes"."tat", clock_timestamp()), clock_timestamp())) * 1000)::double precision - (extract(epoch from clock_timestamp()) * 1000)::double precision as double precision)) * 1000)::int8::text as "wait" from "utils_workflow"."scopes" where "utils_workflow"."scopes"."namespace" = $1::text limit $2::bigint;
 
 -- limits.scopeActive
 select ((count(*))::int4)::int4 as "count" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = $1::text) and ("utils_workflow"."jobs"."state" = $2::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp()) and (((((((((("utils_workflow"."jobs"."leaf" = $3::text) or starts_with("utils_workflow"."jobs"."leaf", $4::text)) or ("utils_workflow"."jobs"."leaf" = $5::text)) or starts_with("utils_workflow"."jobs"."leaf", $6::text)) or ("utils_workflow"."jobs"."leaf" = $7::text)) or starts_with("utils_workflow"."jobs"."leaf", $8::text)) or ("utils_workflow"."jobs"."leaf" = $9::text)) or starts_with("utils_workflow"."jobs"."leaf", $10::text)) or ("utils_workflow"."jobs"."leaf" = $11::text)) or starts_with("utils_workflow"."jobs"."leaf", $12::text));

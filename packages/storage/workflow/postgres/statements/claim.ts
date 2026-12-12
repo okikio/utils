@@ -54,13 +54,14 @@ export function ready(namespace: string, lanes: readonly string[], finalizer?: b
 	).groupBy(j.leaf);
 }
 
-/** Return only nonzero stride state. The tree initializes absent and untouched nodes to zero. */
-export function states(namespace: string, paths: readonly string[]) {
-	return sql.select({ path: n.path, pass: n.pass, vtime: n.vtime }).from(nodes).where(
+/** Read nonzero stride state for selected paths or a bounded namespace sample. A full sample may omit nodes. */
+export function states(namespace: string, paths: readonly string[] | { limit: number }) {
+	const query = sql.select({ path: n.path, pass: n.pass, vtime: n.vtime }).from(nodes).where(
 		n.namespace.eq(namespace),
 		sql.or(n.pass.ne(0), n.vtime.ne(0)),
-		withinPaths(n.path, paths),
+		...('limit' in paths ? [] : [withinPaths(n.path, paths)]),
 	);
+	return 'limit' in paths ? query.limit(paths.limit) : query;
 }
 
 /** The weight of every scope among `paths` that has a policy row. Scopes without a row weigh 1000. */
