@@ -42,7 +42,8 @@ export function slots(namespace: string, host: string) {
 
 /**
  * Up to 32 ready jobs this host may take, finalizers first. Runs that other hosts hold are skipped before the limit,
- * then each candidate is taken under its own run lock. A job whose session has no free borrow is left out here.
+ * as are jobs without a free session borrow. Nonblocking workers also lock the job here so a busy job cannot
+ * consume a slot in the result and then stall the claim. A waiting caller locks the job after selecting its run.
  *
  * With `leaf`, only jobs of that fairness leaf are read, `limit` at a time, work of started runs (`continue`) first.
  * With `before` (epoch milliseconds), only jobs that became available before it are read, oldest first: the age sweep
@@ -58,6 +59,7 @@ export function candidates(
 		leaf?: string;
 		before?: number;
 		limit?: number;
+		wait?: boolean;
 	},
 ) {
 	const order = host.leaf !== undefined
@@ -98,7 +100,10 @@ export function candidates(
 			room(j.location),
 			...(host.leaf === undefined ? [] : [j.leaf.eq(host.leaf)]),
 			...(host.before === undefined ? [] : [sql.fn.epochMilliseconds(j.available).lt(host.before)]),
-		).orderBy(...order).limit(host.limit ?? 32).for({ of: [runs], skipLocked: true });
+		).orderBy(...order).limit(host.limit ?? 32).for({
+			of: host.wait === false ? [jobs, runs] : [runs],
+			skipLocked: true,
+		});
 }
 
 /** One ready, due job, locked for the claim. */

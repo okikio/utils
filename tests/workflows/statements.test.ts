@@ -162,6 +162,12 @@ const catalog: sql.CatalogType = {
 	'capacity.confirm.under': capacity.confirm(ns, 'session:s', capacity.borrow, [0], 2),
 	'capacity.present': capacity.present(ns, 'session:s', capacity.borrow, 2),
 	'jobs.candidates': jobs.candidates(ns, { definitions: [definition], lineage: [], affinity: {} }),
+	'jobs.candidates.nonblocking': jobs.candidates(ns, {
+		definitions: [definition],
+		lineage: [],
+		affinity: {},
+		wait: false,
+	}),
 	'jobs.candidates.finalizer': jobs.candidates(ns, { definitions: [], lineage: [], affinity: {}, finalizer: true }),
 	'jobs.candidates.leaf': jobs.candidates(ns, {
 		definitions: [],
