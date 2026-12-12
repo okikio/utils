@@ -3,6 +3,34 @@ import { expect } from '@std/expect';
 import { create } from './mod.ts';
 
 describe('HTTP streamed operation ownership', () => {
+	it('reports caller cancellation while the received body is still closing', { timeout: 1000 }, async () => {
+		const headers = Promise.withResolvers<Response>();
+		const cleanup = Promise.withResolvers<void>();
+		const controller = new AbortController();
+		const reason = new DOMException('Left download.', 'AbortError');
+		let cancellations = 0;
+		const client = create({ fetch: () => headers.promise });
+		const pending = client.stream({ method: 'GET', path: '/download', signal: controller.signal });
+		headers.resolve(
+			new Response(
+				new ReadableStream<Uint8Array>({
+					cancel() {
+						cancellations++;
+						return cleanup.promise;
+					},
+				}),
+			),
+		);
+		// Let the client receive the headers, then abort before it transfers the body to the caller.
+		queueMicrotask(() => controller.abort(reason));
+		try {
+			await expect(pending).rejects.toBe(reason);
+			expect(cancellations).toBe(1);
+		} finally {
+			cleanup.resolve();
+		}
+	});
+
 	it('ends an uncooperative fetch at the deadline and discards its late body', async () => {
 		let resolve!: (response: Response) => void, cancelled = 0;
 		const pending = new Promise<Response>((done) => resolve = done);
