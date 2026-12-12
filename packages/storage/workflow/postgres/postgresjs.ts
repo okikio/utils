@@ -73,7 +73,6 @@ import {
 	checkBudget,
 	checkCapacity,
 	holdBorrow,
-	holdUnits,
 	lockBorrow,
 	lockHost,
 	lockPlacement,
@@ -627,7 +626,8 @@ class PostgresStore implements Store<Tx> {
 			const picks = { count: this.#picks };
 			taken.push(
 				...await fairBatch({
-					namespace: this.namespace,
+					store: this.#scope,
+					units,
 					tx,
 					lanes: definitions.map(lane),
 					filter,
@@ -638,7 +638,6 @@ class PostgresStore implements Store<Tx> {
 				}, tree),
 			);
 			this.#picks = picks.count;
-			await holdUnits(this.#scope, tx, units, taken.map((job) => job.claim));
 			return taken;
 		});
 	}

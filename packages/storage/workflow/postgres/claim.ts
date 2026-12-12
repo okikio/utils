@@ -1,9 +1,9 @@
 /**
  * The fair order of a claim batch. The batch still takes each job under its run lock and checks capacity as before;
- * this module only decides which leaf the next job comes from, and saves what each take costs the tree.
+ * this module selects each leaf, assigns the reserved capacity and saves what each take costs the tree.
  *
  * ```text
- * ready leaves ──► tree of their nodes ──► choose a leaf ──► read up to 4 jobs of it ──► take one
+ * ready leaves ──► tree of their nodes ──► choose a leaf ──► read jobs for open slots ──► take one
  *                                              ▲                                          │
  *                                              └──── charge its path, or mark it exhausted ◄┘
  * every 16th pick: take the oldest job that waited longer than the age limit, from any leaf
@@ -12,6 +12,7 @@
  *
  * @module
  */
+import { holdUnits, type StoreScopeType, type UnitsType } from './admission.ts';
 import type { JobType } from '@okikio/workflow';
 import { claim, jobs } from './statements/mod.ts';
 import * as fair from '@okikio/scheduler/fair';
@@ -23,7 +24,9 @@ export type CandidateType = Awaited<ReturnType<typeof readCandidates>>[number];
 
 /** What a fair batch needs from the store's claim. */
 export interface FairBatchType {
-	readonly namespace: string;
+	readonly store: StoreScopeType;
+	/** Free capacity already locked by this transaction in ancestor order. */
+	readonly units: UnitsType;
 	readonly tx: Tx;
 	/** Lanes of the host's definitions, as `<kind>:<id>@<version>`. */
 	readonly lanes: readonly string[];
@@ -67,7 +70,8 @@ export async function frontier(
  * only when its list runs out, so a batch of 16 from one leaf costs one candidate query, not 16.
  */
 export async function fairBatch(batch: FairBatchType, tree: Tree): Promise<JobType[]> {
-	const { tx, namespace, filter, sweep } = batch;
+	const { tx, store, filter, sweep } = batch;
+	const { namespace } = store;
 	const taken: JobType[] = [];
 	/** Jobs this batch took or tried, so a later read of the same leaf skips them. */
 	const tried = new Set<string>();
@@ -134,6 +138,9 @@ export async function fairBatch(batch: FairBatchType, tree: Tree): Promise<JobTy
 		charge(candidate!.leaf, candidate!.cost, candidate!.id, queued.get(node.leaf!)?.[0]?.head);
 	}
 	for (const [cost, ids] of charged) await exec(tx, claim.charged(namespace, ids, cost));
+	// Persist the units we already locked before updating shared stride rows. Otherwise every host
+	// waiting on the same band waits for all capacity writes in this batch too.
+	await holdUnits(store, tx, batch.units, taken.map((job) => job.claim));
 	for (const change of tree.changes()) await exec(tx, claim.charge(namespace, change.path, change));
 	return taken;
 }
