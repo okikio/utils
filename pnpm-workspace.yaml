@@ -21,4 +21,5 @@ overrides:
   # testcontainers 12.2 still uses archiver 7, whose glob and minimatch have advisories
   # (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). Both newer majors keep the CommonJS API it calls.
   'archiver-utils>glob': '^14.0.6'
-  'glob>minimatch': '^11.0.9'
+  'glob>minimatch': '11.0.10'
+  'cross-spawn@7.0.6': '7.1.1'
