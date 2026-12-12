@@ -1,7 +1,7 @@
 /** Object readers, recursive readers and object helpers such as `extend`, `pick` and `omit`. The other readers live in `scalars.ts`, `wrappers.ts` and `collections.ts`, and this module re-exports them. @module */
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import * as recordCore from '@okikio/collection/record';
-import { hasIdentity, jsonSchema, reject, SchemaValidationError } from './validation.ts';
+import { hasIdentity, reject, SchemaValidationError } from './validation.ts';
 import type { JsonReader, Reader } from './validation.ts';
 import {
 	objectDefinitions,
@@ -16,7 +16,16 @@ import {
 	type Shape,
 	type UnknownKeys,
 } from './shapes.ts';
-import { append, build, child, full, omissions, property, type RecursiveFrameType, recursiveReads } from './reader.ts';
+import {
+	append,
+	build,
+	child,
+	full,
+	objectProjection,
+	property,
+	type RecursiveFrameType,
+	recursiveReads,
+} from './reader.ts';
 export { array, record, tuple, union } from './collections.ts';
 export { defaults, nullable, optional, refine, transform } from './wrappers.ts';
 export { boolean, coerce, date, guard, json, literal, number, oneOf, string, unknown } from './scalars.ts';
@@ -197,21 +206,7 @@ export function object<const Fields extends Shape>(
 			return output as ObjectOutput<Fields>;
 		},
 		entries.every(([, definition]) => hasIdentity(definition)),
-		(io, projectionOptions) => {
-			const properties: Record<string, unknown> = Object.create(null);
-			const required: string[] = [];
-			for (const [key, definition] of entries) {
-				properties[key] = jsonSchema(definition, io, projectionOptions);
-				if (!(omissions.get(definition)?.[io] ?? false)) required.push(key);
-			}
-			return {
-				type: 'object',
-				properties,
-				required,
-				// Stripping accepts extra input but removes those properties from its output.
-				additionalProperties: policy === 'preserve' || io === 'input' && policy === 'strip',
-			};
-		},
+		objectProjection(entries, policy),
 	);
 	objectDefinitions.set(definition, { fields: Object.freeze(Object.fromEntries(entries)), unknownKeys: policy });
 	return definition as ObjectReader<Fields, UnknownKeys>;

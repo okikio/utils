@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 import * as codec from './mod.ts';
+import * as schema from '../mod.ts';
 
 /** Build a synchronous test codec direction; undefined marks failure, so these fixtures cannot represent an accepted undefined output. */
 function transform<Input, Output>(
@@ -151,5 +152,38 @@ describe('codec', () => {
 		await expect(codec.decode(Definition, { dates: ['not-a-date'] })).rejects.toMatchObject({
 			issues: [{ path: ['dates', 0] }],
 		});
+	});
+});
+
+describe('portable codec containers', () => {
+	it('describes each direction, including optional keys, null values and unknown fields', () => {
+		const count = codec.identity(schema.number({ minimum: 1 }));
+		const batch = codec.object({
+			counts: codec.array(codec.nullable(count)),
+			label: codec.optional(codec.identity(schema.string())),
+		}, { encode: { unknownKeys: 'reject' } });
+		for (const target of ['draft-07', 'draft-2020-12'] as const) {
+			for (const direction of ['decode', 'encode'] as const) {
+				for (const io of ['input', 'output'] as const) {
+					const doc = schema.jsonSchema(batch[direction], io, { target });
+					expect(doc).toEqual({
+						type: 'object',
+						properties: {
+							counts: { type: 'array', items: { anyOf: [{ type: 'number', minimum: 1 }, { type: 'null' }] } },
+							label: { type: 'string' },
+						},
+						required: ['counts'],
+						additionalProperties: direction === 'decode' && io === 'input',
+					});
+				}
+			}
+		}
+	});
+
+	it('refuses opaque callback directions and standalone undefined values', () => {
+		expect(() => schema.jsonSchema(codec.array(DateCodec).decode)).toThrow(TypeError);
+		const optional = codec.optional(codec.identity(schema.string()));
+		expect(() => schema.jsonSchema(optional.encode)).toThrow(TypeError);
+		expect(() => schema.jsonSchema(codec.array(optional).decode)).toThrow(TypeError);
 	});
 });

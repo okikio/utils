@@ -23,6 +23,7 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import * as recordCore from '@okikio/collection/record';
 import * as schema from '../mod.ts';
+import { converters, objectProjection, omissions } from '../reader.ts';
 import { hasIdentity } from '../validation.ts';
 
 import type {
@@ -108,6 +109,8 @@ export function identity<InputValue, OutputValue extends InputValue>(
 			}),
 		},
 	};
+	const omission = omissions.get(definition);
+	if (omission?.output) omissions.set(encoder, { input: true, output: true });
 	return define({ decode: definition, encode: encoder });
 }
 
@@ -208,6 +211,9 @@ export function object<const Shape extends CodecShape>(
 	});
 }
 
+/** An omitted object field has no JSON value. Its present values follow the wrapped direction. */
+const present = new WeakMap<StandardSchemaV1, StandardSchemaV1>();
+
 /** Allow a codec value to be omitted as `undefined` in both directions. */
 export function optional<DecodeInput_, Application, EncodeInput_, EncodedValue>(
 	definition: Codec<DecodeInput_, Application, EncodeInput_, EncodedValue>,
@@ -280,10 +286,12 @@ function objectSchema<Shape extends CodecShape>(
 ): StandardSchemaV1<Record<string, unknown>, Record<string, unknown>> {
 	const entries = Object.entries(shape);
 	const names = new Set(entries.map(([key]) => key));
+	const fields = entries.map(([key, definition]) => [key, definition[direction]] as const);
 	return {
 		'~standard': {
 			version: 1,
 			vendor: '@okikio/schema/codec',
+			...converters(objectProjection(fields, policy, present)),
 			/**
 			 * Apply the selected unknown-key policy and collect declared-field issues
 			 * without publishing a partial record.
@@ -320,7 +328,7 @@ function objectSchema<Shape extends CodecShape>(
 function optionalSchema<Input, Output>(
 	definition: StandardSchemaV1<Input, Output>,
 ): StandardSchemaV1<Input | undefined, Output | undefined> {
-	return {
+	const optional: StandardSchemaV1<Input | undefined, Output | undefined> = {
 		'~standard': {
 			version: 1,
 			vendor: '@okikio/schema/codec',
@@ -334,6 +342,9 @@ function optionalSchema<Input, Output>(
 			},
 		},
 	};
+	omissions.set(optional, { input: true, output: true });
+	present.set(optional, present.get(definition) ?? definition);
+	return optional;
 }
 
 /**
@@ -348,6 +359,9 @@ function nullableSchema<Input, Output>(
 		'~standard': {
 			version: 1,
 			vendor: '@okikio/schema/codec',
+			...converters((io, options) => ({
+				anyOf: [schema.jsonSchema(definition, io, options), { type: 'null' }],
+			})),
 			/**
 			 * Accept null without calling the child validator.
 			 *
@@ -373,6 +387,10 @@ function arraySchema<Input, Output>(
 		'~standard': {
 			version: 1,
 			vendor: '@okikio/schema/codec',
+			...converters((io, options) => ({
+				type: 'array',
+				items: schema.jsonSchema(definition, io, options),
+			})),
 			/**
 			 * Await each item before moving on; vendor exceptions propagate, while
 			 * expected issues accumulate with the source index.

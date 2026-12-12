@@ -1,7 +1,8 @@
 /** The shared machinery that every schema reader uses: issue budgets, paths and the reader builder. @module */
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import { identify, SchemaValidationError } from './validation.ts';
+import { identify, jsonSchema, SchemaValidationError } from './validation.ts';
 import type { JsonReader, Reader } from './validation.ts';
+import type { UnknownKeys } from './shapes.ts';
 import type { Output } from './types.ts';
 
 // These symbols have no runtime value. Type-only exports let declarations name
@@ -12,6 +13,38 @@ type Projection = (io: 'input' | 'output', options: StandardJSONSchemaV1.Options
 
 /** Omission metadata belongs to the owned reader and never executes validators while producing a JSON Schema. */
 export const omissions = new WeakMap<object, Readonly<{ input: boolean; output: boolean }>>();
+
+/** Both native objects and codec directions follow the same property omission and unknown-key rules. */
+export function objectProjection(
+	entries: readonly (readonly [string, StandardSchemaV1])[],
+	policy: UnknownKeys,
+	present?: WeakMap<StandardSchemaV1, StandardSchemaV1>,
+): Projection {
+	return (io, options) => {
+		const properties: Record<string, unknown> = Object.create(null);
+		const required: string[] = [];
+		for (const [key, definition] of entries) {
+			properties[key] = jsonSchema(present?.get(definition) ?? definition, io, options);
+			if (!omissions.get(definition)?.[io]) required.push(key);
+		}
+		return {
+			type: 'object',
+			properties,
+			required,
+			additionalProperties: policy === 'preserve' || io === 'input' && policy === 'strip',
+		};
+	};
+}
+
+/** Forward the requested direction and draft without running the validator or assuming its inverse. */
+export function converters(project: Projection): Pick<StandardJSONSchemaV1.Props, 'jsonSchema'> {
+	return {
+		jsonSchema: Object.freeze({
+			input: (options: StandardJSONSchemaV1.Options) => project('input', options),
+			output: (options: StandardJSONSchemaV1.Options) => project('output', options),
+		}),
+	};
+}
 
 /** One validation owns this report budget; nested reads receive it explicitly, never through mutable global state. */
 interface IssueBudget {
@@ -144,10 +177,7 @@ export function build<InputValue, OutputValue>(
 					throw error;
 				}
 			},
-			jsonSchema: Object.freeze({
-				input: (options: StandardJSONSchemaV1.Options) => convert('input', options),
-				output: (options: StandardJSONSchemaV1.Options) => convert('output', options),
-			}),
+			...converters(convert),
 		}),
 	});
 	nativeReaders.set(definition, read);
