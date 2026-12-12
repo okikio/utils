@@ -100,6 +100,78 @@ it('reports saved control boundaries as opaque and keeps nested effects unexecut
 	expect(commands).toBe(2);
 });
 
+it('verifies each nested timer against its path without dispatching new commands', async () => {
+	await using ctx = context.create({ id: 'checked-control' });
+	const program = (delay: 'PT1S' | 'PT9S') =>
+		workflow.implement(Definition, function* (ctx) {
+			yield* workflow.parallel({
+				left: workflow.map([1, 2], (item) => workflow.sleep(item === 1 ? delay : 'PT2S'), {
+					concurrency: 1,
+					key: String,
+				}),
+				right: workflow.sleep('PT3S'),
+			});
+			return ctx.input;
+		});
+	let commands = 0;
+	const live = program('PT1S');
+	const { fixture } = await testing.run(live, {
+		...limits,
+		ctx,
+		runId: 'nested',
+		input: 'nested',
+		scheduler: {
+			async command() {
+				commands++;
+				return workflow.success(Temporal.Instant.from('2026-01-01T00:00:00Z'));
+			},
+		},
+	});
+	const options = { ...limits, ctx, controls: 'verify' as const };
+	expect(await replay.check(live, fixture, options)).toEqual({ value: 'nested', matched: 5, opaqueControls: [] });
+	const changed = program('PT9S');
+	expect((await replay.check(changed, fixture, { ...limits, ctx })).opaqueControls).toHaveLength(1);
+	await expect(replay.check(changed, fixture, options)).rejects.toBeInstanceOf(ReplayError);
+	// The saved parent must agree with the results reconstructed from its children.
+	const root = fixture.history.entries.find((entry) => entry.path.endsWith(':parallel'))!;
+	const altered = fixture.history.entries.map((entry) =>
+		entry === root
+			? { ...entry, completion: { type: 'success' as const, value: { kind: 'undefined' as const } } }
+			: entry
+	);
+	await expect(replay.check(live, { ...fixture, history: { ...fixture.history, entries: altered } }, options))
+		.rejects.toMatchObject({ code: 'result', path: root.path });
+	const missing = fixture.history.entries.find((entry) => entry.path.includes('/right'))!;
+	const entries = fixture.history.entries.filter((entry) => entry !== missing);
+	await expect(replay.check(live, { ...fixture, history: { ...fixture.history, entries } }, options)).rejects
+		.toMatchObject({ code: 'missing', path: missing.path });
+	expect(commands).toBe(3);
+});
+
+it('reports a recorded race as opaque when verification requires every branch', async () => {
+	await using ctx = context.create({ id: 'race-control' });
+	const live = workflow.implement(Definition, function* (ctx) {
+		yield* workflow.race({ only: workflow.sleep('PT1S') });
+		return ctx.input;
+	});
+	const { fixture } = await testing.run(live, {
+		...limits,
+		ctx,
+		runId: 'race',
+		input: 'race',
+		scheduler: {
+			async command() {
+				return workflow.success(Temporal.Instant.from('2026-01-01T00:00:00Z'));
+			},
+		},
+	});
+	const { opaqueControls } = await replay.check(live, fixture, { ...limits, ctx });
+	await expect(replay.check(live, fixture, { ...limits, ctx, controls: 'verify' })).rejects.toMatchObject({
+		code: 'opaque',
+		path: opaqueControls[0],
+	});
+});
+
 it('preserves undefined input with an explicit archive marker', async () => {
 	await using ctx = context.create({ id: 'fixture-undefined' });
 	const Definition = workflow.define({
