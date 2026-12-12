@@ -72,8 +72,8 @@ function supavisor(mode: 'session' | 'transaction'): TargetType {
 					CLUSTER_POSTGRES: 'true',
 					SECRET_KEY_BASE: 'interop-secret-key-base-that-is-only-used-by-a-disposable-test-container',
 					VAULT_ENC_KEY: 'interop-vault-key-32-characters!',
-					API_JWT_SECRET: 'interop-jwt-secret-at-least-32-characters',
-					METRICS_JWT_SECRET: 'interop-jwt-secret-at-least-32-characters',
+					API_JWT_SECRET: crypto.randomUUID() + crypto.randomUUID(),
+					METRICS_JWT_SECRET: crypto.randomUUID() + crypto.randomUUID(),
 					REGION: 'local',
 					// The image raises its open-file limit before starting, which a host may forbid; the suite needs no more.
 					RLIMIT_NOFILE: '',
