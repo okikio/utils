@@ -16,6 +16,12 @@ The adapter uses PostgreSQL `transaction_timeout` for its owned transactions. Ru
 PostgreSQL 18.3, which matches CI; a server without that setting rejects this workflow path. The separate state and
 queue adapters have their own contracts and do not imply compatibility for this one.
 
+[Drain workers before upgrading to schema revision 7](../../../../docs/workflows/16-operations.md#upgrade-the-schema-deliberately).
+The normal `workflow.serve()` path registers the accepted policy fingerprints automatically. If you register hosts
+directly, pass `policyHashes` in the last argument to `register()` and use the same list in `next()`. Omitting the
+list keeps the old unrestricted behavior. An empty list accepts no jobs or workflow turns. Reusing a host ID
+replaces its list and invalidates the old generation. Recovery still follows the database clock for all policies.
+
 PostgreSQL can apply its own timeouts only after a transaction gets a connection and while the server can respond.
 If your application supplies the pool, limit how much work can wait for a connection. Set Postgres.js
 `queue_timeout` and decide how the client detects a broken connection. When you choose a lease duration, allow time

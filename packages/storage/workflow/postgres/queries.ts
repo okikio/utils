@@ -87,6 +87,7 @@ export async function begin<Value>(database: Source, callback: (tx: never) => Pr
 export const RunSchema = schema.define((input) => {
 	if (!record.is(input)) schema.reject('Saved workflow row must be an inert record.');
 	if (!Object.hasOwn(input, 'input')) schema.reject('Saved workflow input is required.');
+	if (typeof input.policyhash !== 'string') schema.reject('Saved workflow policy fingerprint is required.');
 	const id = ReferenceSchema.parse({
 		id: input.id,
 		namespace: 'row',
@@ -115,6 +116,7 @@ export const RunSchema = schema.define((input) => {
 		version: id.definition.version,
 		input: input.input,
 		policy: PolicySchema.parse(input.policy),
+		policyhash: input.policyhash,
 		state: StateSchema.parse(input.state),
 		control: ControlSchema.parse({ paused: input.paused, revision: input.control_revision }),
 		epoch: integer(input.epoch),

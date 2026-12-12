@@ -728,6 +728,7 @@ export interface ExecutionStore extends AsyncDisposable {
 	subscribe?(notify: () => void): Promise<() => Promise<void>>;
 	/** Milliseconds until queued work or a saved deadline needs attention, measured by the database clock. Supply definitions with available worker capacity. */
 	next?(options?: {
+		readonly policyHashes?: readonly string[];
 		readonly workflows?: readonly IdentityType[];
 		readonly activities: readonly IdentityType[];
 		readonly finalizers: readonly IdentityType[];
@@ -760,7 +761,12 @@ export interface ExecutionStore extends AsyncDisposable {
 		engine: string,
 		capacity: { readonly activations: number; readonly activities: number },
 		leaseMs: number,
-		placement?: { readonly compute?: ComputeType; readonly affinity?: EngineAffinityType },
+		registration?: {
+			readonly compute?: ComputeType;
+			readonly affinity?: EngineAffinityType;
+			/** Match the full policy saved at admission. Omit for unrestricted hosts. An empty list accepts no work. */
+			readonly policyHashes?: readonly string[];
+		},
 	): Promise<HostType>;
 	/** Extend a still-live matching registration; an expired generation cannot be revived. */
 	renewHost(host: HostType, leaseMs: number): Promise<void>;

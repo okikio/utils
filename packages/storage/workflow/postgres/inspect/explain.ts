@@ -146,10 +146,10 @@ export async function explain(
 		checks.push(
 			row.paused && !row.finalizer ? fail('paused', 'its run is paused') : pass('paused', 'its run is not paused'),
 		);
-		const servers = await sql.rows(tx, statements.servers(namespace, row.definition));
+		const servers = await sql.rows(tx, statements.servers(namespace, row.definition, row.policyHash));
 		checks.push(
 			servers.length === 0
-				? fail('lane', 'no live host serves its definition')
+				? fail('lane', 'no live host serves its definition and policy')
 				: pass('lane', `${servers.length} live hosts serve it`),
 		);
 		checks.push(await scope(tx, namespace, row, at));

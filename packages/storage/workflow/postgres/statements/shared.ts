@@ -6,7 +6,12 @@
 import * as sql from '@okikio/sql/postgres';
 import { json, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
-import { events, instructions, progress } from '../schema/mod.ts';
+import { events, instructions, progress, runs } from '../schema/mod.ts';
+
+/** Filter ready work before sorting, limiting or charging a tenant. Unrestricted registrations omit the predicate. */
+export function policyFilter(hashes?: readonly string[]) {
+	return hashes === undefined ? [] : [runs.c.policyhash.in([...hashes])];
+}
 
 /** Run states in which jobs, waits and cleanup can still make progress. */
 export const live = ['ready', 'waiting', 'advancing', 'settling'] as const;

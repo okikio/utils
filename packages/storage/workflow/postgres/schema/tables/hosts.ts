@@ -22,6 +22,7 @@ export const hosts = space.table('hosts', {
 	id: sql.column(types.text()),
 	generation: sql.column(types.integer),
 	definitions: sql.column(types.jsonb()),
+	policy_hashes: sql.column(types.jsonb()).nullable(),
 	engine: sql.column(types.text()),
 	activations: sql.column(types.integer),
 	activities: sql.column(types.integer),

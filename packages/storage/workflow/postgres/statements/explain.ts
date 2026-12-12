@@ -4,7 +4,7 @@
  *
  * ```text
  * job(run, job)           the job, its run's scope, priority and pause, and the database time
- * servers(definition)     live hosts that are not draining and serve the job's definition, with their free slots
+ * servers(definition, policyHash)     live hosts that are not draining and serve the job's definition, with their free slots
  * ahead(job)              ready, due jobs that the same leaf takes before this one
  * ```
  *
@@ -35,6 +35,7 @@ export function job(namespace: string, run: string, id: string) {
 		cost: j.cost,
 		location: j.location,
 		constraints: j.constraints,
+		policyHash: r.policyhash,
 		scope: r.scope,
 		priority: r.priority,
 		paused: r.paused,
@@ -48,10 +49,9 @@ export function job(namespace: string, run: string, id: string) {
 }
 
 /**
- * Live hosts that are not draining and list `definition`, with their compute ancestors and free activity slots, at most
- * 100.
+ * Up to 100 live hosts that serve this definition and policy. Ignore draining hosts before counting free slots.
  */
-export function servers(namespace: string, definition: unknown) {
+export function servers(namespace: string, definition: unknown, policyHash: string) {
 	const active = sql.aggregate(
 		sql.select({ count: sql.fn.count() }).from(jobs).where(
 			j.namespace.eq(h.namespace),
@@ -65,6 +65,7 @@ export function servers(namespace: string, definition: unknown) {
 		h.namespace.eq(namespace),
 		h.expires.gt(clock),
 		sql.not(h.draining),
+		sql.or(h.policy_hashes.isNull(), json.contains(h.policy_hashes, sql.value([policyHash], types.jsonb()))),
 		json.contains(h.definitions, sql.value([definition], types.jsonb())),
 	).orderBy(h.id).limit(100);
 }

@@ -8,6 +8,7 @@ failed worker may look the same to the customer, but they call for different act
 | Find what the run is waiting on | [Inspect state, waits, and history](#inspect-state-time-progress-and-history). |
 | Stop a run from taking new work while you investigate | [Pause the physical run](#pause-and-resume-a-physical-run). In-flight work can still settle. |
 | Find out if a business write can be repeated | [Recover after a worker stops](./04-recovery.md). Check receipts before requesting repair. |
+| Decide whether a new worker can take over | [Test the handoff](#test-a-worker-handoff) with a saved run and your real delivery guarantees. |
 | Bring workers back after the database primary failed | [Recover after a PostgreSQL primary fails](#recover-after-a-postgresql-primary-fails). |
 
 These controls use saved PostgreSQL state. Your application still owns the database pool, authorization, worker
@@ -167,9 +168,16 @@ and request rate.
 
 ## Upgrade the schema deliberately
 
-Schema revision 2 adds operator control, timestamps, operational history, and continuation metadata. Drain workers and
-stop old admission/maintenance processes before the first upgrade. Call `postgres.migrate({ database: sql })` from an
-application-owned maintenance entrypoint, then start compatible workers. No import or `open()` call migrates data.
+Schema revision 7 records the policy fingerprints each worker accepts. It also copies the original fingerprint to
+each pending job so queue scans can filter by policy before fetching runs. Allow time for that update on a large
+backlog. Drain workers and stop old admission and maintenance processes before upgrading.
+Call `postgres.migrate({ database: sql })` from an application-owned
+maintenance entrypoint. No import or `open()` call migrates data.
+
+When you restart workers, keep the exact definitions and policies for existing runs available until their work,
+including timers and cleanup, has finished. You can start separate worker pools for different policies. Test one
+run under each policy before withdrawing a pool. A migration preserves queued work. It does not reopen runs
+that were already blocked. For those, [restore the binding and request repair](04-recovery.md).
 
 Migrations serialize using a database advisory lock. A current revision returns without DDL, so repeating the call does
 not drop and recreate triggers while workers hold rows. A future or invalid revision is rejected before schema changes.
@@ -232,6 +240,31 @@ an expired command and its family have been completely removed, the same submiss
 application-owned permanent business identity when a business consequence must remain deduplicated beyond workflow
 retention. Old segments remain stored while their chain is live; continuation bounds replay work per segment, while the
 finite continuation budget bounds the total number of segments.
+
+## Test a worker handoff
+
+A successful import should produce the same rows and one visible result even if its worker stops just after
+committing a batch. Exercise that failure on a disposable database with the versions and policies you plan to run.
+Use an isolated recipient for external writes. Do not send test requests to a live customer.
+
+1. Submit a request with a stable command key while workers are offline. Submit it again. Both responses must
+   identify the same run. Start the old worker and stop its process after the first committed business write.
+2. Start the proposed replacement. A worker with a different policy must leave the import alone. Restore the
+   original policy and confirm that the worker can resume. Compare the rows, receipts and returned result.
+   If you cannot tell whether a remote write committed, check with the recipient before allowing another attempt.
+3. Repeat at a saved timer and event wait. Deliver the event before and after replacing the worker. Check its
+   key, the original deadline and the final result. Cancel a separate run during cleanup and inspect the receipts
+   after the replacement finishes.
+4. [Check retained fixtures](../../packages/workflow/README.md#record-a-bounded-fixture-and-check-a-code-change).
+   When a path is opaque, run it against the saved database state. Keep the old worker available until you
+   can account for every pending run.
+5. Run `mise run bench:fairness` against a disposable database. Compare single-claim median and p99 with the
+   5 ms and 25 ms targets. Check that competing workers finish every job once, weighted tenants receive their
+   shares and a small tenant can start work during a backlog. Record the database version and queue size.
+
+The [worker recovery tests](../../tests/workflows/recovery.test.ts) check committed writes and stale workers.
+The [container tests](../../tests/workflows/containers.test.ts) exercise the HTTP service and worker separately.
+Neither suite establishes your external provider's idempotency or your deployment's capacity.
 
 ## Reproduce the checks locally
 

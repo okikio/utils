@@ -15,6 +15,7 @@ import { classes, clock, jobStates, space } from './space.ts';
  *
  * - `leaf` is the tree node that holds the job, as `band:<n>/<run scope>[/<activity suffix>]`. Jobs written by an older
  *   revision get one from the migration; jobs that reached a terminal state before it keep none.
+ * - `policyhash` copies the immutable run fingerprint so a ready-queue scan can filter before reading run rows.
  * - `lane` names what a host must serve to run it, such as `activity:fetch@1`.
  * - `class` puts work of started runs (`continue`) before the first work of new runs (`start`) inside one leaf.
  * - `demand` is the units the job holds while it runs, per dimension; `cost` is the charge a claim makes for it, and
@@ -44,6 +45,7 @@ export const jobs = space.table('jobs', {
 	affinity: sql.column(types.jsonb()).nullable(),
 	leaf: sql.column(types.text()).nullable(),
 	lane: sql.column(types.text()).nullable(),
+	policyhash: sql.column(types.text()).nullable(),
 	class: sql.column(types.text(classes)).default('continue'),
 	demand: sql.column(types.jsonb<Readonly<Record<string, number>>>()).default({ slot: 1 }),
 	cost: sql.column(types.integer).default(1),

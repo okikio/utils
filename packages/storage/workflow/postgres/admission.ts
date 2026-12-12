@@ -418,6 +418,7 @@ export async function saveJob(
 			namespace: store.namespace,
 			id,
 			run: run.id,
+			policyhash: run.policyhash,
 			path,
 			definition,
 			input,

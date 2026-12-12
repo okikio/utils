@@ -6,8 +6,8 @@
  * history. Revision 3 added placement. Revision 4 added fair scheduling: the `nodes`, `scopes` and `constraints`
  * tables, the run's `priority`, and each job's leaf, lane, class, demand, cost and constraint keys. Revision 5 added
  * the `capacity` units of compute nodes. Revision 6 added the `dispatches` claim aggregates and the `changes` audit of
- * operator controls. Every statement is idempotent, so a database at an older revision reaches
- * revision 6 by running {@link install} again, in the same order:
+ * operator controls. Revision 7 records which policies each host accepts and copies each immutable policy
+ * fingerprint to its pending jobs. Every statement is idempotent. To upgrade, run {@link install} again in this order.
  *
  * ```text
  * create tables -> add newer columns -> backfill -> set not null -> replace the state check
@@ -44,7 +44,7 @@ import {
 export * from './tables/mod.ts';
 
 /** The revision this module installs. */
-export const revision = 6;
+export const revision = 7;
 
 const lock = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
 const share = sql.declare('pg_advisory_xact_lock_shared', [types.bigint], types.empty);
@@ -101,9 +101,11 @@ const added: readonly [sql.Table<sql.Columns>, string, sql.AddColumnOptions?][] 
 	[jobs, 'affinity'],
 	[hosts, 'compute'],
 	[hosts, 'affinity'],
+	[hosts, 'policy_hashes'],
 	[runs, 'priority'],
 	[jobs, 'leaf'],
 	[jobs, 'lane'],
+	[jobs, 'policyhash'],
 	[jobs, 'class'],
 	[jobs, 'demand'],
 	[jobs, 'cost'],
@@ -129,6 +131,11 @@ const lane = join5(
 	sql.coalesce(json.text(j.definition, 'id'), ''),
 	'@',
 	sql.coalesce(json.text(j.definition, 'version'), ''),
+);
+
+/** Existing pending jobs keep the policy accepted by their run, including jobs waiting for repair. */
+const policyhash = sql.aggregate(
+	sql.select({ policyhash: r.policyhash }).from(runs).where(r.namespace.eq(j.namespace), r.id.eq(j.run)),
 );
 
 /** The leaf of a job written before revision 4: band 3 under its run's scope, with no activity suffix. */
@@ -172,6 +179,7 @@ export const install: readonly (sql.Ddl | sql.Statement<unknown>)[] = [
 	),
 	// Jobs that can still run need a lane and a leaf; ended jobs keep none. Older jobs keep the class `continue`, which
 	// only orders them before new runs inside their own leaf.
+	sql.update(jobs, { policyhash }).where(j.policyhash.isNull(), j.state.in(pending)),
 	sql.update(jobs, { lane }).where(j.lane.isNull(), j.state.in(pending)),
 	sql.update(jobs, { leaf }).where(j.leaf.isNull(), j.state.in(pending)),
 	...tables.flatMap((table) => (table.constraints.indexes ?? []).map((index) => sql.createIndex(table, index))),
