@@ -362,7 +362,7 @@ const recorded = await testing.run(implementation, {
 });
 const archive = await testing.encode(recorded.fixture, limits);
 const fixture = await testing.decode(archive, limits);
-const checked = await replay.check(implementation, fixture, { ...limits, ctx: parent });
+const checked = await replay.check(implementation, fixture, { ...limits, ctx: parent, controls: 'verify' });
 console.log(JSON.stringify([checked.value, checked.matched, checked.opaqueControls]));
 ```
 
@@ -381,10 +381,17 @@ explicitly when checking; a different ID/version rejects before execution.
 
 The checker rejects a missing step before dispatch, reports a changed instruction's exact path and fingerprints, and
 rejects extra retained steps. Saved payloads pass through current instruction codecs. Generator and schema code still
-runs and must obey the normal rule that external work goes through yielded instructions. As with native memory history,
-a completed control result is atomic: nested programs beneath it are not reinterpreted. `opaqueControls` names those
-coverage boundaries. This check cannot prove every internal branch remains compatible; use the durable replay and
-recovery suites for that claim. Cleanup failures retain their production error boundary.
+runs and must obey the normal rule that external work goes through yielded instructions. By default, the checker
+uses a saved control result as one step. `opaqueControls` lists paths where the checker did not enter the branches.
+A changed timer inside a completed parallel branch can therefore go undetected.
+
+For a release check, use `controls: 'verify'` as shown above. It checks each successful `parallel()` and `map()`.
+The checker runs the branch logic, reads each leaf result from the fixture and compares the reconstructed control
+result with the saved one. No activity or timer is dispatched. A changed instruction raises `ReplayError`. A missing
+entry or a different control result raises `ReplayCheckError` with code `missing` or `result` and the affected path.
+A race, retry or unsuccessful control raises `opaque` because this check cannot establish its execution order.
+Keep the old workflow version available and test those paths with a saved run and a replacement worker.
+Cleanup failures retain their production error boundary.
 
 These fixtures describe process-local instruction history. PostgreSQL's existing inspector remains the owner of
 paginated lifecycle events, attempts, waits, host leases, pauses and continuation chains. Importing a diagnostic fixture
