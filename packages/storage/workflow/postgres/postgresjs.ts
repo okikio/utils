@@ -1000,7 +1000,7 @@ class PostgresStore implements Store<Tx> {
 			transaction: (work) => this.#transaction(work),
 			reference: (ref) => this.#reference(ref),
 			matches: (run, ref) => this.#matches(run, ref),
-			cancel: (ref, reason) => this.cancel(ref, reason),
+			cancel: (ref, by, batch) => this.#cancel(ref, by.reason, { actor: by.actor, batch }),
 		};
 	}
 	/** Set the fairness policy of one scope path, or of the namespace with `''`. See {@link Store.configureScope}. */
@@ -1083,6 +1083,15 @@ class PostgresStore implements Store<Tx> {
 	 * settling or continued work reports too_late.
 	 */
 	async cancel(ref: ReferenceType, reason: string): Promise<'requested' | 'too_late'> {
+		return await this.#cancel(ref, reason);
+	}
+
+	/** Keep a bulk operator's decision and its effect in one transaction, even if the next run fails. */
+	async #cancel(
+		ref: ReferenceType,
+		reason: string,
+		operator?: { readonly actor: string; readonly batch: string },
+	): Promise<'requested' | 'too_late'> {
 		this.#reference(ref);
 		return await this.#transaction(async (tx) => {
 			const run = await readRun(this.#scope, tx, ref.id, true);
@@ -1091,6 +1100,20 @@ class PostgresStore implements Store<Tx> {
 				run.state === 'settling' || terminal.includes(run.state) || run.outcome !== null || run.continuation !== null
 			) return 'too_late';
 			const outcome: OutcomeType = { type: 'cancelled', reason: reason.slice(0, 2048) };
+			if (operator) {
+				await exec(
+					tx,
+					cleanups.decide({
+						namespace: this.namespace,
+						id: crypto.randomUUID(),
+						run: run.id,
+						epoch: run.epoch,
+						actor: operator.actor,
+						reason,
+						action: `cancel:${operator.batch}`,
+					}),
+				);
+			}
 			await exec(tx, jobs.cancelAttempts(this.namespace, run.id, outcome));
 			await exec(tx, jobs.cancel(this.namespace, run.id, outcome));
 			await exitRun(this.#scope, tx, run, outcome);

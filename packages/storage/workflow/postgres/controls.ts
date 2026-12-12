@@ -8,7 +8,7 @@
  * | `drainHost` | the host exists | `changes` |
  * | `rerun` | the run ended and has no parent; its control `revision` | the old run's `audit` |
  * | `promote` | the job is ready; the run's control `revision` | the run's `audit` |
- * | `cancelWhere` | a hard limit of 1000 runs, and a dry run that only counts | `changes` |
+ * | `cancelWhere` | a hard limit of 1000 runs, and a dry run that only counts | each run’s `audit`, then a `changes` summary |
  *
  * A failed revision check throws `ExecutionError('control_conflict')` and changes nothing. The application owns who
  * may call these; the admin routes check a permission first.
@@ -68,7 +68,7 @@ export interface ControlHostType {
 	transaction<Value>(work: (tx: Tx) => Promise<Value>): Promise<Value>;
 	reference(ref: ReferenceType): void;
 	matches(run: RunType, ref: ReferenceType): void;
-	cancel(ref: ReferenceType, reason: string): Promise<'requested' | 'too_late'>;
+	cancel(ref: ReferenceType, by: AuditType, batch: string): Promise<'requested' | 'too_late'>;
 }
 
 /** Check an audit input, or throw `TypeError` for a blank actor or reason or a bad revision. */
@@ -244,7 +244,8 @@ export async function promote(
 
 /**
  * Cancel up to `limit` (1 to 1000) unfinished runs that match `filter`, oldest first, each in its own transaction. With
- * `dryRun`, only count them. One audit row records the filter and the result.
+ * `dryRun`, only count them. Each cancellation records the operator and batch ID before committing. The final
+ * summary can fail independently, so it cannot replace the individual records.
  */
 export async function cancelWhere(
 	host: ControlHostType,
@@ -269,9 +270,10 @@ export async function cancelWhere(
 	const matched = (await host.transaction((tx) => one(tx, controls.counted(namespace, selected))))!.count;
 	if (options.dryRun === true) return { matched, cancelled: 0, late: 0, more: matched > options.limit };
 	const found = await host.transaction((tx) => rows(tx, controls.matching(namespace, selected, options.limit)));
+	const batch = crypto.randomUUID();
 	let cancelled = 0, late = 0;
 	for (const run of found) {
-		const result = await host.cancel(referenceOf(host.scope, run), by.reason);
+		const result = await host.cancel(referenceOf(host.scope, run), by, batch);
 		if (result === 'requested') cancelled++;
 		else late++;
 	}
@@ -284,7 +286,7 @@ export async function cancelWhere(
 				target: filter.scope,
 				action: 'cancel',
 				...by,
-				detail: { filter: { ...filter, states }, matched, cancelled, late },
+				detail: { batch, filter: { ...filter, states }, matched, cancelled, late },
 			}),
 		)
 	);

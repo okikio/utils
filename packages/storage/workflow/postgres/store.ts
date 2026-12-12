@@ -116,7 +116,8 @@ export interface Store<T = Transaction> extends ExecutionStore {
 	): Promise<{ readonly leaf: string }>;
 	/**
 	 * Cancel up to `limit` (1 to 1000) unfinished runs under a scope prefix, oldest first, each in its own transaction.
-	 * With `dryRun`, only count them. One `changes` row records the filter and the result.
+	 * With `dryRun`, only count them. Each cancellation records its actor, reason and batch ID in the run's audit.
+	 * A failure can leave earlier cancellations committed without the final `changes` summary. Count again before retrying.
 	 */
 	cancelWhere(
 		filter: CancelFilterType,
