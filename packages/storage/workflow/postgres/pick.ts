@@ -70,7 +70,8 @@ export interface ChangeType {
 /** Every node path a claim needs for `leaves`, root first, and the scope paths whose weights it needs. */
 export function paths(leaves: readonly string[]): { readonly nodes: string[]; readonly scopes: string[] } {
 	const nodes = new Set<string>(['']);
-	const scopes = new Set<string>();
+	// The empty scope governs every band, even when all jobs belong to named scopes.
+	const scopes = new Set<string>(['']);
 	for (const leaf of leaves) {
 		const segments = queue(leaf).split('/');
 		for (let depth = 1; depth <= segments.length; depth++) {

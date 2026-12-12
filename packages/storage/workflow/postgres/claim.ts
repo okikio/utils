@@ -78,7 +78,7 @@ export async function frontier(
 /** Pass over a scope's node in every band for the rest of the batch. */
 function hold(tree: Tree, scope: string): void {
 	for (const band of [1, 2, 3, 4, 5]) {
-		const node = tree.nodes.get(`band:${band}/${scope}`);
+		const node = tree.nodes.get(scope === '' ? `band:${band}` : `band:${band}/${scope}`);
 		if (node !== undefined && node.ready > 0) tree.exhaust(node);
 	}
 }
@@ -152,7 +152,8 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 			});
 			let swept: JobType | undefined;
 			for (const candidate of old) {
-				if (tried.has(candidate.id)) continue;
+				// A leaf that appeared after the frontier read has no policies in this batch.
+				if (candidate.leaf === null || !tree.nodes.has(`${candidate.leaf}/.`) || tried.has(candidate.id)) continue;
 				tried.add(candidate.id);
 				swept = await attempt(candidate);
 				if (swept === undefined) continue;

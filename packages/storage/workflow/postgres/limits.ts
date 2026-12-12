@@ -52,7 +52,7 @@ export function held(policy: PolicyType): boolean {
 }
 
 /**
- * Check the scopes on a run scope's path that have `maxActive` or a rate, root first. Returns the rate scopes to spend
+ * Check pauses and limits from the namespace down to the run scope. Returns the rate scopes to spend
  * after a take, or the first scope that holds the path now.
  */
 export async function admitPath(
@@ -62,8 +62,10 @@ export async function admitPath(
 	policies: ReadonlyMap<string, PolicyType>,
 ): Promise<{ readonly spend: string[] } | { readonly blocked: string }> {
 	const spend: string[] = [];
-	for (const path of prefixes(scope).slice(1)) {
+	for (const path of prefixes(scope)) {
 		const policy = policies.get(path);
+		// A sweep reads old jobs directly, including leaves skipped by the tree walk.
+		if (policy?.paused) return { blocked: path };
 		if (policy === undefined || (policy.maxActive === null && policy.rateMilli === null)) continue;
 		const locked = await one(tx, limits.lockScope(namespace, path));
 		if (locked === undefined || !due(policy, locked.wait)) return { blocked: path };

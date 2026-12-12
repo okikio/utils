@@ -53,6 +53,7 @@ export function lane(definition: IdentityType): string {
 
 /** `path` and each of its prefixes, with `''` for the namespace first. */
 export function prefixes(path: string): string[] {
+	if (path === '') return [''];
 	const segments = path.split('/');
 	return ['', ...segments.map((_, index) => segments.slice(0, index + 1).join('/'))];
 }

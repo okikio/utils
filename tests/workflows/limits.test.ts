@@ -113,6 +113,43 @@ describe('scope limits', () => {
 		expect((await store.takeBatch(host!, [identity(Work)], { limit: 8 })).length).toBe(2);
 	});
 
+	it('skips an old job under a paused ancestor on a sweep and takes it after resume', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({
+			database: sql,
+			namespace,
+			notifications: false,
+			fairness: { every: 1, ageLimitMs: 0 },
+		});
+		await store.configureScope('acme', { paused: true });
+		await admit(store, 'acme/sales', 1);
+		await admit(store, 'zed', 1);
+		const [host] = await hosts(store, 1);
+		const take = () => store.takeBatch(host!, [identity(Work)], { limit: 2, wait: false });
+		expect((await take()).map((job) => job.ref.scope)).toEqual(['zed']);
+		await store.configureScope('acme', {});
+		expect((await take()).map((job) => job.ref.scope)).toEqual(['acme/sales']);
+	});
+
+	it('applies namespace pauses, active limits and start rates across unrelated scopes', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await admit(store, 'acme/sales', 2);
+		await admit(store, 'zed', 2);
+		const [host] = await hosts(store, 1);
+		const take = () => store.takeBatch(host!, [identity(Work)], { limit: 4, wait: false });
+		await store.configureScope('', { paused: true });
+		expect(await take()).toEqual([]);
+		await store.configureScope('', { maxActive: 1 });
+		const first = await take();
+		expect(first.length).toBe(1);
+		expect(await take()).toEqual([]);
+		await store.complete(first[0]!, done, 'permanent');
+		await store.configureScope('', { rate: { perSecond: 1, burst: 1 } });
+		expect((await take()).length).toBe(1);
+		expect(await take()).toEqual([]);
+	});
+
 	it('holds a paused scope and runs the others', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = open(namespace);

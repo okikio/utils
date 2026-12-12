@@ -123,8 +123,8 @@ export interface OpenOptions<D extends Source> {
 
 /**
  * Settings of the fair claim. Every `every`th pick of a store view first looks for the oldest ready job that has waited
- * longer than `ageLimitMs` and takes it, whatever its scope. This bounds the wait of a job that weights or limits would
- * otherwise hold back for a long time. Set `every` to 0 to turn the sweep off.
+ * longer than `ageLimitMs` and tries it before the usual weighted selection. Pauses, active limits and rates
+ * still apply to every pick. Set `every` to 0 to turn the sweep off.
  */
 export interface FairnessOptionsType {
 	/** Picks between two sweeps. Default 16. */
