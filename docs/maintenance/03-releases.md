@@ -31,7 +31,8 @@ standalone package imports, JSR dry run and the hosted checks before merging. If
 source and start again from main. Do not continue from partially generated files.
 
 After the version PR lands, wait for successful push CI on that exact main commit. Run Release with `validate`
-and then `publish` on the same revision. CI publishes the tested npm artifacts with the `beta` distribution tag
+and then `publish` on the same revision. The checkout pins the event commit. The workflow passes the event branch
+to Sampo through `SAMPO_RELEASE_BRANCH` because the pinned checkout has a detached HEAD. CI publishes the tested npm artifacts with the `beta` distribution tag
 independently of the JSR quota. Select the same `jsr_batch` for validation and publication.
 
 - Choose `first` for the first 20 JSR names. Start with collection, dispose and duration. Add env, schema and sql,
