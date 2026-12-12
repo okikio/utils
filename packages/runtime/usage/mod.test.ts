@@ -80,6 +80,42 @@ describe('@okikio/runtime/usage', () => {
 		expect(seen).toEqual([104_857_600n, 104_857_600n, 104_857_600n]);
 	});
 
+	it('retains failed work and its measured interval without changing the thrown value', async () => {
+		await using owner = context.create({ id: 'failure' });
+		const error = new Error('stopped');
+		const fail = async () => {
+			throw error;
+		};
+		const target = { cgroup: true } as const;
+		const times = ['2026-01-01T00:00:00Z', '2026-01-01T00:00:03Z'];
+		const result = await usage.settle(owner, target, fail, { root: v2, now: () => times.shift()! });
+		if (result.ok || !('usage' in result)) throw new Error('Expected a measured failure.');
+		expect(result.error).toBe(error);
+		expect(result.usage.to).toBe('2026-01-01T00:00:03Z');
+		expect(result.usage.scope).toBe('cgroup');
+		await expect(usage.measure(owner, target, fail, { root: v2 })).rejects.toBe(error);
+	});
+
+	it('reports a clock failure separately from the original rejection', async () => {
+		await using owner = context.create({ id: 'clock' });
+		const error = new Error('job failed');
+		const clock = new Error('clock failed');
+		let started = false;
+		const result = await usage.settle(owner, { pid: 'self' }, async () => {
+			started = true;
+			throw error;
+		}, {
+			root: v2,
+			now() {
+				if (started) throw clock;
+				return '2026-01-01T00:00:00Z';
+			},
+		});
+		if (result.ok || !('readingError' in result)) throw new Error('Expected two independent failures.');
+		expect(result.error).toBe(error);
+		expect(result.readingError).toBe(clock);
+	});
+
 	it('measures the memory a live call allocates', { skip: !linux }, async () => {
 		await using owner = context.create({ id: 'usage-measure' });
 		const size = 64 * 1024 * 1024;

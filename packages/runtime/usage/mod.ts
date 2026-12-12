@@ -126,6 +126,42 @@ export async function* sample(
 	}
 }
 
+/** The call outcome stays available even if the final reading fails. */
+export type OutcomeType<T> =
+	& ({ readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown })
+	& ({ readonly usage: UsageDeltaType } | { readonly readingError: unknown });
+
+/**
+ * Measure work that can fail or be cancelled. Inspect `ok` for its result and `'usage' in result` for the counters.
+ * A cancelled context or a failed first reading prevents the call and rejects. Once the call starts, a failed
+ * final reading cannot replace its result. A missing counter within a successful reading stays unavailable.
+ */
+export async function settle<T>(
+	ctx: Context,
+	target: UsageTargetType,
+	fn: () => Promise<T>,
+	options: ReadOptionsType = {},
+): Promise<OutcomeType<T>> {
+	if (ctx.signal.aborted) throw ctx.signal.reason;
+	const before = await read(target, options);
+	if (ctx.signal.aborted) throw ctx.signal.reason;
+	const started = performance.now();
+	let result: { ok: true; value: T } | { ok: false; error: unknown };
+	try {
+		result = { ok: true, value: await fn() };
+	} catch (error) {
+		result = { ok: false, error };
+	}
+	const wallNs = BigInt(Math.round((performance.now() - started) * 1_000_000));
+	try {
+		const after = await read(target, options);
+		const usage = Object.freeze({ ...delta(before, after), wallNs });
+		return Object.freeze({ ...result, usage });
+	} catch (readingError) {
+		return Object.freeze({ ...result, readingError });
+	}
+}
+
 /**
  * Run `fn` and return its value with the usage of `target` over the call.
  *
@@ -138,14 +174,10 @@ export async function measure<T>(
 	fn: () => Promise<T>,
 	options: ReadOptionsType = {},
 ): Promise<{ readonly value: T; readonly usage: UsageDeltaType }> {
-	if (ctx.signal.aborted) throw ctx.signal.reason;
-	const before = await read(target, options);
-	const started = performance.now();
-	const value = await fn();
-	const elapsed = performance.now() - started;
-	const after = await read(target, options);
-	const usage = { ...delta(before, after), wallNs: BigInt(Math.round(elapsed * 1_000_000)) };
-	return Object.freeze({ value, usage: Object.freeze(usage) });
+	const result = await settle(ctx, target, fn, options);
+	if (!result.ok) throw result.error;
+	if ('readingError' in result) throw result.readingError;
+	return Object.freeze({ value: result.value, usage: result.usage });
 }
 
 /** Subtract two counters, or give unavailable when one is missing or the counter went backwards. */
