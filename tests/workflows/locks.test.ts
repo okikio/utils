@@ -60,6 +60,40 @@ async function admit(store: postgres.Store, count: number, scope = 'locks'): Pro
 }
 
 describe('narrow claim and admission locks', () => {
+	it('leaves the next run available while one host waits on its only job', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await admit(store, 2);
+		const hosts = await Promise.all(
+			['first', 'second'].map((id) =>
+				store.register(id, [identity(Work)], Engine.id, { activations: 1, activities: 1 }, 60_000)
+			),
+		);
+		const held = await sql.reserve();
+		let first: Promise<workflow.JobType | undefined> | undefined;
+		try {
+			await held`begin`;
+			// Block only the job row. The first host can still reserve the run before waiting on this connection.
+			const [job] = await held<{ id: string }[]>`select id from utils_workflow.jobs
+				where namespace = ${namespace} order by class, available, id limit 1 for update`;
+			first = store.take(hosts[0]!, [identity(Work)]);
+			const start = performance.now();
+			for (;;) {
+				const waiting = await held`select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))`;
+				if (waiting.length > 0) break;
+				if (performance.now() - start > 1000) throw new Error('The first host did not reach the held job.');
+				await new Promise((resolve) => setTimeout(resolve, 10));
+			}
+			const second = await store.take(hosts[1]!, [identity(Work)]);
+			expect(second).toBeDefined();
+			expect(second?.claim.jobId).not.toBe(job!.id);
+		} finally {
+			await held`rollback`;
+			held.release();
+			await first;
+		}
+	});
+
 	it('never admits more claims than a shared node allows, across many racing hosts', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace, notifications: false });

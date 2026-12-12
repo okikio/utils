@@ -84,7 +84,10 @@ export async function fairBatch(batch: FairBatchType, tree: Tree): Promise<JobTy
 	const next = async (leaf: string): Promise<CandidateType | undefined> => {
 		let list = queued.get(leaf) ?? [];
 		if (list.length === 0) {
-			const limit = Math.min(64, batch.room - taken.length + tried.size + 4);
+			// The query locks every returned run until commit. A successful take already removed that job from
+			// the ready set. Only failed attempts can reappear and need extra space in the next read.
+			const failed = tried.size - taken.length;
+			const limit = Math.min(64, batch.room - taken.length + failed);
 			list = (await readCandidates(tx, namespace, { ...filter, leaf, limit })).filter((row) => !tried.has(row.id));
 		}
 		const candidate = list.shift();
