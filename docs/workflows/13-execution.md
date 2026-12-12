@@ -217,6 +217,10 @@ await database.end();
 The complete scenario supplies the definitions and bindings shown here. Keep application authorization and resource
 construction explicit. Calling `open()` alone starts no worker and opens no connection.
 
+With PostgreSQL, `serve()` registers a fingerprint of each complete policy in `policies`. The store matches the
+saved policy before assigning a workflow turn, activity or finalizer. An incompatible worker leaves the run
+ready for another worker and spends no attempt. During a policy change, [keep both policies available](16-operations.md#upgrade-the-schema-deliberately).
+
 A notification is delivered only if its transaction commits. A rollback publishes no work. PostgreSQL can reject a
 transaction if its notification queue is full. Treat this as a failed transaction and retry it under the same command
 key. The service must not report acceptance before commit.

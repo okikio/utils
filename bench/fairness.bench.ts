@@ -20,7 +20,7 @@ import * as schema from '@okikio/schema';
 import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
 import * as workflow from '@okikio/workflow';
-import { encode, ExecutionError, identity } from '@okikio/workflow/execution';
+import { encode, ExecutionError, fingerprint, identity } from '@okikio/workflow/execution';
 import * as storage from '@okikio/storage/workflow/postgres';
 
 const url = process.env.UTILS_TEST_DATABASE_URL;
@@ -114,7 +114,10 @@ async function fresh() {
 	const admit = async (scope: string, count: number) => {
 		for (let index = 0; index < count; index++) await client.trigger(Work, index, { scope, key: String(key++) });
 	};
-	const host = (id: string) => store.register(id, definitions, Local.id, { activations: 1, activities: 64 }, 300_000);
+	// Match the registration that serve() uses, including the policy predicate on ready jobs.
+	const policyHashes = [await fingerprint(policy)];
+	const host = (id: string) =>
+		store.register(id, definitions, Local.id, { activations: 1, activities: 64 }, 300_000, { policyHashes });
 	const cleanup = async () => {
 		await store[Symbol.asyncDispose]();
 		await clean(namespace);

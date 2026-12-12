@@ -15,6 +15,7 @@ export type SlotType = 'activation' | 'activity' | 'finalizer';
 
 /** What a claim pass needs from the worker. */
 export interface ClaimSourceType {
+	readonly policyHashes?: readonly string[];
 	readonly store: ExecutionStore;
 	readonly host: HostType;
 	readonly capacity: { readonly activations: number; readonly activities: number; readonly finalizers: number };
@@ -110,6 +111,7 @@ export async function due(source: ClaimSourceType): Promise<number | undefined> 
 		source.providers.flatMap((provider) => provider.room(cleanup) > 0 ? provider.definitions : []);
 	const open = (slot: SlotType, capacity: number) => source.running() && source.active(slot) < capacity;
 	return await source.store.next?.({
+		...(source.policyHashes === undefined ? {} : { policyHashes: source.policyHashes }),
 		workflows: open('activation', source.capacity.activations) ? source.workflows : [],
 		activities: open('activity', source.capacity.activities) ? eligible(false) : [],
 		finalizers: open('finalizer', source.capacity.finalizers) ? eligible(true) : [],

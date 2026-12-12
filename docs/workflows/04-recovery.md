@@ -168,6 +168,12 @@ If the run blocks with `history_limit`, PostgreSQL still holds the job records a
 the saved limit: it rejects with `repair_policy`. Check what the original run did before submitting a new command
 with a new key and policy.
 
+A worker needs both the definition and the policy saved when the client submitted the run. For example, increasing a
+queue limit changes the policy fingerprint even if its name and version stay the same. With the PostgreSQL adapter,
+a worker that accepts only the new policy leaves the old work queued. Start a worker with the original policy and
+definitions. Ready work can then resume without repair. For an activity, inspect the job with `inspector.explain()`.
+A failed `lane` check means no live worker advertises both the required definition and an eligible policy.
+
 A code version identifies the workflow program and its expected saved step sequence. Keep the old version available
 during a rolling deployment. A new worker leaves old-version work for a live compatible worker. If no compatible worker
 exists when missing workflow code is detected, the run blocks with `missing_version`. Restore that version and request

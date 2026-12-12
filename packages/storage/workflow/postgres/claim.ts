@@ -66,8 +66,9 @@ export async function frontier(
 	lanes: readonly string[],
 	finalizer: boolean | undefined,
 	room: number,
+	policyHashes?: readonly string[],
 ): Promise<FrontierType | undefined> {
-	const ready = await rows(tx, claim.ready(namespace, lanes, finalizer));
+	const ready = await rows(tx, claim.ready(namespace, lanes, finalizer, policyHashes));
 	if (ready.length === 0) return undefined;
 	// Wide queues often have few charged nodes and no custom policies. Read those rows directly
 	// instead of sending every path back to PostgreSQL. At the limit we cannot know whether
@@ -266,8 +267,13 @@ export async function refund(tx: Tx, namespace: string, job: string): Promise<vo
  * Node rows keep no activation `vtime`. A node that comes back from idle starts at the smallest pass among its
  * siblings that have ready runs, so it gets its share at once with no saved credit.
  */
-export async function nextRun(tx: Tx, namespace: string, definitions: readonly unknown[]) {
-	const groups = await rows(tx, runs.readyScopes(namespace, definitions));
+export async function nextRun(
+	tx: Tx,
+	namespace: string,
+	definitions: readonly unknown[],
+	policyHashes?: readonly string[],
+) {
+	const groups = await rows(tx, runs.readyScopes(namespace, definitions, policyHashes));
 	if (groups.length === 0) return undefined;
 	const all = new Set(groups.flatMap((group) => prefixes(group.scope)));
 	const tops = new Map((await rows(tx, claim.bands(namespace, [...all]))).map((row) => [row.path, row.band!]));
@@ -292,7 +298,7 @@ export async function nextRun(tx: Tx, namespace: string, definitions: readonly u
 	tree.level();
 	for (let node = tree.choose(); node !== undefined; node = tree.choose()) {
 		const entry = leaves.get(node.leaf!)!;
-		const run = await one(tx, runs.ready(namespace, definitions, entry));
+		const run = await one(tx, runs.ready(namespace, definitions, entry, policyHashes));
 		if (run === undefined) {
 			tree.exhaust(node);
 			continue;

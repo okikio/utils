@@ -51,6 +51,7 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 		capabilities: [...(input.capabilities ?? [])],
 	};
 	const policies = new Set(await Promise.all(options.policies.map((entry) => fingerprint(entry))));
+	const policyHashes = [...policies];
 	for (const amount of Object.values(options.capacity)) {
 		if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1024) {
 			throw new RangeError('Host capacity must be 1..1024.');
@@ -178,7 +179,7 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 			activities: options.capacity.activities + options.capacity.finalizers,
 		},
 		hostLease,
-		{ compute: options.compute, affinity: options.affinity },
+		{ compute: options.compute, affinity: options.affinity, policyHashes },
 	);
 	const control = new AbortController();
 	const active = new Set<Promise<void>>();
@@ -257,6 +258,7 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 	};
 	const workflowIdentities = options.workflows.map((entry) => identity(entry.definition));
 	const source: ClaimSourceType = {
+		policyHashes,
 		store,
 		host,
 		capacity: options.capacity,

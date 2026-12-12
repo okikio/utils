@@ -145,6 +145,15 @@ export function open(options: OpenOptions<Source>): Store<Tx> {
 	);
 }
 
+/** Null keeps unrestricted hosts compatible. Malformed data must never expand a host’s eligibility. */
+function policyHashes(value: unknown): string[] | undefined {
+	if (value === null) return undefined;
+	if (!Array.isArray(value) || !value.every((hash) => typeof hash === 'string')) {
+		throw new ExecutionError('policy_binding', 'Invalid worker policy fingerprints.');
+	}
+	return value;
+}
+
 /** Save queue and progress changes. Closing this adapter view never closes the borrowed SQL pool. */
 class PostgresStore implements Store<Tx> {
 	readonly namespace: string;
@@ -243,6 +252,7 @@ class PostgresStore implements Store<Tx> {
 
 	/** Find runnable work and saved deadlines for the slots this worker can fill. */
 	async next(options?: {
+		readonly policyHashes?: readonly string[];
 		readonly workflows?: readonly IdentityType[];
 		readonly activities: readonly IdentityType[];
 		readonly finalizers: readonly IdentityType[];
@@ -454,8 +464,14 @@ class PostgresStore implements Store<Tx> {
 		engine: string,
 		capacity: { readonly activations: number; readonly activities: number },
 		leaseMs: number,
-		registration?: { readonly compute?: ComputeType; readonly affinity?: EngineAffinityType },
+		registration?: {
+			readonly compute?: ComputeType;
+			readonly affinity?: EngineAffinityType;
+			/** Match the full policy saved at admission. Omit for unrestricted hosts. An empty list accepts no work. */
+			readonly policyHashes?: readonly string[];
+		},
 	): Promise<HostType> {
+		const hashes = registration?.policyHashes === undefined ? null : [...new Set(registration.policyHashes)];
 		const lineage = placement.path(registration?.compute);
 		for (const node of lineage) {
 			if (node.capacity !== undefined && node.capacity > MaximumUnits) {
@@ -497,6 +513,7 @@ class PostgresStore implements Store<Tx> {
 					namespace: this.namespace,
 					id,
 					definitions: [...definitions],
+					policyHashes: hashes,
 					engine,
 					activations: capacity.activations,
 					activities: capacity.activities,
@@ -551,7 +568,7 @@ class PostgresStore implements Store<Tx> {
 			const capacity = (await one(tx, runs.activations(this.namespace, host.id)))!;
 			if (capacity.active >= capacity.limit) return;
 			// The next run in fair order across scopes, not the oldest run of the namespace.
-			const found = await nextRun(tx, this.namespace, [...definitions]);
+			const found = await nextRun(tx, this.namespace, [...definitions], policyHashes(capacity.policyHashes));
 			if (!found) return;
 			const run = RunSchema.parse(found);
 			if (!definitions.some((entry) => address(entry) === address(referenceOf(this.#scope, run).definition))) {
@@ -615,7 +632,9 @@ class PostgresStore implements Store<Tx> {
 			if (room <= 0) return taken;
 			const registered = (await one(tx, hosts.placement(this.namespace, host.id)))!;
 			const lineage = registered.compute as placement.BoundaryType[];
+			const hashes = policyHashes(registered.policyHashes);
 			const filter = {
+				...(hashes === undefined ? {} : { policyHashes: hashes }),
 				wait: options.wait ?? true,
 				definitions: [...definitions],
 				lineage,
@@ -624,7 +643,7 @@ class PostgresStore implements Store<Tx> {
 			};
 			// Leaves with ready work in this host's lanes, and the tree above them. Capacity is locked only for as many
 			// jobs as the leaves hold, so an idle namespace locks nothing.
-			const found = await frontier(tx, this.namespace, definitions.map(lane), finalizer, room);
+			const found = await frontier(tx, this.namespace, definitions.map(lane), finalizer, room, hashes);
 			if (found === undefined) return taken;
 			room = Math.min(room, found.tree.root.ready);
 			if (room <= 0) return taken;

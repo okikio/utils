@@ -1434,7 +1434,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		expect(await sql`select * from utils_workflow.hosts where namespace=${store.namespace}`).toHaveLength(0);
 	});
 
-	it('a worker blocks an unconfigured saved policy before application code runs', async () => {
+	it('keeps an import pending until a worker accepts its saved policy', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const policy = workflow.PolicySchema.parse({ ...ImportPolicy, version: 'unregistered' });
@@ -1443,10 +1443,22 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 		const execution = host(namespace);
 		try {
 			await execution.ready();
-			await until(async () => (await client.get(Parse, ref)).state === 'blocked');
+			// Prove the first worker has processed a later request, without relying on a sleep.
+			const current = workflow.client({ store, policy: ImportPolicy });
+			const offered = await source(current);
+			await current.wait(Parse, offered.ref, { signal: AbortSignal.timeout(15_000) });
+			expect((await client.get(Parse, ref)).state).toBe('waiting');
 			expect(await sql`select * from source_rows where scope=${input.scope}`).toHaveLength(0);
 		} finally {
 			await execution.close();
+		}
+		const replacement = host(namespace, '', 'node', { CORE_POLICY: JSON.stringify(policy) });
+		try {
+			await replacement.ready();
+			await client.wait(Parse, ref, { signal: AbortSignal.timeout(15_000) });
+			expect(await sql`select * from source_rows where scope=${input.scope}`).toHaveLength(2);
+		} finally {
+			await replacement.close();
 		}
 	});
 

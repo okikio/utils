@@ -42,6 +42,7 @@ export function register(host: {
 	namespace: string;
 	id: string;
 	definitions: unknown;
+	policyHashes: readonly string[] | null;
 	engine: string;
 	activations: number;
 	activities: number;
@@ -55,6 +56,7 @@ export function register(host: {
 		id: host.id,
 		generation: 1,
 		definitions: host.definitions,
+		policy_hashes: host.policyHashes,
 		engine: host.engine,
 		activations: host.activations,
 		activities: host.activities,
@@ -67,6 +69,7 @@ export function register(host: {
 		set: {
 			generation: sql.add(h.generation, 1),
 			definitions: fresh.definitions,
+			policy_hashes: fresh.policy_hashes,
 			engine: fresh.engine,
 			activations: fresh.activations,
 			activities: fresh.activities,
@@ -89,7 +92,7 @@ export function lineage(namespace: string, host: { id: string; generation: numbe
 
 /** The placement data of a host. */
 export function placement(namespace: string, id: string) {
-	return sql.select({ compute: h.compute, affinity: h.affinity }).from(hosts).where(
+	return sql.select({ compute: h.compute, affinity: h.affinity, policyHashes: h.policy_hashes }).from(hosts).where(
 		h.namespace.eq(namespace),
 		h.id.eq(id),
 	);

@@ -76,6 +76,7 @@ const run = {
 /** Helpers that build expressions or hold constants rather than statements. */
 const helpers = new Set([
 	'shared.withinPaths',
+	'shared.policyFilter',
 	'shared.live',
 	'shared.clock',
 	'shared.after',
@@ -119,8 +120,8 @@ const catalog: sql.CatalogType = {
 	'runs.admit': runs.admit(run),
 	'runs.activations': runs.activations(ns, 'h'),
 	'runs.ready': runs.ready(ns, [definition]),
-	'runs.ready.at': runs.ready(ns, [definition], { scope: 's', priorities: [3] }),
-	'runs.readyScopes': runs.readyScopes(ns, [definition]),
+	'runs.ready.at': runs.ready(ns, [definition], { scope: 's', priorities: [3] }, ['policy']),
+	'runs.readyScopes': runs.readyScopes(ns, [definition], ['policy']),
 	'runs.advance': runs.advance(ns, id, { ...claim, lease: 1000 }),
 	'runs.activation': runs.activation(ns, id, claim),
 	'runs.extend': runs.extend(ns, id, 1000),
@@ -135,6 +136,7 @@ const catalog: sql.CatalogType = {
 	'runs.control': runs.control(ns, id, true, 1),
 	'runs.repair': runs.repair(ns, id, 'waiting'),
 	'jobs.add': jobs.add({
+		policyhash: 'policy',
 		namespace: ns,
 		id,
 		run: id,
@@ -163,6 +165,7 @@ const catalog: sql.CatalogType = {
 	'capacity.present': capacity.present(ns, 'session:s', capacity.borrow, 2),
 	'jobs.candidates': jobs.candidates(ns, { definitions: [definition], lineage: [], affinity: {} }),
 	'jobs.candidates.nonblocking': jobs.candidates(ns, {
+		policyHashes: ['policy'],
 		definitions: [definition],
 		lineage: [],
 		affinity: {},
@@ -178,7 +181,7 @@ const catalog: sql.CatalogType = {
 	}),
 	'jobs.candidates.before': jobs.candidates(ns, { definitions: [], lineage: [], affinity: {}, before: 0, limit: 4 }),
 	'claim.ready': fairClaim.ready(ns, ['activity:d@1']),
-	'claim.ready.finalizer': fairClaim.ready(ns, ['activity:d@1'], false),
+	'claim.ready.finalizer': fairClaim.ready(ns, ['activity:d@1'], false, ['policy']),
 	'claim.states.sample': fairClaim.states(ns, { limit: 256 }),
 	'claim.states.wide': fairClaim.states(ns, Array.from({ length: 300 }, (_, i) => `band:3/s${i}`)),
 	'claim.states': fairClaim.states(ns, ['', 'band:3']),
@@ -233,6 +236,7 @@ const catalog: sql.CatalogType = {
 	'hosts.saveNode': hosts.saveNode(ns, { id: 'c', generation: 1, value: {} }),
 	'hosts.nodeShare': hosts.nodeShare(ns, 'c'),
 	'hosts.register': hosts.register({
+		policyHashes: ['policy'],
 		namespace: ns,
 		id: 'h',
 		definitions: [],
@@ -332,6 +336,7 @@ const catalog: sql.CatalogType = {
 	'chain.link': chain.link(ns, id, other),
 	'maintenance.next': maintenance.next(ns),
 	'maintenance.next.filtered': maintenance.next(ns, {
+		policyHashes: ['policy'],
 		workflows: [definition],
 		activities: [],
 		finalizers: [definition],
@@ -391,7 +396,7 @@ const catalog: sql.CatalogType = {
 	'controls.job': controls.job(ns, id, other),
 	'controls.move': controls.move(ns, other, 'band:1/s'),
 	'explain.job': explain.job(ns, id, other),
-	'explain.servers': explain.servers(ns, definition),
+	'explain.servers': explain.servers(ns, definition, 'policy'),
 	'explain.ahead': explain.ahead(ns, { id, leaf: 'band:3/s', class: 'start', available: at }),
 };
 

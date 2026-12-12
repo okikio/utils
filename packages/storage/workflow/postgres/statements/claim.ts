@@ -36,10 +36,15 @@ export function queue(leaf: string): string {
 
 /**
  * Leaves with ready, due jobs in the host's lanes, with the oldest `available` (epoch milliseconds) and the count of
- * each. This reads only the `jobs_leaf_ready` index columns. Location, affinity, run state and session filters are
+ * each. The policy fingerprint lives on the job. Location, affinity, run state and session filters are
  * applied when a leaf's jobs are taken, so a leaf whose jobs this host cannot run is passed over then.
  */
-export function ready(namespace: string, lanes: readonly string[], finalizer?: boolean) {
+export function ready(
+	namespace: string,
+	lanes: readonly string[],
+	finalizer?: boolean,
+	policyHashes?: readonly string[],
+) {
 	return sql.select({
 		leaf: sql.coalesce(j.leaf, ''),
 		head: sql.coalesce(sql.fn.min(sql.fn.epochMilliseconds(j.available)), 0),
@@ -50,6 +55,7 @@ export function ready(namespace: string, lanes: readonly string[], finalizer?: b
 		j.available.lte(clock),
 		j.leaf.isNotNull(),
 		j.lane.in([...lanes]),
+		...(policyHashes === undefined ? [] : [j.policyhash.in([...policyHashes])]),
 		...(finalizer === undefined ? [] : [j.finalizer.eq(finalizer)]),
 	).groupBy(j.leaf);
 }

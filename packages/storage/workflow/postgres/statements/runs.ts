@@ -9,7 +9,7 @@
 import * as sql from '@okikio/sql/postgres';
 import { json, types } from '@okikio/sql/postgres';
 import { hosts, runs, terminal } from '../schema/mod.ts';
-import { after, clock } from './shared.ts';
+import { after, clock, policyFilter } from './shared.ts';
 
 const r = runs.c;
 
@@ -115,7 +115,7 @@ export function activations(namespace: string, host: string) {
 			r.expires.gt(clock),
 		),
 	);
-	return sql.select({ limit: h.activations, active: running }).from(hosts).where(
+	return sql.select({ limit: h.activations, active: running, policyHashes: h.policy_hashes }).from(hosts).where(
 		h.namespace.eq(namespace),
 		h.id.eq(host),
 	);
@@ -125,7 +125,7 @@ export function activations(namespace: string, host: string) {
  * Conditions of a ready workflow run this host may advance. A run whose exact version no live host serves also
  * matches, so the host can block it as `missing_version` instead of leaving it waiting.
  */
-function activatable(namespace: string, definitions: readonly unknown[]) {
+function activatable(namespace: string, definitions: readonly unknown[], policyHashes?: readonly string[]) {
 	const served = sql.value(definitions, types.jsonb());
 	const d = json.elements(served, 'd');
 	const h = hosts.c;
@@ -141,6 +141,7 @@ function activatable(namespace: string, definitions: readonly unknown[]) {
 			h.namespace.eq(r.namespace),
 			sql.not(h.draining),
 			h.expires.gt(clock),
+			sql.or(h.policy_hashes.isNull(), json.contains(h.policy_hashes, json.array(r.policyhash))),
 			json.contains(
 				h.definitions,
 				json.array(json.object({ kind: sql.value('workflow', types.text()), id: r.definition, version: r.version })),
@@ -152,6 +153,7 @@ function activatable(namespace: string, definitions: readonly unknown[]) {
 		r.state.eq('ready'),
 		r.kind.eq('workflow'),
 		sql.not(r.paused),
+		...policyFilter(policyHashes),
 		offered(false),
 		sql.or(offered(true), sql.not(anyHost)),
 	] as const;
@@ -165,9 +167,10 @@ export function ready(
 	namespace: string,
 	definitions: readonly unknown[],
 	at?: { readonly scope: string; readonly priorities: readonly number[] },
+	policyHashes?: readonly string[],
 ) {
 	return sql.select(r).from(runs).where(
-		...activatable(namespace, definitions),
+		...activatable(namespace, definitions, policyHashes),
 		...(at === undefined ? [] : [r.scope.eq(at.scope), r.priority.in([...at.priorities])]),
 	).orderBy(r.created).limit(1).for({ skipLocked: true });
 }
@@ -176,13 +179,13 @@ export function ready(
  * Scopes with workflow runs this host can activate now, per requested priority, with the oldest creation time (epoch
  * milliseconds) and the count of each. A fair activation turns each into a leaf of the scope tree.
  */
-export function readyScopes(namespace: string, definitions: readonly unknown[]) {
+export function readyScopes(namespace: string, definitions: readonly unknown[], policyHashes?: readonly string[]) {
 	return sql.select({
 		scope: r.scope,
 		priority: r.priority,
 		head: sql.coalesce(sql.fn.min(sql.fn.epochMilliseconds(r.created)), 0),
 		ready: sql.fn.count(),
-	}).from(runs).where(...activatable(namespace, definitions)).groupBy(r.scope, r.priority);
+	}).from(runs).where(...activatable(namespace, definitions, policyHashes)).groupBy(r.scope, r.priority);
 }
 
 /** Start an activation: the run is advancing on this host lifetime until the lease ends. */

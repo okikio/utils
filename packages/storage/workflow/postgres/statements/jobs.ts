@@ -53,6 +53,7 @@ export function candidates(
 	namespace: string,
 	host: {
 		definitions: readonly unknown[];
+		policyHashes?: readonly string[];
 		lineage: readonly unknown[];
 		affinity: unknown;
 		finalizer?: boolean;
@@ -86,6 +87,7 @@ export function candidates(
 			j.state.eq('ready'),
 			j.available.lte(clock),
 			r.state.in(live),
+			...(host.policyHashes === undefined ? [] : [j.policyhash.in([...host.policyHashes])]),
 			sql.or(sql.not(r.paused), j.finalizer),
 			...(host.finalizer === undefined ? [] : [j.finalizer.eq(host.finalizer)]),
 			sql.exists(sql.select({}).from(d).where(d.c.value.eq(j.definition))),

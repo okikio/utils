@@ -19,7 +19,7 @@ import {
 	runs,
 	terminal,
 } from '../schema/mod.ts';
-import { clock, live } from './shared.ts';
+import { clock, live, policyFilter } from './shared.ts';
 
 const r = runs.c;
 const j = jobs.c;
@@ -27,6 +27,7 @@ const i = instructions.c;
 
 /** The definitions a worker can run. Without a filter, every definition counts. */
 export interface FilterType {
+	readonly policyHashes?: readonly string[];
 	readonly workflows?: readonly unknown[];
 	readonly activities: readonly unknown[];
 	readonly finalizers: readonly unknown[];
@@ -46,6 +47,7 @@ export function next(namespace: string, filter?: FilterType) {
 				r.namespace.eq(namespace),
 				r.kind.eq('workflow'),
 				r.state.eq('ready'),
+				...policyFilter(filter?.policyHashes),
 				sql.not(r.paused),
 				...(filter === undefined ? [] : [
 					sql.exists(
@@ -78,6 +80,7 @@ export function next(namespace: string, filter?: FilterType) {
 			sql.select({ due: j.available }).from(jobs).join(runs, withJob).where(
 				j.namespace.eq(namespace),
 				j.state.eq('ready'),
+				...policyFilter(filter?.policyHashes),
 				r.state.in(live),
 				sql.or(sql.not(r.paused), j.finalizer),
 				...(filter === undefined ? [] : [sql.or(kinds(filter.activities, false), kinds(filter.finalizers, true))]),
