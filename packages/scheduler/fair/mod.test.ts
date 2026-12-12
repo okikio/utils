@@ -249,3 +249,30 @@ describe('settle', () => {
 		expect(() => scheduler.settle({ ...scheduler.take({}, 1)[0]! }, 1)).toThrow(fair.FairLeaseError);
 	});
 });
+
+describe('scheduler wakeups', () => {
+	it('waits for a release instead of polling an unrelated rate', () => {
+		const { scheduler, add } = setup({ capacity: { slot: 1 } });
+		scheduler.configure('idle', { rate: { perSecond: 1000, burst: 1 } });
+		add('active');
+		const [held] = scheduler.take({}, 1);
+		add('another');
+		expect(scheduler.nextReady()).toBeUndefined();
+		scheduler.settle(held!, 1);
+		expect(scheduler.nextReady()).toBe(0);
+	});
+
+	it('uses the latest blocking rate per item and the earliest start across items', () => {
+		const { scheduler, add } = setup();
+		scheduler.configure('api', { rate: { perSecond: 10, burst: 1 } });
+		scheduler.configureConstraint('key', { rate: { perSecond: 2, burst: 1 } });
+		add('api', { constraints: ['key'] });
+		scheduler.take({}, 1);
+		add('api', { constraints: ['key'] });
+		expect(scheduler.nextReady()).toBe(500);
+		add('api');
+		expect(scheduler.nextReady()).toBe(100);
+		scheduler.configure('api', { paused: true });
+		expect(scheduler.nextReady()).toBeUndefined();
+	});
+});

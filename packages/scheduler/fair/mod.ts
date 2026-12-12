@@ -17,7 +17,7 @@
  * @module
  */
 import * as cost from './cost.ts';
-import { explain, snapshot } from './explain.ts';
+import { explain, nextReady, snapshot } from './explain.ts';
 import * as gcra from './gcra.ts';
 import { parseScope } from './scope.ts';
 import * as tree from './tree.ts';
@@ -291,6 +291,7 @@ export function create<Value>(options: FairOptionsType): FairType<Value> {
 			state.policy = policy === undefined ? undefined : Object.freeze({ ...policy });
 		},
 		snapshot: () => snapshot(view()),
+		nextReady: () => nextReady(view()),
 		explain: (id) => explain(view(), id, requested.get(id)),
 	};
 }
