@@ -7,7 +7,7 @@
  * @module
  */
 import type { Dialect, LiteralModeType } from '../dialect.ts';
-import { type Fragment, group, join, keyword, param } from '../fragment.ts';
+import { type Fragment, group, identifier, join, keyword, param } from '../fragment.ts';
 import { expect, type SqlType } from '../type.ts';
 
 /**
@@ -32,11 +32,33 @@ export function cast(expression: Fragment, type: string): Fragment {
 	return join([group(expression), keyword(`::${type}`)]);
 }
 
+/**
+ * Quote one identifier for adapters that emit their own SELECT structure.
+ * Share the typed core's byte limit and Unicode checks before quoting a name.
+ */
+export function quote(name: string): string {
+	identifier(name);
+	return dialect.quote(name);
+}
+
+/** Numbered parameter for a query whose surrounding expression supplies the PostgreSQL type. */
+export function placeholder(index: number): string {
+	if (!Number.isSafeInteger(index) || index < 1 || index > dialect.parameters) {
+		throw new RangeError('PostgreSQL parameter index is outside the bind range.');
+	}
+	return numbered(index);
+}
+
+/** The statement compiler counts all parameters before it reports a Bind limit violation. */
+function numbered(index: number): string {
+	return `$${index}`;
+}
+
 /** PostgreSQL. */
 export const dialect: Dialect = Object.freeze({
 	name: 'postgres',
 	quote: (name: string) => `"${name.replaceAll('"', '""')}"`,
-	placeholder: (index: number, type: string) => ({ text: `$${index}::${type}`, suffix: `::${type}` }),
+	placeholder: (index: number, type: string) => ({ text: `${numbered(index)}::${type}`, suffix: `::${type}` }),
 	literal,
 	// The Bind message counts parameters in 16 bits. Past this, some clients wrap the count and fail with a misleading
 	// error, and clients that write values into the text send it anyway.

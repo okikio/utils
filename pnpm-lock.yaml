@@ -910,6 +910,9 @@ importers:
       '@okikio/schema':
         specifier: workspace:^1.0.0
         version: link:../schema
+      '@okikio/sql':
+        specifier: workspace:^0.1.0
+        version: link:../sql
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
@@ -1114,6 +1117,9 @@ importers:
       '@okikio/schema':
         specifier: workspace:^1.0.0
         version: link:../schema
+      '@okikio/streams':
+        specifier: workspace:^0.1.0
+        version: link:../streams
       '@okikio/telemetry':
         specifier: workspace:^0.1.0
         version: link:../telemetry
@@ -1505,6 +1511,9 @@ importers:
       '@okikio/context':
         specifier: workspace:^1.0.0
         version: link:../context
+      '@okikio/dispose':
+        specifier: workspace:^0.1.0
+        version: link:../dispose
       '@okikio/duration':
         specifier: workspace:^0.1.0
         version: link:../duration
@@ -1530,9 +1539,6 @@ importers:
       '@okikio/activity':
         specifier: workspace:^1.0.0
         version: link:../activity
-      '@okikio/dispose':
-        specifier: workspace:^0.1.0
-        version: link:../dispose
       '@okikio/scheduler':
         specifier: workspace:^1.0.0
         version: link:../scheduler

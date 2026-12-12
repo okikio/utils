@@ -34,6 +34,7 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
+		"@okikio/streams": "workspace:^0.1.0",
 		"@okikio/capability": "workspace:^1.0.0",
 		"@okikio/collection": "workspace:^1.0.0",
 		"@okikio/context": "workspace:^1.0.0",
