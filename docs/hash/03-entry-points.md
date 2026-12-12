@@ -212,7 +212,7 @@ accepts it; shipping Safari did not when this was written. So the
 `fast` family ships two modules, `fast.wasm` and `fast-wide.wasm`. `ready()` calls `WebAssembly.validate` on a 34-byte
 probe module once (`wasm/wide.ts`) and loads the wide module only when the host accepts it. `@okikio/hash/fast`,
 `/fast/packed` and `/fast/wasm` all choose this way; the packed text of the other build is never loaded. Both modules
-give the same results, which `wasm.test.ts` checks on every host that has the feature.
+give the same results, which `packages/hash/wasm/mod.test.ts` checks on every host that has the feature.
 
 Other families do not benefit, so they ship one module.
 
