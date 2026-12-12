@@ -72,6 +72,7 @@ export const IoWrite: MeterDefinition = define({
 /** Bytes received by the network namespace. */
 export const NetRx: MeterDefinition = define({
 	id: 'usage.net.rx',
+	networkScope: 'namespace',
 	description: 'Bytes received over the network.',
 	unit: 'byte',
 	aggregation: 'sum',
@@ -81,6 +82,7 @@ export const NetRx: MeterDefinition = define({
 /** Bytes sent by the network namespace. */
 export const NetTx: MeterDefinition = define({
 	id: 'usage.net.tx',
+	networkScope: 'namespace',
 	description: 'Bytes sent over the network.',
 	unit: 'byte',
 	aggregation: 'sum',
@@ -140,6 +142,6 @@ export const Usage: MeterCatalog<{
 	QueueWait,
 });
 
-export { usage } from './usage.ts';
+export { usage, usageBatch } from './usage.ts';
 export type { UsageOptionsType } from './usage.ts';
 export type { CounterType, UsageDeltaType } from '@okikio/runtime/usage';

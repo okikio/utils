@@ -54,11 +54,39 @@ describe('standard usage meters', () => {
 		expect(accepted).toContain('job-1:usage.cpu.user');
 		expect(accepted).not.toContain('job-1:usage.cpu.throttled');
 		const cpu = recorded.find((occurrence) => occurrence.key === 'job-1:usage.cpu.user')!;
+		expect(cpu.value).toMatchObject({ measurement: { from: before.at, to: after.at, scope: 'process' } });
+		expect(standard.NetRx.networkScope).toBe('namespace');
+		const [group] = await standard.usage(ctx, { ...delta, scope: 'cgroup' }, {
+			key: 'job-2',
+			meters: [standard.CpuUser],
+		});
+		expect(group!.value).toMatchObject({ measurement: { scope: 'cgroup' } });
 		expect(meter.value(standard.CpuUser, cpu.value as meter.MeterValueReadingType)).toBe(2n ** 60n - 310_000_000n);
 		const wall = recorded.find((occurrence) => occurrence.key === 'job-1:usage.wall')!;
 		expect(meter.value(standard.Wall, wall.value as meter.MeterValueReadingType)).toBe(2_000_000_000n);
 		await expect(standard.usage(ctx, delta, { key: 'job-1', meters: [standard.QueueWait] })).rejects.toThrow(
 			TypeError,
 		);
+	});
+
+	it('reports the accepted counters and preserves a later delivery failure', async () => {
+		const delta = usage.delta(before, { ...before, at: '2026-01-01T00:00:02Z' });
+		await using owner = context.create({ id: 'partial-usage' });
+		const error = new Error('recipient stopped');
+		const ctx = effects.scope(owner, {
+			effects: meter.compose(standard.Usage).map((entry) => meter.effect(entry)),
+			emitter: {
+				async emit(_ctx, occurrence) {
+					if (occurrence.key.endsWith(':usage.cpu.system')) throw error;
+				},
+			},
+		});
+		const result = await standard.usageBatch(ctx, delta, { key: 'run' });
+		expect(result.accepted.map((entry) => entry.key)).toEqual(['run:usage.cpu.user']);
+		expect(result.status).toBe('partial');
+		if (result.status === 'partial') {
+			expect(result.error).toBe(error);
+			expect(result.rejectedIndex).toBe(1);
+		}
 	});
 });
