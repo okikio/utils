@@ -175,7 +175,8 @@ export function create(options: HttpClientOptions = {}): HttpClient {
 		} catch (cause) {
 			const error = controller.signal.aborted ? controller.signal.reason : cause;
 			finish(error);
-			if (received) await discard(received, error);
+			// A body can take indefinitely to close. Report cancellation as soon as cleanup starts.
+			if (received) void discard(received, error);
 			throw error;
 		}
 	}
