@@ -2,7 +2,7 @@
 	"format": "okikio.contract.bundle.v1",
 	"source": {
 		"repository": "github.com/okikio/utils",
-		"commit": "644d136d48e05e04104c4a76086f9a2e2ff76353"
+		"commit": "aa1f415af13a5db1265485d9fa74784574f51d98"
 	},
 	"generator": {
 		"name": "tools/contracts",
@@ -21,21 +21,21 @@
 			"version": 1,
 			"area": "capability/meter",
 			"path": "capability/meter/capability.meter.reading.json",
-			"digest": "sha256:3462f6e3fc0f2938f6f5f7f724b17575e4fe82185e8d610c7ee1f803ddc69274"
+			"digest": "sha256:21ec79dcfffde12f11801ef5b349a9cebd86d53b99ab53f91758149b2d5fe987"
 		},
 		{
 			"id": "capability.meter.reading.decimal",
 			"version": 1,
 			"area": "capability/meter",
 			"path": "capability/meter/capability.meter.reading.decimal.json",
-			"digest": "sha256:625527798dddd00d694501855cd0022eea2c0d68712666844f65d9e76e822595"
+			"digest": "sha256:f2e2a6269f37eabea73f1ce2f5b213a47f2cecbf33984bcab56640310b1980b4"
 		},
 		{
 			"id": "capability.meter.reading.integer",
 			"version": 1,
 			"area": "capability/meter",
 			"path": "capability/meter/capability.meter.reading.integer.json",
-			"digest": "sha256:245760104af5542415c0badccb25e98d07655a0b330caf89dd7c5060dc302bda"
+			"digest": "sha256:c689977a2c0e9b0ec01a8c33d64640a587d2d94130b4a41909faeeba676144fa"
 		},
 		{
 			"id": "capability.session.policy",
@@ -52,5 +52,5 @@
 			"digest": "sha256:b16a786cdab0a4868a97ca271b84c356a24f26aa54e66a45942993ea90953961"
 		}
 	],
-	"digest": "sha256:d8452b2ad082f29bd5ac3a860398903e26cc81fdaaa40858262b313fde7cabcc"
+	"digest": "sha256:787558e15c86d9b2f27baab8261650a62de6fbe496e3031e3dbd9bae4c3e5319"
 }

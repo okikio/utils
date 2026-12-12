@@ -20,6 +20,60 @@
 						"name": "rfc3339-instant"
 					}
 				},
+				"measurement": {
+					"type": "object",
+					"properties": {
+						"from": {
+							"type": "string",
+							"format": "date-time",
+							"x-rule": {
+								"name": "rfc3339-instant"
+							}
+						},
+						"to": {
+							"type": "string",
+							"format": "date-time",
+							"x-rule": {
+								"name": "rfc3339-instant"
+							}
+						},
+						"scope": {
+							"anyOf": [
+								{
+									"const": "process"
+								},
+								{
+									"const": "cgroup"
+								}
+							]
+						}
+					},
+					"required": [
+						"from",
+						"to",
+						"scope"
+					],
+					"additionalProperties": true
+				},
+				"issues": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"anyOf": [
+							{
+								"const": "missing"
+							},
+							{
+								"const": "invalid"
+							},
+							{
+								"const": "overflow"
+							}
+						]
+					}
+				},
 				"attributes": {
 					"type": "object",
 					"propertyNames": {
@@ -57,6 +111,60 @@
 					"format": "date-time",
 					"x-rule": {
 						"name": "rfc3339-instant"
+					}
+				},
+				"measurement": {
+					"type": "object",
+					"properties": {
+						"from": {
+							"type": "string",
+							"format": "date-time",
+							"x-rule": {
+								"name": "rfc3339-instant"
+							}
+						},
+						"to": {
+							"type": "string",
+							"format": "date-time",
+							"x-rule": {
+								"name": "rfc3339-instant"
+							}
+						},
+						"scope": {
+							"anyOf": [
+								{
+									"const": "process"
+								},
+								{
+									"const": "cgroup"
+								}
+							]
+						}
+					},
+					"required": [
+						"from",
+						"to",
+						"scope"
+					],
+					"additionalProperties": true
+				},
+				"issues": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string"
+					},
+					"additionalProperties": {
+						"anyOf": [
+							{
+								"const": "missing"
+							},
+							{
+								"const": "invalid"
+							},
+							{
+								"const": "overflow"
+							}
+						]
 					}
 				},
 				"attributes": {
