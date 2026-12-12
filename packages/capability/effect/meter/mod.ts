@@ -34,11 +34,12 @@ import type { EffectContext, EffectOccurrence } from '../mod.ts';
 import * as effects from '../mod.ts';
 import { assertScale, MeterReadingSchema, readingSchema } from './schema.ts';
 import type { MeterValueReadingType } from './schema.ts';
-import { encodeValue } from './value.ts';
+import { encodeValue, value as exact } from './value.ts';
 import * as attributes from './attributes.ts';
 import type {
 	AttributeDeclarationType,
 	AttributeSchemaType,
+	AttributeValueType,
 	MeterCatalog,
 	MeterDefinition,
 	MeterInputValueType,
@@ -134,11 +135,13 @@ function build(
 ): MeterValueReadingType {
 	const wire = encodeValue(definition, input);
 	const now = ctx.clock.now();
-	const checked = attributes.check(ctx, definition, options.attributes, now.epochMilliseconds);
+	const issues = attributes.check(ctx, definition, options.attributes, now.epochMilliseconds);
 	return {
 		value: wire,
 		at: now.toString(),
-		...(checked === undefined ? {} : { attributes: checked }),
+		...(options.attributes === undefined ? {} : { attributes: { ...options.attributes } }),
+		...(issues === undefined ? {} : { issues }),
+		...(options.measurement === undefined ? {} : { measurement: options.measurement }),
 		...(typeof wire === 'string' ? { revision: 2 as const } : {}),
 	};
 }
@@ -264,3 +267,33 @@ export type {
 export { MeterReadingSchema, readingSchema };
 export { encodeValue, value } from './value.ts';
 export { group as groupAttributes, read as readAttributes } from './attributes.ts';
+
+/**
+ * Read an occurrence for reporting. The definition owns numeric conversion. Missing or invalid
+ * dimensions stay visible so the caller can retain the quantity in an unattributed group.
+ */
+export function observation(definition: MeterDefinition, occurrence: EffectOccurrence): Readonly<{
+	key: string;
+	id: string;
+	unit: string | undefined;
+	value: number | bigint | string;
+	at: string;
+	revision: number;
+	measurement: MeterValueReadingType['measurement'];
+	issues: MeterValueReadingType['issues'];
+	groups: Readonly<Record<string, AttributeValueType>>;
+}> {
+	if (occurrence.definition !== definition.effect) throw new TypeError('Reading belongs to a different meter.');
+	const reading = occurrence.value as MeterValueReadingType;
+	return Object.freeze({
+		key: occurrence.key,
+		id: definition.id,
+		unit: definition.unit,
+		value: exact(definition, reading),
+		at: reading.at,
+		revision: reading.revision ?? 1,
+		measurement: reading.measurement,
+		issues: reading.issues,
+		groups: Object.freeze(attributes.group(definition, reading.attributes, reading.issues)),
+	});
+}

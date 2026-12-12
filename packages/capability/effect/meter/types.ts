@@ -5,7 +5,7 @@ import type {
 	DefinitionInput as CatalogDefinitionInput,
 } from '@okikio/collection/catalog';
 import type { EffectDefinition } from '@okikio/capability/effect';
-import type { MeterValueKindType } from './schema.ts';
+import type { MeterValueKindType, MeterValueReadingType } from './schema.ts';
 
 /** Options accepted by `meters.define()`. */
 export interface MeterOptions {
@@ -15,6 +15,8 @@ export interface MeterOptions {
 	readonly description?: string;
 	/** Unit represented by one recorded measurement value. */
 	readonly unit?: string;
+	/** Network counters cover the namespace, even for process-scoped CPU counters. */
+	readonly networkScope?: 'namespace';
 	/** Suggested aggregation meaning for downstream metric consumers. */
 	readonly aggregation?: MeterAggregationType;
 	/**
@@ -35,14 +37,14 @@ export type AttributeValueType = string | number | boolean;
 export interface AttributeDeclarationType {
 	/** Value type. `integer` means a safe integer number. */
 	readonly type: 'string' | 'integer' | 'boolean';
-	/** Reject a reading that omits this attribute. */
+	/** Report a missing value on the retained reading. */
 	readonly required?: boolean;
 	/**
 	 * `low` (default): a rollup may group by it, and it keeps at most `limit` distinct values per meter per hour.
 	 * `high`: an identity such as an operation id. It stays on the raw reading and never becomes a rollup group.
 	 */
 	readonly cardinality?: 'low' | 'high';
-	/** Distinct values per hour of a `low` attribute. Later new values become `other`. @default 64 */
+	/** Distinct values per hour of a `low` attribute. Group excess values as `other` on read. @default 64 */
 	readonly limit?: number;
 	/** Still read, but replaced: `use` names the attribute that takes its value on read. */
 	readonly deprecated?: { readonly since: string; readonly use?: string };
@@ -62,6 +64,8 @@ export interface MeterDefinition extends CatalogEntryIdentity {
 	readonly description?: string;
 	/** Unit represented by each fact recorded for this meter. */
 	readonly unit?: string;
+	/** Network counters cover the namespace, even for process-scoped CPU counters. */
+	readonly networkScope?: 'namespace';
 	/** Suggested downstream aggregation meaning retained as static metadata. */
 	readonly aggregation?: MeterAggregationType;
 	/** How values stay exact; `number` when the options declared no kind. */
@@ -78,6 +82,8 @@ export interface MeterDefinition extends CatalogEntryIdentity {
 export interface MeterRecordOptions {
 	/** Caller-stable key used for deterministic identity or keyed coordination. */
 	readonly key: string;
+	/** Original measurement interval, independent of the recording clock. */
+	readonly measurement?: MeterValueReadingType['measurement'];
 	/** Additional bounded dimensions attached to the recorded meter fact. */
 	readonly attributes?: Readonly<Record<string, AttributeValueType>>;
 }

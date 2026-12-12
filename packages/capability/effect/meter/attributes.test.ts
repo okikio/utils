@@ -16,12 +16,15 @@ async function run(
 	await using owner = context.create({ id: 'meter-attributes', instrument: observe });
 	const ctx = effects.scope(owner, { effects: [meter.effect(definition)], emitter: { async emit() {} } });
 	const recorded = [];
+	const issues = [];
 	for (const [index, attributes] of readings.entries()) {
 		const occurrence = await meter.record(ctx, definition, 1, { key: `k${index}`, attributes });
-		recorded.push((occurrence.value as meter.MeterValueReadingType).attributes);
+		const reading = occurrence.value as meter.MeterValueReadingType;
+		recorded.push(reading.attributes);
+		issues.push(reading.issues);
 	}
 	await observe.flush();
-	return { recorded, warnings: reporter.records.map((event) => `${event.name}:${event.fields.attribute}`) };
+	return { recorded, issues, warnings: reporter.records.map((event) => `${event.name}:${event.fields.attribute}`) };
 }
 
 describe('meter attributes', () => {
@@ -35,13 +38,14 @@ describe('meter attributes', () => {
 		expect(warnings).toEqual(['meter.attribute.unknown:tier']);
 	});
 
-	it('rejects a missing required attribute or a wrong type', async () => {
+	it('keeps incomplete readings and reports the affected dimensions', async () => {
 		const Jobs = meter.define({
 			id: 'jobs',
 			attributes: { tenant: { type: 'string', required: true }, attempt: { type: 'integer', cardinality: 'high' } },
 		});
-		await expect(run(Jobs, [{ attempt: 1 }])).rejects.toThrow(TypeError);
-		await expect(run(Jobs, [{ tenant: 't', attempt: 1.5 }])).rejects.toThrow(TypeError);
+		const { recorded, issues } = await run(Jobs, [{ attempt: 1 }, { tenant: 't', attempt: 1.5 }]);
+		expect(recorded).toEqual([{ attempt: 1 }, { tenant: 't', attempt: 1.5 }]);
+		expect(issues).toEqual([{ tenant: 'missing' }, { attempt: 'invalid' }]);
 	});
 
 	it('copies a deprecated attribute to its replacement on read', () => {
@@ -59,19 +63,20 @@ describe('meter attributes', () => {
 			.toThrow(TypeError);
 	});
 
-	it('moves values above the low cardinality limit to other and warns once', async () => {
+	it('keeps raw values, groups overflow as other and warns once', async () => {
 		const Calls = meter.define({
 			id: 'calls',
 			attributes: { route: { type: 'string', limit: 2 }, operation: { type: 'string', cardinality: 'high' } },
 		});
-		const { recorded, warnings } = await run(Calls, [
+		const { recorded, warnings, issues } = await run(Calls, [
 			{ route: '/a', operation: 'o1' },
 			{ route: '/b', operation: 'o2' },
 			{ route: '/c', operation: 'o3' },
 			{ route: '/d', operation: 'o4' },
 			{ route: '/a', operation: 'o5' },
 		]);
-		expect(recorded.map((attributes) => attributes?.route)).toEqual(['/a', '/b', 'other', 'other', '/a']);
+		expect(recorded.map((attributes) => attributes?.route)).toEqual(['/a', '/b', '/c', '/d', '/a']);
+		expect(meter.groupAttributes(Calls, recorded[2], issues[2])).toEqual({ route: 'other' });
 		expect(recorded.map((attributes) => attributes?.operation)).toEqual(['o1', 'o2', 'o3', 'o4', 'o5']);
 		expect(warnings).toEqual(['meter.attribute.overflow:route']);
 		expect(meter.groupAttributes(Calls, { route: '/a', operation: 'o1' })).toEqual({ route: '/a' });
