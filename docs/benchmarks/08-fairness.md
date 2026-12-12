@@ -14,6 +14,11 @@ mise run bench:fairness -- many hot
 
 Run one benchmark process at a time. Two processes, or a test run that resets the schema, change the results.
 
+Read `many.results[].one` for the 50 single claims. Compare those percentiles to the 5 ms and 25 ms targets.
+The batch timings describe the rest of the drain. In `hot`, compare `claimed`, `unique` and `completed` before using
+`perSecond`. A run with missing or repeated jobs or a lock timeout prints its counts and exits with a failure.
+Only a capacity conflict counts as `busy`. Unexpected database errors stop the measurement.
+
 ## Results of 2026-11-30
 
 These numbers come from one local run: PostgreSQL 18.7 and Node.js 26.13.1 on a 2-core Linux sandbox, with the store
@@ -42,4 +47,4 @@ whole tree in memory, so a one-job claim grows with the number of leaves.
 - **Hot rows (F10).** Every claim and every settle writes the band row and the tenant row. With 32 hosts on one tenant
   these rows serialize the commits. The plan's F10 per-host charge buffer applies here. Before this run, a settle wrote
   its correction first and held those rows for its whole transaction, and settles failed with lock timeouts; the
-  correction is now the last write of the transaction, and the timeouts stopped.
+  correction is now the last write of the transaction, and that run saw no further timeouts. Check both timeout counts on each rerun.
