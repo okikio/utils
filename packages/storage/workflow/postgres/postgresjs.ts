@@ -662,7 +662,7 @@ class PostgresStore implements Store<Tx> {
 		const originPath = job.path.startsWith('cleanup:') ? job.path.slice(8) : job.path;
 		// A job's admission fingerprint is its instruction's, or the run's own for a root activity.
 		const origin = await one(tx, history.instruction(this.namespace, run.id, originPath));
-		const admission = origin?.fingerprint ?? (await one(tx, runs.run(this.namespace, run.id)))!.fingerprint;
+		const admission = origin?.fingerprint ?? locked.fingerprint;
 		const rules = job.rules as AttemptType;
 		const generation = job.generation + 1;
 		const sequence = job.sequence + 1;
