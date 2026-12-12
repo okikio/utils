@@ -287,7 +287,7 @@ export interface WorkflowSignal<Value = unknown> extends CatalogEntryIdentity {
 export type EventResult<Value> = Readonly<{ type: 'received'; value: Value }> | Readonly<{ type: 'timeout' }>;
 /** One saved wait. Use a different eventKey for each logical wait in a run. */
 export interface WorkflowEventCommand<Value = unknown> extends WorkflowCommandBase {
-	/** The SQL type of this workflow event command. */
+	/** Marks a saved wait for a named event during replay. */
 	readonly type: 'wait-event';
 	/** The event of this workflow event command. */
 	readonly event: WorkflowSignal<Value>;

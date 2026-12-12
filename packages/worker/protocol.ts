@@ -33,13 +33,13 @@ export interface Protocol<Request, Response, Notice = never, CallRequest = never
 
 /** Parent request identity and a portable execution-context snapshot. */
 export interface Request<Value> {
-	/** The SQL type of this request. */
+	/** Distinguishes a request from replies and cancellation messages. */
 	readonly type: 'request';
 	/** The id of this request. */
 	readonly id: string;
 	/** The context of this request. */
 	readonly context: Snapshot;
-	/** The request that this request handles. */
+	/** The value the parent sends to the worker. */
 	readonly request: Value;
 }
 
