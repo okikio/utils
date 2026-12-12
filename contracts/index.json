@@ -2,7 +2,7 @@
 	"format": "okikio.contract.bundle.v1",
 	"source": {
 		"repository": "github.com/okikio/utils",
-		"commit": "6191df798c43e9b591e4cd779762af3b8d8cbabb"
+		"commit": "6f1880b4ec6dd13c5dd8968dd1972a7ab2bf8378"
 	},
 	"generator": {
 		"name": "tools/contracts",
@@ -21,7 +21,7 @@
 			"version": 1,
 			"area": "capability/meter",
 			"path": "capability/meter/capability.meter.reading.json",
-			"digest": "sha256:3462f6e3fc0f2938f6f5f7f724b17575e4fe82185e8d610c7ee1f803ddc69274"
+			"digest": "sha256:21ec79dcfffde12f11801ef5b349a9cebd86d53b99ab53f91758149b2d5fe987"
 		},
 		{
 			"id": "capability.session.policy",
@@ -38,5 +38,5 @@
 			"digest": "sha256:b16a786cdab0a4868a97ca271b84c356a24f26aa54e66a45942993ea90953961"
 		}
 	],
-	"digest": "sha256:ff339238f90b2b1c0cdd6200c5875742d8ded41bcf1f27db71317cee6cff09e7"
+	"digest": "sha256:83733c3a82c13f1a5c0f820758c8f82d24eb767b6584f7744a22606b715099db"
 }
