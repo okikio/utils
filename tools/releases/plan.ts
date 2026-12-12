@@ -3,12 +3,18 @@ import { existsSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { firstBeta } from './first.ts';
 import { versions } from './versions.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const { values } = parseArgs({ options: { write: { type: 'boolean' }, help: { type: 'boolean' } } });
+const { values } = parseArgs({
+	options: { first: { type: 'boolean' }, write: { type: 'boolean' }, help: { type: 'boolean' } },
+});
 if (values.help) {
 	console.log('Usage: mise run release, or mise run release:version to prepare versions. Neither command publishes.');
+} else if (values.first) {
+	if (!values.write) throw new Error('First beta preparation requires --write in a disposable checkout.');
+	await firstBeta(root);
 } else {
 	const directory = new URL('../../.sampo/changesets/', import.meta.url);
 	const pending = existsSync(directory) && readdirSync(directory).some((name) => name.endsWith('.md'));

@@ -17,6 +17,25 @@ dependent-package changes and changelog entries. Review that output, including c
 Choose `minor` for new compatible capabilities and `major` for incompatible public changes. Documentation-only or
 private-tool changes do not need an artificial package bump. Sampo has no `none` bump type.
 
+## Prepare the first public beta
+
+Use the Release workflow on a passing main revision. Select `first-beta` only for the initial launch of all
+28 public packages. This replaces the ordinary version proposal. Do not merge a pending stable version proposal.
+The internal versions describe development milestones. The first public line starts at zero, so CI keeps the
+changeset notes, selects patch increments, and runs Sampo's prerelease and release commands. Sampo moves consumed
+changesets to its prerelease history. The version task projects the npm versions to JSR.
+
+Review the generated version PR. Every public package must be `0.0.1-beta` on both registries. Check that the
+workspace ranges resolve the beta and the packed manifests name exact dependencies. Check the changelogs, lockfiles,
+standalone package imports, JSR dry run and the hosted checks before merging. If preparation fails, correct the
+source and start again from main. Do not continue from partially generated files.
+
+After the version PR lands, wait for successful push CI on that exact main commit. Run Release with `validate`
+and then `publish` on the same revision. CI publishes the tested npm artifacts with the `beta` distribution tag
+and sends the matching source workspace to JSR. GitHub prerelease records follow both jobs. Verify the public
+versions and the npm tag before sharing an install command. The first-launch version guard must be reviewed
+before publishing a later version.
+
 ## From a changeset to a version PR
 
 After changesets reach `main`, the workflow prepares a `release/versions` PR. It runs Sampo's native release command,

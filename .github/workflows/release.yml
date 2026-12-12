@@ -9,7 +9,7 @@ on:
       operation:
         description: Validate without writes, prepare a version PR, or publish its merged revision
         type: choice
-        options: [validate, prepare, publish]
+        options: [validate, prepare, first-beta, publish]
         default: validate
       fresh:
         description: Run every selected lane even if the same inputs passed, and rebuild Deno compiler state
@@ -52,7 +52,7 @@ jobs:
           gh api "repos/$REPOSITORY/pulls?state=open&per_page=1" --jq 'length'
 
   prepare:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.operation == 'prepare')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.operation == 'prepare' || inputs.operation == 'first-beta')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -80,7 +80,11 @@ jobs:
           private-key: ${{ secrets.BUMPY_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
+      - name: Prepare the first npm and JSR beta with Sampo
+        if: inputs.operation == 'first-beta'
+        run: node tools/releases/plan.ts --write --first
       - name: Prepare versions and their JSR projection together
+        if: inputs.operation != 'first-beta'
         run: mise run release:version
       - name: Propose the generated release
         env:
@@ -91,6 +95,7 @@ jobs:
           git config user.email 'utils-release[bot]@users.noreply.github.com'
           git switch -C release/versions
           git add .sampo packages pnpm-lock.yaml deno.lock
+          git diff --cached --check
           if git diff --cached --quiet; then exit 0; fi
           git commit -m 'chore(release): prepare package versions'
           gh auth setup-git
