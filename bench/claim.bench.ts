@@ -55,6 +55,7 @@ const report = {
 export type ClaimBenchmarkReportType = typeof report;
 
 let database: Sql | undefined;
+let migrated = false;
 let phase = 'load-source';
 try {
 	// Node resolves each selected module's bare imports from that checkout's own package links.
@@ -121,6 +122,7 @@ try {
 	for (const [key, value] of Object.entries(settings[0]!)) report.database[key] = String(value);
 	phase = 'migrate';
 	await storage.migrate({ database });
+	migrated = true;
 	const store = storage.open({ database, namespace: namespace!, notifications: false });
 	const client = workflow.client({ store, policy: Policy });
 	phase = 'prepare';
@@ -159,7 +161,8 @@ try {
 	const seen = new Set<string>();
 	let empty = 0;
 	const started = performance.now();
-	await Promise.all(registered.map(async (host, index) => {
+	// A failed host must not start cleanup while another host can still commit a claim.
+	const results = await Promise.allSettled(registered.map(async (host, index) => {
 		// A checkout without takeBatch() is measured one take() at a time.
 		const batched = batch > 1 && typeof (store as { takeBatch?: unknown }).takeBatch === 'function';
 		if (index === 0) report.batched = batched;
@@ -190,7 +193,9 @@ try {
 			}
 		}
 	}));
-	report.wallMilliseconds = performance.now() - started;
+	const elapsed = performance.now() - started;
+	for (const result of results) if (result.status === 'rejected') throw result.reason;
+	report.wallMilliseconds = elapsed;
 	phase = 'verify';
 	strictEqual(seen.size, jobs);
 	strictEqual(empty, hosts);
@@ -202,26 +207,77 @@ try {
 	report.claimed = jobs;
 	report.status = 'pass';
 } catch (error) {
+	fail(phase, error);
+} finally {
+	if (database) {
+		if (migrated) {
+			try {
+				await removeSample(database, report.namespace);
+				report.cleanup.namespaceRemoved = true;
+			} catch (error) {
+				fail('namespace-cleanup', error);
+			}
+		}
+		try {
+			await database.end({ timeout: 5 });
+			report.cleanup.poolClosed = true;
+		} catch (error) {
+			fail('pool-close', error);
+		}
+	}
+	process.stdout.write(JSON.stringify(report));
+	process.exitCode = report.status === 'pass' ? 0 : 1;
+}
+
+/** Keep the original failure when cleanup also fails. */
+function fail(phase: string, error: unknown): void {
 	report.status = 'fail';
 	report.errors.push({
 		phase,
 		name: error instanceof Error ? error.name : 'Error',
 		message: error instanceof Error ? error.message : String(error),
 	});
-} finally {
-	if (database) {
-		try {
-			for (const table of ['attempts', 'jobs', 'runs', 'hosts', 'compute']) {
-				await database.unsafe(`delete from utils_workflow.${table} where namespace = $1`, [namespace!]).catch(
-					() => undefined,
-				);
-			}
-			report.cleanup.namespaceRemoved = true;
-		} finally {
-			await database.end({ timeout: 5 });
-			report.cleanup.poolClosed = true;
+}
+
+/**
+ * Remove children before parents. A comparison base can predate capacity and fair scheduling.
+ * Check every namespace table after deletion so a new table cannot silently retain benchmark data.
+ */
+async function removeSample(database: Sql, namespace: string): Promise<void> {
+	await database.begin(async (tx) => {
+		const tables = await tx<{ table_name: string }[]>`
+			select table_name from information_schema.columns
+			where table_schema = 'utils_workflow' and column_name = 'namespace'
+		`;
+		const names = new Set(tables.map((row) => row.table_name));
+		if (!names.has('runs')) throw new Error('Cannot verify the workflow namespace.');
+		for (
+			const table of [
+				'attempts',
+				'receipts',
+				'progress',
+				'jobs',
+				'instructions',
+				'cleanups',
+				'audit',
+				'events',
+				'run_events',
+				'runs',
+				'capacity',
+				'hosts',
+				'compute',
+				'nodes',
+				'scopes',
+				'constraints',
+				'dispatches',
+				'changes',
+			]
+		) {
+			if (names.has(table)) await tx`delete from utils_workflow.${tx(table)} where namespace = ${namespace}`;
 		}
-	}
-	process.stdout.write(JSON.stringify(report));
-	process.exitCode = report.status === 'pass' ? 0 : 1;
+		for (const table of names) {
+			const rows = await tx`select 1 from utils_workflow.${tx(table)} where namespace = ${namespace} limit 1`;
+			strictEqual(rows.length, 0, `Sample rows remain in ${table}.`);
+		}
+	});
 }

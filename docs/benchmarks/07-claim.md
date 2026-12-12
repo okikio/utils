@@ -18,6 +18,11 @@ mise run bench:claim -- .tmp/artifacts/claim-1 \
 
 Use a new output directory each time; the command refuses to overwrite one. `--help` lists the controls.
 
+After timing, the runner waits for every host to stop and checks that no rows remain for this sample.
+A failed deletion rolls back the cleanup and fails the sample. Inspect `errors` in the sample JSON for
+`namespace-cleanup` or `pool-close` alongside any claim error. Keep the report and use a fresh disposable
+database for the next comparison.
+
 ## What is timed
 
 Admission, migration and host registration happen before the clock starts. The timed part is every host calling
