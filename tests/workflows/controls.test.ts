@@ -132,6 +132,28 @@ describe('operator controls', () => {
 		expect((await audit(namespace, late!.id)).map((row) => row.action)).toEqual(['promote:1']);
 	});
 
+	it('links each cancelled run to the operator and batch without auditing a dry run', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		const refs = await admit(store, 'sales', 2);
+		const options = { ...who, limit: 2 };
+		await store.cancelWhere({ scope: 'sales' }, { ...options, dryRun: true });
+		expect(await changes(namespace)).toEqual([]);
+		for (const ref of refs) expect(await audit(namespace, ref.id)).toEqual([]);
+
+		await store.cancelWhere({ scope: 'sales' }, options);
+		const [summary] = await changes(namespace);
+		const batch = summary!.detail['batch'];
+		expect(typeof batch).toBe('string');
+		for (const ref of refs) {
+			const rows = await sql`
+				select actor, reason, action from utils_workflow.audit
+				where namespace = ${namespace} and run = ${ref.id}`;
+			expect([...rows]).toEqual([{ ...who, action: `cancel:${batch}` }]);
+		}
+		expect((await store.cancelWhere({ scope: 'sales' }, options)).cancelled).toBe(0);
+	});
+
 	it('cancels at most the limit of matching runs, and only counts in a dry run', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = open(namespace);

@@ -131,11 +131,15 @@ fails with `control_conflict` and changes nothing if someone changed the same th
 | `drainHost(id, audit)` | Stops new claims on a host's current generation | None | `changes` |
 | `rerun(ref, audit)` | Accepts a new run like a root run that completed, failed or was cancelled | The run's control revision | The old run's audit |
 | `promote(ref, job, band, audit)` | Moves one ready job to band 1 (first) to 5 (last) | The run's control revision | The run's audit |
-| `cancelWhere(filter, options)` | Cancels up to `limit` (at most 1000) unfinished runs under a scope prefix, oldest first | None; use `dryRun` to count first | `changes` |
+| `cancelWhere(filter, options)` | Cancels up to `limit` (at most 1000) unfinished runs under a scope prefix, oldest first | None; use `dryRun` to count first | Each run’s audit and a `changes` summary |
 
 `configureScope` and `configureConstraint` still work without `audit`, for code that sets defaults at startup. Run
 `cancelWhere` with `dryRun: true` first: it returns how many runs match, so you can check the filter before anything
 changes. Each run is cancelled in its own transaction, so a run that ends meanwhile is counted in `late`.
+Each cancelled run records the actor, reason and a `cancel:<batch ID>` action in the same transaction. The final
+summary includes this ID in `detail.batch`. If a later cancellation or the summary fails, earlier cancellations
+remain in effect. Check the run audits, then repeat the dry run. The filter may now include new arrivals, so check
+the count and use a fixed `before` time when retrying a bounded group.
 
 ## Reserve capacity before running code
 
