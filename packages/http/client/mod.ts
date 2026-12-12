@@ -7,7 +7,7 @@ import { ClientContractError, ClientResponseError, ClientTransportError } from '
 
 /** Safe RFC 9457 details retained for application policy and diagnostics. */
 export interface ClientProblem {
-	/** The SQL type of this client problem. */
+	/** URI reference that identifies the problem kind across responses. */
 	readonly type?: string;
 	/** The title of this client problem. */
 	readonly title?: string;

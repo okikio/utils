@@ -47,13 +47,13 @@ export interface ColumnTypeInfo {
 
 /** A Drizzle column, as far as this module reads it. */
 export interface DrizzleColumn {
-	/** The  of this drizzle column. */
+	/** Drizzle type metadata for the column value and its insert rules. */
 	readonly _: ColumnTypeInfo;
 }
 
 /** A Drizzle PostgreSQL table, as far as this module reads it. */
 export interface DrizzleTable {
-	/** The  of this drizzle table. */
+	/** Drizzle type metadata for the table name, schema and columns. */
 	readonly _: {
 		readonly name: string;
 		readonly schema: string | undefined;
