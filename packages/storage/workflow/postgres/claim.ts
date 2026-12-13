@@ -83,9 +83,19 @@ export async function frontier(
 		if (states.length === limit) states = await rows(tx, claim.states(namespace, nodes));
 		if (policies.size === limit) policies = await scopePolicies(tx, namespace, scopes);
 	}
-	const tree = new Tree(ready, states, new Map([...policies].map(([path, row]) => [path, row.weight])));
-	for (const [path, policy] of policies) if (held(policy)) hold(tree, path);
-	return { tree, policies };
+	// Filter whole-batch pauses before building the tree. Removing one tenant at a time
+	// would rescan every sibling for its oldest job after each pause.
+	const blocked = new Set<string>();
+	const weights = new Map<string, number>();
+	for (const [path, policy] of policies) {
+		if (held(policy)) blocked.add(path);
+		weights.set(path, policy.weight);
+	}
+	const eligible = blocked.size === 0
+		? ready
+		: ready.filter(({ leaf }) => !prefixes(scopeOf(leaf)).some((path) => blocked.has(path)));
+	if (eligible.length === 0) return undefined;
+	return { tree: new Tree(eligible, states, weights), policies };
 }
 
 /** Pass over a scope's node in every band for the rest of the batch. */
@@ -167,8 +177,10 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 			});
 			let swept: JobType | undefined;
 			for (const candidate of old) {
-				// A leaf that appeared after the frontier read has no policies in this batch.
-				if (candidate.leaf === null || !tree.nodes.has(`${candidate.leaf}/.`) || tried.has(candidate.id)) continue;
+				// A new leaf has no policies in this batch. A paused or exhausted leaf has no work left to charge.
+				if (candidate.leaf === null || tried.has(candidate.id)) continue;
+				const queue = tree.nodes.get(`${candidate.leaf}/.`);
+				if (queue === undefined || queue.ready === 0) continue;
 				tried.add(candidate.id);
 				swept = await attempt(candidate);
 				if (swept === undefined) continue;

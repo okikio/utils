@@ -223,6 +223,30 @@ describe('fair claim', () => {
 });
 
 describe('parity with the in-memory scheduler', () => {
+	it('subtracts paused work once when a tenant and its team are both paused', () => {
+		const tenant = 'band:3/acme';
+		const team = tenant + '/team';
+		const leaves = [team, 'band:3/other'].map((leaf) => ({ leaf, head: 1, ready: 1 }));
+		for (const order of [[tenant, team], [team, tenant]]) {
+			const tree = new Tree(leaves, [], new Map());
+			for (const path of order) tree.exhaust(tree.nodes.get(path)!);
+			expect(tree.root.ready).toBe(1);
+			expect(tree.nodes.get(team + '/.')!.ready).toBe(0);
+			expect(tree.choose()?.leaf).toBe('band:3/other');
+		}
+	});
+
+	it('ignores a paused team when comparing the oldest jobs of two tenants', () => {
+		const leaves = ['acme/held', 'other', 'acme/open'].map((scope, head) => ({
+			leaf: 'band:3/' + scope,
+			head,
+			ready: 1,
+		}));
+		const tree = new Tree(leaves, [], new Map());
+		tree.exhaust(tree.nodes.get('band:3/acme/held')!);
+		expect(tree.choose()?.leaf).toBe('band:3/other');
+	});
+
 	it('breaks equal pass and age ties by path regardless of row order', () => {
 		const scopes = ['alpha', 'beta', 'gamma'];
 		const expected = scopes.map((scope) => ['band:3', scope])

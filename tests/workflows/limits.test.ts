@@ -150,6 +150,22 @@ describe('scope limits', () => {
 		expect(await take()).toEqual([]);
 	});
 
+	it('keeps a sibling available while a parent and its child are paused', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await admit(store, 'acme/team', 1);
+		await admit(store, 'other', 1);
+		await store.configureScope('acme', { paused: true });
+		await store.configureScope('acme/team', { paused: true });
+		const [host] = await hosts(store, 1);
+		const take = () => store.takeBatch(host!, [identity(Work)], { limit: 2 });
+		expect((await take()).map((job) => job.ref.scope)).toEqual(['other']);
+		await store.configureScope('acme', {});
+		expect(await take()).toEqual([]);
+		await store.configureScope('acme/team', {});
+		expect((await take()).map((job) => job.ref.scope)).toEqual(['acme/team']);
+	});
+
 	it('holds a paused scope and runs the others', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = open(namespace);
