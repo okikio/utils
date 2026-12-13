@@ -46,24 +46,30 @@ export function keyed(
  * including after the root itself completes.
  */
 export function usage(namespace: string, policy: { id: string; version: string }) {
-	const families = sql.cte(
-		'live_families',
-		sql.select({ family: r.family }).distinct().from(runs).where(
-			r.namespace.eq(namespace),
-			sql.not(r.state.in(terminal)),
-		),
-		{ materialized: true },
-	);
+	const member = runs.as('member');
 	const reserved = (name: string) => sql.coalesce(sql.fn.sum(json.text(r.reservation, name).cast(types.integer)), 0);
 	return sql.select({
 		roots: sql.fn.count(),
 		successors: reserved('successors'),
 		children: reserved('children'),
 		finalizers: reserved('finalizers'),
-	}).with(families).from(families).join(runs, sql.and(r.namespace.eq(namespace), r.id.eq(families.c.family))).where(
+	}).from(runs).where(
+		r.namespace.eq(namespace),
 		r.id.eq(r.family),
 		json.text(r.policy, 'id').eq(policy.id),
 		json.text(r.policy, 'version').eq(policy.version),
+		// A live root already proves that its family holds capacity. For a finished root, check the
+		// family index for one live member instead of collecting and joining every live family.
+		sql.or(
+			sql.not(r.state.in(terminal)),
+			sql.exists(
+				sql.select({}).from(member).where(
+					member.c.namespace.eq(namespace),
+					member.c.family.eq(r.id),
+					sql.not(member.c.state.in(terminal)),
+				),
+			),
+		),
 	);
 }
 
