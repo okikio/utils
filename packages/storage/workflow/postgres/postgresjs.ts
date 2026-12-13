@@ -280,7 +280,7 @@ class PostgresStore implements Store<Tx> {
 		this.#assert();
 		return begin(this.#database as Database, async (tx: Tx) => {
 			// Locks and transactions are bounded even if a caller waits inside its callback.
-			for (const statement of shared.limits()) await exec(tx, statement);
+			await exec(tx, shared.limits());
 			return await callback(tx);
 		});
 	}
@@ -627,10 +627,9 @@ class PostgresStore implements Store<Tx> {
 			const taken: JobType[] = [];
 			await lockHost(this.#scope, tx, host);
 			await checkCapacity(this.#scope, tx, host);
-			const capacity = (await one(tx, jobs.slots(this.namespace, host.id)))!;
-			let room = Math.min(options.limit, capacity.limit - capacity.active);
+			const registered = (await one(tx, jobs.slots(this.namespace, host.id)))!;
+			let room = Math.min(options.limit, registered.limit - registered.active);
 			if (room <= 0) return taken;
-			const registered = (await one(tx, hosts.placement(this.namespace, host.id)))!;
 			const lineage = registered.compute as placement.BoundaryType[];
 			const hashes = policyHashes(registered.policyHashes);
 			const filter = {
@@ -686,8 +685,10 @@ class PostgresStore implements Store<Tx> {
 		const borrow = location?.session === undefined ? undefined : await lockBorrow(this.#scope, tx, location.session);
 		if (location?.session !== undefined && borrow === undefined) return;
 		const originPath = job.path.startsWith('cleanup:') ? job.path.slice(8) : job.path;
-		// A job's admission fingerprint is its instruction's, or the run's own for a root activity.
-		const origin = await one(tx, history.instruction(this.namespace, run.id, originPath));
+		// Direct activity submissions have no scheduling instruction. Their admission belongs to the run.
+		const origin = run.kind === 'activity' && job.path === 'root'
+			? undefined
+			: await one(tx, history.instruction(this.namespace, run.id, originPath));
 		const admission = origin?.fingerprint ?? locked.fingerprint;
 		const rules = job.rules as AttemptType;
 		const generation = job.generation + 1;

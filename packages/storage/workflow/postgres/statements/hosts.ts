@@ -90,14 +90,6 @@ export function lineage(namespace: string, host: { id: string; generation: numbe
 	);
 }
 
-/** The placement data of a host. */
-export function placement(namespace: string, id: string) {
-	return sql.select({ compute: h.compute, affinity: h.affinity, policyHashes: h.policy_hashes }).from(hosts).where(
-		h.namespace.eq(namespace),
-		h.id.eq(id),
-	);
-}
-
 /**
  * A live, non-draining host lifetime, locked. `share` lets independent attempts of the host run together; renewal
  * takes `update` at once, because two shared locks cannot both upgrade.
