@@ -16,6 +16,7 @@
  * @module
  */
 import postgresjs from 'postgres';
+import { removeSample } from './workflow/sample.ts';
 import * as schema from '@okikio/schema';
 import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
@@ -83,28 +84,6 @@ function jain(values: readonly number[]): number {
 	return squares === 0 ? 1 : sum * sum / (values.length * squares);
 }
 
-/** Delete the rows a root activity writes, with each dependent row before its parent. */
-async function clean(namespace: string): Promise<void> {
-	for (
-		const table of [
-			'attempts',
-			'progress',
-			'jobs',
-			'instructions',
-			'events',
-			'run_events',
-			'runs',
-			'hosts',
-			'compute',
-			'capacity',
-			'nodes',
-			'scopes',
-		]
-	) {
-		await database.unsafe(`delete from utils_workflow.${table} where namespace = $1`, [namespace]);
-	}
-}
-
 /** Prepare an independent workload on the same database connection pool. */
 async function fresh() {
 	const namespace = `bench-fair-${crypto.randomUUID()}`;
@@ -120,7 +99,7 @@ async function fresh() {
 		store.register(id, definitions, Local.id, { activations: 1, activities: 64 }, 300_000, { policyHashes });
 	const cleanup = async () => {
 		await store[Symbol.asyncDispose]();
-		await clean(namespace);
+		await removeSample(database, namespace);
 	};
 	return { namespace, store, admit, host, [Symbol.asyncDispose]: cleanup };
 }
@@ -140,19 +119,19 @@ async function drain(store: storage.Store, host: workflow.HostType, limit: numbe
 	return { times: times.sort((a, b) => a - b), scopes };
 }
 
+const failures: string[] = [];
+const report: Record<string, unknown> = { failures, runtime: process.version };
+let scenario = 'migrate';
 try {
 	await storage.migrate({ database });
-	const failures: string[] = [];
-	const report: Record<string, unknown> = {
-		failures,
-		database: (await database`select current_setting('server_version') as version`)[0],
-		runtime: process.version,
-	};
+	report.database = (await database`select current_setting('server_version') as version`)[0];
 
 	if (run.includes('many')) {
 		const gate = { p50: 5, p99: 25 };
 		const results = [];
+		report.many = { gate, results };
 		for (const leaves of [100, 1000, 3000]) {
+			scenario = `many: ${leaves} leaves`;
 			await using f = await fresh();
 			for (let index = 0; index < leaves; index++) await f.admit(`t${index % 50}/d${index}`, 1);
 			// The ready-leaves read alone, which grows with the number of leaves (plan F9 replaces it with stored counters).
@@ -188,7 +167,6 @@ try {
 				},
 			});
 		}
-		report.many = { gate, results };
 		for (const { leaves, one } of results) {
 			if (one.p50 > gate.p50) failures.push(`many: p50 exceeded ${gate.p50} ms at ${leaves} leaves`);
 			if (one.p99 > gate.p99) failures.push(`many: p99 exceeded ${gate.p99} ms at ${leaves} leaves`);
@@ -196,6 +174,7 @@ try {
 	}
 
 	if (run.includes('hot')) {
+		scenario = 'hot';
 		await using f = await fresh();
 		await f.admit('one', 1600);
 		const hosts = await Promise.all(Array.from({ length: 32 }, (_, index) => f.host(`h${index}`)));
@@ -253,6 +232,7 @@ try {
 	}
 
 	if (run.includes('light')) {
+		scenario = 'light';
 		await using f = await fresh();
 		await f.admit('heavy', 1500);
 		await f.admit('light', 50);
@@ -265,6 +245,7 @@ try {
 	}
 
 	if (run.includes('weights')) {
+		scenario = 'weights';
 		await using f = await fresh();
 		const weights = { w1: 1000, w2: 2000, w4: 4000 };
 		for (const [scope, weight] of Object.entries(weights)) {
@@ -292,6 +273,7 @@ try {
 	}
 
 	if (run.includes('tree')) {
+		scenario = 'tree';
 		await using f = await fresh();
 		for (let t = 0; t < 10; t++) {
 			for (let d = 0; d < 5; d++) for (let m = 0; m < 4; m++) await f.admit(`t${t}/d${d}/m${m}`, 5);
@@ -324,10 +306,13 @@ try {
 			if (score < gate) failures.push(`tree: ${level} scored below ${gate}`);
 		}
 	}
-
-	// Keep every scenario in the report even when the first queue exceeds its budget.
+} catch (error) {
+	// Preserve finished scenarios and the parameterized statement. Never include values or connection options.
+	failures.push(`${scenario}: measurement interrupted`);
+	if (error instanceof postgresjs.PostgresError) report.interruption = { code: error.code, query: error.query };
+	throw error;
+} finally {
 	console.log(JSON.stringify(report, null, 2));
 	if (failures.length) process.exitCode = 1;
-} finally {
 	await database.end({ timeout: 5 });
 }

@@ -14,7 +14,7 @@ mise run bench:fairness -- many hot
 
 For a fresh GitHub runner, open **Actions → Measure → Run workflow**. Select the revision and enable
 the fairness check. Download `claim-reports/fairness.json` from the run to inspect missed budgets.
-If PostgreSQL interrupts a scenario before the report is written, read the **Check fairness budgets**
+If PostgreSQL interrupts a scenario, check the report for the statement and the **Check fairness budgets**
 log for the database error. The default PR run compares claims against the base separately.
 
 Run one benchmark process at a time. Two processes, or a test run that resets the schema, change the results.
