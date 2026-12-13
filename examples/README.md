@@ -3,7 +3,7 @@
 Each directory contains a complete program and an executable check of its result.
 Follow the [checkout setup](../README.md#work-on-the-repository) to install the tools and dependencies.
 Pick an example by the behavior you want to see. Its README tells you what to run and what output confirms it.
-To run the checks available for one JavaScript runtime, select `deno`, `node` or `bun`:
+To run the checks that do not need PostgreSQL for one JavaScript runtime, select `deno`, `node` or `bun`:
 
 ```sh
 mise run test:examples -- --runtime deno
@@ -15,6 +15,7 @@ does not establish that the Deno WebSocket host was tested.
 
 | Example | What it demonstrates |
 | --- | --- |
+| [Saved crawl](./crawl-saved/README.md) | Resume a committed page after a worker crash. Its separate PostgreSQL test uses Node and Deno. |
 | [MCP](./mcp/README.md) | Discover and call a checked tool over HTTP, reject invalid input, enforce host/origin policy, and close resources. |
 | [Browser sessions](./sessions/README.md) | Keep real Chromium cookies across actions and close each temporary page. Its browser check is explicit and requires a browser installation. |
 | [WebSocket](./websocket/README.md) | Upgrade a Deno HTTP connection, exchange a greeting, then close it; native clients run on all three hosts. |
