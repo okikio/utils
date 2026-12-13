@@ -12,7 +12,8 @@ export const npmRegistry = 'https://registry.npmjs.org/';
  * otherwise a stale build could publish different contents under the selected release version.
  * CI also supplies these directories from the successful checks at the same immutable revision.
  */
-export async function candidates(root: string): Promise<void> {
+export async function candidates(root: string): Promise<readonly string[]> {
+	const names: string[] = [];
 	for (const entry of await readdir(resolve(root, 'packages'), { withFileTypes: true })) {
 		if (!entry.isDirectory()) continue;
 		const directory = resolve(root, 'packages', entry.name);
@@ -32,7 +33,9 @@ export async function candidates(root: string): Promise<void> {
 		if (artifact.publishConfig?.directory || artifact.type !== 'module') {
 			throw new Error(`${source.name}: expected an ESM artifact without another publication redirect.`);
 		}
+		names.push(source.name);
 	}
+	return names.sort();
 }
 
 /** Sampo disables pnpm's Git checks, so repository publication must enforce a clean source revision itself. */

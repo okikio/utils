@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect } from '@std/expect';
+import { independent } from '#tools/releases/independent.ts';
 import { candidates } from '#tools/releases/candidates.ts';
 import { jsrConfig, jsrMembers } from '#tools/releases/jsr.ts';
 import { checkLinks } from '#tools/releases/links.ts';
@@ -184,5 +185,48 @@ describe('first JSR batch', () => {
 			}),
 		);
 		expect(() => jsrMembers(root, 'first')).toThrow(/http needs @okikio\/task/u);
+	});
+});
+
+describe('independent npm publication', () => {
+	it('attempts every independent artifact, reports failures and restores the Sampo configuration', async () => {
+		await using scope = await fixture();
+		const config = resolve(scope.root, '.sampo/config.toml');
+		await mkdir(resolve(scope.root, '.sampo'));
+		const source = '[packages]\nignore = ["npm/root"]\n';
+		await writeFile(config, source);
+		const names = ['first', 'second', 'runtime', 'peer', 'optional'].map((value) => '@okikio/' + value);
+		for (const [index, name] of names.entries()) {
+			const directory = resolve(scope.root, '.tmp/artifacts/npm', name.split('/')[1]!);
+			await mkdir(directory, { recursive: true });
+			const key = ['dependencies', 'peerDependencies', 'optionalDependencies'][index - 2];
+			await writeFile(
+				resolve(directory, 'package.json'),
+				JSON.stringify({
+					name,
+					...(key ? { [key]: { '@okikio/first': '0.0.1-beta' } } : { dependencies: { external: '1.0.0' } }),
+				}),
+			);
+		}
+		const attempted: string[] = [];
+		expect(() =>
+			independent(scope.root, names, (name) => {
+				attempted.push(name);
+				const current = readFileSync(config, 'utf8');
+				expect(current).toContain('"npm/root"');
+				for (const other of names) expect(current.includes('"npm/' + other + '"')).toBe(other !== name);
+				return name === names[0] ? 1 : 0;
+			})
+		).toThrow('failed for @okikio/first');
+		expect(attempted).toEqual(names.slice(0, 2));
+		expect(await readFile(config, 'utf8')).toBe(source);
+		expect(() =>
+			independent(scope.root, names, () => {
+				throw new Error('interrupted');
+			})
+		).toThrow('interrupted');
+		expect(await readFile(config, 'utf8')).toBe(source);
+		await writeFile(config, '[git]\nignore = []\n');
+		expect(() => independent(scope.root, names, () => 0)).toThrow('exclusions');
 	});
 });

@@ -11,8 +11,13 @@ on:
         type: choice
         options: [validate, prepare, first-beta, publish]
         default: validate
+      npm_batch:
+        description: Publish all packages or try each independent npm package separately and skip JSR
+        type: choice
+        options: [all, independent]
+        default: all
       jsr_batch:
-        description: Select the first 20 JSR names or complete the full release. npm always targets all packages.
+        description: Select the first 20 JSR names or complete the full release.
         type: choice
         options: [first, all]
         default: first
@@ -187,6 +192,8 @@ jobs:
           git config user.name 'utils-release[bot]'
           git config user.email 'utils-release[bot]@users.noreply.github.com'
       - name: Publish the tested artifact directories with Sampo
+        env:
+          NPM_BATCH: ${{ inputs.npm_batch }}
         run: mise run release:publish --target npm
       - name: Retain successful npm tags, including after a partial failure
         if: always()
@@ -197,7 +204,7 @@ jobs:
           git push origin --tags
 
   jsr:
-    if: inputs.operation == 'publish'
+    if: inputs.operation == 'publish' && inputs.npm_batch != 'independent'
     needs: [evidence, tested]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -225,7 +232,7 @@ jobs:
         run: mise run release:publish --target jsr
 
   releases:
-    if: inputs.jsr_batch == 'all'
+    if: inputs.jsr_batch == 'all' && inputs.npm_batch != 'independent'
     needs: [npm, jsr]
     runs-on: ubuntu-latest
     timeout-minutes: 10
