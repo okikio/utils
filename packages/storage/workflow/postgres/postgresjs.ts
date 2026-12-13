@@ -45,7 +45,19 @@ import * as tables from './schema/mod.ts';
 import type { Database, Executor } from '@okikio/sql/postgres';
 import { type DeliveryType, fanout, type FanoutType } from './fanout.ts';
 import { type Source } from './connection.ts';
-import { cleanups, history, hosts, jobs, maintenance, operations, runs, shared } from './statements/mod.ts';
+import type { AllocationType, StopType } from './store.ts';
+import {
+	allocations,
+	capacity,
+	cleanups,
+	history,
+	hosts,
+	jobs,
+	maintenance,
+	operations,
+	runs,
+	shared,
+} from './statements/mod.ts';
 import { days as aggregateDays } from './dispatches.ts';
 import * as continuation from './continuation.ts';
 import * as controls from './controls.ts';
@@ -720,6 +732,60 @@ class PostgresStore implements Store<Tx> {
 			path: job.path,
 			fingerprint: admission,
 		};
+	}
+	/** A committed reservation must precede every external start, including a retry after a lost response. */
+	async allocate(claim: Claim, provider: string): Promise<string> {
+		if (!provider.trim() || provider.length > 128) {
+			throw new RangeError('Expected a provider name of 1 to 128 characters.');
+		}
+		return await this.#transaction(async (tx) => {
+			await this.#guard(tx, claim);
+			const saved = await one(tx, allocations.attempt(this.namespace, claim));
+			if (saved) {
+				if (saved.provider !== provider || saved.stopped !== null) throw new ExecutionError('allocation_conflict');
+				return saved.id;
+			}
+			const host = await one(tx, hosts.lineage(this.namespace, { id: claim.hostId, generation: claim.hostGeneration }));
+			const owners = (host!.compute as placement.BoundaryType[]).filter((node) => node.capacity !== undefined);
+			if (!owners.length) throw new ExecutionError('capacity_required');
+			const units = await rows(tx, allocations.units(this.namespace, claim));
+			if (
+				units.length !== owners.length ||
+				owners.some((owner) => !units.some((unit) => unit.owner === capacity.node(owner.id)))
+			) {
+				throw new ExecutionError('capacity_busy');
+			}
+			const id = crypto.randomUUID();
+			await exec(tx, allocations.record(this.namespace, id, provider, claim, owners));
+			await exec(tx, allocations.reserve(this.namespace, id, claim));
+			return id;
+		});
+	}
+
+	/** Unconfirmed launches remain visible after a run is pruned or the original worker disappears. */
+	async allocations(
+		{ after, limit = 100 }: { after?: string; limit?: number } = {},
+	): Promise<readonly AllocationType[]> {
+		this.#assert();
+		if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Expected 1 to 100 allocations.');
+		const pending = await rows(this.#database, allocations.pending(this.namespace, limit, after));
+		return pending.map((row) => ({ ...row, created: iso(row.created) }));
+	}
+
+	/** The controller can finish after the worker loses its claim, even from another store view. */
+	async confirmStopped({ id, provider, evidence }: StopType): Promise<void> {
+		if (!evidence.trim() || evidence.length > 512) {
+			throw new RangeError('Expected a stop receipt of 1 to 512 characters.');
+		}
+		await this.#transaction(async (tx) => {
+			const saved = await one(tx, allocations.receipt(this.namespace, id));
+			if (!saved || saved.provider !== provider || (saved.evidence !== null && saved.evidence !== evidence)) {
+				throw new ExecutionError('allocation_conflict');
+			}
+			if (saved.evidence !== null) return;
+			await exec(tx, allocations.stop(this.namespace, id, evidence));
+			await exec(tx, allocations.release(this.namespace, id));
+		});
 	}
 	/**
 	 * Check that this attempt still has permission before any application row can change.

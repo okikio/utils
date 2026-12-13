@@ -3,6 +3,7 @@
  * database. Imports start no database work. @module
  */
 export { begin, migrate, migrationStatus, open, planMigrations } from './postgresjs.ts';
+export type { AllocationType, StopType } from './store.ts';
 export type {
 	FairnessOptionsType,
 	KeyPolicyType,

@@ -96,7 +96,7 @@ export interface Inspector {
 	scopes(options?: ScopesOptionsType): Promise<InspectedScopesType>;
 	/** List constraint keys with the live claims that name each one. */
 	constraints(options?: InspectionOptionsType): Promise<InspectedKeysType>;
-	/** List capacity units per owner and dimension, and how many claims hold now. */
+	/** List capacity units per owner and dimension, and how many are held by claims or external work. */
 	capacity(options?: InspectionOptionsType): Promise<InspectedCapacityType>;
 	/** Read per-minute claim totals of one scope prefix of at most 3 segments. */
 	dispatches(options: DispatchesOptionsType): Promise<InspectedDispatchesType>;

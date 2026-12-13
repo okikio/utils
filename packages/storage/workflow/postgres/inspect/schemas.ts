@@ -88,9 +88,9 @@ export interface InspectedUnitsType {
 	readonly dimension: string;
 	/** Units that exist. */
 	readonly units: number;
-	/** Units a live claim holds now. */
+	/** Units held by a live claim, an external allocation or both. */
 	readonly held: number;
-	/** Units no live claim holds. */
+	/** Units available to a new claim. */
 	readonly free: number;
 }
 

@@ -3,6 +3,8 @@
  * with no release step; that a replaced or resized node gets the right units; and that many hosts racing claim
  * batches under two shared nodes never go above a node's capacity and never deadlock. @module
  */
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import postgresjs from 'postgres';
@@ -34,12 +36,12 @@ function compute(host: string, node: string, capacity: number, generation = 1): 
 	return { id: host, generation: 1, parent: node, ancestors: [{ id: node, generation, capacity }] };
 }
 
-async function admit(store: postgres.Store, count: number): Promise<void> {
+async function admit(store: postgres.Store, count: number, contract = policy): Promise<void> {
 	for (let index = 0; index < count; index++) {
 		await store.accept({
 			definition: identity(Work),
 			input: encode({ value: index }, 1024),
-			policy,
+			policy: contract,
 			scope: 'capacity',
 			key: String(index),
 		});
@@ -254,5 +256,126 @@ describe('session borrows', () => {
 				running.splice(0, Math.ceil(running.length / 2)).map((job) => store.complete(job, done, 'permanent')),
 			);
 		}
+	});
+});
+
+describe('external compute reservations', () => {
+	it('keeps the only slot while a process survives natural claim expiry and worker replacement', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await using replacement = postgres.open({ database: sql, namespace, notifications: false });
+		const inspector = postgres.inspector({ database: sql, namespace });
+		await admit(
+			store,
+			2,
+			workflow.PolicySchema.parse({
+				...policy,
+				claims: { leaseMs: 2000, renewEveryMs: 200, recoverEveryMs: 100 },
+			}),
+		);
+		const first = await register(store, 'original', 'shared', 1);
+		const second = await register(replacement, 'other', 'shared', 1);
+		const job = (await store.take(first, [identity(Work)]))!;
+		const provider = 'node';
+		const id = await store.allocate(job.claim, provider);
+		const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+		const closed = once(child, 'close');
+		try {
+			await once(child, 'spawn');
+			expect(await replacement.take(second, [identity(Work)])).toBeUndefined();
+			// Let the database lease expire without rewriting the job or killing its process.
+			await sql`select pg_sleep(greatest(0, extract(epoch from expires - clock_timestamp())))
+				from utils_workflow.jobs where namespace = ${namespace} and id = ${job.claim.jobId}`;
+			await expect(store.complete(job, done, 'permanent')).rejects.toMatchObject({ code: 'stale_claim' });
+			await expect(store.allocate(job.claim, provider)).rejects.toMatchObject({ code: 'stale_claim' });
+			expect(child.exitCode).toBeNull();
+			expect(child.signalCode).toBeNull();
+			expect(await replacement.take(second, [identity(Work)])).toBeUndefined();
+			const next = await register(replacement, 'next', 'shared', 1, 2);
+			expect(await replacement.take(next, [identity(Work)])).toBeUndefined();
+			expect((await inspector.capacity()).items[0]).toMatchObject({ held: 1, free: 0 });
+			expect(await replacement.allocations()).toMatchObject([{
+				id,
+				provider,
+				jobId: job.claim.jobId,
+				hostId: 'original',
+				owners: [{ id: 'shared', generation: 1, capacity: 1 }],
+			}]);
+			const stop = { id, provider, evidence: 'child-closed' };
+			await expect(replacement.confirmStopped({ ...stop, provider: 'other' })).rejects.toMatchObject({
+				code: 'allocation_conflict',
+			});
+			expect(await replacement.take(next, [identity(Work)])).toBeUndefined();
+			child.kill();
+			await closed;
+			await replacement.confirmStopped(stop);
+			const retry = (await replacement.take(next, [identity(Work)]))!;
+			const other = await replacement.allocate(retry.claim, provider);
+			expect(other).not.toBe(id);
+			await replacement.confirmStopped(stop);
+			await expect(replacement.confirmStopped({ ...stop, evidence: 'different' })).rejects.toMatchObject({
+				code: 'allocation_conflict',
+			});
+			expect(await replacement.allocations()).toMatchObject([{ id: other }]);
+			await replacement.confirmStopped({ ...stop, id: other, evidence: 'never-started' });
+		} finally {
+			if (child.exitCode === null && child.signalCode === null) child.kill();
+			await closed;
+		}
+	});
+
+	it('reserves every bounded ancestor once and rejects partial locks, copied claims and conflicting retries', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await using unrelated = postgres.open({ database: sql, namespace: crypto.randomUUID(), notifications: false });
+		await admit(store, 2);
+		const host = await store.register('agent', [identity(Work)], Engine.id, { activations: 1, activities: 2 }, 60_000, {
+			compute: { ...compute('agent', 'rack', 1), capacity: 1 },
+		});
+		const job = (await store.take(host, [identity(Work)]))!;
+		const { claim } = job;
+		await expect(store.allocate({ ...claim }, 'node')).rejects.toMatchObject({ code: 'claim_binding' });
+		await sql.begin(async (tx) => {
+			await tx`select 1 from utils_workflow.capacity where namespace = ${namespace} and owner = 'compute:rack' for update`;
+			await expect(store.allocate(claim, 'node')).rejects.toMatchObject({ code: 'capacity_busy' });
+			expect(await store.allocations()).toEqual([]);
+		});
+		const [id, duplicate] = await Promise.all([store.allocate(claim, 'node'), store.allocate(claim, 'node')]);
+		expect(duplicate).toBe(id);
+		await expect(store.allocate(claim, 'other')).rejects.toMatchObject({ code: 'allocation_conflict' });
+		expect(await store.allocations()).toMatchObject([{
+			id,
+			owners: [{ id: 'rack', generation: 1, capacity: 1 }, { id: 'agent', parent: 'rack', generation: 1, capacity: 1 }],
+		}]);
+		expect(await unrelated.allocations()).toEqual([]);
+		const stop = { id, provider: 'node', evidence: 'never-started' };
+		await expect(unrelated.confirmStopped(stop)).rejects.toMatchObject({ code: 'allocation_conflict' });
+		await expect(store.confirmStopped({ ...stop, evidence: ' ' })).rejects.toThrow(RangeError);
+		await Promise.all([store.confirmStopped(stop), store.confirmStopped(stop)]);
+		await expect(store.allocate(claim, 'node')).rejects.toMatchObject({ code: 'allocation_conflict' });
+		expect(await store.take(host, [identity(Work)])).toBeUndefined();
+		await store.complete(job, done, 'permanent');
+		expect(await store.take(host, [identity(Work)])).toBeDefined();
+	});
+
+	it('rejects a resize that would discard a reservation and pages outstanding launches', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await admit(store, 2);
+		const host = await register(store, 'worker', 'rack', 2);
+		const batch = await store.takeBatch(host, [identity(Work)], { limit: 2 });
+		const ids = [];
+		for (const job of batch) {
+			ids.push(await store.allocate(job.claim, 'node'));
+			await store.complete(job, done, 'permanent');
+		}
+		await expect(register(store, 'other', 'rack', 1, 2)).rejects.toMatchObject({ code: 'allocation_active' });
+		const [first] = await store.allocations({ limit: 1 });
+		const [last] = await store.allocations({ after: first!.id });
+		expect([first!.id, last!.id]).toEqual(ids.sort());
+		await expect(store.allocations({ limit: 101 })).rejects.toThrow(RangeError);
+		for (const id of ids) await store.confirmStopped({ id, provider: 'node', evidence: 'never-started' });
+		expect(await store.allocations()).toEqual([]);
+		await register(store, 'other', 'rack', 1, 2);
 	});
 });

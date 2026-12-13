@@ -25,6 +25,7 @@ after(async () => {
 });
 
 const {
+	allocations,
 	capacity,
 	chain,
 	claim: fairClaim,
@@ -151,6 +152,21 @@ const catalog: sql.CatalogType = {
 		affinity: null,
 	}),
 	'jobs.slots': jobs.slots(ns, 'h'),
+	'allocations.displaced': allocations.displaced(ns, 'compute:c', 1),
+	'allocations.units': allocations.units(ns, { jobId: id, generation: 1 }),
+	'allocations.attempt': allocations.attempt(ns, { jobId: id, generation: 1 }),
+	'allocations.record': allocations.record(ns, id, 'local', {
+		jobId: id,
+		runId: id,
+		hostId: 'h',
+		hostGeneration: 1,
+		generation: 1,
+	}, [{ id: 'c', generation: 1, capacity: 1 }]),
+	'allocations.reserve': allocations.reserve(ns, id, { jobId: id, generation: 1 }),
+	'allocations.pending': allocations.pending(ns, 10, id),
+	'allocations.receipt': allocations.receipt(ns, id),
+	'allocations.stop': allocations.stop(ns, id, 'closed'),
+	'allocations.release': allocations.release(ns, id),
 	'capacity.take': capacity.take(ns, 'compute:c', capacity.slot, 4, true),
 	'capacity.take.except': capacity.take(ns, 'compute:c', capacity.slot, 4, true, [0, 1]),
 	'capacity.take.wait': capacity.take(ns, 'compute:c', capacity.slot, 4, false),

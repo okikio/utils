@@ -166,9 +166,48 @@ This check does not change how the service handles duplicate commands. It avoids
 each retained root, but it still adds up reservations for each new root. Measure that cost with your own run counts
 and request rate.
 
+## Keep a slot while an external process may still be running
+
+Suppose two workers share one browser slot. The first loses its connection. Its lease expires, so it can no
+longer commit a guarded write. That tells you nothing about the browser. Starting a second browser could now
+exceed the memory limit. Use a reservation when that overlap is unsafe.
+
+1. Give both workers the same bounded compute ancestor. In the activity, call
+   `const id = await store.allocate(ctx.claim, 'browser')` **before** asking the controller to launch anything.
+   Use the store that issued the claim. Retry a lost response with that same claim and provider. The store returns
+   the same ID. A claim with no bounded compute owner fails with `capacity_required`. On `capacity_busy`, retry
+   while the claim is valid. Never launch after an error.
+2. Make the controller use that ID for one launch. It must deduplicate starts, stop all descendants and reject
+   delayed starts after a stop, even if the stop arrived first. A PID can be reused. A provider that only knows
+   PIDs cannot provide this guarantee.
+3. Let the trusted controller call `store.confirmStopped({ id, provider: 'browser', evidence })` after it has
+   verified a permanent stop. Use a stable, non-secret receipt reference of at most 512 characters. The controller
+   can retry the same receipt from a new store in the same namespace. A different receipt or provider fails with
+   `allocation_conflict`. Keep this operation behind application authorization. The database records the assertion
+   and cannot verify an external stop itself.
+
+When a worker disappears, read `store.allocations({ limit: 100 })`. Pass the last ID as `after` until the page
+is empty. Restart each scan at the beginning to pick up concurrent launches. Each entry identifies the original
+run, job, claim generation, host lifetime and bounded compute ancestors. Ask the named controller about the launch
+ID. If its answer is unknown or it cannot prevent another start, leave the slot reserved. Cancellation, a missing
+process in one inventory response, an expired lease and a request to stop are all insufficient evidence.
+
+The inspector counts each occupied unit once. A valid claim can still hold the unit after a confirmed stop. A new
+generation can keep the same units, but a resize that would discard one fails with `allocation_active`. A caller
+that never reserves a unit keeps ordinary claim-based behavior. Session borrows, network effects and unrelated
+workers outside the configured compute tree are outside this guarantee. Use a guarded transaction or the
+recipient's idempotency key for the business effect.
+
+Reservations and stop receipts survive run pruning. Budget for one retained row per reserved attempt. This version
+has no automatic receipt expiry, since a late request must never reopen a stopped launch.
+
 ## Upgrade the schema deliberately
 
-Schema revision 7 records the policy fingerprints each worker accepts. It also copies the original fingerprint to
+Schema revision 8 adds a nullable allocation ID to capacity units and a separate table of launch and stop receipts.
+Existing jobs keep their claim-based behavior. A migration cannot discover processes already launched outside the
+store. Stop those processes before relying on reservations.
+
+If upgrading from revision 6 or earlier, revision 7 records the policy fingerprints each worker accepts. It also copies the original fingerprint to
 each pending job so queue scans can filter by policy before fetching runs. Allow time for that update on a large
 backlog. Drain workers and stop old admission and maintenance processes before upgrading.
 Call `postgres.migrate({ database: sql })` from an application-owned
