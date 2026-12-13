@@ -109,9 +109,9 @@ export function charge(
 	}).with(locked).from(locked).where(n.namespace.eq(namespace), n.path.eq(locked.c.path));
 }
 
-/** Record what a claim charged for each of `ids`, so a settle can correct the charge. */
-export function charged(namespace: string, ids: readonly string[], cost: number | null) {
-	return sql.update(jobs, { charged: cost }).where(j.namespace.eq(namespace), j.id.in([...ids]));
+/** Clear the refunded cost so a second recovery pass cannot return it twice. */
+export function clearCharge(namespace: string, id: string) {
+	return sql.update(jobs, { charged: null }).where(j.namespace.eq(namespace), j.id.eq(id));
 }
 
 /** Milliseconds since one attempt of a job started, or `null` when the attempt is not saved. */

@@ -188,7 +188,7 @@ const catalog: sql.CatalogType = {
 	'claim.states': fairClaim.states(ns, ['', 'band:3']),
 	'claim.weights': fairClaim.weights(ns, ['s']),
 	'claim.charge': fairClaim.charge(ns, [{ path: 'band:3', pass: 10, vtime: 5 }]),
-	'claim.charged': fairClaim.charged(ns, [id], 1),
+	'claim.clearCharge': fairClaim.clearCharge(ns, id),
 	'claim.charge.refund': fairClaim.charge(ns, [{ path: 'band:3', pass: -10 }]),
 	'claim.held': fairClaim.held(ns, id, 1),
 	'claim.status': fairClaim.status(ns, id),
