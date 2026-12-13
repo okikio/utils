@@ -86,6 +86,26 @@ describe('compute capacity units', () => {
 		expect(await store.take(b, [identity(Work)])).toBeDefined();
 	});
 
+	it('skips a locked slot and takes the other equally old slot before a newer one', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		await admit(store, 2);
+		const host = await register(store, 'a', 'shared', 3);
+		await sql`update utils_workflow.capacity set since = current_timestamp - interval '1 day'
+			where namespace=${namespace} and unit in (1,2)`;
+		await sql.begin(async (tx) => {
+			await tx`select unit from utils_workflow.capacity where namespace=${namespace} and unit=1 for update`;
+			const [job] = await store.takeBatch(host, [identity(Work)], { limit: 1, wait: false });
+			const [row] = await tx`select unit from utils_workflow.capacity
+				where namespace=${namespace} and job=${job!.claim.jobId}`;
+			expect(row!.unit).toBe(2);
+		});
+		const next = await store.take(host, [identity(Work)]);
+		const [row] = await sql`select unit from utils_workflow.capacity
+			where namespace=${namespace} and job=${next!.claim.jobId}`;
+		expect(row!.unit).toBe(1);
+	});
+
 	it('frees a unit when its claim expires', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace, notifications: false });
