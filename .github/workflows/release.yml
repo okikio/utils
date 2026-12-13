@@ -108,7 +108,9 @@ jobs:
           git commit -m 'chore(release): prepare package versions'
           gh auth setup-git
           git push --force-with-lease origin release/versions
-          if ! gh pr view release/versions --json url >/dev/null 2>&1; then
+          # A lookup by branch alone can return a previous release after it merged.
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&head=${GITHUB_REPOSITORY_OWNER}:release/versions" --jq 'length')
+          if [[ "$open" == 0 ]]; then
             gh pr create --base main --head release/versions --title 'Prepare Utils release' --body 'Sampo consumed the pending changesets and wrote package versions and changelogs. JSR versions are projected from the same npm manifests. Review the changelogs and passing consumer checks before merging. Publication is a separate manual Release workflow operation.'
           fi
 
