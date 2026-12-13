@@ -10,6 +10,7 @@ export type { QueueWaitStateType } from '@okikio/scheduler/queue/types';
 export type { Encoded } from '@okikio/result/failure/types';
 export type { QueueRetryOptions } from '@okikio/scheduler/queue/types';
 export type { IdentityType } from '@okikio/workflow';
+export type { DefinitionType, InputType } from '@okikio/workflow';
 export type { Claim } from '@okikio/workflow';
 export type { EffectEncoded } from '@okikio/capability/effect/types';
 export type { ReferenceType } from '@okikio/workflow';
@@ -127,3 +128,23 @@ export type {
 	PolicySchema as SessionPolicySchema,
 	ReferenceSchema as SessionReferenceSchema,
 } from '@okikio/capability/resource/session';
+export type { ActivityReference, WorkflowReference } from '@okikio/workflow/types';
+export type {
+	EngineChoiceModeType,
+	EngineChoiceReference,
+	EnginePlacementReference,
+	EngineReference,
+	WorkflowSchema,
+} from '@okikio/workflow/types';
+export type { Definition as FailureDefinition } from '@okikio/result/failure/types';
+export type { RequirementDefinition, ResiliencePolicy } from '@okikio/workflow/types';
+export type { Contract, ContractInput } from '@okikio/schema/codec/types';
+export type {
+	BodyLimitPolicy,
+	BulkheadPolicy,
+	CircuitBreakerPolicy,
+	IdempotencyPolicy,
+	RateLimitPolicy,
+	RetryPolicy,
+	TimeoutPolicy,
+} from '@okikio/capability/resilience/types';

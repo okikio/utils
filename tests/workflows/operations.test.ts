@@ -482,6 +482,113 @@ describe('durable operations and maintenance', { concurrency: false }, () => {
 				.count,
 		).toBe(1);
 	});
+	it('admits a single set of subscribers across concurrent delivery and a replacement worker', async (t) => {
+		const selected = workflow.PolicySchema.parse({
+			...policy,
+			limits: { ...policy.limits, reservedSuccessors: 40 },
+			successors: [{ from: Work, choices: [Program], maximum: 2 }],
+		});
+		const { store, client, host, namespace } = await fixture(t, selected);
+		await client.trigger(Work, { value: 1 }, { scope: 'ops', key: 'publish' });
+		const first = (await store.take(host, [identity(Work)]))!;
+		const event = {
+			key: 'page:1',
+			version: '1',
+			targets: [
+				{ name: 'search', definition: Program, input: { mode: 'timer', milliseconds: 2 } },
+				{ name: 'audit', definition: Program, input: { mode: 'timer', milliseconds: 1 } },
+			],
+		} as const;
+		const [accepted, duplicate] = await Promise.all([
+			store.fanout(first.claim, event),
+			store.fanout(first.claim, { ...event, targets: [...event.targets].reverse() }),
+		]);
+		expect(duplicate).toEqual(accepted);
+		expect(accepted.map((item) => item.name)).toEqual(['audit', 'search']);
+		expect(new Set(accepted.map((item) => item.ref.id)).size).toBe(2);
+		for (const { ref } of accepted) {
+			expect(ref.namespace).toBe(namespace);
+			expect(ref.scope).toBe('ops');
+			expect((await client.get(Program, ref)).state).toBe('ready');
+		}
+		// The producer dies before acknowledging delivery. Recovery grants a new claim for the same job.
+		await store.leave(host);
+		await store.recover(64);
+		const replacement = await store.register('replacement', [identity(Work)], Engine.id, {
+			activations: 1,
+			activities: 1,
+		}, 60_000);
+		t.after(() => store.leave(replacement));
+		const resumed = await until(() => store.take(replacement, [identity(Work)]));
+		await expect(store.fanout(first.claim, event)).rejects.toMatchObject({ code: 'stale_claim' });
+		await expect(store.fanout(resumed.claim, { ...event, version: '2' })).rejects.toMatchObject({
+			code: 'receipt_conflict',
+		});
+		await expect(store.fanout(resumed.claim, { ...event, targets: [event.targets[0]] })).rejects.toMatchObject({
+			code: 'receipt_conflict',
+		});
+		await expect(store.fanout(resumed.claim, {
+			...event,
+			targets: [
+				event.targets[0],
+				{ ...event.targets[1], input: { mode: 'timer', milliseconds: 3 } },
+			],
+		})).rejects.toMatchObject({ code: 'receipt_conflict' });
+		expect(await store.fanout(resumed.claim, event)).toEqual(accepted);
+		await store.complete(resumed, success(1), 'permanent');
+		expect((await sql`select count(*)::int as total from utils_workflow.runs where namespace=${namespace}`)[0]!.total)
+			.toBe(3);
+	});
+	it('rolls back all admissions and successor charges when the last subscriber exceeds the limit', async (t) => {
+		const selected = workflow.PolicySchema.parse({
+			...policy,
+			limits: { ...policy.limits, reservedSuccessors: 20 },
+			successors: [{ from: Work, choices: [Program], maximum: 1 }],
+		});
+		const { store, client, host, namespace } = await fixture(t, selected);
+		await client.trigger(Work, { value: 1 }, { scope: 'ops', key: 'limited' });
+		const { claim } = (await store.take(host, [identity(Work)]))!;
+		const target = { name: 'audit', definition: Program, input: { mode: 'timer' } } as const;
+		const event = { key: 'page:2', version: '1', targets: [target] } as const;
+		await expect(store.fanout(undefined, event)).rejects.toMatchObject({ code: 'claim_binding' });
+		for (
+			const targets of [
+				[],
+				[target, target],
+				Array.from({ length: 17 }, (_, index) => ({ ...target, name: String(index) })),
+			]
+		) {
+			await expect(store.fanout(claim, { ...event, targets })).rejects.toMatchObject({ code: 'fanout_targets' });
+		}
+		await expect(store.fanout(claim, { ...event, targets: [target, { ...target, name: 'search' }] }))
+			.rejects.toMatchObject({ code: 'successor_capacity' });
+		expect((await sql`select count(*)::int as total from utils_workflow.runs where namespace=${namespace}`)[0]!.total)
+			.toBe(1);
+		expect(
+			(await sql`select count(*)::int as total from utils_workflow.receipts where namespace=${namespace}`)[0]!.total,
+		).toBe(0);
+		expect(await store.fanout(claim, event)).toHaveLength(1);
+	});
+	it('keeps the whole group invisible when its receipt is too large to recover', async (t) => {
+		const selected = workflow.PolicySchema.parse({
+			...policy,
+			limits: { ...policy.limits, reservedSuccessors: 20, resultBytes: 96 },
+			successors: [{ from: Work, choices: [Program], maximum: 1 }],
+		});
+		const { store, client, host, namespace } = await fixture(t, selected);
+		await client.trigger(Work, { value: 1 }, { scope: 'ops', key: 'small-receipt' });
+		const job = (await store.take(host, [identity(Work)]))!;
+		await expect(store.fanout(job.claim, {
+			key: 'page:3',
+			version: '1',
+			targets: [{ name: 'audit', definition: Program, input: { mode: 'timer' } }],
+		})).rejects.toMatchObject({ code: 'payload_limit' });
+		expect((await sql`select count(*)::int as total from utils_workflow.runs where namespace=${namespace}`)[0]!.total)
+			.toBe(1);
+		expect(
+			(await sql`select count(*)::int as total from utils_workflow.receipts where namespace=${namespace}`)[0]!.total,
+		).toBe(0);
+	});
 	it('recovers an abandoned claim while paused but grants no replacement until resumed', async (t) => {
 		const { store, client, host } = await fixture(t);
 		const ref = await client.trigger(Work, { value: 1 }, { scope: 'ops', key: 'abandoned' });

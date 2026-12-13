@@ -148,6 +148,9 @@ encoded data and a reopening client decodes it back to the declared application 
 Workflow namespaces isolate stored identities; separately enforce authorization and tenancy in the application and
 PostgreSQL policy.
 
+Use [`store.fanout`](../../docs/workflows/11-events.md#start-several-runs-from-one-saved-event) to start several
+subscriber runs together. A replacement worker can recover the same references after a lost response.
+
 Read the [workflow persistence guide](../../docs/workflows/01-basics.md) and
 [Scheduler queue guide](../scheduler/queue/README.md). The migration from `@okikio/postgres` is intentionally breaking;
 use these exports and a fresh/versioned namespace when saved contract identities or wire history formats change.
