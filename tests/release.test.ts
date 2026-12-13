@@ -34,6 +34,16 @@ describe('release version projection', () => {
 		await versions(scope.root, true);
 		expect(await readFile(scope.path, 'utf8')).toBe(first);
 	});
+	it('keeps hard breaks when preparing multiline Sampo notes for Git', async () => {
+		await using scope = await fixture();
+		const notes = resolve(scope.root, 'packages/example/CHANGELOG.md');
+		const source = 'First line  \n  \n  \tcontinued\n  \n';
+		await writeFile(notes, source);
+		await expect(versions(scope.root)).rejects.toThrow('differs');
+		expect(await readFile(notes, 'utf8')).toBe(source);
+		await versions(scope.root, true);
+		expect(await readFile(notes, 'utf8')).toBe('First line  \n\n      continued\n');
+	});
 	it('rejects name drift before writing a projection', async () => {
 		await using scope = await fixture();
 		const before = (await readFile(scope.path, 'utf8')).replace('@example/owned', '@example/other');

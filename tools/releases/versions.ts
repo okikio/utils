@@ -1,4 +1,5 @@
 /** Project Sampo's npm versions into JSR manifests without changing authored JSONC. @module */
+import { existsSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parse } from '@std/jsonc';
@@ -7,6 +8,8 @@ import { patch } from '../packages/exports.ts';
 /**
  * Check every publishable package before writing any version projection.
  * package.json owns identity and version; deno.jsonc remains the source-publication manifest.
+ * On a version change, remove Sampo's indentation on blank lines and expand tabs after its list prefix.
+ * Keep Markdown hard breaks on content lines. Never write during a preview.
  * Name drift is always an error. Comments and unrelated fields remain byte-for-byte unchanged.
  */
 export async function versions(root: string, write = false): Promise<number> {
@@ -24,6 +27,13 @@ export async function versions(root: string, write = false): Promise<number> {
 		if (npm.version !== deno.version) {
 			if (!write) throw new Error(`${entry.name}: npm ${npm.version} differs from JSR ${deno.version}.`);
 			updates.push({ path, text: patch(text, { version: npm.version }) });
+			const notes = resolve(directory, 'CHANGELOG.md');
+			if (existsSync(notes)) {
+				const source = await readFile(notes, 'utf8');
+				const formatted = source.replaceAll(/^[ \t]+$/gmu, '').replaceAll(/^ {2}\t/gmu, '      ')
+					.replace(/\n+$/u, '\n');
+				if (source !== formatted) updates.push({ path: notes, text: formatted });
+			}
 		}
 		count++;
 	}

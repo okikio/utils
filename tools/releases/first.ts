@@ -51,13 +51,6 @@ export async function firstBeta(root: string): Promise<void> {
 	const run = (args: string[]) => execFileSync('pnpm', ['exec', 'sampo', ...args], { cwd: root, stdio: 'inherit' });
 	run(['pre', 'enter', 'beta', '--package', ...names]);
 	run(['release']);
-	// Sampo indents blank continuation lines in multiline notes. Keep Markdown hard breaks on content lines.
-	for (const member of members) {
-		const file = join(member.path, 'CHANGELOG.md');
-		const notes = readFileSync(file, 'utf8');
-		const formatted = notes.replaceAll(/^[ \t]+$/gmu, '').replaceAll(/^ {2}\t/gmu, '      ');
-		writeFileSync(file, formatted.trimEnd() + '\n');
-	}
 	await versions(root, true);
 	execFileSync('deno', ['install', '--lockfile-only', '--frozen-lockfile=false'], { cwd: root, stdio: 'inherit' });
 	assertFirstBeta(root);
