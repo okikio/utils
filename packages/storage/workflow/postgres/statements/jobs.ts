@@ -64,6 +64,7 @@ export function candidates(
 		affinity: unknown;
 		finalizer?: boolean;
 		leaf?: string;
+		lanes?: readonly string[];
 		before?: number;
 		limit?: number;
 		wait?: boolean;
@@ -74,7 +75,12 @@ export function candidates(
 		: host.before !== undefined
 		? [j.available, j.id]
 		: [j.finalizer.desc(), j.available, j.id];
-	const d = json.elements(sql.value(host.definitions, types.jsonb()), 'd');
+	// A host serving one definition can follow jobs_leaf_ready in claim order. Keep the full
+	// definition check too. A lane narrows the search but cannot establish identity.
+	const definitions = json.elements(sql.value(host.definitions, types.jsonb()), 'd');
+	const matches = host.definitions.length === 1
+		? j.definition.eq(sql.value(host.definitions[0], types.jsonb()))
+		: sql.exists(sql.select({}).from(definitions).where(definitions.c.value.eq(j.definition)));
 	const within = sql.coalesce(json.get(j.location, 'within'), sql.value([], types.jsonb()));
 	const on = json.get(j.location, 'on');
 	return sql.select({
@@ -96,7 +102,8 @@ export function candidates(
 			...(host.policyHashes === undefined ? [] : [j.policyhash.in([...host.policyHashes])]),
 			sql.or(sql.not(r.paused), j.finalizer),
 			...(host.finalizer === undefined ? [] : [j.finalizer.eq(host.finalizer)]),
-			sql.exists(sql.select({}).from(d).where(d.c.value.eq(j.definition))),
+			matches,
+			...(host.lanes === undefined ? [] : [j.lane.in([...host.lanes])]),
 			sql.or(
 				j.location.isNull(),
 				sql.and(

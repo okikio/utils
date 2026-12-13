@@ -173,7 +173,8 @@ const catalog: sql.CatalogType = {
 	}),
 	'jobs.candidates.finalizer': jobs.candidates(ns, { definitions: [], lineage: [], affinity: {}, finalizer: true }),
 	'jobs.candidates.leaf': jobs.candidates(ns, {
-		definitions: [],
+		definitions: [definition],
+		lanes: ['activity:d@1'],
 		lineage: [],
 		affinity: {},
 		leaf: 'band:3/s',

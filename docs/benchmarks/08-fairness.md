@@ -80,3 +80,23 @@ the remaining cost. They do not establish a portable speedup.
 At 3,000 leaves the ready query alone took 1.87 ms at the median. The claim still builds the full tree.
 Repeat the same run after changing which children the claim reads, and rerun the weighted and nested
 scope cases before accepting a faster selection order.
+
+## Why a single lane matters
+
+A worker that accepts one definition can read a leaf in claim order through `jobs_leaf_ready`. The index starts with
+namespace, leaf and lane. The remaining columns order jobs by class, availability and ID. Check the full definition too.
+The lane narrows the search and cannot establish that a worker may run a job.
+
+To isolate this cost, prepare the 1,600 jobs from `hot`, analyze the jobs and runs tables and compare the candidate
+statement with and without the lane predicate. Keep the same definition, leaf, policy, placement and limit of 16. Use
+`EXPLAIN (ANALYZE, BUFFERS)` on disposable data because the statement locks rows. Check the number of returned jobs and
+whether PostgreSQL sorts all eligible rows before applying the limit.
+
+On PostgreSQL 17.9, three local samples with an exact definition check and no lane predicate took 336–365 ms. Each
+scanned 1,600 ready jobs. With the lane predicate, the index returned 16 jobs in 0.139–0.154 ms. These are statement
+times on one prepared fixture. They exclude worker contention, transaction setup, fair selection and settlement. A
+worker serving several lanes may still need a sort.
+
+The complete local run finished 1,600 distinct jobs without claim or settlement timeouts. It still missed the
+single-claim latency budgets at all three sizes. At 3,000 leaves, the median was 26.10 ms and p99 was 280.27 ms. Keep
+the full benchmark as the release check.

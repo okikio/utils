@@ -160,7 +160,9 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 			// the ready set. Only failed attempts can reappear and need extra space in the next read.
 			const failed = tried.size - taken.length;
 			const limit = Math.min(64, batch.room - taken.length + failed);
-			list = (await readCandidates(tx, namespace, { ...filter, leaf, limit })).filter((row) => !tried.has(row.id));
+			list = (await readCandidates(tx, namespace, { ...filter, leaf, lanes: batch.lanes, limit })).filter((row) =>
+				!tried.has(row.id)
+			);
 		}
 		const candidate = list.shift();
 		queued.set(leaf, list);
