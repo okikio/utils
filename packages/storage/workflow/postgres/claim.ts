@@ -207,7 +207,8 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 	// Persist the units we already locked before updating shared stride rows. Otherwise every host
 	// waiting on the same band waits for all capacity writes in this batch too.
 	await holdUnits(store, tx, batch.units, taken.map((job) => job.claim));
-	for (const change of tree.changes()) await exec(tx, claim.charge(namespace, change.path, change));
+	const changes = tree.changes();
+	if (changes.length) await exec(tx, claim.charge(namespace, changes));
 	await record(tx, namespace, done);
 	return taken;
 }
@@ -218,8 +219,9 @@ async function adjust(tx: Tx, namespace: string, leaf: string, cost: number): Pr
 	const scopes = paths([leaf]).scopes;
 	const weights = scopes.length === 0 ? [] : await rows(tx, claim.weights(namespace, scopes));
 	const nodes = lineage(leaf, new Map(weights.map((row) => [row.path, row.weight])));
-	nodes.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-	for (const node of nodes) await exec(tx, claim.correct(namespace, node.path, fair.step(cost, node.weight)));
+	// A single lineage runs from the queue to the band. Reverse it to lock ancestors first.
+	const changes = nodes.reverse().map(({ path, weight }) => ({ path, pass: fair.step(cost, weight) }));
+	await exec(tx, claim.charge(namespace, changes));
 }
 
 /**
