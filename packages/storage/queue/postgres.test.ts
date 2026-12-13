@@ -194,8 +194,8 @@ describe('PostgreSQL queue authority', { skip: url === undefined, concurrency: f
 			strictEqual(await a.result(ctx, { id: stale.itemId }), 'recovered');
 		});
 
-		it('preserves priority, FIFO ties, delayed retry and renewal', async () => {
-			const { first } = fixture();
+		it('preserves priority, FIFO ties, delayed retry and renewal', { timeout: 10000 }, async () => {
+			const { first, namespace } = fixture();
 			await using jobs = first;
 			await using ctx = context.create({ id: 'queue-test' });
 			const one = await jobs.add(ctx, 'one', { priority: 1 });
@@ -205,9 +205,25 @@ describe('PostgreSQL queue authority', { skip: url === undefined, concurrency: f
 			deepStrictEqual(claims.map((x) => x.value), ['two', 'three', 'one']);
 			const renewed = await jobs.renew(ctx, claims[2]!, { seconds: 40 });
 			ok(renewed.expiresAt.epochMilliseconds > claims[2]!.expiresAt.epochMilliseconds);
-			await jobs.retry(ctx, renewed, { delay: { milliseconds: 20 } });
+			// Check the delay on the database clock. A busy runner can take longer than 20 ms between claims.
+			const [before] = await database.unsafe('select clock_timestamp()::text as started');
+			await jobs.retry(ctx, renewed, { delay: { hours: 1 } });
+			const [scheduled] = await database.unsafe(
+				`select available - interval '1 hour' between $3::timestamptz and clock_timestamp() as delayed
+				from utils_queue.items where namespace=$1 and id=$2`,
+				[namespace, one.id, before!.started],
+			);
+			strictEqual(scheduled!.delayed, true);
 			deepStrictEqual(await jobs.claim(ctx, { ref: one }), []);
+
+			// Advance only this item so the waiting claim can finish without an hour of wall time.
+			const [due] = await database.unsafe(
+				`update utils_queue.items set available=clock_timestamp()+interval '20 milliseconds'
+				where namespace=$1 and id=$2 returning available`,
+				[namespace, one.id],
+			);
 			const [retry] = await jobs.claim(ctx, { ref: one, wait: true });
+			ok(retry!.claimedAt.epochMilliseconds >= (due!.available as Date).getTime());
 			strictEqual(retry!.attempt, 2);
 		});
 	});
