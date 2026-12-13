@@ -62,13 +62,13 @@ select ("utils_workflow"."nodes"."path")::text as "path", ("utils_workflow"."nod
 select ("utils_workflow"."scopes"."path")::text as "path", ("utils_workflow"."scopes"."top_band")::int4 as "band" from "utils_workflow"."scopes" where ("utils_workflow"."scopes"."namespace" = $1::text) and ("utils_workflow"."scopes"."path" in ($2::text, $3::text)) and ("utils_workflow"."scopes"."top_band" is not null);
 
 -- claim.charge
-update "utils_workflow"."nodes" set "pass" = cast("utils_workflow"."nodes"."pass" + ($1::text)::bigint as bigint), "vtime" = greatest("utils_workflow"."nodes"."vtime", ($2::text)::bigint) where ("utils_workflow"."nodes"."namespace" = $3::text) and ("utils_workflow"."nodes"."path" = $4::text);
+with "locked" as materialized (select "utils_workflow"."nodes"."path" as "path", cast(((select ($1::text)::jsonb as "changes") -> "utils_workflow"."nodes"."path") ->> $2::text as bigint) as "delta", cast(((select ($3::text)::jsonb as "changes") -> "utils_workflow"."nodes"."path") ->> $4::text as bigint) as "target" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $5::text) and ("utils_workflow"."nodes"."path" in ($6::text)) order by cast(((select ($7::text)::jsonb as "changes") -> "utils_workflow"."nodes"."path") ->> $8::text as int4) asc for update) update "utils_workflow"."nodes" set "pass" = cast("utils_workflow"."nodes"."pass" + "locked"."delta" as bigint), "vtime" = greatest("utils_workflow"."nodes"."vtime", coalesce("locked"."target", "utils_workflow"."nodes"."vtime")) from "locked" where ("utils_workflow"."nodes"."namespace" = $9::text) and ("utils_workflow"."nodes"."path" = "locked"."path");
+
+-- claim.charge.refund
+with "locked" as materialized (select "utils_workflow"."nodes"."path" as "path", cast(((select ($1::text)::jsonb as "changes") -> "utils_workflow"."nodes"."path") ->> $2::text as bigint) as "delta", cast(((select ($3::text)::jsonb as "changes") -> "utils_workflow"."nodes"."path") ->> $4::text as bigint) as "target" from "utils_workflow"."nodes" where ("utils_workflow"."nodes"."namespace" = $5::text) and ("utils_workflow"."nodes"."path" in ($6::text)) order by cast(((select ($7::text)::jsonb as "changes") -> "utils_workflow"."nodes"."path") ->> $8::text as int4) asc for update) update "utils_workflow"."nodes" set "pass" = cast("utils_workflow"."nodes"."pass" + "locked"."delta" as bigint), "vtime" = greatest("utils_workflow"."nodes"."vtime", coalesce("locked"."target", "utils_workflow"."nodes"."vtime")) from "locked" where ("utils_workflow"."nodes"."namespace" = $9::text) and ("utils_workflow"."nodes"."path" = "locked"."path");
 
 -- claim.charged
 update "utils_workflow"."jobs" set "charged" = ($1::text)::int4 where ("utils_workflow"."jobs"."namespace" = $2::text) and ("utils_workflow"."jobs"."id" in (($3::text)::uuid));
-
--- claim.correct
-update "utils_workflow"."nodes" set "pass" = cast("utils_workflow"."nodes"."pass" + ($1::text)::bigint as bigint) where ("utils_workflow"."nodes"."namespace" = $2::text) and ("utils_workflow"."nodes"."path" = $3::text);
 
 -- claim.held
 select ((cast((extract(epoch from clock_timestamp()) * 1000)::double precision - (extract(epoch from "utils_workflow"."attempts"."started") * 1000)::double precision as double precision)) * 1000)::int8::text as "ms" from "utils_workflow"."attempts" where ("utils_workflow"."attempts"."namespace" = $1::text) and ("utils_workflow"."attempts"."job" = ($2::text)::uuid) and ("utils_workflow"."attempts"."generation" = ($3::text)::int4);

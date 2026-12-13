@@ -11,7 +11,7 @@ import * as sql from '@okikio/sql/postgres';
 import { temporal } from '@okikio/duration/temporal';
 import * as store from '@okikio/storage/workflow/postgres';
 import * as tables from '../../packages/storage/workflow/postgres/schema/mod.ts';
-import { rows } from '../../packages/storage/workflow/postgres/queries.ts';
+import { exec, rows } from '../../packages/storage/workflow/postgres/queries.ts';
 import * as groups from '../../packages/storage/workflow/postgres/statements/mod.ts';
 
 const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
@@ -186,9 +186,9 @@ const catalog: sql.CatalogType = {
 	'claim.states.wide': fairClaim.states(ns, Array.from({ length: 300 }, (_, i) => `band:3/s${i}`)),
 	'claim.states': fairClaim.states(ns, ['', 'band:3']),
 	'claim.weights': fairClaim.weights(ns, ['s']),
-	'claim.charge': fairClaim.charge(ns, 'band:3', { pass: 10, vtime: 5 }),
+	'claim.charge': fairClaim.charge(ns, [{ path: 'band:3', pass: 10, vtime: 5 }]),
 	'claim.charged': fairClaim.charged(ns, [id], 1),
-	'claim.correct': fairClaim.correct(ns, 'band:3', -10),
+	'claim.charge.refund': fairClaim.charge(ns, [{ path: 'band:3', pass: -10 }]),
 	'claim.held': fairClaim.held(ns, id, 1),
 	'claim.status': fairClaim.status(ns, id),
 	'claim.activations': fairClaim.activations(ns, ['', 'band:3']),
@@ -412,6 +412,39 @@ describe('workflow statements', () => {
 		const text = sql.render(catalog);
 		if (process.env.UPDATE_SQL === '1') writeFileSync(committed, text);
 		expect(text).toBe(readFileSync(committed, 'utf8'));
+	});
+
+	it('adds concurrent charges and refunds without lowering virtual time or crossing namespaces', async () => {
+		const namespace = crypto.randomUUID();
+		const other = crypto.randomUUID();
+		await client`insert into utils_workflow.nodes (namespace, path, depth, pass, vtime)
+			values (${namespace}, 'band:3', 1, 10, 7), (${namespace}, 'band:3/a', 2, 8, 1),
+				(${other}, 'band:3', 1, 5, 2)`;
+		try {
+			await Promise.all([1, 2].map((delta) =>
+				client.begin(async (tx) => {
+					await exec(
+						tx,
+						fairClaim.charge(namespace, [
+							{ path: 'band:3', pass: delta, vtime: 5 },
+							{ path: 'band:3/a', pass: delta, vtime: delta + 1 },
+						]),
+					);
+				})
+			));
+			await client.begin(async (tx) => {
+				await exec(tx, fairClaim.charge(namespace, [{ path: 'band:3', pass: -2 }]));
+				const paths = ['band:3', 'band:3/a'];
+				const state = await rows(tx, fairClaim.states(namespace, paths));
+				expect(state.sort((a, b) => a.path.length - b.path.length)).toEqual([
+					{ path: 'band:3', pass: 11, vtime: 7 },
+					{ path: 'band:3/a', pass: 11, vtime: 3 },
+				]);
+				expect(await rows(tx, fairClaim.states(other, paths))).toEqual([{ path: 'band:3', pass: 5, vtime: 2 }]);
+			});
+		} finally {
+			await client`delete from utils_workflow.nodes where namespace in (${namespace}, ${other})`;
+		}
 	});
 
 	it('reads charged paths beyond the parameter limit without crossing namespaces', async () => {

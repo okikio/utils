@@ -9,7 +9,7 @@
  * states(paths)     path, pass, vtime of nodes with nonzero state
  * weights(scopes)   weight of every scope with a policy row
  * leaf(leaf)        the oldest takeable jobs of one leaf, continue class first
- * charge(...)       one node's pass and vtime, in path order
+ * charge(...)       all changed passes and virtual times, locked in path order
  * ```
  *
  * Ready and active counts come from `jobs` on every claim, so no stored counter can drift. A job's queue node is its
@@ -18,7 +18,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { json, types } from '@okikio/sql/postgres';
 import { attempts, jobs, nodes, scopes } from '../schema/mod.ts';
 import { clock, withinPaths } from './shared.ts';
 
@@ -79,28 +79,39 @@ export function weights(namespace: string, paths: readonly string[]) {
 }
 
 /**
- * Add `pass` to one node's pass and raise its `vtime` to at least `vtime`. Additions keep the charges of other hosts
- * that claimed under the same node since this claim read it. Call this for every touched node in path order, so two
- * claims lock shared nodes in the same order and cannot deadlock.
+ * Lock the changed nodes in path order, then apply the batch in one statement. The input order matches
+ * activation's string sort, even when the database uses a different collation. Keep that order explicit
+ * because an update alone can visit the rows in any order. Add to the current pass under the lock so that
+ * overlapping claims and refunds cannot overwrite each other. A correction leaves virtual time alone.
  */
-export function charge(namespace: string, path: string, change: { readonly pass: number; readonly vtime: number }) {
+export function charge(
+	namespace: string,
+	changes: readonly { readonly path: string; readonly pass: number; readonly vtime?: number }[],
+) {
+	const entries = Object.fromEntries(changes.map(({ path, pass, vtime }, index) => [path, { pass, vtime, index }]));
+	const input = sql.scalar(sql.select({ changes: sql.value(entries, types.jsonb()) }));
+	const change = json.get(input, n.path);
+	const locked = sql.cte(
+		'locked',
+		sql.select({
+			path: n.path,
+			delta: json.text(change, 'pass').cast(types.long),
+			target: json.text(change, 'vtime').cast(types.long),
+		}).from(nodes).where(
+			n.namespace.eq(namespace),
+			withinPaths(n.path, Object.keys(entries)),
+		).orderBy(json.text(change, 'index').cast(types.integer)).for(),
+		{ materialized: true },
+	);
 	return sql.update(nodes, {
-		pass: sql.add(n.pass, change.pass),
-		vtime: sql.fn.greatest(n.vtime, change.vtime),
-	}).where(n.namespace.eq(namespace), n.path.eq(path));
+		pass: sql.add(n.pass, locked.c.delta),
+		vtime: sql.fn.greatest(n.vtime, sql.coalesce(locked.c.target, n.vtime)),
+	}).with(locked).from(locked).where(n.namespace.eq(namespace), n.path.eq(locked.c.path));
 }
 
 /** Record what a claim charged for each of `ids`, so a settle can correct the charge. */
 export function charged(namespace: string, ids: readonly string[], cost: number | null) {
 	return sql.update(jobs, { charged: cost }).where(j.namespace.eq(namespace), j.id.in([...ids]));
-}
-
-/**
- * Add `pass` to each node of one path, without changing `vtime`. Settle uses this for its correction and recovery
- * uses it with a negative value to return a lost claim's charge.
- */
-export function correct(namespace: string, path: string, pass: number) {
-	return sql.update(nodes, { pass: sql.add(n.pass, pass) }).where(n.namespace.eq(namespace), n.path.eq(path));
 }
 
 /** Milliseconds since one attempt of a job started, or `null` when the attempt is not saved. */
