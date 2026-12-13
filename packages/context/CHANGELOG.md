@@ -12,7 +12,7 @@
   `@okikio/sql/types` now names the `fn` groups `rows`, `time`, `numbers`, `text` and `system` as types.
   The catalog, resource and server middleware brand symbols are now exported, so declarations can name them.
   The hash native backend looks up `node:crypto` on the first call. Importing a hash module does no lookup.
-- [f2f5e62](https://github.com/okikio/utils/commit/f2f5e622a31f6b0d65529c7631c504a0a85b9750) Move dependencies to their latest releases. Telemetry's optional OpenTelemetry packages move to the 3.1.1 stable line, the 0.301.2 exporters and API 1.10.0; callers that pass their own OpenTelemetry 2.x providers or exporters should upgrade them too. LogTape keeps its own OpenTelemetry logs tree. Duration uses `temporal-polyfill` 1.0.8, storage uses `postgres` 4.1.1, and the `@std/async` and `@std/http` floors move to 1.5.1 and 1.1.4.
+- [f2f5e62](https://github.com/okikio/utils/commit/f2f5e622a31f6b0d65529c7631c504a0a85b9750) Move dependencies to their latest releases. Telemetry's optional OpenTelemetry packages move to the 3.1.1 stable line, the 0.301.2 exporters and API 1.10.0; callers that pass their own OpenTelemetry 2.x providers or exporters should upgrade them too. Duration uses `temporal-polyfill` 1.0.8, storage uses `postgres` 4.1.1, and the `@std/async` and `@std/http` floors move to 1.5.1 and 1.1.4.
 - Publish the first test release on npm and JSR.
 - Updated dependencies: @okikio/collection (npm)@0.0.1-beta, @okikio/dispose (npm)@0.0.1-beta, @okikio/duration (npm)@0.0.1-beta, @okikio/schema (npm)@0.0.1-beta, @okikio/storage (npm)@0.0.1-beta, @okikio/telemetry (npm)@0.0.1-beta
 

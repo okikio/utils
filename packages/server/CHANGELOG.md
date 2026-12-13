@@ -12,7 +12,7 @@
   `@okikio/sql/types` now names the `fn` groups `rows`, `time`, `numbers`, `text` and `system` as types.
   The catalog, resource and server middleware brand symbols are now exported, so declarations can name them.
   The hash native backend looks up `node:crypto` on the first call. Importing a hash module does no lookup.
-- [f2f5e62](https://github.com/okikio/utils/commit/f2f5e622a31f6b0d65529c7631c504a0a85b9750) Move dependencies to their latest releases. Telemetry's optional OpenTelemetry packages move to the 3.1.1 stable line, the 0.301.2 exporters and API 1.10.0; callers that pass their own OpenTelemetry 2.x providers or exporters should upgrade them too. LogTape keeps its own OpenTelemetry logs tree. Duration uses `temporal-polyfill` 1.0.8, storage uses `postgres` 4.1.1, and the `@std/async` and `@std/http` floors move to 1.5.1 and 1.1.4.
+- [f2f5e62](https://github.com/okikio/utils/commit/f2f5e622a31f6b0d65529c7631c504a0a85b9750) Move dependencies to their latest releases. Telemetry's optional OpenTelemetry packages move to the 3.1.1 stable line, the 0.301.2 exporters and API 1.10.0; callers that pass their own OpenTelemetry 2.x providers or exporters should upgrade them too. Duration uses `temporal-polyfill` 1.0.8, storage uses `postgres` 4.1.1, and the `@std/async` and `@std/http` floors move to 1.5.1 and 1.1.4.
 - [47a0714](https://github.com/okikio/utils/commit/47a07146a5bc18484983ff8a1cb0562e1ce16251) Select successful responses by their declared status and media type. Preserve ordinary JSON fields named `meta` and
   `data`; unwrap only an explicit data envelope, a timestamped response or a page. Producers that attach occurrence
   metadata must declare `envelope: 'data'` for clients that read that envelope.
