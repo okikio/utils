@@ -8,7 +8,7 @@ import * as processes from '@okikio/runtime/node/process';
 import { attempt, Engine, Work } from './mod.ts';
 import type { EngineProvider } from '@okikio/workflow';
 
-/** Start exactly one physical host. The returned provider owns and joins its host at disposal. */
+/** Use the default cancellation window for both hosts. A short thread shutdown also cuts off its cleanup receipt. */
 export async function open(ctx: context.Context, kind: 'worker' | 'process') {
 	return kind === 'worker'
 		? await worker.create({
@@ -18,7 +18,6 @@ export async function open(ctx: context.Context, kind: 'worker' | 'process') {
 			maximum: 1,
 			module: new URL('./thread.ts', import.meta.url),
 			create: (module) => threads.create(module),
-			shutdownMs: 100,
 		})
 		: await child.create({
 			ctx,
