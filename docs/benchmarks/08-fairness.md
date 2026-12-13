@@ -14,10 +14,15 @@ mise run bench:fairness -- many hot
 
 Run one benchmark process at a time. Two processes, or a test run that resets the schema, change the results.
 
-Read `many.results[].one` for the 50 single claims. Compare those percentiles to the 5 ms and 25 ms targets.
-The batch timings describe the rest of the drain. In `hot`, compare `claimed`, `unique` and `completed` before using
-`perSecond`. A run with missing or repeated jobs or a lock timeout prints its counts and exits with a failure.
-Only a capacity conflict counts as `busy`. Unexpected database errors stop the measurement.
+Read `failures` first. The command prints the measurements for every selected scenario and exits with a
+failure if any of these checks fail. Unexpected database errors stop the measurement immediately.
+
+- At each queue size, the 50 single claims in `many.results[].one` must have a median at or below 5 ms and a
+  p99 at or below 25 ms. With 50 samples the reported p99 is the slowest sample. Batch timings cover the rest of the queue.
+- In `hot`, check that 1,600 jobs were claimed, distinct and completed without lock timeouts. Only a capacity
+  conflict counts as `busy`. Compare throughput separately on the same host.
+- In `weights`, each share must be within 5% of its target. In `tree`, every level must score at least 0.95.
+- In `light`, all 1,550 jobs must finish. Compare the last light start to the ideal of 100 manually.
 
 ## Results of 2026-11-30
 
