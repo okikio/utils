@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/sql",
-	"version": "0.1.0",
+	"version": "0.0.1-beta",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -19,7 +19,7 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/duration": "workspace:^0.1.0"
+		"@okikio/duration": "workspace:^0.0.1-beta"
 	},
 	"devDependencies": {
 		"@okikio/tools": "workspace:*",

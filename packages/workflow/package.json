@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/workflow",
-	"version": "1.0.0",
+	"version": "0.0.1-beta",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -17,22 +17,22 @@
 		"./replay": "./replay/mod.ts"
 	},
 	"dependencies": {
-		"@okikio/dispose": "workspace:^0.1.0",
+		"@okikio/dispose": "workspace:^0.0.1-beta",
 		"@std/encoding": "npm:@jsr/std__encoding@^1.0.11",
-		"@okikio/collection": "workspace:^1.0.0",
-		"@okikio/context": "workspace:^1.0.0",
-		"@okikio/duration": "workspace:^0.1.0",
-		"@okikio/capability": "workspace:^1.0.0",
-		"@okikio/result": "workspace:^1.0.0",
-		"@okikio/schema": "workspace:^1.0.0",
-		"@okikio/telemetry": "workspace:^0.1.0",
+		"@okikio/collection": "workspace:^0.0.1-beta",
+		"@okikio/context": "workspace:^0.0.1-beta",
+		"@okikio/duration": "workspace:^0.0.1-beta",
+		"@okikio/capability": "workspace:^0.0.1-beta",
+		"@okikio/result": "workspace:^0.0.1-beta",
+		"@okikio/schema": "workspace:^0.0.1-beta",
+		"@okikio/telemetry": "workspace:^0.0.1-beta",
 		"@okikio/observables": "^1.4.0",
-		"@okikio/task": "workspace:^0.1.0",
-		"@okikio/authz": "workspace:^0.1.0",
-		"@okikio/scheduler": "workspace:^1.0.0"
+		"@okikio/task": "workspace:^0.0.1-beta",
+		"@okikio/authz": "workspace:^0.0.1-beta",
+		"@okikio/scheduler": "workspace:^0.0.1-beta"
 	},
 	"devDependencies": {
-		"@okikio/activity": "workspace:^1.0.0",
+		"@okikio/activity": "workspace:^0.0.1-beta",
 		"@okikio/tools": "workspace:*",
 		"@standard-schema/spec": "^1.1.0",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",

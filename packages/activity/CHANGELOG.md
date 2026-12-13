@@ -1,6 +1,21 @@
 # @okikio/activity
 
-## 1.0.0 — 2026-11-07
+## 0.0.1-beta — 2026-12-13
+
+### Patch changes
+
+- [659e8f4](https://github.com/okikio/utils/commit/659e8f4311188b0ee28c1972b71b5239a6bc717d) Every public export now has TSDoc, and `mise run check:docs` keeps it that way. Each package `/types` entry now
+  names the types that its public API uses from other packages. Where two types have the same name, the entry uses a
+  clear alias, for example `TelemetryValue`, `SchemaInput`, `CodecEncoded`, `EngineAlgorithmType` and the `Session*`
+  schemas in `@okikio/storage/types`.
+
+  `@okikio/sql/types` now names the `fn` groups `rows`, `time`, `numbers`, `text` and `system` as types.
+  The catalog, resource and server middleware brand symbols are now exported, so declarations can name them.
+  The hash native backend looks up `node:crypto` on the first call. Importing a hash module does no lookup.
+- Publish the first test release on npm and JSR.
+- Updated dependencies: @okikio/authz (npm)@0.0.1-beta, @okikio/capability (npm)@0.0.1-beta, @okikio/collection (npm)@0.0.1-beta, @okikio/context (npm)@0.0.1-beta, @okikio/dispose (npm)@0.0.1-beta, @okikio/duration (npm)@0.0.1-beta, @okikio/pool (npm)@0.0.1-beta, @okikio/result (npm)@0.0.1-beta, @okikio/schema (npm)@0.0.1-beta, @okikio/streams (npm)@0.0.1-beta, @okikio/worker (npm)@0.0.1-beta, @okikio/workflow (npm)@0.0.1-beta
+
+## Internal milestone 1.0.0 — 2026-11-07
 
 ### Major changes
 
@@ -8,12 +23,12 @@
   requirements, resilience and resources; Collection owns catalogs and records; Scheduler owns capacity, concurrency and
   queues. Result owns failure and fault APIs. Format owns CSV and Sitemap. Runtime replaces Deno, Storage replaces
   Postgres, and Worker owns thread and process protocols. Consumers must update package dependencies and imports.
-  
+
   Use native Schema builders and explicit codecs for application-to-wire conversions across failures, effects, workflows,
   HTTP and storage. Keep Zod as an optional adapter. Preserve exact catalog selections and truthful record enumeration.
   Expand Input for structural browser mocks and native browser types. Support richer duration inputs and explicit clock
   ownership.
-  
+
   Add bounded PostgreSQL queues with shared admission, deduplication, leased claims, expiry fencing, retry and retention.
   Join cancellation and cleanup work, roll back failed codec operations, preserve stream cleanup outcomes, and retain
   progress and instrumentation without giving observers authority over completed work.
@@ -30,4 +45,3 @@
   process and thread providers for saved activity execution. Cover service integration, worker crashes, cleanup,
   cancellation, and operator repair with PostgreSQL container scenarios.
 - Updated dependencies: @okikio/authz@0.1.0, @okikio/capability@1.0.0, @okikio/collection@1.0.0, @okikio/context@1.0.0, @okikio/duration@0.1.0, @okikio/pool@0.1.0, @okikio/result@1.0.0, @okikio/schema@1.0.0, @okikio/streams@0.1.0, @okikio/worker@1.0.0, @okikio/workflow@1.0.0
-
