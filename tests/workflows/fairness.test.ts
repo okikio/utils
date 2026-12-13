@@ -85,6 +85,22 @@ async function weigh(namespace: string, scope: string, weight: number): Promise<
 }
 
 describe('fair claim', () => {
+	it('records the cost and matching attempt of every claimed job in a mixed-cost batch', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await admit(store, 'first', 1);
+		await admit(store, 'second', 1);
+		await sql`update utils_workflow.jobs set cost=7 where namespace=${namespace} and leaf='band:3/second'`;
+		const host = await register(store);
+		const batch = await store.takeBatch(host, [identity(Work)], { limit: 2 });
+		expect(batch.length).toBe(2);
+		const rows = await sql`select j.cost,j.charged,a.state from utils_workflow.jobs j
+			join utils_workflow.attempts a on a.namespace=j.namespace and a.job=j.id
+			and a.generation=j.generation and a.sequence=j.sequence
+			where j.namespace=${namespace} and j.state='claimed' order by j.cost`;
+		expect([...rows]).toEqual([{ cost: 1, charged: 1, state: 'started' }, { cost: 7, charged: 7, state: 'started' }]);
+	});
+
 	it('respects every pause and charge when more than 256 leaves are ready', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = open(namespace);

@@ -133,7 +133,8 @@ export function due(namespace: string, id: string) {
 
 /**
  * Claim a job for one attempt. The lease never passes the attempt's deadline, and the deadline is fixed here:
- * renewal extends permission to work, not the total time to finish.
+ * renewal extends permission to work, not the total time to finish. Copy the stored cost while writing the
+ * lease. This avoids a second job update per cost group and keeps the amount available for a later refund.
  */
 export function claim(
 	namespace: string,
@@ -149,6 +150,7 @@ export function claim(
 ) {
 	return sql.update(jobs, {
 		state: 'claimed',
+		charged: j.cost,
 		generation: claim.generation,
 		sequence: claim.sequence,
 		host: claim.host,

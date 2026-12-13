@@ -129,8 +129,6 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 	const tried = new Set<string>();
 	/** Unread candidates of each leaf, oldest first. */
 	const queued = new Map<string, CandidateType[]>();
-	/** Jobs taken, by the cost charged for them, saved in one statement per cost at the end. */
-	const charged = new Map<number, string[]>();
 	/** The leaf, cost and wait of each job taken, for the per-minute aggregates. */
 	const done: TakenType[] = [];
 	/** Take one candidate if its scope path and its keys allow it, and record the starts on their rates. */
@@ -147,10 +145,9 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 		if (job !== undefined) await spend(tx, namespace, { scopes: rated, keys }, policies);
 		return job;
 	};
-	const charge = (leaf: string | null, cost: number, id: string, head?: number) => {
+	const charge = (leaf: string | null, cost: number, head?: number) => {
 		const node = leaf === null ? undefined : tree.nodes.get(`${leaf}/.`);
 		if (node !== undefined) tree.charge(node, cost, head);
-		charged.set(cost, [...charged.get(cost) ?? [], id]);
 	};
 	/** The next untried candidate of a leaf, reading the leaf again when its list is empty. */
 	const next = async (leaf: string): Promise<CandidateType | undefined> => {
@@ -188,7 +185,7 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 				if (swept === undefined) continue;
 				taken.push(swept);
 				done.push(candidate);
-				charge(candidate.leaf, candidate.cost, candidate.id);
+				charge(candidate.leaf, candidate.cost);
 				break;
 			}
 			if (swept !== undefined) continue;
@@ -215,9 +212,8 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 		}
 		taken.push(job);
 		done.push(candidate!);
-		charge(candidate!.leaf, candidate!.cost, candidate!.id, queued.get(node.leaf!)?.[0]?.head);
+		charge(candidate!.leaf, candidate!.cost, queued.get(node.leaf!)?.[0]?.head);
 	}
-	for (const [cost, ids] of charged) await exec(tx, claim.charged(namespace, ids, cost));
 	// Persist the units we already locked before updating shared stride rows. Otherwise every host
 	// waiting on the same band waits for all capacity writes in this batch too.
 	await holdUnits(store, tx, batch.units, taken.map((job) => job.claim));
@@ -272,7 +268,7 @@ export async function refund(tx: Tx, namespace: string, job: string): Promise<vo
 	const row = await one(tx, claim.status(namespace, job));
 	if (row === undefined || row.state !== 'ready' || row.leaf === null || row.charged === null) return;
 	await adjust(tx, namespace, row.leaf, -row.charged);
-	await exec(tx, claim.charged(namespace, [job], null));
+	await exec(tx, claim.clearCharge(namespace, job));
 }
 
 /**
