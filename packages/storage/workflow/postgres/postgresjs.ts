@@ -29,6 +29,7 @@ import type {
 	ContinuationType,
 	ControlOptionsType,
 	ControlType,
+	DefinitionType,
 	HostType,
 	IdentityType,
 	IntentType,
@@ -42,6 +43,7 @@ import { isClient } from '@okikio/sql/postgres/postgresjs';
 
 import * as tables from './schema/mod.ts';
 import type { Database, Executor } from '@okikio/sql/postgres';
+import { type DeliveryType, fanout, type FanoutType } from './fanout.ts';
 import { type Source } from './connection.ts';
 import { cleanups, history, hosts, jobs, maintenance, operations, runs, shared } from './statements/mod.ts';
 import { days as aggregateDays } from './dispatches.ts';
@@ -1168,6 +1170,13 @@ class PostgresStore implements Store<Tx> {
 				: 'ready';
 			await exec(tx, runs.repair(this.namespace, run.id, state));
 		});
+	}
+	/** Return the group's references only after its admissions and receipt commit together. */
+	async fanout<const D extends readonly DefinitionType[]>(
+		claim: Claim | undefined,
+		options: FanoutType<D>,
+	): Promise<readonly DeliveryType[]> {
+		return await fanout(this, this.#scope, claim, options);
 	}
 	/** Validate current attempt permission before looking up a committed write result for retry reconciliation. */
 	async getReceipt<Input, Value>(

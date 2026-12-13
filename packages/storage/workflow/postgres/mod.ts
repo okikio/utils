@@ -20,3 +20,4 @@ export type {
 export * from './inspect/mod.ts';
 export type { Source } from './connection.ts';
 export type { AuditType, CancelFilterType, CancelResultType } from './controls.ts';
+export type { DeliveryType, FanoutType } from './fanout.ts';

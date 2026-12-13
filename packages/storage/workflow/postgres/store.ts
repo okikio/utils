@@ -4,9 +4,10 @@ import type { TransactionSql } from 'postgres';
 import type { Contract } from '@okikio/schema/codec';
 import type { Claim, ExecutionStore } from '@okikio/workflow';
 import { type Source } from './connection.ts';
+import type { DeliveryType, FanoutType } from './fanout.ts';
 import type { KeyPolicyType, ScopePolicyType } from './limits.ts';
 import type { AuditType, CancelFilterType, CancelResultType } from './controls.ts';
-import type { ReferenceType } from '@okikio/workflow';
+import type { DefinitionType, ReferenceType } from '@okikio/workflow';
 
 /** Native Postgres.js transaction. It remains usable by domain SQL, not just the adapter. */
 export type Transaction = TransactionSql;
@@ -129,6 +130,15 @@ export interface Store<T = Transaction> extends ExecutionStore {
 	): Promise<CancelResultType>;
 	/** Explicitly delete expired, wholly terminal families using a total row budget of 1..1000. */
 	prune(options: { readonly limit: number }): Promise<PruneResult>;
+	/**
+	 * Admit one to sixteen named successors for a saved event in a single transaction.
+	 * Retry with the same job, key and subscriber plan to recover the original references in name order.
+	 * Changed plans fail with receipt_conflict. A refused admission rolls back the whole group.
+	 */
+	fanout<const D extends readonly DefinitionType[]>(
+		claim: Claim | undefined,
+		options: FanoutType<D>,
+	): Promise<readonly DeliveryType[]>;
 	/**
 	 * Check the claim, then commit business SQL and its receipt together.
 	 * The callback must return a receipt from its own `get()` or `save()` call.

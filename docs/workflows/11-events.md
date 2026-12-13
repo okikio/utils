@@ -193,3 +193,43 @@ delivery while the worker is down, timeout after replacement, changed duplicates
 storage limits. It uses PostgreSQL in Testcontainers. The existing
 [container suite](../../tests/workflows/containers.test.ts) covers service and worker containers for the larger import and
 research scenarios.
+
+## Start several runs from one saved event
+
+When a crawler saves a page, the search index and the audit log may each need their own run. A crash between two
+separate submissions could leave the page visible in search with no audit job. Use `store.fanout` inside a saved
+PostgreSQL activity when every subscriber must get a job in the same commit.
+
+The application chooses the subscribers. Keep the routing version and the inputs in the producer's saved data or in
+an immutable application record. The example below assumes that `Index` and `Audit` are registered definitions that
+accept a page ID. The [policy](./03-policy.md#read-the-policy) for the producing run must list both as successor
+choices, allow at least two successors and reserve capacity for the family.
+
+```ts
+const deliveries = await store.fanout(ctx.claim, {
+	key: page.id,
+	version: 'page-saved-v1',
+	targets: [
+		{ name: 'search', definition: Index, input: { page: page.id } },
+		{ name: 'audit', definition: Audit, input: { page: page.id } },
+	],
+});
+```
+
+The returned entries are in subscriber name order. Each has a `name` and a run reference `ref`. Inspect each run
+through its definition with `client.get`. The two jobs can finish or fail independently. An external index still
+needs a repeat-safe write key because an admitted job may run more than once.
+
+- If the worker loses the response, repeat the call on the same job with a current claim. Changing the order is safe.
+  PostgreSQL returns the original run IDs. A new producer job has a separate key space.
+- If routing has changed, restore the original version, names, definitions and inputs. The receipt stores their
+  fingerprint and the accepted references. A changed plan raises `receipt_conflict`. Keep old routing rules available
+  until those jobs have finished retrying.
+- If a subscriber is refused, the entire transaction rolls back, including earlier admissions. Check the saved
+  successor policy and the input and result byte limits before retrying. The event must fit as a group.
+
+Use one to sixteen distinct subscriber names. Keys, names and versions must contain visible text and fit in 128
+characters. Reserve the `fanout:` receipt prefix within this job. The store opens its own transaction, so a separate
+write that saved the page needs its own recovery plan. The
+[PostgreSQL operations tests](../../tests/workflows/operations.test.ts) exercise worker replacement and a refusal
+after the first subscriber was admitted.
