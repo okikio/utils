@@ -33,6 +33,7 @@ export async function consumer(workspace: SourceType): Promise<void> {
 		[
 			'install',
 			'--ignore-scripts',
+			'--strict-peer-deps',
 			'--no-audit',
 			'--no-fund',
 			'--cache',

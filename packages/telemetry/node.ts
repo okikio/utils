@@ -1,6 +1,8 @@
 /** Explicit Node collection. LogTape configuration remains application-owned. SDKs load only when open is called. @module */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { context, metrics, propagation, trace } from '@opentelemetry/api';
+import { inspect } from 'node:util';
+import { context, metrics, propagation, SeverityNumber, trace } from '@opentelemetry/api';
+import type { Logger } from '@opentelemetry/api';
 import type { Sink } from '@logtape/logtape';
 import type { Instrument } from './instrument.ts';
 import { create as instrumentation } from './otel/instrument.ts';
@@ -96,7 +98,7 @@ export async function open(options: Options): Promise<Collection> {
 	};
 	const url = (signal: string): string => `${endpoint.href.replace(/\/$/, '')}/v1/${signal}`;
 	try {
-		const [resources, spans, meters, logs, traceExport, metricExport, logExport, logtape, hooks, core] = await Promise
+		const [resources, spans, meters, logs, traceExport, metricExport, logExport, hooks, core] = await Promise
 			.all([
 				import('@opentelemetry/resources'),
 				import('@opentelemetry/sdk-trace'),
@@ -105,7 +107,6 @@ export async function open(options: Options): Promise<Collection> {
 				import('@opentelemetry/exporter-trace-otlp-http'),
 				import('@opentelemetry/exporter-metrics-otlp-http'),
 				import('@opentelemetry/exporter-logs-otlp-http'),
-				import('@logtape/otel'),
 				import('@opentelemetry/context-async-hooks'),
 				import('@opentelemetry/core'),
 			]);
@@ -179,9 +180,7 @@ export async function open(options: Options): Promise<Collection> {
 			logRecordLimits: { attributeCountLimit: 32, attributeValueLengthLimit: 512 },
 		});
 		closers.push(() => provider.shutdown());
-		const destination = logtape.getOpenTelemetrySink({ loggerProvider: provider });
-		// Borrow the native sink's emission only. The collection, not LogTape, owns provider shutdown.
-		const sink: Sink = (record) => destination(record);
+		const sink = forward(provider.getLogger('@okikio/telemetry'), report);
 		const instrument = instrumentation({ maximumPending: capacity });
 		let closing: Promise<void> | undefined;
 		/** One collection owns global registration; repeated disposal shares its shutdown receipt. */
@@ -209,6 +208,47 @@ export async function open(options: Options): Promise<Collection> {
 		owned = false;
 		throw error;
 	}
+}
+
+const Severity = {
+	trace: SeverityNumber.TRACE,
+	debug: SeverityNumber.DEBUG,
+	info: SeverityNumber.INFO,
+	warning: SeverityNumber.WARN,
+	error: SeverityNumber.ERROR,
+	fatal: SeverityNumber.FATAL,
+};
+
+/**
+ * Borrow the collection's logger. Resetting LogTape must leave the provider available until the application closes it.
+ * Emit synchronously so the SDK can capture the active span before the calling operation finishes.
+ */
+function forward(logger: Logger, report: (error: unknown) => void): Sink {
+	return (record) => {
+		try {
+			const { level, category, timestamp, properties, message } = record;
+			const attributes: Record<string, unknown> = { category };
+			let exception: Error | undefined;
+			for (const [key, value] of Object.entries(properties)) {
+				if (key === 'category' || key === '__proto__' || value === null || value === undefined) continue;
+				if (value instanceof Error) exception = value;
+				else if (value instanceof Date) attributes[key] = value.toISOString();
+				else if (typeof value === 'bigint' || typeof value === 'symbol') attributes[key] = String(value);
+				else attributes[key] = value;
+			}
+			logger.emit({
+				timestamp,
+				severityText: level,
+				severityNumber: Severity[level],
+				body: message.map((part) => typeof part === 'string' ? part : inspect(part, { customInspect: false })).join(''),
+				attributes,
+				exception,
+			});
+		} catch (error) {
+			// A diagnostic field can throw during formatting. The operation that emitted it still owns its result.
+			report(error);
+		}
+	};
 }
 
 /** Track exporter completion errors without changing the SDK's callback or lifecycle contract. */

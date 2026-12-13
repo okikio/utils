@@ -9,6 +9,12 @@ Protocol (OTLP) defines how the application sends those records. The collector's
 it is separate from the greeting API URL.
 LogTape is the application's logging API, and the configured **sink** is the callback that forwards its records.
 
+The sink sends each record directly to the collection's logger under the scope `@okikio/telemetry`. It keeps the
+LogTape category, time and level. A log inside a span carries that span's ID. Use plain data for fields. The SDK can
+discard unsupported values such as circular objects. An explicit error field may send its message and stack to the
+collector, so redact sensitive details in the application before they reach the sink. Resetting LogTape leaves the
+collection open until you close it.
+
 One request therefore follows two paths: the HTTP response goes back to the caller, while diagnostic records go to the
 collector. Either can succeed while the other fails. Read the arrows independently; collector storage and dashboards
 are outside this example.
