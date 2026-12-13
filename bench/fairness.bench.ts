@@ -142,12 +142,15 @@ async function drain(store: storage.Store, host: workflow.HostType, limit: numbe
 
 try {
 	await storage.migrate({ database });
+	const failures: string[] = [];
 	const report: Record<string, unknown> = {
+		failures,
 		database: (await database`select current_setting('server_version') as version`)[0],
 		runtime: process.version,
 	};
 
 	if (run.includes('many')) {
+		const gate = { p50: 5, p99: 25 };
 		const results = [];
 		for (const leaves of [100, 1000, 3000]) {
 			await using f = await fresh();
@@ -185,7 +188,11 @@ try {
 				},
 			});
 		}
-		report.many = { gate: { p50: 5, p99: 25 }, results };
+		report.many = { gate, results };
+		for (const { leaves, one } of results) {
+			if (one.p50 > gate.p50) failures.push(`many: p50 exceeded ${gate.p50} ms at ${leaves} leaves`);
+			if (one.p99 > gate.p99) failures.push(`many: p99 exceeded ${gate.p99} ms at ${leaves} leaves`);
+		}
 	}
 
 	if (run.includes('hot')) {
@@ -239,7 +246,10 @@ try {
 			p50: percentile(times, 0.5),
 			p99: percentile(times, 0.99),
 		};
-		if (jobs.size !== 1600 || claimed !== 1600 || completed !== 1600 || claimTimeouts > 0) process.exitCode = 1;
+		if (jobs.size !== 1600 || claimed !== 1600 || completed !== 1600) {
+			failures.push('hot: expected 1,600 distinct claims and completions');
+		}
+		if (claimTimeouts || completionTimeouts) failures.push('hot: lock timeout during claim or completion');
 	}
 
 	if (run.includes('light')) {
@@ -272,7 +282,13 @@ try {
 		const share = Object.fromEntries(
 			Object.keys(weights).map((scope) => [scope, scopes.filter((s) => s === scope).length / scopes.length]),
 		);
-		report.weights = { claims: scopes.length, share, expected: { w1: 1 / 7, w2: 2 / 7, w4: 4 / 7 } };
+		const expected = { w1: 1 / 7, w2: 2 / 7, w4: 4 / 7 };
+		report.weights = { claims: scopes.length, share, expected };
+		for (const [scope, target] of Object.entries(expected)) {
+			if (Math.abs(share[scope]! - target) > target * 0.05) {
+				failures.push(`weights: ${scope} missed its share by over 5%`);
+			}
+		}
 	}
 
 	if (run.includes('tree')) {
@@ -301,10 +317,17 @@ try {
 			}
 			return jain([...totals.values()]);
 		};
-		report.tree = { claims: scopes.length, gate: 0.95, tenants: count(1), departments: count(2), teams: count(3) };
+		const levels = { tenants: count(1), departments: count(2), teams: count(3) };
+		const gate = 0.95;
+		report.tree = { claims: scopes.length, gate, ...levels };
+		for (const [level, score] of Object.entries(levels)) {
+			if (score < gate) failures.push(`tree: ${level} scored below ${gate}`);
+		}
 	}
 
+	// Keep every scenario in the report even when the first queue exceeds its budget.
 	console.log(JSON.stringify(report, null, 2));
+	if (failures.length) process.exitCode = 1;
 } finally {
 	await database.end({ timeout: 5 });
 }
