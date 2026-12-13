@@ -126,6 +126,21 @@ mise run release:publish -- --target jsr --check
 The npm dry run requires prepared artifact directories. Publication also requires a Git checkout; ordinary source and
 consumer tests can run from a ZIP checkout. See [packaging](./02-packaging.md) for artifact inspection and inference checks.
 
+## Retry packages that can install on their own
+
+If the first missing npm publisher blocks unrelated libraries, dispatch the same release workflow on the tested
+`main` revision with `operation=publish` and `npm_batch=independent`. The normal evidence and consumer checks
+still run. This mode skips JSR and GitHub releases. Sampo attempts each tested artifact with no internal runtime,
+optional or peer dependency in a separate publish plan. The first beta qualifies `collection`, `dispose` and
+`duration`. A missing publisher can still reject one package. Read the job summary and check each public
+`beta` tag before assuming anything shipped.
+
+To preview without uploading, run `NPM_BATCH=independent node tools/releases/publish.ts --target npm --check`
+after building and testing the release candidates. Use a dedicated checkout. The command temporarily narrows
+Sampo's package selection in `.sampo/config.toml` and restores the original file when it exits normally or throws.
+If the machine stops abruptly, check that file before the next release. After fixing registry permissions, resume
+with `npm_batch=all`. Sampo skips versions already published.
+
 ## Configure the hosted release identity
 
 Before the first hosted release, the repository owner must configure these external settings:
