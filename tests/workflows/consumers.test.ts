@@ -2,7 +2,8 @@
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before, describe, it } from 'node:test';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { expect } from '@std/expect';
@@ -126,6 +127,48 @@ describe('the import and research applications consumer recovery', () => {
 	});
 	after(async () => {
 		await cleanup.disposeAsync();
+	});
+	it('resumes the saved crawl in Deno after the Node worker dies before acknowledging the first page', async () => {
+		const namespace = crypto.randomUUID();
+		const env = { ...process.env, DATABASE_URL: databaseUrl, CRAWL_NAMESPACE: namespace };
+		const file = 'examples/crawl-saved/main.ts';
+		const cwd = new URL('../../', import.meta.url);
+		const launch = promisify(execFile);
+		const options = { cwd, env, timeout: 45_000 };
+		await launch(process.execPath, [file, 'prepare'], options);
+		await expect(launch(process.execPath, ['tests/workflows/scenarios/crawl.ts'], options)).rejects.toMatchObject({
+			signal: 'SIGKILL',
+		});
+		const [saved] = await sql`select run,page,title from crawl_pages where namespace=${namespace}`;
+		expect(saved).toMatchObject({ page: 'index', title: 'Field notes' });
+		const result = await launch(process.env.DENO_BIN ?? 'deno', [
+			'run',
+			'--frozen',
+			'--allow-env',
+			'--allow-read',
+			'--allow-run=node',
+			'--allow-net',
+			file,
+			'start',
+		], options);
+		expect(result.stdout).toContain(
+			JSON.stringify({ completed: saved!.run, result: { index: 'Field notes', details: 'Winter trees' } }),
+		);
+		expect(result.stdout).not.toContain('"saved":"index"');
+		const repeated = await launch(process.execPath, [file, 'start'], options);
+		expect(repeated.stdout).toContain(JSON.stringify({ accepted: saved!.run }));
+		expect(repeated.stdout).not.toContain('"saved":');
+		const inspection = await launch(process.execPath, [file, 'inspect'], options);
+		expect(JSON.parse(inspection.stdout)).toMatchObject({
+			pages: [{ run: saved!.run, page: 'details', title: 'Winter trees' }, {
+				run: saved!.run,
+				page: 'index',
+				title: 'Field notes',
+			}],
+			pending: [],
+			launches: [],
+			capacity: [{ owner: 'compute:site', held: 0, free: 1 }],
+		});
 	});
 	it('restarts a the import application import at saved batches, accepts background work, and runs cleanup in reverse order', async () => {
 		const namespace = crypto.randomUUID();
