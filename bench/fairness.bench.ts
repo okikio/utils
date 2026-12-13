@@ -129,7 +129,6 @@ try {
 	if (run.includes('many')) {
 		const gate = { p50: 5, p99: 25 };
 		const results = [];
-		report.many = { gate, results };
 		for (const leaves of [100, 1000, 3000]) {
 			scenario = `many: ${leaves} leaves`;
 			await using f = await fresh();
@@ -155,10 +154,11 @@ try {
 			single.sort((a, b) => a - b);
 			const { times, scopes } = await drain(f.store, host, 16);
 			if (scopes.length !== leaves - single.length) throw new Error('The batch drain left jobs behind.');
+			const one = { p50: percentile(single, 0.5), p99: percentile(single, 0.99) };
 			results.push({
 				leaves,
 				ready: { p50: percentile(reads, 0.5), p99: percentile(reads, 0.99) },
-				one: { p50: percentile(single, 0.5), p99: percentile(single, 0.99) },
+				one,
 				batch16: {
 					calls: times.length,
 					jobs: scopes.length,
@@ -166,8 +166,7 @@ try {
 					p99: percentile(times, 0.99),
 				},
 			});
-		}
-		for (const { leaves, one } of results) {
+			report.many = { gate, results };
 			if (one.p50 > gate.p50) failures.push(`many: p50 exceeded ${gate.p50} ms at ${leaves} leaves`);
 			if (one.p99 > gate.p99) failures.push(`many: p99 exceeded ${gate.p99} ms at ${leaves} leaves`);
 		}
