@@ -1341,6 +1341,13 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 			const origin = await first.ready();
 			const { ref } = await source(client);
 			await first.event('import.cleanup');
+			// Parsing accepts a resolution workflow before it enters cleanup. Let that independent
+			// work finish so the active slot below can only belong to the suspended cleanup.
+			await until(async () => {
+				const [resolution] = await sql`select state from utils_workflow.runs
+					where namespace = ${namespace} and definition = ${Resolution.id}`;
+				return resolution?.state === 'completed';
+			});
 			first.child.kill('SIGTERM');
 			const event = await first.event('drain');
 			expect(event.code).toBe('drain_timeout');
@@ -1443,16 +1450,16 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 			await first.ready();
 			const { input, ref } = await research(client, 20_000);
 			await client.wait(Acquire, ref, { signal: AbortSignal.timeout(15_000) });
-			// A raw owner holds the same row as Delete and records a last accepted write just before expiry.
+			// The writer holds the owner lock before expiry. Commit its last write only after the
+			// deletion job is claimed. A slow worker can otherwise miss the two-second retention window.
 			await sql.begin(async (tx) => {
-				await tx`select id from research where scope=${input.scope} for update`;
-				await until(
-					async () =>
-						(await tx`select clock_timestamp() >= ${input.expiresAt}::timestamptz - interval '20 milliseconds' as due`)[
-							0
-						]!.due,
-					30_000,
-				);
+				await tx`select id from research where scope = ${input.scope} for update`;
+				await until(async () => {
+					const [claim] = await tx`select j.id from utils_workflow.jobs j
+						join utils_workflow.runs r on r.namespace = j.namespace and r.id = j.run
+						where j.namespace = ${namespace} and r.definition = ${Expire.id} and j.state = 'claimed'`;
+					return claim !== undefined;
+				}, 30_000);
 				await tx`update research set latest_at=clock_timestamp() where scope=${input.scope}`;
 			});
 			const event = await first.event('research.expiry.committed');
