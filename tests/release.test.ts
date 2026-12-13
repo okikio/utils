@@ -1,11 +1,13 @@
 /** Keep npm/JSR version identity aligned while preserving authored manifest comments. @module */
 import { describe, it } from 'node:test';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect } from '@std/expect';
 import { candidates } from '#tools/releases/candidates.ts';
 import { jsrConfig, jsrMembers } from '#tools/releases/jsr.ts';
 import { checkLinks } from '#tools/releases/links.ts';
+import { prepareNotes } from '#tools/releases/first.ts';
 import { versions } from '#tools/releases/versions.ts';
 
 /** Own a disposable repository partition; no assertion can write the actual package manifests. */
@@ -21,6 +23,33 @@ async function fixture() {
 	await writeFile(path, '{\n // Keep source publication intent.\n "name": "@example/owned", "version": "1.1.0",\n}\n');
 	return { root, path, [Symbol.asyncDispose]: () => rm(root, { recursive: true }) };
 }
+
+describe('first beta changelogs', () => {
+	it('separates internal migration notes from the beta without dropping continuation lines', async () => {
+		await using scope = await fixture();
+		const member = { name: '@example/owned', path: resolve(scope.root, 'packages/example') };
+		const file = resolve(member.path, 'CHANGELOG.md');
+		const heading = '# @example/owned\n\n';
+		const history = '1.0.0 — 2026-11-07\n\n- Move the imports,\n  then migrate the database.\n';
+		const beta = '## 0.0.1-beta — 2026-12-12\n\n- First test build.\n';
+		await writeFile(file, heading + '## ' + history);
+		prepareNotes([member], () => {
+			expect(readFileSync(file, 'utf8')).toBe(heading);
+			writeFileSync(file, heading + beta);
+		});
+		expect(await readFile(file, 'utf8')).toBe(heading + beta + '\n## Internal milestone ' + history);
+	});
+
+	it('restores the original notes when Sampo does not write the beta', async () => {
+		await using scope = await fixture();
+		const member = { name: '@example/owned', path: resolve(scope.root, 'packages/example') };
+		const file = resolve(member.path, 'CHANGELOG.md');
+		const source = '# @example/owned\n\n## 0.1.0\n\n- Read the old notes.\n';
+		await writeFile(file, source);
+		expect(() => prepareNotes([member], () => {})).toThrow('Missing beta notes');
+		expect(await readFile(file, 'utf8')).toBe(source);
+	});
+});
 
 describe('release version projection', () => {
 	it('rejects drift, preserves JSONC, and synchronizes idempotently', async () => {
