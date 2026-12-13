@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/schema",
-	"version": "1.0.0",
+	"version": "0.0.1-beta",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -18,15 +18,15 @@
 		"./wire": "./wire/mod.ts"
 	},
 	"dependencies": {
-		"@okikio/collection": "workspace:^1.0.0",
-		"@okikio/duration": "workspace:^0.1.0",
+		"@okikio/collection": "workspace:^0.0.1-beta",
+		"@okikio/duration": "workspace:^0.0.1-beta",
 		"@standard-schema/spec": "^1.1.0"
 	},
 	"devDependencies": {
-		"@okikio/hono": "workspace:^0.1.0",
-		"@okikio/http": "workspace:^1.0.0",
-		"@okikio/query": "workspace:^1.0.0",
-		"@okikio/server": "workspace:^1.0.0",
+		"@okikio/hono": "workspace:^0.0.1-beta",
+		"@okikio/http": "workspace:^0.0.1-beta",
+		"@okikio/query": "workspace:^0.0.1-beta",
+		"@okikio/server": "workspace:^0.0.1-beta",
 		"@okikio/tools": "workspace:*",
 		"@sinclair/typebox": "0.34.52",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",

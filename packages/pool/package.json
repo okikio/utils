@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/pool",
-	"version": "0.1.0",
+	"version": "0.0.1-beta",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -13,10 +13,10 @@
 	},
 	"dependencies": {
 		"@okikio/observables": "^1.4.0",
-		"@okikio/context": "workspace:^1.0.0",
-		"@okikio/duration": "workspace:^0.1.0",
-		"@okikio/telemetry": "workspace:^0.1.0",
-		"@okikio/dispose": "workspace:^0.1.0"
+		"@okikio/context": "workspace:^0.0.1-beta",
+		"@okikio/duration": "workspace:^0.0.1-beta",
+		"@okikio/telemetry": "workspace:^0.0.1-beta",
+		"@okikio/dispose": "workspace:^0.0.1-beta"
 	},
 	"devDependencies": {
 		"@okikio/tools": "workspace:*",
