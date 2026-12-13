@@ -2,12 +2,33 @@
 import * as telemetry from '@okikio/telemetry/instrument';
 import type { TransactionSql } from 'postgres';
 import type { Contract } from '@okikio/schema/codec';
-import type { Claim, ExecutionStore } from '@okikio/workflow';
+import type { Claim, ExecutionStore, placement } from '@okikio/workflow';
 import { type Source } from './connection.ts';
 import type { DeliveryType, FanoutType } from './fanout.ts';
 import type { KeyPolicyType, ScopePolicyType } from './limits.ts';
 import type { AuditType, CancelFilterType, CancelResultType } from './controls.ts';
 import type { DefinitionType, ReferenceType } from '@okikio/workflow';
+
+/**
+ * A provider may still own these compute units. The worker may already be gone.
+ * Use the immutable ID to locate and permanently stop that exact launch.
+ */
+export interface AllocationType extends Pick<Claim, 'jobId' | 'runId' | 'generation' | 'hostId' | 'hostGeneration'> {
+	/** Provider launch key. Never reuse this identifier after a stop. */
+	readonly id: string;
+	/** Name of the controller that can attest to a final stop. */
+	readonly provider: string;
+	/** Original capacity owners and their generations, in root-first order. */
+	readonly owners: readonly placement.BoundaryType[];
+	/** Database time when the reservation was made, as an ISO timestamp. */
+	readonly created: string;
+}
+
+/** A trusted controller's assertion that this launch has stopped and cannot restart. */
+export interface StopType extends Pick<AllocationType, 'id' | 'provider'> {
+	/** Stable, non-secret reference to the controller receipt. A PID or a timeout is insufficient. */
+	readonly evidence: string;
+}
 
 /** Native Postgres.js transaction. It remains usable by domain SQL, not just the adapter. */
 export type Transaction = TransactionSql;
@@ -78,6 +99,19 @@ export interface PruneResult {
  * transaction domain SQL receives: the native Postgres.js transaction, or an `Executor` on another database.
  */
 export interface Store<T = Transaction> extends ExecutionStore {
+	/**
+	 * Reserve the claim's compute slots before starting external work. Returns the same launch ID on retry.
+	 * The provider must deduplicate starts by ID and prevent future starts once it acknowledges a stop.
+	 * Without a controller, leave the reservation in place if a launch or stop is uncertain.
+	 */
+	allocate(claim: Claim, provider: string): Promise<string>;
+	/** Read up to 100 unconfirmed launches. Pass the last ID as `after` and restart the scan on each pass. */
+	allocations(options?: { after?: string; limit?: number }): Promise<readonly AllocationType[]>;
+	/**
+	 * Record a trusted provider's stop receipt. Repeating the exact receipt is safe.
+	 * Only the controller should call this method. The store cannot independently observe external processes.
+	 */
+	confirmStopped(stop: StopType): Promise<void>;
 	/** Take up to `limit` (1 to 64) jobs in one transaction. Always present on this store. */
 	takeBatch: NonNullable<ExecutionStore['takeBatch']>;
 	/** Pause future admissions of one run. Always present on this store. */

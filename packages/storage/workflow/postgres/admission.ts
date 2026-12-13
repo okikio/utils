@@ -13,7 +13,7 @@ import {
 	ReferenceSchema,
 } from '@okikio/workflow/execution';
 import type { AdmissionType, AttemptType, Claim, HostType, IdentityType, ReferenceType } from '@okikio/workflow';
-import { capacity, cleanups, hosts, jobs, runs, shared } from './statements/mod.ts';
+import { allocations, capacity, cleanups, hosts, jobs, runs, shared } from './statements/mod.ts';
 import { type ReceiptType, type WriteOptions } from './store.ts';
 import { exec, type Native, one, reserve, rows, RunSchema, type RunType, type Tx } from './queries.ts';
 import { place, type PlaceOptionsType } from './fairness.ts';
@@ -359,9 +359,8 @@ export async function holdUnits(
 }
 
 /**
- * Make a compute node's units match its `capacity`. A new generation frees every unit first, because claims of the
- * replaced node no longer count against it. Call this after the node row is saved for update, so no claim of the node
- * is running.
+ * Resize after locking the node. A replacement can discard old claims, but must leave every reserved
+ * unit addressable until its provider confirms stop. Removing a capacity limit also removes its unit rows.
  */
 export async function syncUnits(
 	store: StoreScopeType,
@@ -370,8 +369,13 @@ export async function syncUnits(
 	replaced: boolean,
 ): Promise<void> {
 	const owner = capacity.node(node.id);
-	if (replaced) await exec(tx, capacity.clear(store.namespace, owner));
 	const total = node.capacity ?? 0;
+	if (replaced) {
+		if (await one(tx, allocations.displaced(store.namespace, owner, total))) {
+			throw new ExecutionError('allocation_active');
+		}
+		await exec(tx, capacity.clear(store.namespace, owner));
+	}
 	await exec(tx, capacity.shrink(store.namespace, owner, capacity.slot, total));
 	// Insert in chunks, so a large capacity stays under the bind-parameter limit of one statement.
 	for (let from = 0; from < total; from += 1024) {

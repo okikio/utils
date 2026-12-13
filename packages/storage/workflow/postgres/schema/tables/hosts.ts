@@ -3,6 +3,7 @@
  *
  * @module
  */
+import type { placement } from '@okikio/workflow';
 import * as sql from '@okikio/sql/postgres';
 import { types } from '@okikio/sql/postgres';
 import { clock, space } from './space.ts';
@@ -46,8 +47,8 @@ export const compute = space.table('compute', {
 /**
  * One row per unit of capacity that an owner shares between hosts. Today the owner is a compute node and the
  * dimension is `slot`, with one row for each of the node's `capacity` slots. A claim holds a unit by writing its job
- * and the job's claim generation. The unit is free again as soon as that job is no longer claimed with that
- * generation, so settle, revoke, cancel and recovery never have to write here and a count cannot drift.
+ * and its generation. The unit becomes free when that claim ends and any external allocation has stopped.
+ * A worker that starts external work must reserve its units before launch.
  *
  * Claims lock free units with `FOR UPDATE SKIP LOCKED`, so hosts under one node take different units at the same
  * time instead of waiting for one counter row. `since` is when the unit was last held (or created). A claim reads the
@@ -59,10 +60,38 @@ export const capacity = space.table('capacity', {
 	dimension: sql.column(types.text()),
 	unit: sql.column(types.integer),
 	job: sql.column(types.uuid).nullable(),
+	allocation: sql.column(types.uuid).nullable(),
 	generation: sql.column(types.integer).nullable(),
 	since: sql.column(types.timestamptz).default(clock),
 }, (c) => ({
 	primaryKey: [c.namespace, c.owner, c.dimension, c.unit],
 	checks: [c.unit.gte(0)],
-	indexes: [{ name: 'capacity_since', on: [c.namespace, c.owner, c.dimension, c.since] }],
+	indexes: [
+		{ name: 'capacity_since', on: [c.namespace, c.owner, c.dimension, c.since] },
+		{ name: 'capacity_job', on: [c.namespace, c.job, c.generation], where: c.job.isNotNull() },
+		{ name: 'capacity_allocation', on: [c.namespace, c.allocation], where: c.allocation.isNotNull() },
+	],
+}));
+
+/**
+ * Each ID names one external launch, even if the host is replaced or its run is pruned.
+ * Keep the stop receipt so a delayed request cannot reserve the same attempt a second time.
+ */
+export const allocations = space.table('allocations', {
+	namespace: sql.column(types.text()),
+	id: sql.column(types.uuid),
+	provider: sql.column(types.text()),
+	run: sql.column(types.uuid),
+	job: sql.column(types.uuid),
+	generation: sql.column(types.integer),
+	host: sql.column(types.text()),
+	host_generation: sql.column(types.integer),
+	owners: sql.column(types.jsonb<readonly placement.BoundaryType[]>()),
+	created: sql.column(types.timestamptz).default(clock),
+	stopped: sql.column(types.timestamptz).nullable(),
+	evidence: sql.column(types.text()).nullable(),
+}, (c) => ({
+	primaryKey: [c.namespace, c.id],
+	unique: [[c.namespace, c.job, c.generation]],
+	indexes: [{ name: 'allocations_open', on: [c.namespace, c.id], where: c.stopped.isNull() }],
 }));

@@ -7,7 +7,8 @@
  * tables, the run's `priority`, and each job's leaf, lane, class, demand, cost and constraint keys. Revision 5 added
  * the `capacity` units of compute nodes. Revision 6 added the `dispatches` claim aggregates and the `changes` audit of
  * operator controls. Revision 7 records which policies each host accepts and copies each immutable policy
- * fingerprint to its pending jobs. Every statement is idempotent. To upgrade, run {@link install} again in this order.
+ * fingerprint to its pending jobs. Revision 8 keeps compute units reserved until external work stops.
+ * Every statement is idempotent. To upgrade, run {@link install} again in this order.
  *
  * ```text
  * create tables -> add newer columns -> backfill -> set not null -> replace the state check
@@ -27,6 +28,7 @@ import * as sql from '@okikio/sql/postgres';
 import { json, types } from '@okikio/sql/postgres';
 import { routines, triggers } from './triggers.ts';
 import {
+	capacity,
 	hosts,
 	instructions,
 	jobs,
@@ -44,7 +46,7 @@ import {
 export * from './tables/mod.ts';
 
 /** The revision this module installs. */
-export const revision = 7;
+export const revision = 8;
 
 const lock = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
 const share = sql.declare('pg_advisory_xact_lock_shared', [types.bigint], types.empty);
@@ -88,6 +90,7 @@ const added: readonly [sql.Table<sql.Columns>, string, sql.AddColumnOptions?][] 
 	[instructions, 'event_key'],
 	[runs, 'paused'],
 	[runs, 'control_revision'],
+	[capacity, 'allocation'],
 	[runs, 'updated_at'],
 	[runs, 'finished_at'],
 	// Older runs get their own ID as chain root before the column requires a value.

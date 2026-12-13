@@ -7,7 +7,7 @@
  *
  * | Module | Tables |
  * | --- | --- |
- * | `hosts.ts` | `version`, `hosts`, `compute`, `capacity` |
+ * | `hosts.ts` | `version`, `hosts`, `compute`, `capacity`, `allocations` |
  * | `runs.ts` | `runs`, `audit`, `events`, `run_events` |
  * | `jobs.ts` | `jobs`, `attempts`, `receipts`, `progress` |
  * | `history.ts` | `instructions`, `cleanups` |
@@ -16,7 +16,7 @@
  *
  * @module
  */
-import { capacity, compute, hosts, version } from './hosts.ts';
+import { allocations, capacity, compute, hosts, version } from './hosts.ts';
 import { cleanups, instructions } from './history.ts';
 import { attempts, jobs, progress, receipts } from './jobs.ts';
 import { audit, events, runEvents, runs } from './runs.ts';
@@ -50,6 +50,7 @@ export const tables = [
 	scopes,
 	constraints,
 	capacity,
+	allocations,
 	dispatches,
 	changes,
 ] as const;

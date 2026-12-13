@@ -5,6 +5,7 @@
  *
  * @module
  */
+export * as allocations from './allocations.ts';
 export * as chain from './chain.ts';
 export * as cleanups from './cleanups.ts';
 export * as history from './history.ts';

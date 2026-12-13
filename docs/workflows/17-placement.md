@@ -133,7 +133,7 @@ such as a browser context still has its own [session lifetime](./18-sessions.md)
 | Provider `concurrency` | One complete activity attempt on a physical host | Result, cancellation, and attempt cleanup have joined |
 | Provider `maximumWaiting` | One queued host acquisition | Grant, cancellation, timeout, or drain |
 | Executor activity capacity | One claimed activity | Settlement or fenced expiry |
-| Compute boundary `capacity` | Claimed attempts across descendant executors | Settlement or fenced expiry |
+| Compute boundary `capacity` | Claims and any [reserved external work](16-operations.md#keep-a-slot-while-an-external-process-may-still-be-running) across descendant executors | The claim ends and the provider confirms any reserved launch has stopped |
 | Durable activation capacity | One running replay/advancement | Parking or settlement |
 
 Worker and process providers default to `concurrency: 1`. Opt into a higher

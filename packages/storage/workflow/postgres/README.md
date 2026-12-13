@@ -16,7 +16,7 @@ The adapter uses PostgreSQL `transaction_timeout` for its owned transactions. Ru
 PostgreSQL 18.3, which matches CI; a server without that setting rejects this workflow path. The separate state and
 queue adapters have their own contracts and do not imply compatibility for this one.
 
-[Drain workers before upgrading to schema revision 7](../../../../docs/workflows/16-operations.md#upgrade-the-schema-deliberately).
+[Drain workers before upgrading to schema revision 8](../../../../docs/workflows/16-operations.md#upgrade-the-schema-deliberately).
 The normal `workflow.serve()` path registers the accepted policy fingerprints automatically. If you register hosts
 directly, pass `policyHashes` in the last argument to `register()` and use the same list in `next()`. Omitting the
 list keeps the old unrestricted behavior. An empty list accepts no jobs or workflow turns. Reusing a host ID
@@ -303,9 +303,11 @@ A claim or a submission locks only what it decides on, so unrelated work in one 
 
 A compute node with a `capacity` keeps one row per unit in the `capacity` table. A claim locks free unit rows with
 `FOR UPDATE SKIP LOCKED` and writes its job into each unit it uses, so hosts under one node take different units at the
-same time. A unit is free again as soon as its job is no longer claimed, so settling, cancelling and recovery never
-write to it, and nothing can drift. Registration makes the rows match the node's `capacity`, at most 65,536 units; a
-new node generation frees every unit, because claims of the replaced node no longer count.
+same time. Ordinarily the unit becomes free when that claim ends. Registration supports up to 65,536 units.
+
+A child process may keep running after its worker loses the claim. To prevent overlap, [reserve the units before
+launch and confirm the stop](../../../../docs/workflows/16-operations.md#keep-a-slot-while-an-external-process-may-still-be-running).
+A replacement registration preserves these reservations. Unknown launches continue to occupy capacity.
 
 A worker calls `takeBatch()` with `wait: false`. When every free unit of a shared node is locked by other claims, the
 call rejects with `ExecutionError('capacity_busy')` at once, and the worker retries after 5 to 25 ms instead of

@@ -1,8 +1,7 @@
 /**
  * Capacity statements. An owner, a compute node or a session, has one row per unit of a dimension (`slot` for a node,
- * `borrow` for a session). A claim
- * holds a unit by writing its job and claim generation into the row; the unit is free again once that job is not
- * claimed with that generation by a live host lifetime. Nothing else has to release it.
+ * `borrow` for a session). A compute unit may also back a physical allocation that outlives its claim.
+ * Either hold blocks reuse. A session borrow follows only the claim.
  *
  * `summary` reads the units of every owner for the inspector.
  *
@@ -67,6 +66,7 @@ function free(namespace: string, owner: string, dimension: string, under?: numbe
 		c.owner.eq(owner),
 		c.dimension.eq(dimension),
 		...(under === undefined ? [] : [c.unit.lt(under)]),
+		c.allocation.isNull(),
 		sql.or(c.job.isNull(), sql.not(held())),
 	] as const;
 }
@@ -131,9 +131,13 @@ export function hold(
 	);
 }
 
-/** Free every unit of an owner, for a node that a new generation replaces. Its old claims no longer count. */
+/** Drop old claim references on replacement. Keep external allocations until their provider confirms stop. */
 export function clear(namespace: string, owner: string) {
-	return sql.update(capacity, { job: null, generation: null }).where(c.namespace.eq(namespace), c.owner.eq(owner));
+	return sql.update(capacity, { job: null, generation: null }).where(
+		c.namespace.eq(namespace),
+		c.owner.eq(owner),
+		c.allocation.isNull(),
+	);
 }
 
 /** Remove the units of a dimension from `total` up, after the owner's total shrinks. */
@@ -143,6 +147,7 @@ export function shrink(namespace: string, owner: string, dimension: string, tota
 		c.owner.eq(owner),
 		c.dimension.eq(dimension),
 		c.unit.gte(total),
+		c.allocation.isNull(),
 	);
 }
 
@@ -192,15 +197,14 @@ export function room<X extends sql.Expr<unknown, string>>(location: X): sql.Expr
 
 /**
  * Units of each owner and dimension, with how many are held now, in owner and dimension order after the cursor. A unit
- * counts as held only while the job it names is still claimed with the saved generation, so this matches what a claim
- * sees.
+ * counts once even while a live claim and an external allocation both hold it.
  */
 export function summary(namespace: string, after: { owner: string; dimension: string } | null, limit: number) {
 	return sql.select({
 		owner: c.owner,
 		dimension: c.dimension,
 		units: sql.fn.count(),
-		held: sql.fn.count(sql.and(c.job.isNotNull(), held())),
+		held: sql.fn.count(sql.or(c.allocation.isNotNull(), sql.and(c.job.isNotNull(), held()))),
 		oldest: sql.fn.min(c.since),
 	}).from(capacity).where(
 		c.namespace.eq(namespace),
