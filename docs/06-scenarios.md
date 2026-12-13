@@ -153,20 +153,31 @@ Executable evidence:
 
 ## workflow-recovery
 
-Run activities through Worker/process hosts, retain durable-shaped completions, replace scheduler/provider replicas, and
-replay.
+A customer submits a file and loses the reply. A worker saves the first 1,000 accounts, then stops before it
+reports success. Can a replacement finish the last five without writing the first batch again?
 
-Failure cases: Expired claims, replaced host generations, lost worker/process execution, and changed fingerprints cannot
-replace terminal authority.
+With Docker running, start in the repository root. The test starts a disposable PostgreSQL container by default.
+Leave `UTILS_WORKFLOW_TEST_DATABASE_URL` unset unless you own a disposable test database.
 
-Ownership: Scheduler/dispatch owns leases; provider owns host execution; external effect sink owns idempotent
-acceptance.
+```sh
+mise run prepare
+mise exec -- node --test --test-name-pattern='SIGKILL at import.batch.committed' tests/workflows/recovery.test.ts
+```
 
-Proof level: the package exposes the programming model, but no concrete deployed durable scheduler consumer was found.
-Repository scenarios use real Worker/process hosts and an in-memory shared history/effect sink; they prove replica
-recovery, not persisted crash recovery.
+Look for the import ID, 1,005 accounts and two batch receipts. The [recovery test](../tests/workflows/recovery.test.ts)
+retries the original submission with the same key and checks that the ID stays the same. It edits a source row
+after the crash. The [replacement worker](../tests/workflows/scenarios/host.ts) polls PostgreSQL with notifications
+off. If it writes the first batch again, the edit changes the first account and the test fails even if the row
+count still looks right. The [import activity](../tests/workflows/scenarios/import.ts) reads the receipt before
+it writes. The account changes and receipt commit in the same transaction.
 
-Executable evidence:
+If the test times out, check database access and the replacement worker's startup output first. To compare a
+crash before the batch was saved, run the same command with `SIGKILL at import.source.committed`. In that case
+the correction must reach the first account.
+
+This checks process loss with a surviving database. A database restore needs a separate exercise. An external
+service also needs its own durable record of accepted writes. These in-memory tests cover local scheduling,
+worker replacement and replay separately.
 
 - [tests/worker/restart.test.ts](../tests/worker/restart.test.ts)
 - [tests/worker/orchestration.test.ts](../tests/worker/orchestration.test.ts)

@@ -297,7 +297,7 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 	});
 
 	for (const boundary of ['import.rows.committed', 'import.source.committed', 'import.batch.committed']) {
-		it(`the import application resumes after SIGKILL at ${boundary}, preserving rows, corrections, and batch receipts`, async () => {
+		it(`the import application resumes after SIGKILL at ${boundary}, preserving rows, corrections, and batch receipts`, async (test) => {
 			const namespace = crypto.randomUUID();
 			await using store = postgres.open({ database: sql, namespace });
 			const client = workflow.client({ store, policy: ImportPolicy });
@@ -312,7 +312,10 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 				await first.event(boundary);
 				await first.kill();
 				await sql`update source_rows set correction='customer correction' where scope=${input.scope} and source=${input.source} and position=1`;
-				replacement = host(namespace);
+				// A lost response can send the original request back after its worker has already died.
+				const retry = await client.submit(Parse, input, { scope: input.scope, key: `source:${input.source}` });
+				expect(retry.id).toBe(ref.id);
+				replacement = host(namespace, '', 'node', { POLL_ONLY: '1' });
 				await replacement.ready();
 				const imported = await client.wait(Parse, ref, { signal: AbortSignal.timeout(20_000), intervalMs: 25 });
 				expect(imported.status).toBe('verified');
@@ -324,7 +327,10 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 				expect(accounts).toHaveLength(1005);
 				expect(rows[0]!.original).toEqual(['name-0']);
 				expect(rows[0]!.correction).toBe('customer correction');
-				if (boundary !== 'import.batch.committed') expect(accounts[0]!.value).toBe('customer correction');
+				// The SQL upsert could repeat and still leave exactly 1,005 rows. The correction distinguishes
+				// a replayed write from a saved receipt when the first batch committed before the crash.
+				const expected = boundary === 'import.batch.committed' ? 'name-0' : 'customer correction';
+				expect(accounts[0]!.value).toBe(expected);
 				const runs = await sql`select * from utils_workflow.runs where namespace=${namespace}`;
 				expect(runs).toHaveLength(2);
 				expect(runs.every((run) => run.state === 'completed')).toBe(true);
@@ -335,6 +341,10 @@ describe('PostgreSQL process-crash recovery', { timeout: 240_000, concurrency: f
 					await sql`select r.value from utils_workflow.receipts r join utils_workflow.jobs j on j.namespace=r.namespace and j.id=r.job where r.namespace=${namespace} and r.key='batch-v1' order by j.path`;
 				expect(receipts).toHaveLength(2);
 				expect(BatchResultSchema.parse((receipts[0]!.value as { value: unknown }).value).count).toBe(1000);
+				expect(BatchResultSchema.parse((receipts[1]!.value as { value: unknown }).value).count).toBe(5);
+				test.diagnostic(
+					`Import ${ref.id} resumed by polling with ${accounts.length} accounts and ${receipts.length} batch receipts.`,
+				);
 			} finally {
 				await first.close();
 				await replacement?.close();

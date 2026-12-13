@@ -79,7 +79,12 @@ const sql = postgresjs(databaseUrl, {
 	},
 });
 try {
-	await using store = postgres.open({ database: sql, namespace, instrument: collection?.instrument });
+	await using store = postgres.open({
+		database: sql,
+		namespace,
+		instrument: collection?.instrument,
+		notifications: process.env.POLL_ONLY !== '1',
+	});
 	const importPolicy = workflow.PolicySchema.parse(
 		process.env.CORE_POLICY ? JSON.parse(process.env.CORE_POLICY) : ImportPolicy,
 	);
