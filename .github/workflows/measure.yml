@@ -1,7 +1,7 @@
 name: Measure
 
-# Compare PostgreSQL workflow claims between a pull request and its base. This is evidence, not a gate: the job fails
-# only when a sample's claims are wrong. The table is written to the job summary and the raw reports are retained.
+# Pull requests compare claim performance with the base and check sample correctness.
+# A manual fairness run checks the selected revision against fixed scheduling budgets on a fresh database.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -12,6 +12,11 @@ on:
       - bench/claim.bench.ts
       - tools/bench/claim.ts
   workflow_dispatch:
+    inputs:
+      fairness:
+        description: Check scheduling budgets on this revision instead of comparing claims with the base
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +50,7 @@ jobs:
           stores: pnpm deno
       - run: mise run prepare:node
       - name: Check out and install the base
+        if: ${{ !inputs.fairness }}
         env:
           BASE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
         run: |
@@ -71,7 +77,14 @@ jobs:
           done
           docker logs postgres
           exit 1
+      - name: Check fairness budgets
+        if: inputs.fairness
+        run: |
+          set -euo pipefail
+          mkdir -p .tmp/artifacts/claim
+          node bench/fairness.bench.ts | tee .tmp/artifacts/claim/fairness.json
       - name: Measure claims
+        if: ${{ !inputs.fairness }}
         run: |
           set -euo pipefail
           mise run bench:claim -- .tmp/artifacts/claim \
