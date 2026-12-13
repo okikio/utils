@@ -23,7 +23,7 @@ export function add(job: sql.InsertRow<typeof jobs.columns, never>) {
 	return sql.insert(jobs, job);
 }
 
-/** Running activity attempts of one host lifetime, with the host's limit. */
+/** Read the host's placement and policy with its free slots while the claim holds the registration lock. */
 export function slots(namespace: string, host: string) {
 	const running = sql.aggregate(
 		sql.select({ count: sql.fn.count() }).from(jobs).where(
@@ -34,7 +34,13 @@ export function slots(namespace: string, host: string) {
 			j.expires.gt(clock),
 		),
 	);
-	return sql.select({ limit: h.activities, active: running }).from(hosts).where(
+	return sql.select({
+		limit: h.activities,
+		active: running,
+		compute: h.compute,
+		affinity: h.affinity,
+		policyHashes: h.policy_hashes,
+	}).from(hosts).where(
 		h.namespace.eq(namespace),
 		h.id.eq(host),
 	);

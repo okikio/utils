@@ -95,6 +95,19 @@ describe('PostgreSQL receipt transaction ownership', { concurrency: false, timeo
 		await cleanup.disposeAsync();
 	});
 
+	it('sets all four waits before running domain SQL', async (test) => {
+		const { store, job, options } = await fixture(test);
+		await store.transaction(job.claim, options, async (tx, receipt) => {
+			const [limits] = await tx`select
+				current_setting('statement_timeout') as statement,
+				current_setting('lock_timeout') as lock,
+				current_setting('idle_in_transaction_session_timeout') as idle,
+				current_setting('transaction_timeout') as transaction`;
+			expect(limits).toEqual({ statement: '5s', lock: '2s', idle: '10s', transaction: '10s' });
+			return await receipt.save('bounded');
+		});
+	});
+
 	it('serializes equal concurrent saves and observes them in invocation order', async (test) => {
 		const { namespace, store, job, options } = await fixture(test);
 		const saved = await store.transaction(job.claim, options, async (_tx, receipt) => {

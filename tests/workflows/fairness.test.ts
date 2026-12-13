@@ -408,6 +408,10 @@ describe('accepted policy routing', () => {
 		expect(await next(hashes)).toBe(0);
 		const batch = await store.takeBatch(host, [identity(Work)], { limit: 2, wait: false });
 		expect(batch.map((item) => item.ref.id)).toEqual([second.id]);
+		// A root activity gets its admission fingerprint directly from the accepted run.
+		const [accepted] = await sql`select fingerprint from utils_workflow.runs
+			where namespace = ${namespace} and id = ${second.id}`;
+		expect(batch[0]!.fingerprint).toBe(accepted!.fingerprint);
 		await store.register('both', definitions, Engine.id, capacity, 60_000, {
 			policyHashes: [...hashes, await fingerprint(policy)],
 		});

@@ -247,9 +247,6 @@ select ("utils_workflow"."compute"."generation")::text as "generation", ("utils_
 -- hosts.nodeShare
 select ("utils_workflow"."compute"."generation")::text as "generation" from "utils_workflow"."compute" where ("utils_workflow"."compute"."namespace" = $1::text) and ("utils_workflow"."compute"."id" = $2::text) for share;
 
--- hosts.placement
-select ("utils_workflow"."hosts"."compute")::text as "compute", ("utils_workflow"."hosts"."affinity")::text as "affinity", ("utils_workflow"."hosts"."policy_hashes")::text as "policyHashes" from "utils_workflow"."hosts" where ("utils_workflow"."hosts"."namespace" = $1::text) and ("utils_workflow"."hosts"."id" = $2::text);
-
 -- hosts.register
 insert into "utils_workflow"."hosts" ("namespace", "id", "generation", "definitions", "policy_hashes", "engine", "activations", "activities", "expires", "compute", "affinity") values ($1::text, $2::text, ($3::text)::int4, ($4::text)::jsonb, ($5::text)::jsonb, $6::text, ($7::text)::int4, ($8::text)::int4, clock_timestamp() + ($9::text)::double precision * interval '1 millisecond', ($10::text)::jsonb, ($11::text)::jsonb) on conflict ("namespace", "id") do update set "generation" = cast("utils_workflow"."hosts"."generation" + ($12::text)::int4 as int4), "definitions" = "excluded"."definitions", "policy_hashes" = "excluded"."policy_hashes", "engine" = "excluded"."engine", "activations" = "excluded"."activations", "activities" = "excluded"."activities", "expires" = "excluded"."expires", "compute" = "excluded"."compute", "affinity" = "excluded"."affinity", "draining" = $13::boolean returning ("utils_workflow"."hosts"."generation")::int4 as "generation";
 
@@ -383,7 +380,7 @@ update "utils_workflow"."attempts" set "state" = $1::text, "ended" = clock_times
 update "utils_workflow"."attempts" set "state" = $1::text, "outcome" = ($2::text)::jsonb, "ended" = clock_timestamp() where ("utils_workflow"."attempts"."namespace" = $3::text) and ("utils_workflow"."attempts"."job" = ($4::text)::uuid) and ("utils_workflow"."attempts"."generation" = ($5::text)::int4);
 
 -- jobs.slots
-select ("utils_workflow"."hosts"."activities")::int4 as "limit", ((select (count(*))::int4 as "count" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."hosts"."namespace") and ("utils_workflow"."jobs"."host" = "utils_workflow"."hosts"."id") and ("utils_workflow"."jobs"."host_generation" = "utils_workflow"."hosts"."generation") and ("utils_workflow"."jobs"."state" = $1::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp())))::int4 as "active" from "utils_workflow"."hosts" where ("utils_workflow"."hosts"."namespace" = $2::text) and ("utils_workflow"."hosts"."id" = $3::text);
+select ("utils_workflow"."hosts"."activities")::int4 as "limit", ((select (count(*))::int4 as "count" from "utils_workflow"."jobs" where ("utils_workflow"."jobs"."namespace" = "utils_workflow"."hosts"."namespace") and ("utils_workflow"."jobs"."host" = "utils_workflow"."hosts"."id") and ("utils_workflow"."jobs"."host_generation" = "utils_workflow"."hosts"."generation") and ("utils_workflow"."jobs"."state" = $1::text) and ("utils_workflow"."jobs"."expires" > clock_timestamp())))::int4 as "active", ("utils_workflow"."hosts"."compute")::text as "compute", ("utils_workflow"."hosts"."affinity")::text as "affinity", ("utils_workflow"."hosts"."policy_hashes")::text as "policyHashes" from "utils_workflow"."hosts" where ("utils_workflow"."hosts"."namespace" = $2::text) and ("utils_workflow"."hosts"."id" = $3::text);
 
 -- jobs.start
 insert into "utils_workflow"."attempts" ("namespace", "job", "generation", "sequence", "state") values ($1::text, ($2::text)::uuid, ($3::text)::int4, ($4::text)::int4, $5::text);
@@ -934,17 +931,8 @@ select (cast(cast((select coalesce(cast(sum("utils_workflow"."instructions"."byt
 -- shared.later
 select (select (((("_okikio_once"."v") at time zone 'UTC'))::date - date '1970-01-01')::text || ' ' || ((extract(hour from (("_okikio_once"."v") at time zone 'UTC')) * 3600000000 + extract(minute from (("_okikio_once"."v") at time zone 'UTC')) * 60000000 + extract(microseconds from (("_okikio_once"."v") at time zone 'UTC')))::int8)::text from (select clock_timestamp() + ($1::text)::double precision * interval '1 millisecond' as "v") as "_okikio_once") as "at";
 
--- shared.limits.0
-select (set_config($1::text, $2::text, true))::text as "value";
-
--- shared.limits.1
-select (set_config($1::text, $2::text, true))::text as "value";
-
--- shared.limits.2
-select (set_config($1::text, $2::text, true))::text as "value";
-
--- shared.limits.3
-select (set_config($1::text, $2::text, true))::text as "value";
+-- shared.limits
+select (set_config($1::text, $2::text, true))::text as "statement", (set_config($3::text, $4::text, true))::text as "lock", (set_config($5::text, $6::text, true))::text as "idle", (set_config($7::text, $8::text, true))::text as "transaction";
 
 -- shared.named
 select ("pg_advisory_xact_lock"("hashtextextended"($1::text, ($2::text)::bigint)))::text as "locked";

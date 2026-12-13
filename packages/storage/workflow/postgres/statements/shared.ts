@@ -73,13 +73,13 @@ export function later(milliseconds: number): sql.Statement<{ at: Temporal.Instan
 }
 
 /** Bound waits inside an adapter transaction; the borrowed pool's defaults stay unchanged. */
-export function limits(): readonly sql.Statement<{ value: string }>[] {
-	return [
-		sql.select({ value: sql.fn.setLocal('statement_timeout', '5000ms') }),
-		sql.select({ value: sql.fn.setLocal('lock_timeout', '2000ms') }),
-		sql.select({ value: sql.fn.setLocal('idle_in_transaction_session_timeout', '10000ms') }),
-		sql.select({ value: sql.fn.setLocal('transaction_timeout', '10000ms') }),
-	];
+export function limits() {
+	return sql.select({
+		statement: sql.fn.setLocal('statement_timeout', '5000ms'),
+		lock: sql.fn.setLocal('lock_timeout', '2000ms'),
+		idle: sql.fn.setLocal('idle_in_transaction_session_timeout', '10000ms'),
+		transaction: sql.fn.setLocal('transaction_timeout', '10000ms'),
+	});
 }
 
 /**
