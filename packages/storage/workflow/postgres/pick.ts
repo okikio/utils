@@ -183,11 +183,16 @@ export class Tree {
 		return undefined;
 	}
 
-	/** Mark a queue node as having nothing this claim can take, so the next walk passes it over. */
+	/** Remove a whole paused scope or an unavailable queue from this claim. */
 	exhaust(node: NodeType): void {
 		const count = node.ready;
-		for (let current: NodeType | undefined = node; current !== undefined; current = current.parent) {
-			current.ready -= count;
+		if (count === 0) return;
+		// A policy can pause both a tenant and one of its teams. Clear every descendant
+		// so a later pause or age sweep cannot subtract the same work a second time.
+		clear(node);
+		for (let parent = node.parent; parent !== undefined; parent = parent.parent) {
+			parent.ready -= count;
+			refresh(parent);
 		}
 	}
 
@@ -199,11 +204,7 @@ export class Tree {
 		node.head = head;
 		for (let current: NodeType | undefined = node; current !== undefined; current = current.parent) {
 			current.ready -= 1;
-			if (current !== node) {
-				let oldest = Infinity;
-				for (const child of current.children) oldest = Math.min(oldest, child.head);
-				current.head = oldest;
-			}
+			if (current !== node) refresh(current);
 			const parent = current.parent;
 			if (parent === undefined) continue;
 			const before = Tree.effective(current);
@@ -220,6 +221,20 @@ export class Tree {
 			.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
 			.map((node) => ({ path: node.path, pass: node.pass - node.read.pass, vtime: node.vtime }));
 	}
+}
+
+/** Clear each available descendant once, even when pauses overlap. */
+function clear(node: NodeType): void {
+	node.ready = 0;
+	node.head = Infinity;
+	for (const child of node.children) if (child.ready > 0) clear(child);
+}
+
+/** Only eligible jobs contribute to a scope's age when sibling passes tie. */
+function refresh(node: NodeType): void {
+	let oldest = Infinity;
+	for (const child of node.children) if (child.ready > 0) oldest = Math.min(oldest, child.head);
+	node.head = oldest;
 }
 
 /** Reuse the scheduler's tie break for siblings with equal pass and head time. */
