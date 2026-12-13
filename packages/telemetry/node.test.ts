@@ -112,6 +112,80 @@ describe('explicit Node collection', { concurrency: false }, () => {
 		expect(collection.errors).toBe(0);
 	});
 
+	it('exports the original LogTape time, category, level, message, fields and exception through one provider', async () => {
+		await using receiver = await collector();
+		await using collection = await open({
+			service: 'fixture',
+			endpoint: receiver.endpoint,
+			traces: false,
+			metrics: false,
+		});
+		collection.sink({
+			category: ['crawl', 'reader'],
+			level: 'warning',
+			timestamp: 1_700_000_000_123,
+			rawMessage: 'Retry page {page}',
+			message: ['Retry page ', 7, ''],
+			properties: {
+				page: 7,
+				category: 'ignore this field',
+				request: 'request-1',
+				error: new TypeError('missing title'),
+			},
+		});
+		await collection.close();
+		const logs = receiver.received.flatMap((data) => data.resourceLogs ?? [])
+			.flatMap((data) => data.scopeLogs).flatMap((data) => data.logRecords);
+		expect(logs).toHaveLength(1);
+		expect(logs[0]).toMatchObject({
+			timeUnixNano: '1700000000123000000',
+			severityNumber: 13,
+			severityText: 'warning',
+			body: { stringValue: 'Retry page 7' },
+		});
+		const fields = Object.fromEntries((logs[0]?.attributes ?? []).map(({ key, value }) => [key, value]));
+		expect(fields).toMatchObject({
+			category: { arrayValue: { values: [{ stringValue: 'crawl' }, { stringValue: 'reader' }] } },
+			request: { stringValue: 'request-1' },
+			'exception.type': { stringValue: 'TypeError' },
+			'exception.message': { stringValue: 'missing title' },
+		});
+	});
+
+	it('reports a field that cannot be read without failing the application or closing the provider', async () => {
+		await using receiver = await collector();
+		const problem = new Error('unreadable');
+		const errors: unknown[] = [];
+		await using collection = await open({
+			service: 'fixture',
+			endpoint: receiver.endpoint,
+			onError: (error) => errors.push(error),
+		});
+		const record = {
+			category: ['reader'],
+			level: 'info',
+			rawMessage: 'saved',
+			message: ['saved'],
+			timestamp: Date.now(),
+		} as const;
+		collection.sink({
+			...record,
+			properties: {
+				get page(): never {
+					throw problem;
+				},
+			},
+		});
+		expect(errors).toEqual([problem]);
+		collection.sink({ ...record, properties: { sequence: 42n, saved: new Date(0) } });
+		await collection.close();
+		const logs = receiver.received.flatMap((data) => data.resourceLogs ?? [])
+			.flatMap((data) => data.scopeLogs).flatMap((data) => data.logRecords);
+		expect(logs).toHaveLength(1);
+		expect(logs[0]?.attributes).toContainEqual({ key: 'sequence', value: { stringValue: '42' } });
+		expect(logs[0]?.attributes).toContainEqual({ key: 'saved', value: { stringValue: new Date(0).toISOString() } });
+	});
+
 	it('never repeats a failing callback and preserves the exact thrown value', async () => {
 		let calls = 0;
 		let rejected = false;
