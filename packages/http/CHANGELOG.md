@@ -4,6 +4,8 @@
 
 ### Patch changes
 
+- Build native Fetch responses with `response.body`, `response.json` and `response.withBody`. A replacement body
+  inherits the upstream status and drops the inherited Content-Length.
 - [f2f5e62](https://github.com/okikio/utils/commit/f2f5e622a31f6b0d65529c7631c504a0a85b9750) Move dependencies to their latest releases. Telemetry's optional OpenTelemetry packages move to the 3.1.1 stable line, the 0.301.2 exporters and API 1.10.0; callers that pass their own OpenTelemetry 2.x providers or exporters should upgrade them too. Duration uses `temporal-polyfill` 1.0.8, storage uses `postgres` 4.1.1, and the `@std/async` and `@std/http` floors move to 1.5.1 and 1.1.4.
 - [47a0714](https://github.com/okikio/utils/commit/47a07146a5bc18484983ff8a1cb0562e1ce16251) Reject raw tab, carriage-return and line-feed characters in HTTP client paths before Fetch can normalize them.
   Read the path once so a caller header getter cannot replace the validated destination. The same admission applies

@@ -4,6 +4,8 @@
 
 ### Patch changes
 
+- Parse robots.txt and match URLs through the new format subpath. Support wildcard precedence and normalized URL
+  escapes while retaining the original directives and Sitemap declarations.
 - Use `store.fanout` in a PostgreSQL activity to admit up to sixteen named successors together. Repeating the
   same event and routing plan on a replacement worker returns the original run references. Keep the routing
   version and inputs available for retries. A changed plan fails with `receipt_conflict`.
