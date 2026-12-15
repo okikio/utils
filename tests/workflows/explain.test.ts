@@ -122,6 +122,12 @@ describe('fairness inspection', () => {
 		await admit(store, 'zed', 1);
 		const host = await register(store, 'h');
 		expect((await store.takeBatch(host, [identity(Work)], { limit: 2 })).length).toBe(2);
+		// Keep the batches in separate buckets without waiting for a wall-clock minute to end.
+		await sql`
+			update utils_workflow.dispatches
+			set minute = minute - interval '1 minute'
+			where namespace = ${namespace}
+		`;
 		expect((await store.takeBatch(host, [identity(Work)], { limit: 8 })).length).toBe(2);
 		const now = Date.now();
 		const range = {
@@ -138,9 +144,10 @@ describe('fairness inspection', () => {
 		// Only 3 levels are kept.
 		expect(await total('acme/sales/emea/west')).toBe(0);
 		expect(await total('zed')).toBe(1);
-		const [minute] = (await inspector.dispatches({ scope: '', ...range })).items;
-		expect(minute!.cost).toBe(4);
-		expect(minute!.waitMs.max).toBeGreaterThanOrEqual(0);
+		const dispatches = await inspector.dispatches({ scope: '', ...range });
+		expect(dispatches.next).toBeNull();
+		expect(dispatches.items.map((minute) => minute.cost)).toEqual([2, 2]);
+		for (const minute of dispatches.items) expect(minute.waitMs.max).toBeGreaterThanOrEqual(0);
 	});
 
 	it('explains each claim test of one job, in claim order', async () => {
