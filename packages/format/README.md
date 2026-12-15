@@ -9,6 +9,7 @@ For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-ru
 | Import                   | Responsibility                                                                                       |
 | ------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `@okikio/format/csv`     | CSV discovery, parsing, row construction and writing, with focused dialect/encoding/header subpaths. |
+| `@okikio/format/robots`  | Parse robots.txt directives, find sitemaps and match URLs against a parsed policy.                  |
 | `@okikio/format/sitemap` | Sitemap and sitemap-index parsing with explicit source preparation.                                  |
 
 The root exports `csv` and `sitemap` namespaces. Both use `@okikio/streams` for reader ownership instead of maintaining

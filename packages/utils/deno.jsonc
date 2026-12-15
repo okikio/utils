@@ -97,6 +97,7 @@
 		"./format/csv/types": "./format/csv/types.ts",
 		"./format/csv/validate": "./format/csv/validate.ts",
 		"./format/csv/write": "./format/csv/write.ts",
+		"./format/robots": "./format/robots.ts",
 		"./format/sitemap": "./format/sitemap.ts",
 		"./format/types": "./format/types.ts",
 		"./hash": "./hash.ts",
