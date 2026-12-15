@@ -26,6 +26,8 @@ describe('benchmark report ownership', () => {
 				'deno.lock': '{}\n',
 				'package.json': '{"type":"module"}\n',
 				'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+				'pnpm-workspace.yaml': 'packages: []\n',
+				'mise.lock': '',
 				'mise.toml': '',
 				'.mise/tasks/bench/run.sh': '',
 				'.mise/tasks/prepare/challengers.sh': '',
@@ -47,7 +49,7 @@ console.error('report collection fixture');
 			for (const directory of ['tools/bench', 'bench', 'tests/fixtures']) {
 				await mkdir(join(root, directory), { recursive: true });
 			}
-			for (const name of ['measure.ts', 'output.ts', 'suite.ts', 'validate.ts']) {
+			for (const name of ['measure.ts', 'inputs.ts', 'output.ts', 'suite.ts', 'validate.ts']) {
 				await copyFile(new URL(`./${name}`, import.meta.url), join(root, 'tools/bench', name));
 			}
 			const cwd = location === 'root' ? root : join(root, 'packages/example');

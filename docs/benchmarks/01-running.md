@@ -256,7 +256,10 @@ README gives the commands and connects results to its programming model.
 `mise run bench` executes every registered program serially. Each program owns a fresh Mitata registration realm. The
 runner stores native JSON samples and stderr separately under `.tmp/artifacts/bench/<timestamp>/`, together with
 runtime, CPU, platform, color policy, GC policy, exact child arguments and SHA-256 hashes of source, fixtures, manifests
-and lockfiles. Source hashes are checked again after the last program. A changed input, failed workload, truncated
+and lockfiles. The input map includes source and fixtures from packages, tests, benchmarks and private tools. It also includes the
+workspace dependency policy, toolchain lock and shell benchmark tasks. An installed consumer adds its import
+selection, archive index and archive bytes. Generated output, dependencies and discovered symlinks are excluded.
+Source hashes are checked again after the last program. A changed input, failed workload, truncated
 report or empty sample set cannot become a completed measurement. A watchdog bounds a stuck program; it is not a speed
 gate. Pass a directory explicitly with `mise run bench -- /path/to/report` when preserving evidence outside the
 checkout.
