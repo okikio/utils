@@ -12,6 +12,7 @@ import {
 } from '#tools/bench/suite.ts';
 import { validateMitata } from '#tools/bench/validate.ts';
 import { claimOutput } from '#tools/bench/output.ts';
+import { inputs } from './inputs.ts';
 const root = new URL('../../', import.meta.url);
 const positional = Deno.args.filter((value) => !value.startsWith('--'));
 const consumer = positional[1];
@@ -70,7 +71,7 @@ const metadata = {
 		? 'Mitata selects Bun.gc(true); its default is once before sampling, with workload overrides; natural GC remains in timed work'
 		: 'Mitata selects the exposed globalThis.gc(); its default is once before sampling, with workload overrides; natural GC remains in timed work',
 	cache: 'fresh program processes; dependency and OS caches may be warm',
-	inputs: await identity(),
+	inputs: await inputs(root, consumer),
 	inputsAfter: undefined as Record<string, string> | undefined,
 	runs: [] as {
 		program: string;
@@ -140,7 +141,7 @@ try {
 			await save();
 		}
 	}
-	metadata.inputsAfter = await identity();
+	metadata.inputsAfter = await inputs(root, consumer);
 	if (JSON.stringify(metadata.inputs) !== JSON.stringify(metadata.inputsAfter)) {
 		metadata.status = 'invalid';
 		throw new Error('Benchmark inputs changed during measurement. Discard timings.');
@@ -159,48 +160,6 @@ console.log(`Validated all native reports in ${output}.`);
 async function save(): Promise<void> {
 	await Deno.writeTextFile(`${output}/meta.json`, `${JSON.stringify(metadata, null, 2)}\n`);
 }
-/** Hash production code, fixtures, registry and lockfiles; generated output and prose are excluded. */
-async function identity(): Promise<Record<string, string>> {
-	const paths = [
-		'deno.jsonc',
-		'deno.lock',
-		'package.json',
-		'pnpm-lock.yaml',
-		'mise.toml',
-		'.mise/tasks/bench/run.sh',
-		'.mise/tasks/prepare/challengers.sh',
-	];
-	await visit(new URL('packages/', root), paths);
-	await visit(new URL('bench/', root), paths);
-	await visit(new URL('tools/bench/', root), paths);
-	await visit(new URL('tests/fixtures/', root), paths);
-	if (consumer !== undefined) {
-		const archives = JSON.parse(await Deno.readTextFile(`${consumer}/archives.json`)) as string[];
-		for (const path of archives) paths.push(path);
-	}
-	paths.sort();
-	const entries: [string, string][] = [];
-	for (const path of paths) {
-		const hash = await crypto.subtle.digest(
-			'SHA-256',
-			await Deno.readFile(path.startsWith('/') ? path : new URL(path, root)),
-		);
-		entries.push([path, Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, '0')).join('')]);
-	}
-	return Object.fromEntries(entries);
-}
-/** Walk only source-bearing inputs, avoiding package-local dependency links and old artifacts. */
-async function visit(directory: URL, paths: string[]): Promise<void> {
-	for await (const entry of Deno.readDir(directory)) {
-		if (entry.isSymlink || ['node_modules', 'dist', '.artifacts', '.tmp'].includes(entry.name)) continue;
-		const url = new URL(entry.name + (entry.isDirectory ? '/' : ''), directory);
-		if (entry.isDirectory) await visit(url, paths);
-		else if (/\.(?:ts|mjs|jsonc?|csv|html|xml|txt)$/u.test(entry.name) && !/\.test\.ts$/u.test(entry.name)) {
-			paths.push(fileURLToPath(url).slice(fileURLToPath(root).length));
-		}
-	}
-}
-
 /** Retain container quotas when present; host hardware fields alone do not describe a capped runner. */
 async function limits(): Promise<Record<string, string>> {
 	const result: Record<string, string> = {};
