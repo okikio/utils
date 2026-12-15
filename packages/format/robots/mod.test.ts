@@ -64,8 +64,10 @@ Allow: /
 		);
 	});
 	it('compares escaped and literal octets without treating reserved escapes as separators', () => {
-		const document = robots.parse('User-agent: *\nDisallow: /private\nDisallow: /café\nDisallow: /a%2Fb$');
-		for (const path of ['/%70rivate', '/caf%c3%a9', '/a%2fb']) {
+		const document = robots.parse(
+			'User-agent: *\nDisallow: /private\nDisallow: /café\nDisallow: /🌍\nDisallow: /a%2Fb$',
+		);
+		for (const path of ['/%70rivate', '/caf%c3%a9', '/%f0%9f%8c%8d', '/a%2fb']) {
 			expect(robots.match(document, { userAgent: 'ExampleBot', url: 'https://example.com' + path })).toBe(false);
 		}
 		expect(robots.match(document, { userAgent: 'ExampleBot', url: 'https://example.com/a/b' })).toBe(true);

@@ -179,6 +179,7 @@ export function match(document: RobotsDocument, input: { readonly userAgent: str
  * so an encoded slash stays distinct from a path separator. Raw wildcard and anchor characters stay syntax.
  */
 function comparable(path: string): string {
+	if (!/%|[^\x21-\x7e]/u.test(path)) return path;
 	return path.replace(/%([0-9a-f]{2})|[^\x21-\x7e]+/giu, (segment: string, hex?: string) => {
 		if (hex !== undefined) {
 			const character = String.fromCharCode(Number.parseInt(hex, 16));
@@ -197,8 +198,8 @@ function comparable(path: string): string {
 function patternMatches(pattern: string, path: string): boolean {
 	const terminal = pattern.endsWith('$');
 	const source = terminal ? pattern.slice(0, -1) : pattern;
+	if (!source.includes('*')) return terminal ? path === source : path.startsWith(source);
 	const parts = source.split('*');
-	if (parts.length === 1) return terminal ? path === source : path.startsWith(source);
 	const first = parts[0]!;
 	if (!path.startsWith(first)) return false;
 	let position = first.length;
