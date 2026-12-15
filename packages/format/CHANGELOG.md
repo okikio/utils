@@ -4,6 +4,10 @@
 
 ### Patch changes
 
+- Parse robots.txt and match URLs through the new format subpath. Support wildcard precedence and normalized URL
+  escapes while retaining the original directives and Sitemap declarations.
+- Accept the Google Sitemap 0.84 namespace in lenient complete and streaming parsing. Standards mode still requires
+  Sitemap 0.9.
 - Publish the first test release on npm and JSR.
 - Updated dependencies: @okikio/collection (npm)@0.0.1-beta, @okikio/schema (npm)@0.0.1-beta, @okikio/streams (npm)@0.0.1-beta
 
