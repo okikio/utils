@@ -100,6 +100,10 @@ One record shape lets discovery code reuse scheduling logic across formats. Use 
 bounded incremental input matter: an empty result from convenience `parse()` alone cannot prove that the source was
 valid and empty. Your application owns nested-source limits, fetch policy and admission of discovered pages.
 
+Complete and streaming parsers accept the standard Sitemap 0.9 namespace by default. Lenient policy also accepts
+an empty namespace and the older Google Sitemap 0.84 namespace. Set `policy: 'standards'` to require the standard
+namespace. An input with the legacy namespace then produces `unexpected_sitemap_namespace` and no records.
+
 ## Retain complete-input failure evidence
 
 Use `inspect(input, { maximumCodeUnits, maximumRecords, maximumUrlLength, maximumProblems })` when empty results must be
