@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/hono",
-	"version": "0.0.1-beta",
+	"version": "0.0.1-beta.1",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -12,12 +12,12 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/server": "workspace:^0.0.1-beta",
+		"@okikio/server": "workspace:^0.0.1-beta.1",
 		"hono": "^4.13.19"
 	},
 	"devDependencies": {
-		"@okikio/capability": "workspace:^0.0.1-beta",
-		"@okikio/http": "workspace:^0.0.1-beta",
+		"@okikio/capability": "workspace:^0.0.1-beta.1",
+		"@okikio/http": "workspace:^0.1.0-beta",
 		"@okikio/tools": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"mitata": "^1.0.34"

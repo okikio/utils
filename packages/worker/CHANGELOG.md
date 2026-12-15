@@ -1,5 +1,11 @@
 # @okikio/worker
 
+## 0.0.1-beta.1 — 2026-12-15
+
+### Patch changes
+
+- Updated dependencies: @okikio/context (npm)@0.0.1-beta.1, @okikio/result (npm)@0.0.1-beta.1, @okikio/runtime (npm)@0.0.1-beta.1, @okikio/schema (npm)@0.0.1-beta.1, @okikio/telemetry (npm)@0.0.1-beta.1
+
 ## 0.0.1-beta — 2026-12-13
 
 ### Patch changes

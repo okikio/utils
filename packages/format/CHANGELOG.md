@@ -1,5 +1,16 @@
 # @okikio/format
 
+## 0.1.0-beta — 2026-12-15
+
+### Minor changes
+
+- [cfd2557](https://github.com/okikio/utils/commit/cfd25570e4853fb2c08bfbaa877b9fc1bb2f1389) Parse robots.txt and match URLs through the new format subpath. Support wildcard precedence and normalized URL escapes while retaining the original directives and Sitemap declarations.
+
+### Patch changes
+
+- [5d05537](https://github.com/okikio/utils/commit/5d05537ff08d40ab3220cbb5ca137abd7b4fd5cd) Accept the Google Sitemap 0.84 namespace in lenient complete and streaming parsing. Standards mode still requires Sitemap 0.9.
+- Updated dependencies: @okikio/collection (npm)@0.0.1-beta.1, @okikio/schema (npm)@0.0.1-beta.1, @okikio/streams (npm)@0.0.1-beta.1
+
 ## 0.0.1-beta — 2026-12-13
 
 ### Patch changes

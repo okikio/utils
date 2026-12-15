@@ -1,5 +1,15 @@
 # @okikio/http
 
+## 0.1.0-beta — 2026-12-15
+
+### Minor changes
+
+- [11e5045](https://github.com/okikio/utils/commit/11e5045e5f5f630ef0bc9bfdc7ecc0fda2a2e116) Build native Fetch responses with `response.body`, `response.json` and `response.withBody`. A replacement body inherits the upstream status and drops the inherited Content-Length.
+
+### Patch changes
+
+- Updated dependencies: @okikio/collection (npm)@0.0.1-beta.1, @okikio/hash (npm)@0.0.1-beta.1, @okikio/schema (npm)@0.0.1-beta.1, @okikio/streams (npm)@0.0.1-beta.1
+
 ## 0.0.1-beta — 2026-12-13
 
 ### Patch changes

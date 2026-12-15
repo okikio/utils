@@ -1,5 +1,15 @@
 # @okikio/utils
 
+## 0.1.0-beta — 2026-12-15
+
+### Minor changes
+
+- [cfd2557](https://github.com/okikio/utils/commit/cfd25570e4853fb2c08bfbaa877b9fc1bb2f1389) Parse robots.txt and match URLs through the new format subpath. Support wildcard precedence and normalized URL escapes while retaining the original directives and Sitemap declarations.
+
+### Patch changes
+
+- Updated dependencies: @okikio/activity (npm)@0.0.1-beta.1, @okikio/authz (npm)@0.0.1-beta.1, @okikio/capability (npm)@0.0.1-beta.1, @okikio/collection (npm)@0.0.1-beta.1, @okikio/context (npm)@0.0.1-beta.1, @okikio/env (npm)@0.0.1-beta.1, @okikio/format (npm)@0.1.0-beta, @okikio/hash (npm)@0.0.1-beta.1, @okikio/hono (npm)@0.0.1-beta.1, @okikio/http (npm)@0.1.0-beta, @okikio/input (npm)@0.0.1-beta.1, @okikio/pool (npm)@0.0.1-beta.1, @okikio/query (npm)@0.0.1-beta.1, @okikio/result (npm)@0.0.1-beta.1, @okikio/runtime (npm)@0.0.1-beta.1, @okikio/scheduler (npm)@0.0.1-beta.1, @okikio/schema (npm)@0.0.1-beta.1, @okikio/server (npm)@0.0.1-beta.1, @okikio/storage (npm)@0.0.1-beta.1, @okikio/streams (npm)@0.0.1-beta.1, @okikio/task (npm)@0.0.1-beta.1, @okikio/telemetry (npm)@0.0.1-beta.1, @okikio/worker (npm)@0.0.1-beta.1, @okikio/workflow (npm)@0.0.1-beta.1
+
 ## 0.0.1-beta — 2026-12-13
 
 ### Patch changes

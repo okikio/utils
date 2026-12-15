@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/authz",
-	"version": "0.0.1-beta",
+	"version": "0.0.1-beta.1",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -20,11 +20,11 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/collection": "workspace:^0.0.1-beta",
-		"@okikio/capability": "workspace:^0.0.1-beta",
+		"@okikio/collection": "workspace:^0.0.1-beta.1",
+		"@okikio/capability": "workspace:^0.0.1-beta.1",
 		"@standard-schema/spec": "^1.1.0",
-		"@okikio/context": "workspace:^0.0.1-beta",
-		"@okikio/schema": "workspace:^0.0.1-beta"
+		"@okikio/context": "workspace:^0.0.1-beta.1",
+		"@okikio/schema": "workspace:^0.0.1-beta.1"
 	},
 	"devDependencies": {
 		"@okikio/tools": "workspace:*",

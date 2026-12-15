@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/task",
-	"version": "0.0.1-beta",
+	"version": "0.0.1-beta.1",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -14,12 +14,12 @@
 		"./progress": "./progress.ts"
 	},
 	"dependencies": {
-		"@okikio/context": "workspace:^0.0.1-beta",
-		"@okikio/scheduler": "workspace:^0.0.1-beta",
-		"@okikio/capability": "workspace:^0.0.1-beta",
+		"@okikio/context": "workspace:^0.0.1-beta.1",
+		"@okikio/scheduler": "workspace:^0.0.1-beta.1",
+		"@okikio/capability": "workspace:^0.0.1-beta.1",
 		"@okikio/observables": "^1.4.0",
-		"@okikio/schema": "workspace:^0.0.1-beta",
-		"@okikio/collection": "workspace:^0.0.1-beta",
+		"@okikio/schema": "workspace:^0.0.1-beta.1",
+		"@okikio/collection": "workspace:^0.0.1-beta.1",
 		"@okikio/dispose": "workspace:^0.0.1-beta"
 	},
 	"devDependencies": {
