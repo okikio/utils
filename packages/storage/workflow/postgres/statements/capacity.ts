@@ -42,18 +42,25 @@ export function node(id: string): string {
  * expired, by the host lifetime that took it. This is the same test the old per-claim count used.
  */
 function held() {
-	return sql.exists(
-		sql.select({}).from(jobs).join(
-			hosts,
-			sql.and(h.namespace.eq(j.namespace), h.id.eq(j.host), h.generation.eq(j.host_generation)),
-		).where(
-			j.namespace.eq(c.namespace),
-			j.id.eq(c.job),
-			j.generation.eq(c.generation),
-			j.state.eq('claimed'),
-			j.expires.gt(clock),
-		),
+	// Each unit names at most one job. Keep the state and expiry checks in the projected value.
+	// The job lookup can use its full primary key even when statistics favor scanning claimed jobs.
+	const live = sql.scalar(
+		sql.select({
+			live: sql.and(
+				j.generation.eq(c.generation),
+				j.state.eq('claimed'),
+				j.expires.gt(clock),
+				sql.exists(
+					sql.select({}).from(hosts).where(
+						h.namespace.eq(j.namespace),
+						h.id.eq(j.host),
+						h.generation.eq(j.host_generation),
+					),
+				),
+			),
+		}).from(jobs).where(j.namespace.eq(c.namespace), j.id.eq(c.job)),
 	);
+	return sql.coalesce(live, false);
 }
 
 /**
