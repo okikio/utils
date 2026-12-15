@@ -117,6 +117,31 @@ describe('fair claim', () => {
 		expect(await order(store, host, 1)).toEqual(['tenant256']);
 	});
 
+	it('shares only due jobs and preserves the oldest ready head in each leaf', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = open(namespace);
+		await admit(store, 'old', 2);
+		await admit(store, 'recent', 1);
+		await admit(store, 'future', 1);
+		await sql`
+			update utils_workflow.jobs
+			set available = case
+				when leaf = 'band:3/old' then statement_timestamp() - interval '2 hours'
+				when leaf = 'band:3/recent' then statement_timestamp() - interval '1 hour'
+				else statement_timestamp() + interval '1 hour'
+			end
+			where namespace = ${namespace}
+		`;
+		await sql`
+			update utils_workflow.jobs set available = statement_timestamp() + interval '1 hour'
+			where id = (select id from utils_workflow.jobs where namespace = ${namespace}
+				and leaf = 'band:3/old' order by id limit 1)
+				and namespace = ${namespace}
+		`;
+		const host = await register(store);
+		expect(await order(store, host, 3)).toEqual(['old', 'recent']);
+	});
+
 	it('starts a light tenant at once behind a heavy one', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = open(namespace);

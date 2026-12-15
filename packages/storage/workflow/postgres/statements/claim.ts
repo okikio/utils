@@ -26,6 +26,9 @@ const j = jobs.c;
 const n = nodes.c;
 const s = scopes.c;
 
+/** Eligibility for this read is fixed at the start of its statement. A take still checks the live clock. */
+const cutoff = sql.declare('statement_timestamp', [], types.timestamptz)();
+
 /** The name of the queue node below every leaf. Scope segments can never be `.`, so this name cannot collide. */
 export const self = '.';
 
@@ -47,12 +50,12 @@ export function ready(
 ) {
 	return sql.select({
 		leaf: sql.coalesce(j.leaf, ''),
-		head: sql.coalesce(sql.fn.min(sql.fn.epochMilliseconds(j.available)), 0),
+		head: sql.fn.epochMilliseconds(sql.coalesce(sql.fn.min(j.available), clock)),
 		ready: sql.fn.count(),
 	}).from(jobs).where(
 		j.namespace.eq(namespace),
 		j.state.eq('ready'),
-		j.available.lte(clock),
+		j.available.lte(cutoff),
 		j.leaf.isNotNull(),
 		j.lane.in([...lanes]),
 		...(policyHashes === undefined ? [] : [j.policyhash.in([...policyHashes])]),
