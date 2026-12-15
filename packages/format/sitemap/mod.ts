@@ -106,6 +106,8 @@ export interface SitemapStreamResult {
 }
 
 const SITEMAP_NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+/** The historical Google sitemap namespace uses the same record elements as the 0.9 namespace. */
+const LEGACY_SITEMAP_NAMESPACE = 'http://www.google.com/schemas/sitemap/0.84';
 const XML_PREFIX_BYTES = 4 * 1024;
 const XML_PARSER_CHUNK_BYTES = 64 * 1024;
 const XML_MAX_DEPTH = 256;
@@ -699,7 +701,7 @@ function resolvedElementNamespace(
 	return rawName.includes(':') ? callbackUri : defaultNamespace;
 }
 
-/** Standards requires the sitemap namespace; lenient additionally admits an absent namespace. */
+/** Standards requires the 0.9 namespace. Lenient also accepts an empty namespace and the legacy Google namespace. */
 function sitemapElement(
 	local: string,
 	uri: string | undefined,
@@ -708,7 +710,7 @@ function sitemapElement(
 ): boolean {
 	if (local !== expectedLocal) return false;
 	if (uri === SITEMAP_NAMESPACE) return true;
-	return policy === 'lenient' && (uri === undefined || uri === '');
+	return policy === 'lenient' && (uri === undefined || uri === '' || uri === LEGACY_SITEMAP_NAMESPACE);
 }
 
 /** Compare semantic tag names independently of the source's namespace prefix spelling. */

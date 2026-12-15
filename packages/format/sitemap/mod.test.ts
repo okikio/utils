@@ -199,6 +199,50 @@ describe('@okikio/format/sitemap', () => {
 		}]);
 	});
 
+	it("accepts Google's legacy 0.84 namespace in lenient mode only", async () => {
+		const legacy = 'http://www.google.com/schemas/sitemap/0.84';
+		const text = `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="${legacy}"><sitemap><loc>https://example.com/child.xml</loc></sitemap></sitemapindex>`;
+		const url = 'https://example.com/sitemap.xml';
+		expect(parse({ text, url }).map((record) => [record.kind, record.loc])).toEqual([[
+			'sitemap',
+			'https://example.com/child.xml',
+		]]);
+		expect(locations({ text: text.replaceAll('sitemapindex', 'urlset').replaceAll('sitemap>', 'url>'), url }))
+			.toEqual(['https://example.com/child.xml']);
+
+		const streamed = async (policy: 'lenient' | 'standards') => {
+			const records: string[] = [];
+			const result = await parseStream({
+				stream: new Blob([text]).stream(),
+				url,
+				policy,
+				onRecord: (record) => {
+					records.push(record.loc);
+				},
+			});
+			return { records, result };
+		};
+		const lenient = await streamed('lenient');
+		expect(lenient.records).toEqual(['https://example.com/child.xml']);
+		expect(lenient.result.problems).toEqual([]);
+		expect(lenient.result.format).toBe('xml');
+
+		const standards = await streamed('standards');
+		expect(standards.records).toEqual([]);
+		expect(standards.result.problems).toEqual([{
+			code: 'unexpected_sitemap_namespace',
+			message: `Expected Sitemap namespace http://www.sitemaps.org/schemas/sitemap/0.9, received ${legacy}.`,
+		}]);
+		expect(parse({ text, url, policy: 'standards' })).toEqual([]);
+	});
+
+	it('keeps rejecting an unrelated Google namespace in lenient mode', () => {
+		const text =
+			'<urlset xmlns="http://www.google.com/schemas/sitemap-image/1.1"><url><loc>https://example.com/a</loc></url></urlset>';
+		expect(parse({ text, url: 'https://example.com/sitemap.xml' })).toEqual([]);
+	});
+
 	it('rejects DOCTYPE input as a problem and does not emit attacker-defined entity URLs', async () => {
 		const text =
 			'<!DOCTYPE urlset [<!ENTITY xxe "https://attacker.example/">]><urlset><url><loc>&xxe;</loc></url></urlset>';
