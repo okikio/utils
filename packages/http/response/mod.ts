@@ -129,6 +129,9 @@ export type {
 
 export { attachmentDisposition } from './filename.ts';
 
+export { body, json, withBody } from './plain.ts';
+export type { BodyOptions, JsonInit } from './plain.ts';
+
 /** Bounded native JSONL responses and their body/cleanup outcome. */
 export { jsonl, jsonlCompletion } from './jsonl.ts';
 export type { JsonlCompletionType, JsonlOptions } from './jsonl.ts';
