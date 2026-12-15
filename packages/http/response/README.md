@@ -70,6 +70,29 @@ The `Response.json()` conversion above is for a JSON body. Do not apply it to a 
 the body object instead of forwarding its bytes. A [Service](../../server/service/README.md) performs the correct transport
 conversion for declared response modes, including streams. The standalone helpers also remain useful without a service.
 
+## Return native responses from a standalone handler
+
+Use `json(value, options)` for ordinary JSON, `body(value, options)` for Fetch body types, or
+`withBody(upstream, replacement, headers?)` to build a response with the upstream status. These functions accept
+the same header inputs as the rest of this package. JSON defaults to a UTF-8 JSON content type.
+
+```ts runnable
+import * as response from '@okikio/http/response';
+
+const upstream = response.json({ saved: true }, { status: 202 });
+const saved = await upstream.json();
+const result = response.withBody(upstream, JSON.stringify({ ...saved, inspected: true }));
+console.log(result.status, await result.text());
+```
+
+```text output
+202 {"saved":true,"inspected":true}
+```
+
+The caller owns the upstream stream and reads it before setting the replacement in this example. By default,
+`withBody()` copies its headers and drops the old Content-Length. Pass a replacement header set if the media
+type, content encoding or validators need to change.
+
 ## Conditional request dates
 
 `Last-Modified` and `If-Modified-Since` carry HTTP-date text, including the protocol's older weekday/month spellings.
