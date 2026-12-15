@@ -1,6 +1,6 @@
 ---
-'npm/@okikio/storage': minor
-'npm/@okikio/utils': minor
+'npm/@okikio/storage': patch
+'npm/@okikio/utils': patch
 ---
 
 Use `store.fanout` in a PostgreSQL activity to admit up to sixteen named successors together. Repeating the

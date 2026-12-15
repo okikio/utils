@@ -4,6 +4,9 @@
 
 ### Patch changes
 
+- Use `store.fanout` in a PostgreSQL activity to admit up to sixteen named successors together. Repeating the
+  same event and routing plan on a replacement worker returns the original run references. Keep the routing
+  version and inputs available for retries. A changed plan fails with `receipt_conflict`.
 - [c8c270e](https://github.com/okikio/utils/commit/c8c270e07fe6f1482b335a527291e55a93df3985) The PostgreSQL workflow store has audited operator controls. `drainHost(id, audit)` stops new claims on a host.
   `rerun(ref, audit)` accepts a new run like a root run that ended. `promote(ref, job, band, audit)` moves a ready job to
   another band. `cancelWhere(filter, options)` cancels up to 1000 unfinished runs under a scope prefix, and only counts
