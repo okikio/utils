@@ -88,6 +88,7 @@
 		"./env/valibot": "./env/valibot.ts",
 		"./env/zod": "./env/zod.ts",
 		"./format": "./format.ts",
+		"./format/css": "./format/css.ts",
 		"./format/csv": "./format/csv.ts",
 		"./format/csv/dialect": "./format/csv/dialect.ts",
 		"./format/csv/encoding": "./format/csv/encoding.ts",

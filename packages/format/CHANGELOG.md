@@ -4,6 +4,8 @@
 
 ### Patch changes
 
+- Parse stylesheets and read their referenced resources, custom properties, media features and pseudo-classes
+  through the CSS subpath. Import references identify the stylesheet target and keep its first source location.
 - Parse robots.txt and match URLs through the new format subpath. Support wildcard precedence and normalized URL
   escapes while retaining the original directives and Sitemap declarations.
 - Accept the Google Sitemap 0.84 namespace in lenient complete and streaming parsing. Standards mode still requires

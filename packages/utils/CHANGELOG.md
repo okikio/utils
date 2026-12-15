@@ -4,6 +4,8 @@
 
 ### Patch changes
 
+- Parse stylesheets and read their referenced resources, custom properties, media features and pseudo-classes
+  through the CSS subpath. Import references identify the stylesheet target and keep its first source location.
 - Parse robots.txt and match URLs through the new format subpath. Support wildcard precedence and normalized URL
   escapes while retaining the original directives and Sitemap declarations.
 - Use `store.fanout` in a PostgreSQL activity to admit up to sixteen named successors together. Repeating the

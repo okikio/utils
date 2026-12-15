@@ -9,6 +9,7 @@
 		]
 	},
 	"exports": {
+		"./css": "./css/mod.ts",
 		"./csv": "./csv/mod.ts",
 		"./csv/dialect": "./csv/dialect.ts",
 		"./csv/encoding": "./csv/encoding.ts",
