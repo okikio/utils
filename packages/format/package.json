@@ -8,6 +8,7 @@
 	"sideEffects": false,
 	"license": "MIT",
 	"exports": {
+		"./css": "./css/mod.ts",
 		"./csv": "./csv/mod.ts",
 		"./csv/dialect": "./csv/dialect.ts",
 		"./csv/encoding": "./csv/encoding.ts",
@@ -29,7 +30,9 @@
 		"@okikio/schema": "workspace:^0.0.1-beta",
 		"@okikio/streams": "workspace:^0.0.1-beta",
 		"@std/csv": "npm:@jsr/std__csv@^1.0.6",
-		"@std/xml": "npm:@jsr/std__xml@^0.2.0"
+		"@std/xml": "npm:@jsr/std__xml@^0.2.0",
+		"@types/css-tree": "^3.2.0",
+		"css-tree": "^3.2.1"
 	},
 	"devDependencies": {
 		"@okikio/tools": "workspace:*",
