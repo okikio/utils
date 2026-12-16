@@ -176,6 +176,7 @@ async function checkDocument(path: URL, temporary: URL): Promise<number> {
 							path.pathname.endsWith('/docs/worker/thread.md'))
 					? ['--allow-read']
 					: (path.pathname.endsWith('/storage/workflow/postgres/README.md') ||
+							path.pathname.endsWith('/storage/actors/postgres/README.md') ||
 							path.pathname.endsWith('/storage/README.md'))
 					? [
 						`--allow-env=${postgresDefaults.join(',')}`,

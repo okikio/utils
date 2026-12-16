@@ -10,6 +10,8 @@
 	},
 	"exports": {
 		".": "./mod.ts",
+		"./actors": "./actors/mod.ts",
+		"./actors/store": "./actors/store.ts",
 		"./dispatch": "./dispatch.ts",
 		"./history": "./history.ts",
 		"./types": "./types.ts",

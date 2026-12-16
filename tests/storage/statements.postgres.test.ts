@@ -1,5 +1,5 @@
 /**
- * Every statement of the session, state and queue adapters matches its committed SQL, and PostgreSQL describes each one
+ * Every statement of the actor, session, state and queue adapters matches its committed SQL, and PostgreSQL describes each one
  * against the installed schema. Set `UPDATE_SQL=1` to rewrite an adapter's `statements.sql` after an intended change,
  * then review the diff.
  */
@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import postgres from 'postgres';
 import * as sql from '@okikio/sql/postgres';
 import { temporal } from '@okikio/duration/temporal';
+import * as actors from '@okikio/storage/actors/postgres';
 import * as queues from '@okikio/storage/queue/postgres';
 import * as sessions from '@okikio/storage/session/postgres';
 import * as states from '@okikio/storage/state/postgres';
@@ -18,6 +19,8 @@ import * as stateTables from '../../packages/storage/state/schema.ts';
 import * as stateStatements from '../../packages/storage/state/statements.ts';
 import * as queueTables from '../../packages/storage/queue/schema.ts';
 import * as queueStatements from '../../packages/storage/queue/statements.ts';
+import * as actorTables from '../../packages/storage/actors/postgres/schema.ts';
+import * as actorStatements from '../../packages/storage/actors/postgres/statements.ts';
 
 const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 if (!url) throw new Error('Statement checks require a disposable PostgreSQL database.');
@@ -26,6 +29,7 @@ before(async () => {
 	await sessions.migrate({ database: client });
 	await states.migrate({ database: client });
 	await queues.migrate({ database: client });
+	await actors.migrate({ database: client });
 });
 after(async () => {
 	await client.end({ timeout: 2 });
@@ -44,7 +48,57 @@ const retention = { retained: 10, ttl: 1000 };
 const id = '00000000-0000-0000-0000-000000000003';
 
 /** Each adapter's catalog, the module whose exports it must cover, and its committed SQL. */
+const address = { scope: 's', kind: 'counter', id: 'a' };
+const ticket = { address, version: 'v1', key: 'k', sequence: 1 };
+const admission = { ...ticket, initial: 0, message: 1, fingerprint: 'fingerprint' };
+
 const adapters = {
+	actors: {
+		module: actorStatements,
+		committed: new URL('../../packages/storage/actors/postgres/statements.sql', import.meta.url),
+		catalog: {
+			'migration.lock': actorTables.migrationLock,
+			'migration.installed': actorTables.installed,
+			'migration.complete': actorTables.complete,
+			'migration.auditable': actorTables.auditable,
+			'migration.stored': actorTables.stored,
+			...Object.fromEntries(actorTables.install.map((item, index) => [`migration.install.${index}`, item])),
+			...Object.fromEntries(actorTables.upgrade.map((item, index) => [`migration.upgrade.${index}`, item])),
+			...Object.fromEntries(actorTables.maintenance.map((item, index) => [`migration.maintenance.${index}`, item])),
+			timeout: actorStatements.timeout(5000),
+			clock: actorStatements.clock,
+			create: actorStatements.create(admission),
+			lock: actorStatements.lock(address),
+			keyed: actorStatements.keyed(address, ticket.key),
+			head: actorStatements.head(address, 1),
+			append: actorStatements.append(admission, 1),
+			admit: actorStatements.admit(address, 2, 1000),
+			'admit.leased': actorStatements.admit(address, 3, 2000),
+			status: actorStatements.status(ticket),
+			eligible: actorStatements.eligible({ ...address, version: ticket.version }),
+			due: actorStatements.due({ ...address, version: ticket.version }),
+			alarm: actorStatements.alarm(address, { at: 2000, message: 1 }, 1),
+			'alarm.cancel': actorStatements.alarm(address, null, 1),
+			lease: actorStatements.lease(address, 1, 2000),
+			reply: actorStatements.reply(ticket, 1),
+			'reply.null': actorStatements.reply(ticket, null),
+			advance: actorStatements.advance(address, 2, 1000, 1),
+			'advance.empty': actorStatements.advance(address, 2, null, 1),
+			block: actorStatements.block(ticket),
+			pause: actorStatements.pause(address),
+			compactable: actorStatements.compactable(address, 1, 10),
+			compact: actorStatements.compact(address, [1, 2]),
+			repair: actorStatements.repair(ticket, 'retry'),
+			'repair.skip': actorStatements.repair(ticket, 'skip'),
+			resume: actorStatements.resume(address, 1, 1000, 2),
+			'resume.empty': actorStatements.resume(address, 2, null, 2),
+			audit: actorStatements.audit(
+				{ ticket, action: 'skip', generation: 1, operator: 'operator', reason: 'recorded' },
+				1000,
+			),
+			history: actorStatements.history(ticket, 0, 10),
+		},
+	},
 	session: {
 		module: sessionStatements,
 		committed: new URL('../../packages/storage/session/statements.sql', import.meta.url),

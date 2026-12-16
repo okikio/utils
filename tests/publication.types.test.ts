@@ -6,6 +6,10 @@ import * as status from '@okikio/http/response/status';
 import { SnapshotSchema } from '@okikio/context/state';
 import { PolicySchema, ReferenceSchema } from '@okikio/capability/resource/session';
 import { IdentitySchema, OutcomeSchema } from '@okikio/workflow/execution';
+import * as actors from '@okikio/workflow/actors';
+import type { Store } from '@okikio/workflow/actors/store';
+import * as actorPostgres from '@okikio/storage/actors/postgres';
+import * as effects from '@okikio/capability/effect';
 import { noop } from '@okikio/telemetry';
 
 /** These consumer expressions are checked, never executed: no database, timer or listener is opened. */
@@ -72,3 +76,41 @@ function publicationTypes(): void {
 }
 
 void publicationTypes;
+
+/** A consumer gets the command and receipt types from the schemas passed to define. */
+async function actorPublication(database: actorPostgres.Options['database']): Promise<void> {
+	const Report = effects.define({ id: 'test.counter', value: schema.number() });
+	// @ts-expect-error The effect input follows its capability declaration.
+	actors.effect(Report, '1');
+	const counter = actors.define({
+		kind: 'counter',
+		version: '1',
+		state: schema.number(),
+		message: schema.object({ delta: schema.number() }),
+		reply: schema.object({ total: schema.number() }),
+		initial: 0,
+		effects: [Report],
+		receive: (state, { delta }) => ({
+			state: state + delta,
+			reply: { total: state + delta },
+			effects: [actors.effect(Report, state + delta)],
+		}),
+	});
+	const store = actorPostgres.open({ database, outbox: { namespace: 'test' } });
+	const portable: Store = store;
+	const actor = actors.open(counter, { store: portable, scope: 'tenant', id: 'counter' });
+	const ticket = await actor.submit({ delta: 1 }, { key: 'first' });
+	// @ts-expect-error The submitted command must match the definition's message schema.
+	await actor.submit({ delta: '1' }, { key: 'wrong' });
+	const result = await actor.status(ticket);
+	const history: readonly actorPostgres.Decision[] = await store.history(ticket);
+	void history;
+	if (result.type === 'committed') {
+		const total: number = result.reply.total;
+		// @ts-expect-error A committed receipt exposes no field from the submitted command.
+		void result.reply.delta;
+		void total;
+	}
+}
+
+void actorPublication;

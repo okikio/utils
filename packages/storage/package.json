@@ -9,6 +9,7 @@
 	"license": "MIT",
 	"exports": {
 		".": "./mod.ts",
+		"./actors/postgres": "./actors/postgres/mod.ts",
 		"./workflow/postgres": "./workflow/postgres/mod.ts",
 		"./workflow/postgres/admin": "./workflow/postgres/admin/mod.ts",
 		"./queue": "./queue/mod.ts",
