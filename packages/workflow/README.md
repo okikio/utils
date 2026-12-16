@@ -324,6 +324,8 @@ options and types.
 | `@okikio/workflow/execution` | Use the saved execution contracts shared by clients and stores.          | [Contract](./execution.ts)    |
 | `@okikio/workflow/testing`   | Record and archive bounded completed workflow fixtures.                  | [Contract](./testing.ts)      |
 | `@okikio/workflow/replay`    | Check saved completions against the current exact workflow definition.   | [Contract](./replay/mod.ts) |
+| `@okikio/workflow/actors` | Submit ordered commands to addressable state and recover committed replies. | [Durable Actors](./actors/README.md) |
+| `@okikio/workflow/actors/store` | Implement durable admission and fenced settlement for actor turns. | [Contract](./actors/store.ts) |
 
 ## Record a bounded fixture and check a code change
 

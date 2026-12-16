@@ -72,6 +72,7 @@ Persist Context state, Scheduler queues, and Workflow execution through explicit
 | `@okikio/storage/state`             | One shared memory slot and the Context snapshot/store types.                                       |
 | `@okikio/storage/state/web`         | Supplied Web Storage with explicit single-writer or Web Locks coordination.                        |
 | `@okikio/storage/state/postgres`    | Version-checked current snapshots through a borrowed PostgreSQL pool.                              |
+| `@okikio/storage/actors/postgres` | [Persist actor mailboxes and receipts](./actors/postgres/README.md) through a borrowed PostgreSQL pool. |
 | `@okikio/storage/session/postgres` | Persist resource-session authority using database time and serialized transitions. |
 | `@okikio/storage/queue`             | The shared Queue and codec types for persistence adapters.                                         |
 | `@okikio/storage/queue/postgres`    | PostgreSQL-backed claimed work, delays, retries, renewal, fenced completion and bounded retention. |
