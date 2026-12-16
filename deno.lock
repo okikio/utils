@@ -56,7 +56,6 @@
     "npm:@testcontainers/postgresql@12.2.2": "12.2.2",
     "npm:@types/css-tree@^3.2.0": "3.2.0",
     "npm:@types/deno@2.7.0": "2.7.0",
-    "npm:@types/node@*": "26.6.6",
     "npm:@types/node@26.6.6": "26.6.6",
     "npm:@types/pg@8.23.1": "8.23.1",
     "npm:@types/ws@8.18.2": "8.18.2",
@@ -66,7 +65,6 @@
     "npm:css-tree@^3.2.1": "3.2.1",
     "npm:csv-parse@7.0.3": "7.0.3",
     "npm:drizzle-orm@0.45.4": "0.45.4_@electric-sql+pglite@0.6.0_@neondatabase+serverless@1.2.1_@prisma+client@7.10.1_@types+pg@8.23.1_knex@3.3.0_kysely@0.29.9_pg@8.23.1_postgres@4.1.1_@types+node@26.6.6_@types+react@19.3.3_prisma@7.10.1_react@19.3.1_react-dom@19.3.1_typescript@7.0.2",
-    "npm:elysia@1.4.30": "1.4.30_@sinclair+typebox@0.34.52_exact-mirror@0.2.9_file-type@22.3.0_openapi-types@12.1.3_typescript@7.0.2",
     "npm:elysia@1.4.32": "1.4.32_@sinclair+typebox@0.34.52_exact-mirror@0.2.9_file-type@22.3.0_openapi-types@12.1.3_typescript@7.0.2",
     "npm:fast-check@4.11.0": "4.11.0",
     "npm:fast-check@^4.11.0": "4.11.0",
@@ -2005,22 +2003,6 @@
     "elkjs@0.11.1": {
       "integrity": "sha512-zxxR9k+rx5ktMwT/FwyLdPCrq7xN6e4VGGHH8hA01vVYKjTFik7nHOxBnAYtrgYUB1RpAiLvA1/U2YraWxyKKg=="
     },
-    "elysia@1.4.30_@sinclair+typebox@0.34.52_exact-mirror@0.2.9_file-type@22.3.0_openapi-types@12.1.3_typescript@7.0.2": {
-      "integrity": "sha512-S2qqV0CbM4faB1hQQ5IYoeYnAUinjHlzRduxaBc4OoNqh0GjOc8k6tt3hv5ozWcG6Svr6hugw6JL4zNke4jwfA==",
-      "dependencies": [
-        "@sinclair/typebox",
-        "cookie",
-        "exact-mirror",
-        "fast-decode-uri-component",
-        "file-type",
-        "memoirist",
-        "openapi-types",
-        "typescript@7.0.2"
-      ],
-      "optionalPeers": [
-        "typescript@7.0.2"
-      ]
-    },
     "elysia@1.4.32_@sinclair+typebox@0.34.52_exact-mirror@0.2.9_file-type@22.3.0_openapi-types@12.1.3_typescript@7.0.2": {
       "integrity": "sha512-pSWBPKJe0t24r6oQydL8xmFnbOOVs0bXN1ShIwSPxXJbE/z9NRRXs8FigQRhXyjdbi3YSuJgEKe22BVx4cU99w==",
       "dependencies": [
@@ -3615,11 +3597,8 @@
   "workspace": {
     "dependencies": [
       "jsr:@okikio/observables@^1.4.0",
-      "jsr:@std/async@^1.5.1",
       "jsr:@std/encoding@^1.0.11",
-      "jsr:@std/xml@0.2",
-      "npm:@types/node@*",
-      "npm:elysia@1.4.30"
+      "jsr:@std/xml@0.2"
     ],
     "packageJson": {
       "dependencies": [
@@ -3995,8 +3974,7 @@
       },
       "packages/worker": {
         "dependencies": [
-          "jsr:@okikio/observables@^1.4.0",
-          "jsr:@standard-schema/spec@^1.1.0"
+          "jsr:@okikio/observables@^1.4.0"
         ],
         "packageJson": {
           "dependencies": [
@@ -4009,7 +3987,6 @@
       },
       "packages/workflow": {
         "dependencies": [
-          "jsr:@standard-schema/spec@^1.1.0",
           "jsr:@std/encoding@^1.0.11"
         ],
         "packageJson": {

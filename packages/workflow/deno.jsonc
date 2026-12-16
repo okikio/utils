@@ -20,7 +20,6 @@
 		"./replay": "./replay/mod.ts"
 	},
 	"imports": {
-		"@standard-schema/spec": "jsr:@standard-schema/spec@^1.1.0",
 		"@std/encoding": "jsr:@std/encoding@^1.0.11"
 	},
 	"license": "MIT",
