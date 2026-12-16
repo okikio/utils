@@ -35,6 +35,8 @@ and then `publish` on the same revision. The checkout pins the event commit. The
 to Sampo through `SAMPO_RELEASE_BRANCH` because the pinned checkout has a detached HEAD. CI publishes the tested npm artifacts with the `beta` distribution tag
 independently of the JSR quota. Select the same `jsr_batch` for validation and publication.
 
+- Choose `bootstrap` when only the initial names are linked. It publishes collection, dispose, duration, env,
+  schema and result together. Each package can install using dependencies in this batch and public JSR packages.
 - Choose `first` for the first 20 JSR names. Start with collection, dispose and duration. Add env, schema and sql,
   then result, streams, format, telemetry and context. These support input, pool, scheduler, worker, hash and runtime.
   The batch also includes capability, http and query. Testers can import these packages directly.
@@ -44,7 +46,7 @@ independently of the JSR quota. Select the same `jsr_batch` for validation and p
 
 Check each published version and the npm beta tag before sharing an install command. Review the version guard before
 publishing a later version. To rehearse the first batch after version preparation, run
-`JSR_BATCH=first mise run release:publish -- --target jsr --check`. The temporary root config keeps the original
+`JSR_BATCH=bootstrap mise run release:publish -- --target jsr --check`. The temporary root config keeps the original
 imports and compiler options. If an interruption leaves `.deno-beta.jsonc`, inspect it before removing it and retrying.
 
 ## From a changeset to a version PR
@@ -174,8 +176,9 @@ not authorize the rest. See [npm trusted publishing](https://docs.npmjs.com/trus
 [the npm trust CLI](https://docs.npmjs.com/cli/v11/commands/npm-trust/), and
 [JSR publication settings](https://jsr.io/docs/publishing-packages).
 
-Run `JSR_BATCH=first node tools/releases/links.ts` after `mise run prepare:node` to check the first 20 public
-JSR links. Omit the variable to check all 28. Validation checks the selected links. During publication the JSR
+Run `JSR_BATCH=bootstrap node tools/releases/links.ts` after `mise run prepare:node` to check the six bootstrap
+packages. Use `first` for the planned 20 or omit the variable to check all 28. The check reads each package
+directly so it can find linked names before their first upload. Validation checks the selected links. During publication the JSR
 job checks them again before uploading. A missing link stops that job while npm can still proceed. Create any missing names,
 review archived names and correct repository links in [the scope](https://jsr.io/@okikio). Check the
 [creation quota](https://jsr.io/docs/quotas-and-limits) before scheduling all 28 names. If the lookup fails,

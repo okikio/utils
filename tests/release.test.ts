@@ -125,22 +125,32 @@ describe('JSR repository links', () => {
 		githubRepository: { owner: 'okikio', name: 'utils' },
 	};
 
-	it('accepts a linked package before its first release', () => {
-		checkLinks(['@okikio/utils'], { total: 1, items: [entry] });
+	it('looks up a linked package directly before its first release', async () => {
+		await checkLinks(['@okikio/utils'], (url) => {
+			expect(url).toBe('https://api.jsr.io/scopes/okikio/packages/utils');
+			return Promise.resolve(Response.json({ ...entry, versionCount: 0 }));
+		});
 	});
 
-	it('reports missing, archived and incorrectly linked names together', () => {
-		const items = [
-			{ ...entry, isArchived: true },
-			{ ...entry, name: 'http', githubRepository: null },
-			{ ...entry, name: 'hash', githubRepository: { owner: 'other', name: 'utils' } },
-		];
-		expect(() => checkLinks(['@okikio/sql', '@okikio/utils', '@okikio/http', '@okikio/hash'], { total: 3, items }))
-			.toThrow(/sql is missing.*utils is archived.*http needs a link.*hash needs a link/su);
+	it('reports missing, archived and incorrectly linked names together', async () => {
+		const responses = [
+			new Response(null, { status: 404 }),
+			Response.json({ ...entry, isArchived: true }),
+			Response.json({ ...entry, name: 'http', githubRepository: null }),
+			Response.json({ ...entry, name: 'hash', githubRepository: { owner: 'other', name: 'utils' } }),
+		].values();
+		await expect(checkLinks(['@okikio/sql', '@okikio/utils', '@okikio/http', '@okikio/hash'], () => {
+			return Promise.resolve(responses.next().value!);
+		})).rejects.toThrow(/sql is missing.*utils is archived.*http needs a link.*hash needs a link/su);
 	});
 
-	it('rejects a partial response even if the requested name appears', () => {
-		expect(() => checkLinks(['@okikio/utils'], { total: 2, items: [entry] })).toThrow(/Incomplete/u);
+	it('stops when the registry lookup fails or returns the wrong package', async () => {
+		await expect(checkLinks(['@okikio/utils'], () => {
+			return Promise.resolve(new Response(null, { status: 429 }));
+		})).rejects.toThrow('HTTP 429');
+		await expect(checkLinks(['@okikio/utils'], () => {
+			return Promise.resolve(Response.json({ ...entry, name: 'http' }));
+		})).rejects.toThrow('wrong package');
 	});
 });
 
@@ -175,6 +185,9 @@ describe('first JSR batch', () => {
 			expect(() => jsrConfig(root, 'first')).toThrow(/EEXIST/u);
 		}
 		await expect(readFile(path)).rejects.toThrow(/ENOENT/u);
+		expect(jsrMembers(root, 'bootstrap').map(({ name }) => name)).toEqual(
+			['collection', 'dispose', 'duration', 'env', 'result', 'schema'].map((name) => `@okikio/${name}`),
+		);
 		expect(jsrConfig(root, 'all')).toBeUndefined();
 		expect(jsrMembers(root, 'all')).toHaveLength(28);
 		await writeFile(

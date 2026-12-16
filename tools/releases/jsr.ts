@@ -8,15 +8,22 @@ import { type Package, packages } from '../packages/source.ts';
 /** These eight need the next quota window. The umbrella imports all 27 focused packages. */
 const deferred = new Set(['authz', 'task', 'workflow', 'activity', 'storage', 'server', 'hono', 'utils']);
 
+/** These linked names can ship together before the scope can create more packages. */
+const bootstrap = new Set(['collection', 'dispose', 'duration', 'env', 'schema', 'result']);
+
 /** Use the same selection for repository checks and the actual Deno invocation. */
 export function jsrMembers(root: string, batch: string = 'all'): readonly Package[] {
 	const members = packages(root);
 	if (batch === 'all') return members;
-	if (batch !== 'first') throw new Error('Expected JSR_BATCH to be first or all.');
-	const selected = members.filter(({ name }) =>
-		name.startsWith('@okikio/') && !deferred.has(name.slice('@okikio/'.length))
-	);
-	if (members.length !== 28 || selected.length !== 20) throw new Error('Review the first 20 JSR packages.');
+	if (batch !== 'first' && batch !== 'bootstrap') throw new Error('Expected JSR_BATCH to be bootstrap, first or all.');
+	const selected = members.filter(({ name }) => {
+		if (!name.startsWith('@okikio/')) return false;
+		const key = name.slice('@okikio/'.length);
+		return batch === 'bootstrap' ? bootstrap.has(key) : !deferred.has(key);
+	});
+	if (members.length !== 28 || selected.length !== (batch === 'bootstrap' ? bootstrap.size : 20)) {
+		throw new Error(`Review the ${batch} JSR batch against the workspace.`);
+	}
 	const local = new Set(members.map(({ name }) => name));
 	const names = new Set(selected.map(({ name }) => name));
 	for (const member of selected) {
@@ -24,7 +31,7 @@ export function jsrMembers(root: string, batch: string = 'all'): readonly Packag
 		for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
 			for (const [name, range] of Object.entries(manifest[field] ?? {})) {
 				if ((local.has(name) || String(range).startsWith('workspace:')) && !names.has(name)) {
-					throw new Error(`${member.name} needs ${name} in the first JSR batch.`);
+					throw new Error(`${member.name} needs ${name} in the ${batch} JSR batch.`);
 				}
 			}
 		}
