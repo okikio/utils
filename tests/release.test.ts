@@ -64,6 +64,18 @@ describe('release version projection', () => {
 		await versions(scope.root, true);
 		expect(await readFile(scope.path, 'utf8')).toBe(first);
 	});
+	it('admits Sampo beta versions and rejects a stable version on the beta channel', async () => {
+		await using scope = await fixture();
+		const manifest = resolve(scope.root, 'packages/example/package.json');
+		for (const version of ['0.0.1-beta', '0.0.1-beta.1', '0.1.0-beta']) {
+			await writeFile(manifest, JSON.stringify({ name: '@example/owned', version }));
+			await versions(scope.root, true);
+			await versions(scope.root, false, 'beta');
+		}
+		await writeFile(manifest, JSON.stringify({ name: '@example/owned', version: '0.1.0' }));
+		await versions(scope.root, true);
+		await expect(versions(scope.root, false, 'beta')).rejects.toThrow('Expected a 0.x beta version');
+	});
 	it('keeps hard breaks when preparing multiline Sampo notes for Git', async () => {
 		await using scope = await fixture();
 		const notes = resolve(scope.root, 'packages/example/CHANGELOG.md');

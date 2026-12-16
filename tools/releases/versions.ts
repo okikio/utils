@@ -12,7 +12,7 @@ import { patch } from '../packages/exports.ts';
  * Keep Markdown hard breaks on content lines. Never write during a preview.
  * Name drift is always an error. Comments and unrelated fields remain byte-for-byte unchanged.
  */
-export async function versions(root: string, write = false): Promise<number> {
+export async function versions(root: string, write = false, channel?: 'beta'): Promise<number> {
 	const updates: { path: string; text: string }[] = [];
 	let count = 0;
 	for (const entry of await readdir(resolve(root, 'packages'), { withFileTypes: true })) {
@@ -20,6 +20,9 @@ export async function versions(root: string, write = false): Promise<number> {
 		const directory = resolve(root, 'packages', entry.name);
 		const npm = JSON.parse(await readFile(resolve(directory, 'package.json'), 'utf8'));
 		if (npm.private) continue;
+		if (channel === 'beta' && !/^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-beta(?:\.(?:0|[1-9]\d*))?$/u.test(npm.version)) {
+			throw new Error(`Expected a 0.x beta version for ${npm.name}, found ${npm.version}.`);
+		}
 		const path = resolve(directory, 'deno.jsonc');
 		const text = await readFile(path, 'utf8');
 		const deno = parse(text) as { name: string; version: string };

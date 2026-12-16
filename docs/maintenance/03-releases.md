@@ -44,8 +44,9 @@ independently of the JSR quota. Select the same `jsr_batch` for validation and p
   existing versions. This adds authz, task, workflow, activity, storage, server, hono and finally utils. The umbrella
   imports all 27 focused packages. GitHub prerelease records wait for this run.
 
-Check each published version and the npm beta tag before sharing an install command. Review the version guard before
-publishing a later version. To rehearse the first batch after version preparation, run
+For an npm-only beta while JSR package names are unavailable, select `npm_batch=all` and `jsr_batch=none`.
+CI still validates the tested npm artifacts and refuses stable versions on the beta channel. Check each published
+version and the npm beta tag before sharing an install command. To rehearse the first batch after version preparation, run
 `JSR_BATCH=bootstrap mise run release:publish -- --target jsr --check`. The temporary root config keeps the original
 imports and compiler options. If an interruption leaves `.deno-beta.jsonc`, inspect it before removing it and retrying.
 
