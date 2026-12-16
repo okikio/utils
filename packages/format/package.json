@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/format",
-	"version": "0.0.1-beta.1",
+	"version": "0.0.1-beta.2",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -26,9 +26,9 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/collection": "workspace:^0.0.1-beta.1",
-		"@okikio/schema": "workspace:^0.0.1-beta.1",
-		"@okikio/streams": "workspace:^0.0.1-beta.1",
+		"@okikio/collection": "workspace:^0.0.1-beta.2",
+		"@okikio/schema": "workspace:^0.0.1-beta.2",
+		"@okikio/streams": "workspace:^0.0.1-beta.2",
 		"@std/csv": "npm:@jsr/std__csv@^1.0.6",
 		"@std/xml": "npm:@jsr/std__xml@^0.2.0",
 		"@types/css-tree": "^3.2.0",

@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/scheduler",
-	"version": "0.0.1-beta.1",
+	"version": "0.0.1-beta.2",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -25,12 +25,12 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/collection": "workspace:^0.0.1-beta.1",
-		"@okikio/context": "workspace:^0.0.1-beta.1",
+		"@okikio/collection": "workspace:^0.0.1-beta.2",
+		"@okikio/context": "workspace:^0.0.1-beta.2",
 		"@okikio/duration": "workspace:^0.0.1-beta",
-		"@okikio/result": "workspace:^0.0.1-beta.1",
-		"@okikio/schema": "workspace:^0.0.1-beta.1",
-		"@okikio/telemetry": "workspace:^0.0.1-beta.1",
+		"@okikio/result": "workspace:^0.0.1-beta.2",
+		"@okikio/schema": "workspace:^0.0.1-beta.2",
+		"@okikio/telemetry": "workspace:^0.0.1-beta.2",
 		"@okikio/observables": "^1.4.0",
 		"@standard-schema/spec": "^1.1.0",
 		"@std/async": "npm:@jsr/std__async@^1.5.1"

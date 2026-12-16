@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/query",
-	"version": "0.0.1-beta.1",
+	"version": "0.0.1-beta.2",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -21,10 +21,10 @@
 	"dependencies": {
 		"@okikio/sql": "workspace:^0.0.1-beta",
 		"@standard-schema/spec": "^1.1.0",
-		"@okikio/collection": "workspace:^0.0.1-beta.1",
+		"@okikio/collection": "workspace:^0.0.1-beta.2",
 		"@okikio/duration": "workspace:^0.0.1-beta",
-		"@okikio/schema": "workspace:^0.0.1-beta.1",
-		"@okikio/hash": "workspace:^0.0.1-beta.1"
+		"@okikio/schema": "workspace:^0.0.1-beta.2",
+		"@okikio/hash": "workspace:^0.0.1-beta.2"
 	},
 	"devDependencies": {
 		"@okikio/tools": "workspace:*",

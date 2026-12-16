@@ -1,5 +1,23 @@
 # @okikio/utils
 
+## 0.1.0-beta.1 — 2026-12-16
+
+### Minor changes
+
+- [fcc5618](https://github.com/okikio/utils/commit/fcc561871925310714d90223de04f488c5b15eae) PostgreSQL workers now leave work queued for a worker that accepts its original policy. Drain workers and migrate
+  to schema revision 7 before restarting them. Keep the original policy available until its runs and cleanup finish.
+
+  Workers also avoid exceeding the JavaScript argument limit when one scope contains many sibling queues.
+- [c0a6a5b](https://github.com/okikio/utils/commit/c0a6a5bf7c3ecf76061a8c49f8e2cd6d38e4c2bf) Keep PostgreSQL compute slots reserved when an external process outlives its worker. Drain workers and migrate
+  to schema revision 8. Call `store.allocate` before launch and `store.confirmStopped` only after the provider
+  has permanently stopped that launch. Inspect unresolved launches with `store.allocations`.
+
+### Patch changes
+
+- [0c90f1b](https://github.com/okikio/utils/commit/0c90f1b1aa767b144f9c88772d5ebbfb42f2268b) Add load, starvation and recovery checks for the fair claim of the PostgreSQL workflow store, and a
+  `mise run bench:fairness` benchmark of its load scenarios with a first local report.
+- Updated dependencies: @okikio/activity (npm)@0.0.1-beta.2, @okikio/authz (npm)@0.0.1-beta.2, @okikio/capability (npm)@0.0.1-beta.2, @okikio/collection (npm)@0.0.1-beta.2, @okikio/context (npm)@0.0.1-beta.2, @okikio/env (npm)@0.0.1-beta.2, @okikio/format (npm)@0.0.1-beta.2, @okikio/hash (npm)@0.0.1-beta.2, @okikio/hono (npm)@0.0.1-beta.2, @okikio/http (npm)@0.0.1-beta.2, @okikio/input (npm)@0.0.1-beta.2, @okikio/pool (npm)@0.0.1-beta.2, @okikio/query (npm)@0.0.1-beta.2, @okikio/result (npm)@0.0.1-beta.2, @okikio/runtime (npm)@0.0.1-beta.2, @okikio/scheduler (npm)@0.0.1-beta.2, @okikio/schema (npm)@0.0.1-beta.2, @okikio/server (npm)@0.0.1-beta.2, @okikio/storage (npm)@0.1.0-beta.1, @okikio/streams (npm)@0.0.1-beta.2, @okikio/task (npm)@0.0.1-beta.2, @okikio/telemetry (npm)@0.0.1-beta.2, @okikio/worker (npm)@0.0.1-beta.2, @okikio/workflow (npm)@0.1.0-beta.1
+
 ## 0.1.0-beta — 2026-12-16
 
 ### Minor changes
