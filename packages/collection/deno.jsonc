@@ -19,6 +19,8 @@
 		".": "./mod.ts"
 	},
 	"imports": {
+		// Keep the catalog import local when Deno rewrites the JSR upload for a first publish.
+		"@okikio/collection/record": "./record/mod.ts"
 	},
 	"license": "MIT",
 	"tasks": {
