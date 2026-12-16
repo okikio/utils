@@ -17,10 +17,10 @@ on:
         options: [all, independent]
         default: all
       jsr_batch:
-        description: Select the first 20 JSR names or complete the full release.
+        description: Select six linked JSR packages, the planned first 20, or the full workspace.
         type: choice
-        options: [first, all]
-        default: first
+        options: [bootstrap, first, all]
+        default: bootstrap
       fresh:
         description: Run every selected lane even if the same inputs passed, and rebuild Deno compiler state
         type: boolean
