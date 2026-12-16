@@ -22,6 +22,12 @@ import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
 import * as resource from '@okikio/capability/resource';
 import * as workflows from '@okikio/storage/workflow/postgres';
+import * as actors from '@okikio/workflow/actors';
+import * as actorStorage from '@okikio/storage/actors/postgres';
+import * as outbox from '@okikio/storage/outbox/postgres';
+import * as relay from '@okikio/storage/outbox/effect';
+import * as effects from '@okikio/capability/effect';
+import { Note, NotedCounter, prepare, receiver } from '../scenarios/actors/effects.ts';
 import { evidence, until } from '../fixtures/evidence.ts';
 import * as images from '../../fixtures/images.ts';
 
@@ -109,7 +115,7 @@ async function save(database: Sql, namespace: string, ref: workflow.ReferenceTyp
 }
 
 describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: false }, () => {
-	it('retains acknowledged snapshots, queue claims and workflow receipts, rejects interrupted work, then reconnects to the promoted writer', async () => {
+	it('preserves durable work, rejects a stale actor route, and replays an accepted effect after promotion', async () => {
 		const receipt = await evidence('postgres-failover');
 		const driver: unknown = JSON.parse(
 			await readFile(new URL('../package.json', import.meta.resolve('postgres')), 'utf8'),
@@ -143,7 +149,7 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 				'echo "host replication fixture all scram-sha-256" >> "$PGDATA/pg_hba.conf"',
 			]);
 			expect(allow.exitCode).toBe(0);
-			const direct = postgresjs(primary.getConnectionUri(), { max: 2, onnotice() {} });
+			const direct = postgresjs(primary.getConnectionUri(), { max: 2, connect_timeout: 2, onnotice() {} });
 			pools.push(direct);
 			await direct`select pg_reload_conf()`;
 			const replica = await new GenericContainer(images.Postgres).withNetwork(network)
@@ -197,10 +203,33 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 			await snapshots.migrate({ database });
 			await queues.migrate({ database });
 			await workflows.migrate({ database });
+			await actorStorage.migrate({ database });
+			await outbox.migrate({ database });
+			const sinkContainer = await new PostgreSqlContainer(images.Postgres).withDatabase('sink').start();
+			await capture('effect-sink', sinkContainer);
+			const sink = postgresjs(sinkContainer.getConnectionUri(), { max: 2, onnotice() {} });
+			pools.push(sink);
+			await prepare(sink);
 			await database`create table failover_notes (id text, title text)`;
 			await database`create table failover_uncommitted (id text)`;
 			const namespace = crypto.randomUUID();
 			await using ctx = context.create({ id: 'failover', signal: AbortSignal.timeout(60000) });
+			const actorStore = actorStorage.open({ database, outbox: { namespace } });
+			const actor = actors.open(NotedCounter, { store: actorStore, scope: namespace, id: 'counter' });
+			const staleActor = actors.open(NotedCounter, {
+				store: actorStorage.open({ database: direct, outbox: { namespace } }),
+				scope: namespace,
+				id: 'counter',
+			});
+			const box = outbox.open({ database, namespace });
+			const staleBox = outbox.open({ database: direct, namespace });
+			const accept = receiver(sink, namespace);
+			const actorFirst = await actor.submit({ by: 7 }, { key: 'accepted' });
+			expect(await actors.step(NotedCounter, { store: actorStore, scope: namespace })).toEqual({
+				type: 'committed',
+				ticket: actorFirst,
+			});
+			const actorPending = await actor.submit({ by: 2 }, { key: 'queued' });
 			await using cell = await state.open({
 				store: snapshots.open({ database, namespace, key: 'cursor' }),
 				contract: 'cursor.v1',
@@ -229,6 +258,23 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 			const replication = await direct`select application_name,sync_state,replay_lsn::text from pg_stat_replication`;
 			expect(replication[0]?.sync_state).toBe('sync');
 			expect((await standby`select count(*)::integer as count from utils_workflow.receipts`)[0]!.count).toBe(1);
+			const actorClaim = (await actorStore.take({
+				scope: namespace,
+				kind: NotedCounter.kind,
+				version: NotedCounter.version,
+			}, 3000))!;
+			expect(actorClaim.ticket).toEqual(actorPending);
+			const claimedEffect = (await box.claim({ leaseMs: 3000 }))[0]!;
+			// The independent receiver commits before the primary loses the opportunity to acknowledge delivery.
+			await accept.accept(ctx, await effects.decode(claimedEffect, [Note]));
+			expect(await box.inspect(Note.id, claimedEffect.key)).toBe('leased');
+			const replicatedActor = actors.open(NotedCounter, {
+				store: actorStorage.open({ database: standby }),
+				scope: namespace,
+				id: 'counter',
+			});
+			expect(await replicatedActor.status(actorFirst)).toEqual({ type: 'committed', reply: 7 });
+			expect(await replicatedActor.status(actorPending)).toEqual({ type: 'pending' });
 			// Keep the transaction callback alive after its connection dies. Its SQL must
 			// never escape into a later transaction, even when application work resumes.
 			let entered = false;
@@ -280,6 +326,12 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 				async () => (await database`select pg_is_in_recovery() as recovery`)[0]?.recovery === false,
 				'same multi-host pool reconnects to promoted writer',
 			);
+			const writerReconnectedMs = performance.now() - started;
+			await expect(staleActor.submit({ by: 999 }, { key: 'stale-route' })).rejects.toMatchObject({
+				code: 'ECONNREFUSED',
+			});
+			await expect(staleBox.complete(claimedEffect)).rejects.toThrow();
+			const staleRoutesRejectedMs = performance.now() - started;
 			// A fresh transaction must retain its identity when the old callback returns.
 			await database.begin(async (tx) => {
 				const before = (await tx`select txid_current()::text as id`)[0]!.id;
@@ -291,6 +343,32 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 			expect(interruptedQueries.map((query) => query.status)).toEqual(['rejected', 'rejected']);
 			expect(lateQuery?.status).toBe('rejected');
 			expect(await database`select * from failover_uncommitted`).toHaveLength(0);
+			expect(await actor.submit({ by: 7 }, { key: 'accepted' })).toEqual(actorFirst);
+			expect(await actor.status(actorFirst)).toEqual({ type: 'committed', reply: 7 });
+			expect(await actor.status(actorPending)).toEqual({ type: 'pending' });
+			await until(
+				async () => (await relay.dispatch(ctx, box, [accept])).accepted === 1,
+				'promoted relay replays effect',
+			);
+			expect(await box.inspect(Note.id, claimedEffect.key)).toBe('complete');
+			expect((await box.list()).entries[0]!.attempt).toBe(2);
+			await expect(box.complete(claimedEffect)).rejects.toMatchObject({ code: 'stale' });
+			expect(await sink`select value from actor_effect_notes where namespace = ${namespace}`).toEqual([{ value: 7 }]);
+			const effectReplayedMs = performance.now() - started;
+			await until(async () => {
+				const turn = await actors.step(NotedCounter, { store: actorStore, scope: namespace });
+				if (turn.type === 'idle') return false;
+				expect(turn).toEqual({ type: 'committed', ticket: actorPending });
+				return true;
+			}, 'promoted worker commits the same head');
+			const actorCommittedMs = performance.now() - started;
+			expect(await actorStore.finish(actorClaim, { state: 999, reply: 999 })).toBe(false);
+			expect(await actor.status(actorPending)).toEqual({ type: 'committed', reply: 9 });
+			expect(await relay.dispatch(ctx, box, [accept])).toEqual({ accepted: 1, retried: 0 });
+			const sinkRows = await sink`select value from actor_effect_notes where namespace = ${namespace} order by value`;
+			expect(sinkRows).toEqual([{ value: 7 }, { value: 9 }]);
+			expect(await database`select key from utils_actors.messages where scope = ${namespace} order by sequence`)
+				.toEqual([{ key: 'accepted' }, { key: 'queued' }]);
 			await using reopened = await state.open({
 				store: snapshots.open({ database, namespace, key: 'cursor' }),
 				contract: 'cursor.v1',
@@ -325,6 +403,18 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 				cursor: reopened.reader.get(),
 				first,
 				pending,
+				actor: {
+					first: actorFirst,
+					pending: actorPending,
+					writerReconnectedMs,
+					staleRoutesRejectedMs,
+					effectReplayedMs,
+					actorCommittedMs,
+					effectKey: claimedEffect.key,
+					sinkRows,
+					acknowledgedActorTickets: 2,
+					acknowledgedActorTicketsLost: 0,
+				},
 			});
 			const dump = await replica.exec(['pg_dump', '-U', 'fixture', '-d', 'test']);
 			expect(dump.exitCode).toBe(0);
