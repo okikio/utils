@@ -17,9 +17,9 @@ on:
         options: [all, independent]
         default: all
       jsr_batch:
-        description: Select six linked JSR packages, the planned first 20, or the full workspace.
+        description: Select six linked JSR packages, the planned first 20, the full workspace, or skip JSR.
         type: choice
-        options: [bootstrap, first, all]
+        options: [bootstrap, first, all, none]
         default: bootstrap
       fresh:
         description: Run every selected lane even if the same inputs passed, and rebuild Deno compiler state
@@ -153,10 +153,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: node tools/workspace/evidence.ts release --sha "$SHA"
-      - if: inputs.operation == 'validate'
+      - if: inputs.operation == 'validate' && inputs.jsr_batch != 'none'
         run: mise run prepare:node
       - name: Verify the selected JSR repository links
-        if: inputs.operation == 'validate'
+        if: inputs.operation == 'validate' && inputs.jsr_batch != 'none'
         run: node tools/releases/links.ts
 
   npm:
@@ -204,7 +204,7 @@ jobs:
           git push origin --tags
 
   jsr:
-    if: inputs.operation == 'publish' && inputs.npm_batch != 'independent'
+    if: inputs.operation == 'publish' && inputs.npm_batch != 'independent' && inputs.jsr_batch != 'none'
     needs: [evidence, tested]
     runs-on: ubuntu-latest
     timeout-minutes: 10
