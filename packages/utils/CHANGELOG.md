@@ -1,5 +1,23 @@
 # @okikio/utils
 
+## 0.1.0-beta — 2026-12-16
+
+### Minor changes
+
+- [041ee9ea](https://github.com/okikio/utils/commit/041ee9eaf3d5d530ebe99e05711c9d3f8b7d781f) Add typed durable actors with a PostgreSQL store. Submit ordered commands by actor address, run short synchronous
+  turns, and recover committed replies by ticket after a worker is replaced. The store commits each reply with the new
+  state and rejects expired or replaced claims.
+
+  Actor turns can also arm, replace or cancel a one-shot alarm. PostgreSQL gives due alarms durable mailbox positions
+  ahead of new commands and preserves those positions across worker replacement.
+
+  Actor turns can stage typed effects in the transactional outbox. PostgreSQL operators can compact finished receipts
+  without re-admitting old commands, and retry or skip an exact blocked head with a durable audit record.
+
+### Patch changes
+
+- Updated dependencies: @okikio/activity (npm)@0.0.1-beta.1, @okikio/authz (npm)@0.0.1-beta.1, @okikio/capability (npm)@0.0.1-beta.1, @okikio/collection (npm)@0.0.1-beta.1, @okikio/context (npm)@0.0.1-beta.1, @okikio/env (npm)@0.0.1-beta.1, @okikio/format (npm)@0.0.1-beta.1, @okikio/hash (npm)@0.0.1-beta.1, @okikio/hono (npm)@0.0.1-beta.1, @okikio/http (npm)@0.0.1-beta.1, @okikio/input (npm)@0.0.1-beta.1, @okikio/pool (npm)@0.0.1-beta.1, @okikio/query (npm)@0.0.1-beta.1, @okikio/result (npm)@0.0.1-beta.1, @okikio/runtime (npm)@0.0.1-beta.1, @okikio/scheduler (npm)@0.0.1-beta.1, @okikio/schema (npm)@0.0.1-beta.1, @okikio/server (npm)@0.0.1-beta.1, @okikio/storage (npm)@0.1.0-beta, @okikio/streams (npm)@0.0.1-beta.1, @okikio/task (npm)@0.0.1-beta.1, @okikio/telemetry (npm)@0.0.1-beta.1, @okikio/worker (npm)@0.0.1-beta.1, @okikio/workflow (npm)@0.1.0-beta
+
 ## 0.0.1-beta — 2026-12-13
 
 ### Patch changes
