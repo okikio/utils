@@ -1,5 +1,11 @@
 # @okikio/context
 
+## 0.0.1-beta.1 — 2026-12-16
+
+### Patch changes
+
+- Updated dependencies: @okikio/collection (npm)@0.0.1-beta.1, @okikio/schema (npm)@0.0.1-beta.1, @okikio/storage (npm)@0.1.0-beta, @okikio/telemetry (npm)@0.0.1-beta.1
+
 ## 0.0.1-beta — 2026-12-13
 
 ### Patch changes
