@@ -1,5 +1,11 @@
 # @okikio/activity
 
+## 0.0.1-beta.2 — 2026-12-16
+
+### Patch changes
+
+- Updated dependencies: @okikio/authz (npm)@0.0.1-beta.2, @okikio/capability (npm)@0.0.1-beta.2, @okikio/collection (npm)@0.0.1-beta.2, @okikio/context (npm)@0.0.1-beta.2, @okikio/pool (npm)@0.0.1-beta.2, @okikio/result (npm)@0.0.1-beta.2, @okikio/schema (npm)@0.0.1-beta.2, @okikio/streams (npm)@0.0.1-beta.2, @okikio/worker (npm)@0.0.1-beta.2, @okikio/workflow (npm)@0.1.0-beta.1
+
 ## 0.0.1-beta.1 — 2026-12-16
 
 ### Patch changes

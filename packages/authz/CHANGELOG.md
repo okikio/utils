@@ -1,5 +1,11 @@
 # @okikio/authz
 
+## 0.0.1-beta.2 — 2026-12-16
+
+### Patch changes
+
+- Updated dependencies: @okikio/capability (npm)@0.0.1-beta.2, @okikio/collection (npm)@0.0.1-beta.2, @okikio/context (npm)@0.0.1-beta.2, @okikio/schema (npm)@0.0.1-beta.2
+
 ## 0.0.1-beta.1 — 2026-12-16
 
 ### Patch changes

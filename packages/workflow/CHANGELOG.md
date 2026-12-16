@@ -1,5 +1,18 @@
 # @okikio/workflow
 
+## 0.1.0-beta.1 — 2026-12-16
+
+### Minor changes
+
+- [fcc5618](https://github.com/okikio/utils/commit/fcc561871925310714d90223de04f488c5b15eae) PostgreSQL workers now leave work queued for a worker that accepts its original policy. Drain workers and migrate
+  to schema revision 7 before restarting them. Keep the original policy available until its runs and cleanup finish.
+
+  Workers also avoid exceeding the JavaScript argument limit when one scope contains many sibling queues.
+
+### Patch changes
+
+- Updated dependencies: @okikio/activity (npm)@0.0.1-beta.2, @okikio/authz (npm)@0.0.1-beta.2, @okikio/capability (npm)@0.0.1-beta.2, @okikio/collection (npm)@0.0.1-beta.2, @okikio/context (npm)@0.0.1-beta.2, @okikio/result (npm)@0.0.1-beta.2, @okikio/scheduler (npm)@0.0.1-beta.2, @okikio/schema (npm)@0.0.1-beta.2, @okikio/task (npm)@0.0.1-beta.2, @okikio/telemetry (npm)@0.0.1-beta.2
+
 ## 0.1.0-beta — 2026-12-16
 
 ### Minor changes

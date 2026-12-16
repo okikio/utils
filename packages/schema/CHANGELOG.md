@@ -1,5 +1,11 @@
 # @okikio/schema
 
+## 0.0.1-beta.2 — 2026-12-16
+
+### Patch changes
+
+- Updated dependencies: @okikio/collection (npm)@0.0.1-beta.2, @okikio/hono (npm)@0.0.1-beta.2, @okikio/http (npm)@0.0.1-beta.2, @okikio/query (npm)@0.0.1-beta.2, @okikio/server (npm)@0.0.1-beta.2
+
 ## 0.0.1-beta.1 — 2026-12-16
 
 ### Patch changes

@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/server",
-	"version": "0.0.1-beta.1",
+	"version": "0.0.1-beta.2",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -34,25 +34,25 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/streams": "workspace:^0.0.1-beta.1",
-		"@okikio/capability": "workspace:^0.0.1-beta.1",
-		"@okikio/collection": "workspace:^0.0.1-beta.1",
-		"@okikio/context": "workspace:^0.0.1-beta.1",
+		"@okikio/streams": "workspace:^0.0.1-beta.2",
+		"@okikio/capability": "workspace:^0.0.1-beta.2",
+		"@okikio/collection": "workspace:^0.0.1-beta.2",
+		"@okikio/context": "workspace:^0.0.1-beta.2",
 		"@okikio/duration": "workspace:^0.0.1-beta",
-		"@okikio/env": "workspace:^0.0.1-beta.1",
-		"@okikio/http": "workspace:^0.0.1-beta.1",
-		"@okikio/query": "workspace:^0.0.1-beta.1",
-		"@okikio/result": "workspace:^0.0.1-beta.1",
-		"@okikio/schema": "workspace:^0.0.1-beta.1",
-		"@okikio/telemetry": "workspace:^0.0.1-beta.1",
-		"@okikio/workflow": "workspace:^0.1.0-beta",
+		"@okikio/env": "workspace:^0.0.1-beta.2",
+		"@okikio/http": "workspace:^0.0.1-beta.2",
+		"@okikio/query": "workspace:^0.0.1-beta.2",
+		"@okikio/result": "workspace:^0.0.1-beta.2",
+		"@okikio/schema": "workspace:^0.0.1-beta.2",
+		"@okikio/telemetry": "workspace:^0.0.1-beta.2",
+		"@okikio/workflow": "workspace:^0.1.0-beta.1",
 		"@standard-schema/spec": "^1.1.0",
 		"@std/async": "npm:@jsr/std__async@^1.5.1"
 	},
 	"devDependencies": {
-		"@okikio/authz": "workspace:^0.0.1-beta.1",
+		"@okikio/authz": "workspace:^0.0.1-beta.2",
 		"@okikio/dispose": "workspace:^0.0.1-beta",
-		"@okikio/result": "workspace:^0.0.1-beta.1",
+		"@okikio/result": "workspace:^0.0.1-beta.2",
 		"@okikio/tools": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"mitata": "^1.0.34"

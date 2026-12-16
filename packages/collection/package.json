@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/collection",
-	"version": "0.0.1-beta.1",
+	"version": "0.0.1-beta.2",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -18,7 +18,7 @@
 		".": "./mod.ts"
 	},
 	"devDependencies": {
-		"@okikio/schema": "workspace:^0.0.1-beta.1",
+		"@okikio/schema": "workspace:^0.0.1-beta.2",
 		"@okikio/tools": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"fast-check": "^4.11.0",

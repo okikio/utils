@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/result",
-	"version": "0.0.1-beta.1",
+	"version": "0.0.1-beta.2",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -18,8 +18,8 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/collection": "workspace:^0.0.1-beta.1",
-		"@okikio/schema": "workspace:^0.0.1-beta.1"
+		"@okikio/collection": "workspace:^0.0.1-beta.2",
+		"@okikio/schema": "workspace:^0.0.1-beta.2"
 	},
 	"devDependencies": {
 		"@okikio/dispose": "workspace:^0.0.1-beta",
