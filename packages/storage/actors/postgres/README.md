@@ -32,7 +32,8 @@ commits. There is no idle session or notification connection to close.
 This schema accepts ordinary commands while fewer than 256 turns are pending. A due alarm has a reserved place and can
 raise that total to 257. Each actor keeps up to 4,096 admissions, including receipts. An armed alarm reserves one of
 those entries. Duplicate lookups still work at either limit. If no entry remains when a turn tries to arm an alarm, the
-turn blocks before writing its state or reply. Use bounded fixtures until a retention contract is available.
+turn blocks before writing its state or reply. For a trial, keep each actor below 4,096 lifetime admissions.
+Compaction reduces receipt payload storage while preserving admission keys, so it cannot reopen admission on a full actor.
 
 Revision three adds receipt compaction and the repair audit. It upgrades both earlier revisions without rewriting
 existing addresses, state, receipts, or pending turns. Drain older workers before switching revisions and run `migrate`
