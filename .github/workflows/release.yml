@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate, prepare, publish, rehearse or resume a tagged JSR release, or refresh notes
+        description: Validate, prepare, publish, rehearse or resume a tagged JSR release, mirror to GitHub Packages, or refresh notes
         type: choice
-        options: [validate, prepare, first-beta, publish, jsr-check, jsr-backfill, notes]
+        options: [validate, prepare, first-beta, publish, jsr-check, jsr-backfill, github-backfill, notes]
         default: validate
       release_tag:
-        description: Existing @okikio/utils-v* tag for jsr-check, jsr-backfill, or notes
+        description: Existing @okikio/utils-v* tag for jsr-check, jsr-backfill, github-backfill, or notes
         type: string
       npm_batch:
         description: Publish all packages or try each independent npm package separately and skip JSR
@@ -304,3 +304,70 @@ jobs:
           else
             node tools/releases/github.ts
           fi
+
+  github-packages:
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+      (inputs.operation == 'github-backfill' ||
+      (inputs.operation == 'publish' && needs.releases.result == 'success')) }}
+    needs: [releases]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: publish
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: 2026.12.8
+          cache: true
+      - name: Mirror and verify the tagged npm archives
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          if [[ "$OPERATION" == publish ]]; then
+            version=$(node -p "require('./packages/utils/package.json').version")
+            RELEASE_TAG="@okikio/utils-v$version"
+          fi
+          node tools/releases/mirror.ts "$RELEASE_TAG"
+      - name: Install the GitHub Packages release in a clean project
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          if [[ "$OPERATION" == publish ]]; then
+            version=$(node -p "require('./packages/utils/package.json').version")
+          else
+            version=${RELEASE_TAG#@okikio/utils-v}
+          fi
+          consumer=$(mktemp -d)
+          trap 'rm -rf -- "$consumer"' EXIT
+          cd "$consumer"
+          cat > .npmrc <<'NPMRC'
+          registry=https://registry.npmjs.org/
+          @okikio:registry=https://npm.pkg.github.com/
+          @jsr:registry=https://npm.jsr.io/
+          //npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+          NPMRC
+          cat > package.json <<'PACKAGE'
+          {
+            "name": "utils-github-packages-check",
+            "private": true,
+            "overrides": {
+              "@okikio/observables": "https://registry.npmjs.org/@okikio/observables/-/observables-1.4.0.tgz"
+            }
+          }
+          PACKAGE
+          npm pkg set "dependencies.@okikio/utils=$version"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --input-type=module -e 'import "@okikio/result/fault"; import "@okikio/workflow/actors";'
