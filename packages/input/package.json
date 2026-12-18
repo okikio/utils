@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/input",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Turn browser and device interactions into application input, from forms and shortcuts to gestures and feedback.",
 	"type": "module",
 	"engines": {
@@ -23,11 +23,11 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/dispose": "workspace:^0.1.0",
-		"@okikio/collection": "workspace:^0.1.0",
-		"@okikio/schema": "workspace:^0.1.0",
-		"@okikio/duration": "workspace:^0.1.0",
-		"@okikio/context": "workspace:^0.1.0",
+		"@okikio/dispose": "workspace:^0.1.1",
+		"@okikio/collection": "workspace:^0.1.1",
+		"@okikio/schema": "workspace:^0.1.1",
+		"@okikio/duration": "workspace:^0.1.1",
+		"@okikio/context": "workspace:^0.1.1",
 		"@okikio/observables": "^1.4.0"
 	},
 	"devDependencies": {
