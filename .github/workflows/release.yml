@@ -7,10 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate without writes, prepare a version PR, or publish its merged revision
+        description: Validate, prepare versions, publish packages, or backfill GitHub release notes
         type: choice
-        options: [validate, prepare, first-beta, publish]
+        options: [validate, prepare, first-beta, publish, notes]
         default: validate
+      release_tag:
+        description: Existing @okikio/utils-v* tag for the notes operation
+        type: string
       npm_batch:
         description: Publish all packages or try each independent npm package separately and skip JSR
         type: choice
@@ -238,10 +241,13 @@ jobs:
         run: mise run release:publish --target jsr
 
   releases:
-    if: inputs.jsr_batch == 'all' && inputs.npm_batch != 'independent'
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+      (inputs.operation == 'notes' ||
+      (inputs.operation == 'publish' && inputs.npm_batch == 'all' && needs.npm.result == 'success')) }}
     needs: [npm, jsr]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     permissions:
       contents: write
     steps:
@@ -254,11 +260,15 @@ jobs:
         with:
           version: 2026.12.8
           cache: true
-      - uses: $/.github/actions/cache/dependency
-        with:
-          stores: pnpm deno
-      - run: mise run prepare:node
-      - name: Create GitHub releases only after both registries succeed
+      - name: Record the verified npm release and report JSR availability
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node tools/releases/github.ts
+          OPERATION: ${{ inputs.operation }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ "$OPERATION" == notes ]]; then
+            : "${RELEASE_TAG:?Select an existing Utils tag for the notes operation}"
+            node tools/releases/github.ts "$RELEASE_TAG"
+          else
+            node tools/releases/github.ts
+          fi

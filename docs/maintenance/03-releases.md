@@ -2,7 +2,8 @@
 
 A release starts with an explanation of a user-visible change. Sampo turns that explanation into package versions and
 changelogs. The Release workflow then tests one Git revision before publishing its ESM artifacts to npm and its
-TypeScript source to JSR. GitHub release notes wait for the full batch to succeed on both registries.
+TypeScript source to JSR. GitHub records one Utils release after the full npm batch is downloadable and lists the
+versions found on JSR.
 
 For example, suppose you fix cancellation in `@okikio/streams`. A changeset is a small file that names the package,
 the version change, and the note for users. Add a patch changeset for this fix while it is still in review:
@@ -42,7 +43,7 @@ the tested npm artifacts with the `beta` distribution tag. Select the same `jsr_
   The batch also includes capability, http and query. Testers can import these packages directly.
 - When the remaining names are linked, choose `all` on the same revision. Deno checks the full workspace and skips
   existing versions. This adds authz, task, workflow, activity, storage, server, hono and finally utils. The umbrella
-  imports all 27 focused packages. GitHub prerelease records wait for this run.
+  imports all 27 focused packages.
 
 For an npm-only beta while JSR package names are unavailable, select `npm_batch=all` and `jsr_batch=none`.
 CI still validates the tested npm artifacts and refuses stable versions on the beta channel. Check each published
@@ -65,7 +66,7 @@ flowchart LR
   gates --> npm[Tested ESM artifacts to npm]
   gates --> jsr[TypeScript source to JSR]
   npm --> notes[GitHub release notes]
-  jsr --> notes
+  jsr -. availability shown in the notes .-> notes
 ```
 
 To inspect the same preparation locally, use a clean checkout of `main`:
@@ -198,8 +199,13 @@ Do not edit that version's source, move its tag or reuse its version number for 
 
 Inspect the failed job, correct its external cause, and rerun the failed jobs of the **same workflow run**. Sampo checks
 already-published npm versions and Deno skips existing JSR versions. Successful npm tags are pushed even when another
-npm package fails. Those tags record npm progress; they do not prove JSR completion. The final GitHub-release job waits
-for both registry jobs and skips release records that already exist.
+npm package fails. The GitHub release step checks the exact npm versions and their archives. It lists JSR versions
+that are available and can proceed when the selected JSR job fails or is skipped.
+
+To backfill an existing release or refresh its generated registry table, run **Release** on `main` with
+`operation=notes` and the existing umbrella tag in `release_tag`, such as `@okikio/utils-v0.1.0`. This operation
+reads the package manifests from the tag, checks both registries and writes the GitHub record. It leaves registry
+versions, Git tags and handwritten GitHub release notes intact.
 
 If the correction changes package contents, prepare a new changeset and version instead. Keep the failed run and registry
 receipts for comparison. Never describe a dry run, an existing npm tag, or a passed source test as a completed two-registry
