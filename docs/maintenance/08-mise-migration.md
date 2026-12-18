@@ -49,12 +49,12 @@ tasks with artifact reads and writes off. Matrix construction uses the test suit
 reachability relation. `matrix.test.ts` checks the set of pairs, duplicates and serial limits.
 `plan.test.ts`, `execute.test.ts` and `result.test.ts` cover selection, execution and rejection of missing results.
 
-PRs select affected work. A lower stack layer can defer work. Require the merge queue and its **Required checks**
-status in GitHub before relying on enforcement. The workflow requests full checks for merge groups, main pushes,
-manual dispatches and release. The aggregate independently rejects missing lanes and narrowed package selections during full runs.
-The release also requires a recorded main pass. On 2026-12-16 the GitHub API returned an empty effective ruleset
-for `main` and reported the branch as unprotected through the classic endpoint. Workflow support alone cannot enforce
-the merge gate. Repository rules are administered separately.
+PRs targeting another stack branch can select affected work. PRs targeting `main` run every qualification lane, including
+lower stack layers. Merge groups, main pushes, manual dispatches and release checks run the full plan too.
+The aggregate rejects missing lanes and narrowed package selections. The release also requires a recorded main pass.
+
+The GitHub **Main qualification** ruleset requires the current base, GitHub Actions' **Quality / Required checks**
+and rebase merging. This repository belongs to a personal account, so users merge through an up-to-date PR.
 
 Keep downloads and Deno compiler state separate from test outcomes. The local `check:wasm` pilot caches only the
 byte comparison with explicit inputs and no restored files. Inspect with `mise cache task check:wasm --json`.
