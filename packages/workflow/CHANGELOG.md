@@ -1,5 +1,11 @@
 # @okikio/workflow
 
+## 0.1.2 — 2026-12-18
+
+### Patch changes
+
+- Updated dependencies: @okikio/activity (npm)@0.1.2, @okikio/authz (npm)@0.1.2, @okikio/capability (npm)@0.1.2, @okikio/collection (npm)@0.1.2, @okikio/context (npm)@0.1.2, @okikio/result (npm)@0.1.2, @okikio/scheduler (npm)@0.1.2, @okikio/schema (npm)@0.1.2, @okikio/task (npm)@0.1.2, @okikio/telemetry (npm)@0.1.2
+
 ## 0.1.1 — 2026-12-18
 
 ### Patch changes

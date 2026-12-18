@@ -1,5 +1,12 @@
 # @okikio/utils
 
+## 0.1.2 — 2026-12-18
+
+### Patch changes
+
+- [04a19617](https://github.com/okikio/utils/commit/04a19617b27414541c80bd35bfd87189dc2dada4) Expose the native Deno Runtime adapters and their umbrella subpaths from npm as well as JSR.
+- Updated dependencies: @okikio/activity (npm)@0.1.2, @okikio/authz (npm)@0.1.2, @okikio/capability (npm)@0.1.2, @okikio/collection (npm)@0.1.2, @okikio/context (npm)@0.1.2, @okikio/env (npm)@0.1.2, @okikio/format (npm)@0.1.2, @okikio/hash (npm)@0.1.2, @okikio/hono (npm)@0.1.2, @okikio/http (npm)@0.1.2, @okikio/input (npm)@0.1.2, @okikio/pool (npm)@0.1.2, @okikio/query (npm)@0.1.2, @okikio/result (npm)@0.1.2, @okikio/runtime (npm)@0.1.2, @okikio/scheduler (npm)@0.1.2, @okikio/schema (npm)@0.1.2, @okikio/server (npm)@0.1.2, @okikio/storage (npm)@0.1.2, @okikio/streams (npm)@0.1.2, @okikio/task (npm)@0.1.2, @okikio/telemetry (npm)@0.1.2, @okikio/worker (npm)@0.1.2, @okikio/workflow (npm)@0.1.2
+
 ## 0.1.1 — 2026-12-18
 
 ### Patch changes

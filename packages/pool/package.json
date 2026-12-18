@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/pool",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "Reuse costly resources while keeping concurrent demand and ownership under control.",
 	"type": "module",
 	"engines": {
@@ -14,9 +14,9 @@
 	},
 	"dependencies": {
 		"@okikio/observables": "^1.4.0",
-		"@okikio/context": "workspace:^0.1.1",
+		"@okikio/context": "workspace:^0.1.2",
 		"@okikio/duration": "workspace:^0.1.1",
-		"@okikio/telemetry": "workspace:^0.1.1",
+		"@okikio/telemetry": "workspace:^0.1.2",
 		"@okikio/dispose": "workspace:^0.1.1"
 	},
 	"devDependencies": {
