@@ -253,8 +253,16 @@ export type {
 	UnknownRequirementPolicyType,
 } from './types.ts';
 
-/** @deprecated Use attachViews() to prepare family-specific context views. */
+/**
+ * Add the views supplied by the registered requirement families to a context.
+ *
+ * @deprecated Use {@link attachViews} for the same operation.
+ */
 export const bind: typeof attachViews = attachViews;
 
-/** @deprecated Use enforce() to check the active requirements before continuing. */
+/**
+ * Check requirements and reject before the caller starts protected work if a check fails.
+ *
+ * @deprecated Use {@link enforce} for the same operation.
+ */
 export const apply: typeof enforce = enforce;
