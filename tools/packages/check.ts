@@ -104,6 +104,9 @@ if (import.meta.main) {
 		if (npm === undefined && deno === undefined) continue;
 		const targets = new Set<string>();
 		if (record(npm)) {
+			if (typeof npm.description !== 'string' || npm.description.trim() === '') {
+				failures.push(`${member.name}: A public npm package needs a description.`);
+			}
 			const exports = record(npm.exports) ? Object.values(npm.exports) : [];
 			const effects = Array.isArray(npm.sideEffects) ? npm.sideEffects : [];
 			for (const target of [...exports, ...effects]) {

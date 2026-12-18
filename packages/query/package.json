@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/query",
 	"version": "0.1.0",
+	"description": "Give callers a predictable way to filter, sort, and page data within an application-defined query contract.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

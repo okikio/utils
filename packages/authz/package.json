@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/authz",
 	"version": "0.1.0",
+	"description": "Make access decisions explicit with permissions, roles, and account entitlements.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

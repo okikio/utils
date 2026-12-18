@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/hash",
 	"version": "0.1.0",
+	"description": "Fingerprint, authenticate, and identify data consistently across runtimes and cryptographic backends.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

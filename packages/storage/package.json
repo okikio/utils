@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/storage",
 	"version": "0.1.0",
+	"description": "Give state, queues, workflows, and durable actors storage that fits their ownership and recovery needs.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

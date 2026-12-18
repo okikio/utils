@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/result",
 	"version": "0.1.0",
+	"description": "Make expected failures explicit and give unexpected faults a bounded diagnostic form.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

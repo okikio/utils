@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/pool",
 	"version": "0.1.0",
+	"description": "Reuse costly resources while keeping concurrent demand and ownership under control.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

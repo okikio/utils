@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/utils",
 	"version": "0.1.0",
+	"description": "Reusable TypeScript building blocks for applications across runtimes, from data handling and HTTP to background work and durable workflows.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

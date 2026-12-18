@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/capability",
 	"version": "0.1.0",
+	"description": "Give an operation the resources and policies it needs while keeping setup, effects, and retries outside its business logic.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

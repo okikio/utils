@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/telemetry",
 	"version": "0.1.0",
+	"description": "Help applications understand what happened during work through structured diagnostics, progress, traces, and metrics.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

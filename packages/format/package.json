@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/format",
 	"version": "0.1.0",
+	"description": "Work with structured text and web formats, including CSV, sitemaps, robots.txt, and CSS.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

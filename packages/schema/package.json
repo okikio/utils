@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/schema",
 	"version": "0.1.0",
+	"description": "Give TypeScript applications a common way to validate, transform, and describe data at their boundaries.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

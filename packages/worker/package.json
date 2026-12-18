@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/worker",
 	"version": "0.1.0",
+	"description": "Move work to another execution environment while keeping request, reply, and shutdown contracts explicit.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/http",
 	"version": "0.1.0",
+	"description": "Build HTTP handlers and clients that preserve request and response meaning at the wire boundary.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/hono",
 	"version": "0.1.0",
+	"description": "Share HTTP service contracts and policies with applications that already use Hono.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
