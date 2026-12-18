@@ -108,7 +108,7 @@ repeat structural and consumer checks
 The release checks should confirm these properties:
 
 - authored focused-package source export maps agree with the generated Deno and umbrella exports
-- staged npm export maps preserve every supported source subpath and explicitly exclude runtime-specific adapters
+- staged npm export maps preserve every source subpath, including native runtime adapters
 - every public export target exists
 - side-effect metadata matches import-time behavior
 - focused and umbrella imports resolve to the intended modules
@@ -143,30 +143,31 @@ marks its TypeScript 7 integration experimental; fail-on-warning remains enabled
 process so declaration graphs are released between packages. Each supported public subpath has an ESM JavaScript entry and matching declarations. Workspace dependencies remain external and become
 exact member versions in the staged manifests. Explicit polyfills retain side-effect metadata for their emitted files.
 
-The `@okikio/runtime/deno` entry and all `/deno/*` adapters are excluded from npm, along with their matching umbrella
-subpaths. The Runtime root and explicit Node, Bun and browser adapters are included. The npm `utils/all` entry loads
-every supported npm namespace while omitting Deno-specific exports. This is a distribution projection, not a second
-implementation or a replacement for those JSR capabilities.
+The `@okikio/runtime/deno` entry, its native adapters, and their umbrella subpaths ship on both npm and JSR.
+The npm `deno` condition and its fallback resolve to the same compiled files. Deno can run those adapters from
+either registry. Node-based bundlers can resolve them when preparing an application for Deno. A call that uses a
+native capability still needs its host and any required permissions. The Runtime root and `utils/all` expose
+portable namespaces. Import a host adapter explicitly when you need one.
 
 `tools/packages/npm/mod.ts` composes the artifact owners in `tools/packages/npm/`. The build owner prepares and emits each
 member. The inspection owner checks every staged JavaScript and declaration target and rejects source runtime imports
-and hard Deno dependencies. Optional `globalThis.Deno` detection in the environment source is retained because it does not require
-Deno in Node. Build-time source copies are removed before packing. The task packs every staged member, checks actual
+and direct Deno API references outside Runtime's native adapter modules. Optional `globalThis.Deno` detection
+keeps the environment package usable on each host. Build-time source copies are removed before packing. The task packs every staged member, checks actual
 archive contents, extracts the exact archives, runs strict publint and Are the Types Wrong?, and writes SHA-256
 receipts. Each native command retains stdout, stderr and exit status under
 `.tmp/artifacts/npm/commands/`, including failed installs and compiler checks.
 
 The consumer owner creates an empty directory outside the checkout, so unresolved imports cannot fall back to workspace ancestors. Its
 location is recorded in `.tmp/artifacts/npm/consumer-location.json`. It installs physical copies of those archives and
-imports every public subpath. It also type-checks every subpath from clean ESM consumers
-without Deno ambient types, including the public inference fixture. It then runs CSV parsing, result matching, duration
-conversion and an owned Node subprocess through the installed packages. Explicit unsupported imports must fail. Installed focused and umbrella result consumers
+imports every JavaScript subpath. It checks portable declarations and the inference fixture with TypeScript's
+Node ESM resolver. Deno checks its native declarations and opens and closes a loopback listener through the installed
+npm archive. The Node consumer runs CSV parsing, result matching, duration conversion and an owned subprocess. Installed focused and umbrella result consumers
 are bundled and executed; their module graphs must exclude unrelated adapters and their emitted implementations must
 agree.
 
 The archive build checks the packaged files and the configured Node version. The behavior tests then run the
 same portable tests against the installed archives in Deno and Bun. Deno uses the npm archives in this check.
-Separate tests run the source-only `/deno/*` adapters in Deno.
+The source suite also exercises the native Deno adapters directly.
 
 Running a bundle that targets browsers in Node checks whether the bundle builds and runs there. To check behavior
 in a browser, run it in a browser. These commands do not publish to npm.

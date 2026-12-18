@@ -22,8 +22,7 @@ To read the CPU, memory, storage and network usage of a process or its cgroup on
 
 If you only need to describe a host in TypeScript, import `Host` from the root. To start a real worker or subprocess,
 select its adapter above. The root does not inspect globals, import a native adapter or start a process. Node threads
-use `node:worker_threads`. Browser and Bun worker adapters accept their host's Worker capabilities. Deno adapters stay
-available through JSR/source exports and are omitted from the npm projection, where Deno globals are unavailable.
+use `node:worker_threads`. Browser and Bun worker adapters accept their host's Worker capabilities. Both JSR and npm provide the Deno adapters. Run calls that use native Deno APIs on Deno with the required permission grants.
 
 Adapters preserve the shared Worker protocol's input, output, progress and reverse-request types. Resource ownership
 remains explicit: cancellation joins cleanup and a host that cannot cooperate is retired before reuse. See the
@@ -108,8 +107,8 @@ has a distinct launch and termination contract.
 Import the adapter for the actual host, then pass it to Worker or an Activity engine. Portable domain code should not
 discover globals or choose a deployment.
 
-Contract construction does not launch a host. Deno-specific entries are source/JSR capabilities and are intentionally
-absent from the npm projection.
+Contract construction does not launch a host. Deno users can import `@okikio/runtime/deno/port` from either
+registry. The umbrella path `@okikio/utils/runtime/deno/port` forwards to the same adapter.
 
 ## Choose an entry point
 

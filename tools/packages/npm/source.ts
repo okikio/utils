@@ -58,8 +58,8 @@ export async function get(root: string): Promise<SourceType> {
 	return { root, output, manifests, scenarioSources };
 }
 
-/** Deno adapters remain JSR-only; generic protocols and Node, Bun and browser adapters ship on npm. */
-export function excluded(name: string, key: string): boolean {
+/** Native Deno subpaths use the same files for Deno resolution and the fallback. */
+export function denoOnly(name: string, key: string): boolean {
 	return name === 'runtime' && (key === './deno' || key.startsWith('./deno/')) ||
 		name === 'utils' && (key === './runtime/deno' || key.startsWith('./runtime/deno/'));
 }
