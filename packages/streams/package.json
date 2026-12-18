@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/streams",
 	"version": "0.1.0",
+	"description": "Keep large and incremental input usable without requiring the entire source in memory.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

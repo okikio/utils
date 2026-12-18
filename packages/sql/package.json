@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/sql",
 	"version": "0.1.0",
+	"description": "Build and compose type-checked SQL while keeping database client and dialect choices explicit.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

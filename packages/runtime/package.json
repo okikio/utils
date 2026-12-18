@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/runtime",
 	"version": "0.1.0",
+	"description": "Keep execution code portable across hosts by adapting workers, processes, and runtime facilities to shared contracts.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

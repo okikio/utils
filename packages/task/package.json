@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/task",
 	"version": "0.1.0",
+	"description": "Give local operations a lifecycle callers can pause, resume, cancel, and wait on through cleanup.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

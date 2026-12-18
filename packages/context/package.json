@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/context",
 	"version": "0.1.0",
+	"description": "Give related work a shared lifetime so cancellation, deadlines, and cleanup follow the operation that owns them.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

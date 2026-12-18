@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/activity",
 	"version": "0.1.0",
+	"description": "Make background jobs reusable by giving each job a name and a checked input and output contract.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

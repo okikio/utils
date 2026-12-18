@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/server",
 	"version": "0.1.0",
+	"description": "Keep HTTP service contracts and request lifetimes portable across deployment hosts.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

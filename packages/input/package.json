@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/input",
 	"version": "0.1.0",
+	"description": "Turn browser and device interactions into application input, from forms and shortcuts to gestures and feedback.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

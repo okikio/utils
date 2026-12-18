@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/workflow",
 	"version": "0.1.0",
+	"description": "Keep long-running work and actor state recoverable across interruptions, retries, and worker replacement.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/env",
 	"version": "0.1.0",
+	"description": "Turn raw environment settings into configuration an application can trust before it starts.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

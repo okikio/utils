@@ -1,6 +1,7 @@
 {
 	"name": "@okikio/collection",
 	"version": "0.1.0",
+	"description": "Work predictably with named definitions and structured records while preserving identity and controlling changes.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
