@@ -16,6 +16,11 @@ on:
         type: choice
         options: [all, independent]
         default: all
+      channel:
+        description: Publish stable versions to latest or prereleases to beta
+        type: choice
+        options: [latest, beta]
+        default: latest
       jsr_batch:
         description: Select six linked JSR packages, the planned first 20, the full workspace, or skip JSR.
         type: choice
@@ -39,6 +44,7 @@ env:
   # Checkout pins the event SHA. Sampo uses the event branch to check its release policy on detached HEAD.
   SAMPO_RELEASE_BRANCH: ${{ github.ref_name }}
   JSR_BATCH: ${{ inputs.jsr_batch }}
+  RELEASE_CHANNEL: ${{ inputs.channel }}
 
 jobs:
   identity:

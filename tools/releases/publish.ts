@@ -22,7 +22,8 @@ if (values.help) {
 } else {
 	const target = z.enum(['npm', 'jsr']).parse(values.target);
 	if (!values.check) clean(root);
-	await versions(root, false, values.check ? undefined : 'beta');
+	const channel = z.enum(['latest', 'beta']).parse(process.env.RELEASE_CHANNEL || 'beta');
+	await versions(root, false, values.check && !process.env.RELEASE_CHANNEL ? undefined : channel);
 	const changesets = new URL('../../.sampo/changesets/', import.meta.url);
 	if (existsSync(changesets) && readdirSync(changesets).some((name) => name.endsWith('.md'))) {
 		throw new Error('Prepare and merge the release versions before publishing pending changesets.');
@@ -30,7 +31,7 @@ if (values.help) {
 	if (target === 'npm') {
 		const names = await candidates(root);
 		const batch = z.enum(['all', 'independent']).parse(process.env.NPM_BATCH ?? 'all');
-		const args = ['exec', 'sampo', 'publish', ...(values.check ? ['--dry-run'] : []), '--npm-args', '--tag', 'beta'];
+		const args = ['exec', 'sampo', 'publish', ...(values.check ? ['--dry-run'] : []), '--npm-args', '--tag', channel];
 		process.exitCode = batch === 'all' ? run('pnpm', args) : independent(root, names, () => run('pnpm', args));
 	} else {
 		using config = jsrConfig(root, process.env.JSR_BATCH);

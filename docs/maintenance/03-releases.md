@@ -32,8 +32,8 @@ source and start again from main. Do not continue from partially generated files
 
 After the version PR lands, wait for successful push CI on that exact main commit. Run Release with `validate`
 and then `publish` on the same revision. The checkout pins the event commit. The workflow passes the event branch
-to Sampo through `SAMPO_RELEASE_BRANCH` because the pinned checkout has a detached HEAD. CI publishes the tested npm artifacts with the `beta` distribution tag
-independently of the JSR quota. Select the same `jsr_batch` for validation and publication.
+to Sampo through `SAMPO_RELEASE_BRANCH` because the pinned checkout has a detached HEAD. Select `channel=beta` to publish
+the tested npm artifacts with the `beta` distribution tag. Select the same `jsr_batch` for validation and publication.
 
 - Choose `bootstrap` when only the initial names are linked. It publishes collection, dispose, duration, env,
   schema and result together. Each package can install using dependencies in this batch and public JSR packages.
@@ -98,7 +98,9 @@ Registry bindings are separate settings. A package dry run checks contents witho
 ## Publish the revision that passed the checks
 
 Run the **Release** workflow on `main`, selecting **publish**, after the version PR has merged. Pending changesets and an uncommitted source tree block
-publication. Two conditions must both hold before either registry job starts:
+publication. For `0.1.0` and later stable versions, select `channel=latest`. Both registry jobs check that the manifest
+versions match the selected channel. Use `jsr_batch=bootstrap` when only its six packages have a complete linked
+dependency graph. Both registries run independently after two conditions are met:
 
 - **Recorded evidence.** The latest CI run for a push to `main` on this exact commit must have succeeded. An older
   pass does not count when a newer run on the same commit failed or is still running. A commit that never reached
