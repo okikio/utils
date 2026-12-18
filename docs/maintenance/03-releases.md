@@ -38,8 +38,9 @@ the tested npm artifacts with the `beta` distribution tag. Select the same `jsr_
 
 - Choose `bootstrap` when only the initial names are linked. It publishes collection, dispose, duration, env,
   schema and result together. Each package can install using dependencies in this batch and public JSR packages.
-- Choose `first` for the first 20 JSR names. Start with collection, dispose and duration. Add env, schema and sql,
-  then result, streams, format, telemetry and context. These support input, pool, scheduler, worker, hash and runtime.
+- Choose `first` for the fixed 20-package batch. Verify those package links before selecting it. The batch includes
+  collection, dispose, duration, env, schema, sql, result, streams, format, telemetry, and context. These support
+  input, pool, scheduler, worker, hash, and runtime.
   The batch also includes capability, http and query. Testers can import these packages directly.
 - When the remaining names are linked, choose `all` on the same revision. Deno checks the full workspace and skips
   existing versions. This adds authz, task, workflow, activity, storage, server, hono and finally utils. The umbrella
@@ -206,6 +207,23 @@ To backfill an existing release or refresh its generated registry table, run **R
 `operation=notes` and the existing umbrella tag in `release_tag`, such as `@okikio/utils-v0.1.0`. This operation
 reads the package manifests from the tag, checks both registries and writes the GitHub record. It leaves registry
 versions, Git tags and handwritten GitHub release notes intact.
+
+### Finish the JSR 0.1.0 rollout
+
+The first six packages are published. Check both the scope's rolling creation quota and the repository link for
+each remaining package name. Reuse existing linked names. If slots are limited, create and link `telemetry` first,
+then `streams` and `worker`, then `sql`. Those four names and the packages that depend on them account for 15 of
+the 22 remaining versions.
+
+From **Release** on `main`, select `operation=jsr-check`, `release_tag=@okikio/utils-v0.1.0`,
+`channel=latest` and `jsr_batch=all` to rehearse that exact source. The job checks the tag against protected
+main history and its recorded push CI before running Deno's dry run. When all eight missing names are linked,
+repeat with `operation=jsr-backfill`. Deno skips the six existing versions, and the GitHub record for `0.1.0`
+reports the public JSR versions. Both operations use the tagged manifests and lockfile, so an npm patch
+release can advance `main` while JSR catches up.
+
+The last four names are `task`, `workflow`, `storage`, and `utils`. The umbrella depends on all focused packages.
+See [JSR quotas](https://jsr.io/docs/quotas-and-limits) and [repository linking](https://jsr.io/docs/packages#linked-github-repository).
 
 If the correction changes package contents, prepare a new changeset and version instead. Keep the failed run and registry
 receipts for comparison. Never describe a dry run, an existing npm tag, or a passed source test as a completed two-registry
