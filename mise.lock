@@ -5,212 +5,212 @@ lockfile_version = 6
 [[skills.accessibility]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/accessibility"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:afb404063eb0551764010445409a3811802e6cbaf1814ff36c8a39ab629ce321"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:18bb76cdceef34ff6c085f50a45de562ab402c6f98180670bbcbed1ee99af6d4"
 
 [[skills.benchmark-code]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/benchmark-code"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:07e8c61fb19aa18ad3772c7d1b208440bf871758f3c4891f81fd38ba22bd1756"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:8241ce61923cce4ccd4c9b7bc49c890b4bdbb7e7de313a8ff92ce257726f012f"
 
 [[skills.build-apis]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/build-apis"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:e0aff3f9becdb12abeee19e62b248d00d0a0121360c161909ddc544b31d4ce31"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:36508bc990148e8df1b8dd7a458459e00c8cd25c57ba28d14ddd9653b297b9f1"
 
 [[skills.build-auth]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/build-auth"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:29f36a17df76ec25a487500c84c5cc4cb0a687f6086b3faf359e48b9a5707d9e"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:57a4db9e0e6b10749b6e554c8c4946b55ba9d9c4117bc0bcdb7f5a9ce1bbac4f"
 
 [[skills.build-clis]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/build-clis"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:25d18f6adc4d2914310970d6de8ca6d075fcc70bf5bad0c59ae5b21719cb5083"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:43aa74e6a6c0677fd8cf8a3d7b18bd98384a9266c2cae2bb46b0028298e0d484"
 
 [[skills.build-data]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/build-data"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:86f5e91f9c67bdbb907b3d323784d4c5fc66aa499047b925371f909063a7d511"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:6411f1826035d059dfa0fa164fa72e7e59db8e87edda86b66a8162ea90c5fec7"
 
 [[skills.build-devtools]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/build-devtools"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:d6ade90f5633e2ace5ff9aad33f7b9238ff27beedfb32cd29fa0f1878f86eeb7"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:be8adc09de93cb053e45c12b8785f4fc353eb91a74536a12efdb6339bbdca728"
 
 [[skills.build-libraries]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/build-libraries"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:28eeada57256be9ccbc39f69c1c4cf100a4f028f6d85cdce9281e7c09f9bf81f"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:63745aa4dcc37a293600cf864f00cb2b098d06431fd4291947739ad2b3058734"
 
 [[skills.build-sites]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/build-sites"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:7f5997fd8ba79b610b008bde1581ee030f770e6a5719a7cb17e9b6d754588716"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:57cfc804d68e254c6c75e613a3b568c6c66c637194a9493054b1fe8639c22e85"
 
 [[skills.build-web]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/build-web"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:7fba99ae5b3a3acf18d8ed96de2912e4a4a9a61369ac0785b4d6aba739a93071"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:45e39bfcde1cfe34bf095a816e8a04227444c7615955f09fe8eec243bd899d37"
 
 [[skills.build-web-apps]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/build-web-apps"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:6e46455ee4607ede299797140eef7a771272dc857d64e66678b2fb5796594c50"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:faa4f417d9ccb26abf6fcb40eac428dc07cf81b120e1358f445858b1157e6db4"
 
 [[skills.build-workflows]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/build-workflows"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:ad4570c2c26b32a55a604a8498d5ac5a0241236a8b3ecc5787acffde13ef1250"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:a53e690c14dad2ecfeafce8549a26daa8219ddfeec04228e56a0cdfa91553b56"
 
 [[skills.commit-changes]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/commit-changes"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:9fc2559765464a65ddb886f89565ecb18727e9c5d36c4de52c633a8059609fb9"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:564419354f6c275fa5db2cdae60ca1b3e7d0769c5900da804fe709929367adbf"
 
 [[skills.deno-software]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/deno-software"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:376a49a48c549c991aebf0657b540caec87a248555d9d999d76bfa89400b39be"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:71bbd0a64bbdafce430a7a78b3604fe9d049573e1992ffda5dc520e3889584db"
 
 [[skills.design-interfaces]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/design-interfaces"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:bcdb58e3f35c30975b061aec9595a74a6d79aa714f278c0180fc7446997e7806"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:8f9e9251d23143345bd31412f14113094729780b030446fdad266af8ae0a3114"
 
 [[skills.engineering]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/*"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
 checksum = "members:accessibility/benchmark-code/build-apis/build-auth/build-clis/build-data/build-devtools/build-libraries/build-sites/build-web/build-web-apps/build-workflows/commit-changes/deno-software/design-interfaces/explore-ecosystems/plan-changes/prepare-pull-requests/python-software/refactor-code/release-software/review-code/rust-software/shadcn/test-code/use-okikio/use-utils/verify-behavior/write-docs"
 
 [[skills.explore-ecosystems]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/explore-ecosystems"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:fbb6e21b4ca1b79b8a140a242a708e8887c0ebbda5752d578b855d44797a6dfe"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:cb61575e00ad2c19075fc2a101e2eebe1d6d49881d99df3bb780513eaa791a41"
 
 [[skills.plan-changes]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/plan-changes"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:6a647e95ae680cc0824e6a61377dbfce226d38a9f7b3d2bcc3a02369b6c2028b"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:7f19b53106fdb69d491552195ae36a01502cff3869dc128b1447fd1622f0a8f5"
 
 [[skills.prepare-pull-requests]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/prepare-pull-requests"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:c75d28ce975c96e02cc1d518ca9bad40df8bdaafd1ab14bf0203b2a7fc936552"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:a3d3334e3a1fa374f3f3faa301176f93fb86fbc1fa9db2ce01082892c6ea6c5a"
 
 [[skills.python-software]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/python-software"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:29c38829d0fafc86873a9f194c97903db7b26fed3448d9f6b164204503decbfa"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:d2fccfd46d839e9fef65001ed6a022fcbd0ec89a5cba2d92148427ef4114488e"
 
 [[skills.refactor-code]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/refactor-code"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:2f92ab9f060ac4167ea47493cef8e7293920fb21758c8bc8478939f5b8ffc4ac"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:038eb6b6af983c296e367350b9c5324caea82f63f6b109640a2996ecb7ee13d8"
 
 [[skills.release-software]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/release-software"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:68fa06b0db78e83fcfa58568372e48d7349e7de87eea7a980fff33cc1f70ba62"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:b85c9b8569298d0f5325c2df7c93dd25de4e95ea349c39e32bd7f9fc1b5fdfda"
 
 [[skills.review-code]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/review-code"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:ebf865807ecd0155a2fb5f0c981fae2fe48b726d5959ebaa452f7d6ab88a2d0e"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:65c5fe83223021fb72232a1ff1e5f8ac18a1c459595ae0bc530f249948911276"
 
 [[skills.rust-software]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/rust-software"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:e610ac13d6636dbcd87163269d003f44c916c5c005f8c2178ef0191640a77a76"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:da148f7e33237e93b018e04681913ff3ebc5a52178953772be4a61e1c2c97578"
 
 [[skills.shadcn]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/shadcn"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:39c433c22fcaa4932f69711b1fecc7ce77a577c3651de63591985205e1f805ff"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:44aeb28a49dabe3d1aced25c8620ec02f03ab09950c0bab913e1854f8ee976b6"
 
 [[skills.test-code]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/test-code"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:989cdeb4528d1339277975f805277b5380d32bb0cf5ead7abbe0bf16be69c579"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:2bdd6aa18d431408ce517d6e05f02be24420fb5a715a330033b553e5f3c9c901"
 
 [[skills.use-okikio]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/use-okikio"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:b3f14ea4a5a64e1ce50a3ac02ece10b6d8297e46279a61a82b93e7b93eb6ca98"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:874bbcdd6b73e1b7b1d7b778da51a05ff911eaef23d7fd59f3285ae05e7cd97b"
 
 [[skills.use-utils]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/use-utils"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:9975e9cb20dfad721e9b0aa8cdc6011e25cb93fe466390fce0c7b912a9f03f7c"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:4b9a8fff73e2d0b12aedd88528e204bd07300fe933e8e038d03116fcf13415c6"
 
 [[skills.verify-behavior]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/verify-behavior"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:54c6c1e4298b8cac2d1ceb9938c3de7f2756e1035d143a05db4a0fc18efffa83"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:47c1d15ae4b1bca6236a6672b8dbca75aa5d156f74197fc3f49f8fecb98b1b5b"
 
 [[skills.write-docs]]
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/write-docs"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-commit = "6b9e5d93d83e5333f7160601a1d545761af28f59"
-checksum = "blake3:0fc43d3b6d37c75eaa5669950263d6188ae76f38605333cbf669099abe00ab07"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+commit = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
+checksum = "blake3:f76ff254ad0ed2f216e911e6c9fdc71b835baaf78e5cfdd9023f67e9c53bc3eb"
 
 [[tools.act]]
 version = "0.2.98"
