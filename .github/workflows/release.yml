@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate, prepare versions, publish packages, or backfill GitHub release notes
+        description: Validate, prepare, publish, rehearse or resume a tagged JSR release, or refresh notes
         type: choice
-        options: [validate, prepare, first-beta, publish, notes]
+        options: [validate, prepare, first-beta, publish, jsr-check, jsr-backfill, notes]
         default: validate
       release_tag:
-        description: Existing @okikio/utils-v* tag for the notes operation
+        description: Existing @okikio/utils-v* tag for jsr-check, jsr-backfill, or notes
         type: string
       npm_batch:
         description: Publish all packages or try each independent npm package separately and skip JSR
@@ -213,12 +213,17 @@ jobs:
           git push origin --tags
 
   jsr:
-    if: inputs.operation == 'publish' && inputs.npm_batch != 'independent' && inputs.jsr_batch != 'none'
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && inputs.jsr_batch != 'none' &&
+      (inputs.operation == 'jsr-check' || inputs.operation == 'jsr-backfill' ||
+      (inputs.operation == 'publish' && inputs.npm_batch == 'all' &&
+      needs.evidence.result == 'success' && needs.tested.result == 'success')) }}
     needs: [evidence, tested]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: publish
     permissions:
+      actions: read
       contents: read
       # JSR accepts this repository's GitHub Actions OIDC token for the linked packages.
       id-token: write
@@ -228,6 +233,18 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Select an existing release from protected main
+        if: inputs.operation != 'publish'
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^@okikio/utils-v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]; then
+            echo "::error::Select an existing @okikio/utils version tag."
+            exit 1
+          fi
+          revision=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")
+          git merge-base --is-ancestor "$revision" HEAD
+          git switch --detach "$revision"
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           version: 2026.12.8
@@ -236,14 +253,29 @@ jobs:
         with:
           stores: pnpm deno
       - run: mise run prepare:node
+      - name: Verify the tagged revision and its recorded main CI
+        if: inputs.operation != 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          version=$(node -p "require('./packages/utils/package.json').version")
+          test "$RELEASE_TAG" = "@okikio/utils-v$version"
+          node tools/workspace/evidence.ts release --sha "$(git rev-parse HEAD)"
+      - name: Rehearse the tagged source without uploading
+        if: inputs.operation == 'jsr-check'
+        run: mise run release:publish --target jsr --check
       - run: node tools/releases/links.ts
+        if: inputs.operation != 'jsr-check'
       - name: Publish source from the same tested revision
+        if: inputs.operation != 'jsr-check'
         run: mise run release:publish --target jsr
 
   releases:
     if: >-
       ${{ !cancelled() && github.ref == 'refs/heads/main' &&
       (inputs.operation == 'notes' ||
+      (inputs.operation == 'jsr-backfill' && needs.jsr.result == 'success') ||
       (inputs.operation == 'publish' && inputs.npm_batch == 'all' && needs.npm.result == 'success')) }}
     needs: [npm, jsr]
     runs-on: ubuntu-latest
@@ -266,7 +298,7 @@ jobs:
           OPERATION: ${{ inputs.operation }}
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          if [[ "$OPERATION" == notes ]]; then
+          if [[ "$OPERATION" == notes || "$OPERATION" == jsr-backfill ]]; then
             : "${RELEASE_TAG:?Select an existing Utils tag for the notes operation}"
             node tools/releases/github.ts "$RELEASE_TAG"
           else
