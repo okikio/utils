@@ -1,5 +1,17 @@
 # @okikio/hono
 
+## 0.1.0 — 2026-12-18
+
+### Minor changes
+
+- Publish the first post-beta version of the Utils workspace. Use `0.1.0` for this package and its Utils dependencies. When upgrading from a beta, review the entries below for API and database migration instructions.
+
+### Patch changes
+
+- [c65f735e](https://github.com/okikio/utils/commit/c65f735ed677c2deda88d5066b98860cff867e4f) Raise dependency floors past published advisories. Telemetry moves to OpenTelemetry 2.12.1 (the 0.223.2 experimental packages), which fixes unbounded W3C Baggage parsing in `@opentelemetry/core` (GHSA-8988-4f7v-96qf), and replaces the deprecated `@opentelemetry/sdk-trace-node` and `@opentelemetry/sdk-trace-base` with `@opentelemetry/sdk-trace`. Hono requires 4.13.19, past the `serveStatic`, `hono/jsx`, `csrf()`, `validator('form')`, RegExpRouter, `mount()` and `css` advisories. Zod requires 4.6.6 or later, past the unbounded array-issue allocation (GHSA-mrhx-c7xc-m3w5).
+- Publish the first test release on npm and JSR.
+- Updated dependencies: @okikio/capability (npm)@0.1.0, @okikio/http (npm)@0.1.0, @okikio/server (npm)@0.1.0
+
 ## 0.0.1-beta.2 — 2026-12-16
 
 ### Patch changes

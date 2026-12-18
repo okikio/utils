@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/runtime",
-	"version": "0.0.1-beta.2",
+	"version": "0.1.0",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -30,15 +30,15 @@
 		"./usage": "./usage/mod.ts"
 	},
 	"dependencies": {
-		"@okikio/context": "workspace:^0.0.1-beta.2",
+		"@okikio/context": "workspace:^0.1.0",
 		"@std/path": "npm:@jsr/std__path@^1.1.6",
-		"@okikio/streams": "workspace:^0.0.1-beta.2",
-		"@okikio/worker": "workspace:^0.0.1-beta.2",
-		"@okikio/dispose": "workspace:^0.0.1-beta",
-		"@okikio/schema": "workspace:^0.0.1-beta.2"
+		"@okikio/streams": "workspace:^0.1.0",
+		"@okikio/worker": "workspace:^0.1.0",
+		"@okikio/dispose": "workspace:^0.1.0",
+		"@okikio/schema": "workspace:^0.1.0"
 	},
 	"devDependencies": {
-		"@okikio/duration": "workspace:^0.0.1-beta",
+		"@okikio/duration": "workspace:^0.1.0",
 		"@okikio/tools": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"mitata": "^1.0.34"

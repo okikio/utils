@@ -1,5 +1,25 @@
 # @okikio/context
 
+## 0.1.0 — 2026-12-18
+
+### Minor changes
+
+- Publish the first post-beta version of the Utils workspace. Use `0.1.0` for this package and its Utils dependencies. When upgrading from a beta, review the entries below for API and database migration instructions.
+
+### Patch changes
+
+- Publish the first test release on npm and JSR.
+- [f2f5e622](https://github.com/okikio/utils/commit/f2f5e622a31f6b0d65529c7631c504a0a85b9750) Move dependencies to their latest releases. Telemetry's optional OpenTelemetry packages move to the 3.1.1 stable line, the 0.301.2 exporters and API 1.10.0; callers that pass their own OpenTelemetry 2.x providers or exporters should upgrade them too. Duration uses `temporal-polyfill` 1.0.8, storage uses `postgres` 4.1.1, and the `@std/async` and `@std/http` floors move to 1.5.1 and 1.1.4.
+- [659e8f43](https://github.com/okikio/utils/commit/659e8f4311188b0ee28c1972b71b5239a6bc717d) Every public export now has TSDoc, and `mise run check:docs` keeps it that way. Each package `/types` entry now
+  names the types that its public API uses from other packages. Where two types have the same name, the entry uses a
+  clear alias, for example `TelemetryValue`, `SchemaInput`, `CodecEncoded`, `EngineAlgorithmType` and the `Session*`
+  schemas in `@okikio/storage/types`.
+
+  `@okikio/sql/types` now names the `fn` groups `rows`, `time`, `numbers`, `text` and `system` as types.
+  The catalog, resource and server middleware brand symbols are now exported, so declarations can name them.
+  The hash native backend looks up `node:crypto` on the first call. Importing a hash module does no lookup.
+- Updated dependencies: @okikio/collection (npm)@0.1.0, @okikio/dispose (npm)@0.1.0, @okikio/duration (npm)@0.1.0, @okikio/schema (npm)@0.1.0, @okikio/storage (npm)@0.1.0, @okikio/telemetry (npm)@0.1.0
+
 ## 0.0.1-beta.2 — 2026-12-16
 
 ### Patch changes

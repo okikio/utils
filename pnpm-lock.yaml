@@ -425,44 +425,44 @@ importers:
   packages/activity:
     dependencies:
       '@okikio/authz':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../authz
       '@okikio/capability':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../capability
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/pool':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../pool
       '@okikio/result':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../result
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/streams':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../streams
       '@okikio/worker':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../worker
       '@okikio/workflow':
-        specifier: workspace:^0.1.0-beta.1
+        specifier: workspace:^0.1.0
         version: link:../workflow
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
     devDependencies:
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/tools':
         specifier: workspace:*
@@ -479,16 +479,16 @@ importers:
   packages/authz:
     dependencies:
       '@okikio/capability':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../capability
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@standard-schema/spec':
         specifier: ^1.1.0
@@ -509,47 +509,47 @@ importers:
   packages/capability:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/env':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../env
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/runtime':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../runtime
       '@okikio/scheduler':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../scheduler
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/telemetry':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../telemetry
       '@std/encoding':
         specifier: npm:@jsr/std__encoding@^1.0.11
         version: '@jsr/std__encoding@1.0.11'
     devDependencies:
       '@okikio/authz':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../authz
       '@okikio/tools':
         specifier: workspace:*
         version: link:../../tools
       '@okikio/workflow':
-        specifier: workspace:^0.1.0-beta.1
+        specifier: workspace:^0.1.0
         version: link:../workflow
       '@standard-schema/spec':
         specifier: ^1.1.0
@@ -566,7 +566,7 @@ importers:
   packages/collection:
     devDependencies:
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/tools':
         specifier: workspace:*
@@ -586,29 +586,29 @@ importers:
   packages/context:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/telemetry':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../telemetry
       '@std/async':
         specifier: npm:@jsr/std__async@^1.5.1
         version: '@jsr/std__async@1.5.1'
     devDependencies:
       '@okikio/storage':
-        specifier: workspace:^0.1.0-beta.1
+        specifier: workspace:^0.1.0
         version: link:../storage
       '@okikio/tools':
         specifier: workspace:*
@@ -657,17 +657,17 @@ importers:
   packages/env:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
     devDependencies:
       '@okikio/result':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../result
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/tools':
         specifier: workspace:*
@@ -693,13 +693,13 @@ importers:
   packages/format:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/streams':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../streams
       '@std/csv':
         specifier: npm:@jsr/std__csv@^1.0.6
@@ -741,16 +741,16 @@ importers:
         specifier: ^2.4.0
         version: 2.4.0
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/streams':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../streams
       '@okikio/worker':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../worker
       '@std/encoding':
         specifier: npm:@jsr/std__encoding@^1.0.11
@@ -774,17 +774,17 @@ importers:
   packages/hono:
     dependencies:
       '@okikio/server':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../server
       hono:
         specifier: ^4.13.19
         version: 4.13.19
     devDependencies:
       '@okikio/capability':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../capability
       '@okikio/http':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../http
       '@okikio/tools':
         specifier: workspace:*
@@ -801,22 +801,22 @@ importers:
   packages/http:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/hash':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../hash
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/streams':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../streams
       '@standard-schema/spec':
         specifier: ^1.1.0
@@ -846,22 +846,22 @@ importers:
   packages/input:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
     devDependencies:
       '@okikio/tools':
@@ -879,19 +879,19 @@ importers:
   packages/pool:
     dependencies:
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/telemetry':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../telemetry
     devDependencies:
       '@okikio/tools':
@@ -909,19 +909,19 @@ importers:
   packages/query:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/hash':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../hash
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/sql':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../sql
       '@standard-schema/spec':
         specifier: ^1.1.0
@@ -942,14 +942,14 @@ importers:
   packages/result:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
     devDependencies:
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/tools':
         specifier: workspace:*
@@ -969,26 +969,26 @@ importers:
   packages/runtime:
     dependencies:
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/streams':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../streams
       '@okikio/worker':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../worker
       '@std/path':
         specifier: npm:@jsr/std__path@^1.1.6
         version: '@jsr/std__path@1.1.6'
     devDependencies:
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/tools':
         specifier: workspace:*
@@ -1005,25 +1005,25 @@ importers:
   packages/scheduler:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/result':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../result
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/telemetry':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../telemetry
       '@standard-schema/spec':
         specifier: ^1.1.0
@@ -1050,26 +1050,26 @@ importers:
   packages/schema:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
     devDependencies:
       '@okikio/hono':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../hono
       '@okikio/http':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../http
       '@okikio/query':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../query
       '@okikio/server':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../server
       '@okikio/tools':
         specifier: workspace:*
@@ -1104,40 +1104,40 @@ importers:
   packages/server:
     dependencies:
       '@okikio/capability':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../capability
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/env':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../env
       '@okikio/http':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../http
       '@okikio/query':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../query
       '@okikio/result':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../result
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/streams':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../streams
       '@okikio/telemetry':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../telemetry
       '@okikio/workflow':
-        specifier: workspace:^0.1.0-beta.1
+        specifier: workspace:^0.1.0
         version: link:../workflow
       '@standard-schema/spec':
         specifier: ^1.1.0
@@ -1147,10 +1147,10 @@ importers:
         version: '@jsr/std__async@1.5.1'
     devDependencies:
       '@okikio/authz':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../authz
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/tools':
         specifier: workspace:*
@@ -1167,7 +1167,7 @@ importers:
   packages/sql:
     dependencies:
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
     devDependencies:
       '@okikio/tools':
@@ -1185,40 +1185,40 @@ importers:
   packages/storage:
     dependencies:
       '@okikio/capability':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../capability
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/result':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../result
       '@okikio/scheduler':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../scheduler
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/sql':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../sql
       '@okikio/telemetry':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../telemetry
       '@okikio/workflow':
-        specifier: workspace:^0.1.0-beta.1
+        specifier: workspace:^0.1.0
         version: link:../workflow
       postgres:
         specifier: 4.1.1
@@ -1242,13 +1242,13 @@ importers:
   packages/streams:
     dependencies:
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
     devDependencies:
       '@okikio/tools':
@@ -1266,29 +1266,29 @@ importers:
   packages/task:
     dependencies:
       '@okikio/capability':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../capability
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/scheduler':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../scheduler
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
     devDependencies:
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/tools':
         specifier: workspace:*
@@ -1305,32 +1305,32 @@ importers:
   packages/telemetry:
     dependencies:
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/result':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../result
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
     devDependencies:
       '@okikio/pool':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../pool
       '@okikio/scheduler':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../scheduler
       '@okikio/server':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../server
       '@okikio/tools':
         specifier: workspace:*
         version: link:../../tools
       '@okikio/worker':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../worker
       '@std/expect':
         specifier: npm:@jsr/std__expect@^1.0.20
@@ -1378,85 +1378,85 @@ importers:
   packages/utils:
     dependencies:
       '@okikio/activity':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../activity
       '@okikio/authz':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../authz
       '@okikio/capability':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../capability
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/env':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../env
       '@okikio/format':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../format
       '@okikio/hash':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../hash
       '@okikio/hono':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../hono
       '@okikio/http':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../http
       '@okikio/input':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../input
       '@okikio/pool':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../pool
       '@okikio/query':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../query
       '@okikio/result':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../result
       '@okikio/runtime':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../runtime
       '@okikio/scheduler':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../scheduler
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/server':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../server
       '@okikio/sql':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../sql
       '@okikio/storage':
-        specifier: workspace:^0.1.0-beta.1
+        specifier: workspace:^0.1.0
         version: link:../storage
       '@okikio/streams':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../streams
       '@okikio/task':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../task
       '@okikio/telemetry':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../telemetry
       '@okikio/worker':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../worker
       '@okikio/workflow':
-        specifier: workspace:^0.1.0-beta.1
+        specifier: workspace:^0.1.0
         version: link:../workflow
     devDependencies:
       '@okikio/tools':
@@ -1471,26 +1471,26 @@ importers:
   packages/worker:
     dependencies:
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/result':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../result
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/telemetry':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../telemetry
     devDependencies:
       '@okikio/runtime':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../runtime
       '@okikio/tools':
         specifier: workspace:*
@@ -1510,47 +1510,47 @@ importers:
   packages/workflow:
     dependencies:
       '@okikio/authz':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../authz
       '@okikio/capability':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../capability
       '@okikio/collection':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../collection
       '@okikio/context':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../context
       '@okikio/dispose':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../dispose
       '@okikio/duration':
-        specifier: workspace:^0.0.1-beta
+        specifier: workspace:^0.1.0
         version: link:../duration
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
       '@okikio/result':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../result
       '@okikio/scheduler':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../scheduler
       '@okikio/schema':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../schema
       '@okikio/task':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../task
       '@okikio/telemetry':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../telemetry
       '@std/encoding':
         specifier: npm:@jsr/std__encoding@^1.0.11
         version: '@jsr/std__encoding@1.0.11'
     devDependencies:
       '@okikio/activity':
-        specifier: workspace:^0.0.1-beta.2
+        specifier: workspace:^0.1.0
         version: link:../activity
       '@okikio/tools':
         specifier: workspace:*
