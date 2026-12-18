@@ -9,8 +9,8 @@ Run `mise run prepare` for the locked development dependencies. Run `mise skills
 Only the second operation needs the skill catalog. Open [.agents/START.md](../../.agents/START.md) for the project router.
 The old 1.5.0 copy under `.agents` and its source receipt gave way to the Mise declaration and skill lock.
 The project retains both host instructions and two local skills. The 29 shared skills come from
-`6b9e5d93d83e5333f7160601a1d545761af28f59`. That published snapshot still contains an older lint asset.
-Neither linter executes it. Move the pin and lock together after the separate guidance build is published.
+`5b3957f43ea8092d09ecfe3047b8f88677716e66`. Its published catalog contains 29 skills and leaves lint to the project dependency.
+A disposable consumer verified the lock and installed all 29 into both agent directories.
 Retain the untracked local `.agents/scripts/` investigations outside the install. They have no CI callers.
 The historical audits are `audit-benchmarks.mjs`, `audit-npm-projection.mjs`, `audit-qualification.mjs`,
 `audit-release.mjs` and `audit-workspace.mjs`. Use the tracked benchmark, npm, CI, release and package checks
@@ -71,7 +71,12 @@ Source took 61s, Deno 150s, Node 74s and Bun 57s. Interoperability was skipped, 
 The hosted PR baseline on 2026-12-16 was 8m41s median and 31m04s p95, including runner wait, across 14 successful
 PR runs with the same 17 successful Quality jobs. Timing starts when GitHub creates the run and ends when Required
 checks finishes. The [newest sampled run](https://github.com/okikio/utils/actions/runs/49774674042) was also the
-slowest and is the nearest-rank p95 for this sample. The candidate has no comparable hosted run yet.
+slowest and is the nearest-rank p95 for this sample.
+
+[Full candidate run 50215815915](https://github.com/okikio/utils/actions/runs/50215815915) qualified with 37 successful
+jobs in 8m16s, including all 19 PostgreSQL interoperability targets. The 16 shared Quality jobs finished by 5m42s
+versus an 8m07.5s baseline median. The source lane finished in 3m08s versus a 2m44.5s baseline median.
+Elapsed times include runner wait. The candidate is one observation and has no median or p95 of its own.
 
 Three alternating local invocations of the original and changed `.mise/tasks/check/lint.sh` on macOS arm64 took
 2.76/0.58/0.61s and 12.33/13.72/7.87s respectively. The original ran Deno alone. The candidate checks more files,

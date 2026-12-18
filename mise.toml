@@ -22,7 +22,7 @@ dirs = [".agents/skills", ".claude/skills"]
 # Upstream publishes the self-contained skills from checked main commits to install.
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/*"
-ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
+ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
 
 [tools]
 bun = "1.4.5"
