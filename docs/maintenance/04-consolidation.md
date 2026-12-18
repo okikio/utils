@@ -24,6 +24,40 @@ from the Zod and Valibot adapters. Use `resource.document()`; its `manifest` ali
 remain `env.manifest()` because that operation projects deployment metadata and is not the removed resource alias.
 Catalog facades remain where they preserve definition types, literal IDs, selected keys, or useful domain vocabulary.
 
+## Retire old standalone npm names
+
+Some old npm names still have a `0.0.0` release. Deprecate that version with its replacement import
+so npm can warn people who install it. Keep the archive available for existing lockfiles. The npm
+account that maintains the package must authorize the deprecation.
+
+| Former npm name | Current import |
+| --- | --- |
+| `@okikio/capacity` | `@okikio/scheduler/capacity` |
+| `@okikio/catalog` | `@okikio/collection/catalog` |
+| `@okikio/codec` | `@okikio/schema/codec` |
+| `@okikio/concurrency` | `@okikio/scheduler/concurrency` |
+| `@okikio/css` | `@okikio/format/css` |
+| `@okikio/csv` | `@okikio/format/csv` |
+| `@okikio/deno` | `@okikio/runtime/deno` |
+| `@okikio/effect` | `@okikio/capability/effect` |
+| `@okikio/entitlement` | `@okikio/authz/entitlement` |
+| `@okikio/fault` | `@okikio/result/fault` |
+| `@okikio/meter` | `@okikio/capability/effect/meter` |
+| `@okikio/permission` | `@okikio/authz/permission` |
+| `@okikio/process` | `@okikio/worker/process` |
+| `@okikio/queue` | `@okikio/scheduler/queue` or `@okikio/storage/queue` for persistent queues |
+| `@okikio/record` | `@okikio/collection/record` |
+| `@okikio/requirement` | `@okikio/capability/requirement` |
+| `@okikio/resilience` | `@okikio/capability/resilience` |
+| `@okikio/resource` | `@okikio/capability/resource` |
+| `@okikio/robots` | `@okikio/format/robots` |
+| `@okikio/sitemap` | `@okikio/format/sitemap` |
+
+The former `@okikio/email`, `@okikio/html`, and `@okikio/version` packages have no direct
+replacement export in the current workspace. Use a retirement notice without an import suggestion
+for those three. The failure API moved to `@okikio/result/failure`. The former `@okikio/failure`
+has no public npm listing to deprecate.
+
 ## Keep observation separate from control
 
 Context now owns `isSnapshot()` and `observe(signal, promise)`. Process channels and Worker transports use those
