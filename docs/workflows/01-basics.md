@@ -99,7 +99,7 @@ function. The current workflow turn can return its activation slot while the wai
 ordinary network I/O is different: it remains an active invocation and retains its activity slot until its code and
 cleanup settle.
 
-For one local call, use `activity.call()` with the implementation; it owns a local operation lifetime. Use the lower-level
+For one local call, use `activity.runLocal()` with the implementation; it owns a local operation lifetime. Use the lower-level
 `activity.run()` when a scheduler already owns job identity, attempt and admission. For accepted background work,
 submit the activity directly:
 

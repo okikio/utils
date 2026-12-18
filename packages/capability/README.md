@@ -72,7 +72,7 @@ const ctx = capability.scope(owner, {
 });
 
 // Check permission before changing the store. Declaring a requirement alone does not enforce it.
-await capability.requirement.apply(ctx, [CanSave]);
+await capability.requirement.enforce(ctx, [CanSave]);
 
 // First use creates the lazy Map; the collection retains ownership.
 const store = await ctx.get(Store);

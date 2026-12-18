@@ -90,3 +90,23 @@ measured bundle-size or startup improvements.
 
 No billing accounting behavior, external entitlement wiring, or copied application deployment is proven merely by moving
 these modules. Verify those flows when migrating their owners.
+
+## Use operation names that describe the work
+
+Use these names when writing or updating consumers. Existing imports and objects still expose
+the earlier names as deprecated aliases.
+
+| Where | Earlier name | Operation |
+| --- | --- | --- |
+| `@okikio/activity` | `call` | `runLocal(implementation, input)` validates the input, runs one attempt in this process, and returns its checked result. |
+| `@okikio/capability/requirement` | `apply` | `enforce(ctx, requirements)` waits for policy checks. A denial rejects before you start the protected work. |
+| `@okikio/capability/requirement` | `bind` | `attachViews(ctx, requirements)` makes requirement-specific views available in the context. |
+| `@okikio/server/client` | `client.call` | `client.send(operation, input)` sends a declared HTTP operation and decodes the response. |
+| `@okikio/worker/thread` and `@okikio/worker/process/channel` | `control.call` | `control.askParent(request)` sends the parent a correlated request while the original job is active. |
+| The worker and process open options | `call` | `onParentRequest(request)` answers a request from the child. It takes precedence when both options are present. |
+
+For example, if your local Activity turns text into uppercase, `await activity.runLocal(upper, 'hello')`
+returns `'HELLO'`. If a worker needs permission to read an image, it can use
+`await control.askParent({ permission: 'media.read' })` with a protocol that accepts that request.
+The parent's `onParentRequest` can reply with `{ allowed: true }`. The worker still owns finishing the
+original job. Existing workers use the same `call` protocol frames and schema keys.

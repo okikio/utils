@@ -71,7 +71,7 @@ export function create(options: CreateOptions = {}): App {
 	recordCore.assert(options, 'HTTP application options');
 	const routes = routeList(options.routes ?? []);
 	const plan = options.plan ?? prepare(routes.map(routeDescriptor));
-	const handlers = bind(plan, routes);
+	const handlers = indexRoutes(plan, routes);
 	const notFound = options.notFound ?? (() => new Response('Not found.', { status: 404 }));
 	if (typeof notFound !== 'function') throw new TypeError('HTTP notFound handler must be a function when provided.');
 	const middleware = middlewareList(options.middleware ?? []);
@@ -115,7 +115,10 @@ export function create(options: CreateOptions = {}): App {
 }
 
 /** Bind exact handlers to an inert compiler route plan and reject plan drift. */
-function bind(plan: import('./types.ts').RoutePlan, routes: readonly RouteType[]): ReadonlyMap<string, RouteType> {
+function indexRoutes(
+	plan: import('./types.ts').RoutePlan,
+	routes: readonly RouteType[],
+): ReadonlyMap<string, RouteType> {
 	const actual = new Map(routes.map((entry) => [routeKey(routeDescriptor(entry)), entry] as const));
 	const expected = new Set(plan.routes.map(routeKey));
 	for (const key of expected) {

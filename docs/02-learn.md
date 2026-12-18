@@ -45,7 +45,7 @@ lifetime you need, then provide additional settings when a concrete requirement 
 | --- | --- | --- |
 | Borrow one lazily opened client | `resource.open(binding)` then `get(Definition)` | Pass the current request Context when access checks or cancellation belong to that request. |
 | Retain separate live instances between actions | `session.open(binding)` then `create()` and `use(reference, action)` | Supply a shared registry and registered owner together when several processes coordinate admission. |
-| Validate and call a local named operation | `activity.call(implementation, input)` | Attach resource bindings, policy interpreters, or an explicit execution identity when the operation declares them. |
+| Validate and call a local named operation | `activity.runLocal(implementation, input)` | Attach resource bindings, policy interpreters, or an explicit execution identity when the operation declares them. |
 | Keep an object only inside one action | `await using` or a disposable stack | Transfer a stack only when another owner must keep the object beyond the current function. |
 
 These entries supply local bookkeeping. They cannot choose an account's permissions, invent a database connection,

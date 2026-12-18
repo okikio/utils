@@ -13,7 +13,7 @@ function binary(left: AnyExpr, operator: string, right: AnyExpr, type: types.Sql
 	return new Expr(join([left.operand, keyword(operator), right.operand]), type, false, union(left, right)) as never;
 }
 
-function call(name: string, items: readonly AnyExpr[], type: types.SqlType<unknown>): never {
+function jsonFunction(name: string, items: readonly AnyExpr[], type: types.SqlType<unknown>): never {
 	return new Expr(
 		join([keyword(`${name}(`), join(items.map((item) => item.fragment), ', '), keyword(')')]),
 		type,
@@ -51,12 +51,12 @@ export function hasAll<X extends AnyExpr>(value: X, keys: readonly string[]): Ex
 
 /** `jsonb_array_length(value)`: the number of elements of a `jsonb` array. */
 export function length<X extends AnyExpr>(value: X): Expr<number, OwnersOf<X>> {
-	return call('jsonb_array_length', [value], types.integer);
+	return jsonFunction('jsonb_array_length', [value], types.integer);
 }
 
 /** `jsonb_typeof(value)`: `object`, `array`, `string`, `number`, `boolean` or `null`. */
 export function kind<X extends AnyExpr>(value: X): Expr<string | null, OwnersOf<X>> {
-	return call('jsonb_typeof', [value], types.nullable(types.text()));
+	return jsonFunction('jsonb_typeof', [value], types.nullable(types.text()));
 }
 
 /** `left @> right`: `left` contains `right`, as PostgreSQL defines `jsonb` containment. */
@@ -77,7 +77,7 @@ export function within<L extends AnyExpr, X extends Input<unknown>>(
 
 /** `jsonb_build_array(...)`: an array of the given values, built in SQL from columns or parameters. */
 export function array<const L extends readonly AnyExpr[]>(...items: L): Expr<unknown, OwnersOfAll<L>> {
-	return call('jsonb_build_array', items, types.jsonb());
+	return jsonFunction('jsonb_build_array', items, types.jsonb());
 }
 
 /** `jsonb_build_object(...)`: an object of the given members, built in SQL from columns or parameters. */

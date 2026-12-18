@@ -285,7 +285,7 @@ export function watch(
 			const value = read(host, options);
 			if (options.everyFrame || !equal(previous, value)) {
 				previous = value;
-				callback.call(changed, value, options.onError);
+				callback.invoke(changed, value, options.onError);
 			}
 			if (!owner.handle.closed) schedule();
 		} catch (error) {
@@ -296,7 +296,7 @@ export function watch(
 	try {
 		previous = read(host, options);
 		if (owner.handle.closed) return owner.handle;
-		if (options.immediate !== false) callback.call(changed, previous, options.onError);
+		if (options.immediate !== false) callback.invoke(changed, previous, options.onError);
 		if (!owner.handle.closed) schedule();
 	} catch (error) {
 		ownership.fail(owner, error);

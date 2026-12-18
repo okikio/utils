@@ -63,7 +63,7 @@ const policy = [
 
 strictEqual(await permission.check(permissions, Read, { id: 'public' }), true);
 strictEqual(await permission.check(permissions, Read, { id: 'private' }), false);
-await requirement.apply(requirements, [NeedsExport]);
+await requirement.enforce(requirements, [NeedsExport]);
 strictEqual(admitted, 1);
 strictEqual(requirement.document(NeedsExport)[0]?.definition, 'bench.export.csv');
 const occurrence = await effect.emit(effects, Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
@@ -91,7 +91,7 @@ if (invalid.valid || !invalid.issues.some((issue) => issue.code === 'unsafe-retr
 /** A request validates policy, admits the feature, announces its result and records usage. */
 async function request(): Promise<string> {
 	if (!await permission.check(permissions, Read, { id: 'public' })) throw new Error('Request unexpectedly denied.');
-	await requirement.apply(requirements, [NeedsExport]);
+	await requirement.enforce(requirements, [NeedsExport]);
 	const saved = await effect.emit(effects, Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
 	const receipt = await effect.decode(await effect.encode(saved), [Saved]);
 	await meter.record(effects, Bytes, 2048, { key: 'download:asset-1' });

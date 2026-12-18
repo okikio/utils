@@ -61,7 +61,7 @@ describe('native Node thread adapter', { skip: !nativeNode }, () => {
 			notice: (value) => {
 				notices.push(value);
 			},
-			call: (value) => value * 2,
+			onParentRequest: (value) => value * 2,
 		});
 		expect(await thread.request(ctx, { mode: 'echo', value: 9 })).toBe(18);
 		expect(notices).toEqual([9]);

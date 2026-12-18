@@ -25,7 +25,7 @@ For example, a CSV export can declare “this account needs the export feature.�
 that looks at the account and either returns normally or rejects. Only the later `apply()` call invokes it. Keeping the
 rule separate lets an HTTP request and a background job ask the same policy question without choosing a billing system.
 
-`await requirement.apply(...)` means “do not start the protected work until the policy check completes.” A rejected
+`await requirement.enforce(...)` means “do not start the protected work until the policy check completes.” A rejected
 Promise stops that path unless the application catches it and deliberately chooses another response.
 
 ## Check an application's upload rule
@@ -63,7 +63,7 @@ const ctx = requirement.scope(owner, {
 });
 
 // Applying the requirement invokes the interpreter. A declaration alone does not check the upload.
-await requirement.apply(ctx, [NeedsSmallUpload]);
+await requirement.enforce(ctx, [NeedsSmallUpload]);
 console.log(`Upload admitted: ${bytes.byteLength} bytes`);
 ```
 

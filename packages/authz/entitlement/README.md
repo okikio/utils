@@ -72,7 +72,7 @@ application can use its current account policy.
 
 Here the familiar goal is to return an exported row. The application's `enabled` set represents the features supplied by
 its account policy. The host callback checks every active requirement before constructing the response. Removing
-`Export.id` from the set makes `requirement.apply()` reject and prevents the download from being produced.
+`Export.id` from the set makes `requirement.enforce()` reject and prevents the download from being produced.
 
 Save this program as `export-csv.ts` and run `mise exec -- deno run export-csv.ts` from the same checkout.
 
@@ -100,7 +100,7 @@ const ctx = requirement.scope(owner, {
 });
 
 // Do not produce the export until the account policy accepts the feature.
-await requirement.apply(ctx, [entitlement.require(Export)]);
+await requirement.enforce(ctx, [entitlement.require(Export)]);
 const download = new Response('name,asset\nAda,photo.png\n', {
 	headers: { 'content-type': 'text/csv' },
 });
@@ -109,7 +109,7 @@ console.log((await download.text()).trim());
 // Removing a feature changes the policy; the next admission must reject.
 enabled.delete(Export.id);
 try {
-	await requirement.apply(ctx, [entitlement.require(Export)]);
+	await requirement.enforce(ctx, [entitlement.require(Export)]);
 	throw new Error('A disabled feature must not be accepted.');
 } catch (error) {
 	if (!(error instanceof entitlement.EntitlementDeniedError)) throw error;

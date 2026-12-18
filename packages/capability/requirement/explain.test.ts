@@ -66,7 +66,9 @@ describe('requirement explanation versus application', () => {
 		expect((await requirement.explain(ctx, [second], { mode: 'apply', maximumRequirements: 1 }))[0]?.outcome).toBe(
 			'fault',
 		);
-		await expect(requirement.apply(ctx, [second])).rejects.toBe(denial);
+		await expect(requirement.enforce(ctx, [second])).rejects.toBe(denial);
+		expect(requirement.apply).toBe(requirement.enforce);
+		expect(requirement.bind).toBe(requirement.attachViews);
 	});
 	it('refuses the input bound before callbacks and propagates cancellation instead of classifying it as fault', async () => {
 		await using owner = context.create({ id: 'cancel' });
@@ -94,6 +96,6 @@ it('never treats Object.prototype names as configured family interpreters', asyn
 		expect((await requirement.explain(owner, [value], { mode: 'inspect', maximumRequirements: 1 }))[0]?.outcome).toBe(
 			'unsupported',
 		);
-		await expect(requirement.apply(owner, [value])).rejects.toBeInstanceOf(requirement.UnsupportedRequirementError);
+		await expect(requirement.enforce(owner, [value])).rejects.toBeInstanceOf(requirement.UnsupportedRequirementError);
 	}
 });

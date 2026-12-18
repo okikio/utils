@@ -93,7 +93,11 @@ export function drag<Target extends PointerTarget>(
 	const threshold = nonnegative(options.threshold ?? 4, 'Drag threshold');
 	let started = false;
 	const emit = (sample: pointer.Sample<Event>, phase: Drag['phase'], reason?: pointer.CancelReason) =>
-		callback.call(change, { ...geometry(sample), phase, ...(reason === undefined ? {} : { reason }) }, options.onError);
+		callback.invoke(
+			change,
+			{ ...geometry(sample), phase, ...(reason === undefined ? {} : { reason }) },
+			options.onError,
+		);
 	return pointer.listen(target, {
 		...options,
 		start(sample) {
@@ -158,7 +162,7 @@ export function swipe<Target extends PointerTarget>(
 			if (sample.elapsed > duration || Math.max(x, y) < distance || Math.max(x, y) < Math.min(x, y) * ratio) return;
 			if (options.axis === 'x' && !horizontal || options.axis === 'y' && horizontal) return;
 			const direction = horizontal ? sample.x < 0 ? 'left' : 'right' : sample.y < 0 ? 'up' : 'down';
-			callback.call(completed, { ...geometry(sample), direction }, options.onError);
+			callback.invoke(completed, { ...geometry(sample), direction }, options.onError);
 		},
 	});
 }
@@ -200,7 +204,7 @@ export function press<Target extends PointerTarget>(
 				timer = undefined;
 				const sample = latest;
 				latest = undefined;
-				if (sample) callback.call(held, geometry({ ...sample, elapsed: Math.max(0, now() - at) }), options.onError);
+				if (sample) callback.invoke(held, geometry({ ...sample, elapsed: Math.max(0, now() - at) }), options.onError);
 			}, duration);
 		},
 		move(sample) {
@@ -260,7 +264,7 @@ export function transform<Target extends PointerTarget>(
 	const captured = new Set<number>();
 	let blocked: number[] = [];
 	let pair: Pair<Event> | undefined;
-	const emit = (sample: Transform<Event>) => callback.call(change, sample, options.onError);
+	const emit = (sample: Transform<Event>) => callback.invoke(change, sample, options.onError);
 	const release = () => {
 		const failures: unknown[] = [];
 		for (const id of captured) {

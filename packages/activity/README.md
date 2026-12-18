@@ -13,7 +13,7 @@ caller cancels. Declare those rules once, then attach the function that saves th
 
 An activity definition is a description. Its implementation is a function. A queued job requests that activity for one
 input. An attempt is one invocation of its implementation. Neither `define()` nor `implement()` runs the work. Use
-`activity.call()` for a local call or `client.submit()` for saved background work with an explicit store and policy. The
+`activity.runLocal()` for a local call or `client.submit()` for saved background work with an explicit store and policy. The
 [background-work guide](../../docs/workflows/01-basics.md) explains that service-to-worker path.
 
 The same title-saving function can run in either setting. The application still chooses whether to use a queue,
@@ -26,7 +26,7 @@ it needs no account, network, database or credentials. The result is a receipt: 
 
 The business operation is still an ordinary function: trim the submitted title, uppercase it, then
 `await store.save(label)`. The declaration adds input/result checks around that call. Nothing is saved until
-`activity.call()` invokes the implementation.
+`activity.runLocal()` invokes the implementation.
 
 `Store` describes the dependency, `StoreLive` supplies it, and `stores` owns the acquired instance. Each call creates
 its own cancellation and cleanup lifetime. The activity borrows the store through `ctx.get(Store)` and must not close
@@ -82,12 +82,12 @@ const SaveTitleLive = activity.implement(SaveTitle, {
 
 // Share one lazily opened store across both calls; this scope owns its cleanup.
 await using stores = await resource.open(StoreLive);
-const receipt = await activity.call(SaveTitleLive, { title: 'Summer trip' }, { resources: stores.collection });
+const receipt = await activity.runLocal(SaveTitleLive, { title: 'Summer trip' }, { resources: stores.collection });
 console.log(receipt.id, receipt.label);
 
 // Check the rejected path too: validation must keep a blank title out of the store.
 try {
-	await activity.call(SaveTitleLive, { title: '   ' }, { resources: stores.collection });
+	await activity.runLocal(SaveTitleLive, { title: '   ' }, { resources: stores.collection });
 } catch (error) {
 	if (!(error instanceof SchemaValidationError)) throw error;
 	console.log('Empty title rejected');
@@ -114,7 +114,7 @@ and never closes it. These options change ownership, not the input and result ch
 
 | You need to | Use | Who owns execution details |
 | --- | --- | --- |
-| Await one checked call in this process | `activity.call(implementation, input, options?)` | The call creates its own attempt identity and cleanup lifetime. |
+| Await one checked call in this process | `activity.runLocal(implementation, input, options?)` | The call creates its own attempt identity and cleanup lifetime. |
 | Run an attempt already admitted by a scheduler | `activity.run(options)` | The scheduler supplies job ID, attempt number, engine and borrowed resources. |
 | Describe work for a workflow to schedule | `activity.request(definition, input)` | The workflow scheduler owns when and where it runs; creating the request starts no work. |
 

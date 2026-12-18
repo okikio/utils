@@ -21,7 +21,7 @@
  * 	result: schema.string(),
  * });
  * const UpperLive = activity.implement(Upper, { run: (ctx) => ctx.input.toUpperCase() });
- * const value = await activity.call(UpperLive, 'hello');
+ * const value = await activity.runLocal(UpperLive, 'hello');
  * console.log(value);
  * ```
  *
@@ -162,7 +162,7 @@ export function request<Activity extends ActivityDefinition>(
  * supplied explicitly and must be allowed by the definition; this function
  * never dispatches to a remote provider or grants a lease or permission.
  */
-export async function call<Activity extends ActivityDefinition>(
+export async function runLocal<Activity extends ActivityDefinition>(
 	implementation: ActivityImplementation<Activity>,
 	input: codec.ContractInput<Activity['input']>,
 	options: ActivityCallOptions = {},
@@ -256,7 +256,7 @@ export async function run<Activity extends ActivityDefinition>(
 
 	// Attach declarations to this attempt's lifetime before checking admission or running application code.
 	const requirementCtx = requirementScope(owned, options);
-	const governedCtx = requirementCore.bind(requirementCtx, reachableRequirements(definition));
+	const governedCtx = requirementCore.attachViews(requirementCtx, reachableRequirements(definition));
 	const capabilities = capability.scope(governedCtx, {
 		resources: { collection: options.resources, allowed: definition.resources },
 		effects: {
@@ -282,7 +282,7 @@ export async function run<Activity extends ActivityDefinition>(
 		heartbeat: options.heartbeat ?? (() => {}),
 	}) as ActivityContext<Activity>;
 
-	if (options.admitted !== true) await requirementCore.apply(ctx, definition.requirements);
+	if (options.admitted !== true) await requirementCore.enforce(ctx, definition.requirements);
 	try {
 		await ctx.checkpoint();
 		const value = await options.implementation.run(ctx);
@@ -392,3 +392,6 @@ export type {
 } from './types.ts';
 
 export { InvalidEngineError, UndeclaredFailureError } from './errors.ts';
+
+/** @deprecated Use runLocal() to run an Activity in this process. */
+export const call: typeof runLocal = runLocal;

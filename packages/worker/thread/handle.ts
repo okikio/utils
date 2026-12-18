@@ -373,7 +373,8 @@ class Handle<Request, Response, Notice, CallRequest, CallResponse> {
 
 	async #callRead(requestId: string, entry: Pending<Response>, message: Record<string, unknown>): Promise<void> {
 		const contract = this.#options.protocol.call;
-		if (contract === undefined || this.#options.call === undefined) {
+		const handler = this.#options.onParentRequest ?? this.#options.call;
+		if (contract === undefined || handler === undefined) {
 			this.#invalidate(
 				new WorkerProtocolError('Worker requested a reverse call that this parent does not provide.', message),
 			);
@@ -388,7 +389,7 @@ class Handle<Request, Response, Notice, CallRequest, CallResponse> {
 		const request = await codec.read(contract.request, message.request);
 		this.#events.emit(Object.freeze({ type: 'call', id: requestId, callId }));
 		try {
-			const response = await this.#options.call(request, entry.ctx, requestId, callId);
+			const response = await handler.call(this.#options, request, entry.ctx, requestId, callId);
 			const validated = await codec.write(contract.response, response);
 			// Cancellation can remove the parent request while the reverse service
 			// is running. Do not send an answer back into work the caller abandoned.

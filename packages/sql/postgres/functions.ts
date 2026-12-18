@@ -25,7 +25,7 @@ import {
 	type ValueOf,
 } from '../expression.ts';
 import { type Fragment, identifier, join, keyword } from '../fragment.ts';
-import { call, coalesce, max, min, sum } from '../functions.ts';
+import { coalesce, functionExpression, max, min, sum } from '../functions.ts';
 import { nullable, type SqlType } from '../type.ts';
 import { textOf } from './types/textual.ts';
 import * as types from './types/mod.ts';
@@ -99,19 +99,27 @@ export const time = {
 export const numbers = {
 	/** The smallest integer not less than the value. */
 	ceil: <X extends Expr<number, string>>(input: X): Expr<number, OwnersOf<X>> =>
-		call('ceil', [input], input.type) as never,
+		functionExpression('ceil', [input], input.type) as never,
 	/** The largest of the inputs. */
 	greatest: <X extends AnyExpr, const R extends readonly Input<ValueOf<X>>[]>(
 		first: X,
 		...rest: R
 	): Expr<ValueOf<X>, OwnersOf<X> | OwnersOfAll<R>> =>
-		call('greatest', [first, ...rest.map((item) => lift(item as Input<unknown>, first.type))], first.type) as never,
+		functionExpression(
+			'greatest',
+			[first, ...rest.map((item) => lift(item as Input<unknown>, first.type))],
+			first.type,
+		) as never,
 	/** The smallest of the inputs. */
 	least: <X extends AnyExpr, const R extends readonly Input<ValueOf<X>>[]>(
 		first: X,
 		...rest: R
 	): Expr<ValueOf<X>, OwnersOf<X> | OwnersOfAll<R>> =>
-		call('least', [first, ...rest.map((item) => lift(item as Input<unknown>, first.type))], first.type) as never,
+		functionExpression(
+			'least',
+			[first, ...rest.map((item) => lift(item as Input<unknown>, first.type))],
+			first.type,
+		) as never,
 	coalesce,
 };
 
@@ -122,13 +130,13 @@ export const text = {
 		input: I,
 		prefix: X,
 	): Expr<boolean, OwnersOf<I> | OwnersOf<X>> =>
-		call('starts_with', [input, lift(prefix as Input<string>, types.text())], types.boolean) as never,
+		functionExpression('starts_with', [input, lift(prefix as Input<string>, types.text())], types.boolean) as never,
 	/** Text values joined in order. A NULL input counts as empty text, so the result is never NULL. */
 	concat: <const L extends readonly Input<string | null>[]>(...items: L): Expr<string, OwnersOfAll<L>> =>
-		call('concat', items.map((item) => lift(item as Input<string>, types.text())), types.text()) as never,
+		functionExpression('concat', items.map((item) => lift(item as Input<string>, types.text())), types.text()) as never,
 	/** The number of characters in a text value. */
 	charLength: <I extends Expr<string | null, string>>(input: I): Expr<number | null, OwnersOf<I>> =>
-		call('char_length', [input], nullable(types.integer)) as never,
+		functionExpression('char_length', [input], nullable(types.integer)) as never,
 };
 
 /** Session, catalog and identity functions. */
