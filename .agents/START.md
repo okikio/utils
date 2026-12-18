@@ -8,4 +8,5 @@ Read the [Utils profile](README.md) for repository-specific workflow and ownersh
   [diagram guide](skills/write-docs/references/shared/references/diagrams.md) are in their owning skill bundles.
 - For a project that uses Utils, start with the [consumer skill catalog](../skills/README.md).
 
-If the skill links are missing, follow the [mise setup instructions](../tools/README.md).
+If the skill links are missing, run `mise run prepare:skills` from the Utils root. See the
+[setup instructions](../tools/README.md#install-the-contributor-skills-and-lint-rules) for the catalog and lock.

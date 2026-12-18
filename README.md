@@ -261,7 +261,7 @@ Mise selects the tool versions and runs the repository commands. The programs th
 [the private tools workspace](tools/README.md). A package keeps its own tests beside its code. Tests that
 use several packages together live in `tests/`.
 
-Install [Mise](https://mise.jdx.dev/getting-started.html) version 2026.11.5 or newer and use a checkout with its genuine
+Install [Mise](https://mise.jdx.dev/getting-started.html) version 2026.12.8 or newer and use a checkout with its genuine
 Git metadata for shared repository checks and revision-based CI. When recovering an archive, restore its native history
 companion and Unix modes before those checks. Review `mise.toml` before trusting the local configuration:
 
@@ -276,6 +276,9 @@ mise run test:deno --
 mise run test:bun --
 mise run test:docs
 ```
+
+Run `mise run prepare:skills` to install the locked contributor catalog for Codex and Claude. See the
+[Skills setup](tools/README.md#install-the-contributor-skills-and-lint-rules) for the published catalog layout.
 
 `check:portable` compiles browser, Worker and Node consumers with separate ambient types. `test:browser` uses real
 Chromium. `mise run test:packages` builds and installs emitted archives before running consumer checks. PostgreSQL and Docker
