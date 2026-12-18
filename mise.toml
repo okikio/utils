@@ -19,7 +19,7 @@ idiomatic_version_file_enable_tools = ["rust"]
 dirs = [".agents/skills", ".claude/skills"]
 
 [skills.engineering]
-# Upstream publishes the self-contained skills from checked main commits to install.
+# This path belongs to the generated install branch. Skills main contains the authored skills/ tree.
 source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/*"
 ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
@@ -45,6 +45,11 @@ zizmor = { version = "1.32.0", lazy = true }
 [tasks."prepare"]
 description = "Install the declared workspace dependencies"
 depends = ["prepare:node"]
+
+[tasks."prepare:skills"]
+description = "Fetch and link the locked contributor skills for Codex and Claude"
+env = { MISE_SKILLS_FETCH = "true" }
+run = ["mise install --locked", "mise skills sync"]
 
 [tasks."check"]
 description = "Check source contracts, package owners and repository workflows"
