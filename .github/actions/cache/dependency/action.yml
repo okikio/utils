@@ -82,17 +82,12 @@ runs:
           echo "DEPENDENCY_CACHE_HIT=${HIT:-false}"
         } >> "$GITHUB_ENV"
 
-    # Only trusted refs write. A PR write stays in its merge-ref scope and cannot reach main.
+    # PRs restore only. Save downloads on the trusted main branch.
     - name: Save dependency downloads
       if: >-
         inputs.mode == 'save' && env.DEPENDENCY_CACHE_HIT != 'true' && env.DEPENDENCY_CACHE_KEY != '' &&
         github.event.repository.fork == false &&
-        (
-          (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref_protected == true)) ||
-          (github.event_name == 'pull_request' && startsWith(github.ref, 'refs/pull/') && endsWith(github.ref, '/merge') &&
-           github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.repo.fork == false) ||
-          (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/'))
-        )
+        github.event_name == 'push' && github.ref == 'refs/heads/main'
       continue-on-error: true
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

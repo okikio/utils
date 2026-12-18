@@ -6,7 +6,7 @@ import { finished } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { relative, resolve, sep } from 'node:path';
 import process from 'node:process';
-import { discover, select, supports } from '#tools/testing/discover.ts';
+import { denoTargets, discover, select, supports } from '#tools/testing/discover.ts';
 import type { Runtime, TestFile } from '#tools/testing/discover.ts';
 
 const Root = fileURLToPath(new URL('../../', import.meta.url));
@@ -177,7 +177,8 @@ if (import.meta.main) {
 				const proxy = 'packages/runtime/deno/proxy.network.test.ts';
 				const ordinary = selected.filter((file) => file.path !== proxy).map((file) => file.path);
 				const args = ['test', '--frozen', '--unstable-worker-options', ...DenoPermissions];
-				if (ordinary.length) await execute(process.env.DENO_BIN ?? 'deno', [...args, ...ordinary], label, ordinary);
+				const targets = command === 'deno' ? denoTargets(files, ordinary, selectors) : ordinary;
+				if (ordinary.length) await execute(process.env.DENO_BIN ?? 'deno', [...args, ...targets], label, ordinary);
 				if (selected.some((file) => file.path === proxy)) {
 					// This fixture explicitly selects its local SOCKS server. Inherited proxy bypass would change its contract.
 					await execute(process.env.DENO_BIN ?? 'deno', [...args, proxy], label, [proxy], {

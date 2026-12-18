@@ -74,7 +74,7 @@ To inspect the same preparation locally, use a clean checkout of `main`:
 mise run release
 # The following command writes versions and consumes changesets. Review its diff.
 mise run release:version
-mise run check:versions
+mise run check:packages
 ```
 
 Read `package.json` for the package name, version, source exports, and npm dependency ranges. Sampo chooses
@@ -105,8 +105,7 @@ publication. Two conditions must both hold before either registry job starts:
   `main` by a push has no evidence, so it cannot be published. `tools/workspace/evidence.ts release` reads this from
   GitHub; **validate** runs the same check, so it reports early when the main push has not passed yet.
 - **This run's checks.** The workflow checks out the triggering revision and calls the full shared quality workflow.
-  Lanes whose inputs already passed skip their steps through the result cache, so this costs little after the main
-  push passed.
+  Every selected lane runs again, including the live interoperability matrix. Downloads and Deno compiler state may be reused.
 
 It does not infer readiness from a moving branch tip.
 
@@ -154,7 +153,7 @@ Before the first hosted release, the repository owner must configure these exter
 | `publish` environment | Allow only `main` to reach either registry job. |
 | npm trusted publishing | Register owner `okikio`, repository `utils`, workflow `release.yml`, environment `publish`, and allow direct publication for each npm package. The job requests an OIDC token instead of storing a long-lived registry token. |
 | JSR scope, packages and GitHub repository association | Permit Deno's GitHub Actions OIDC publication for the package names in the manifests. |
-| Branch protection | Require the relevant source, runtime and installed-consumer checks on version PRs. Formatting and linting remain separate advisory jobs. |
+| Branch protection | Require the merge queue and its full Required checks result for the exact merge candidate. A selective PR pass is insufficient. |
 
 The App secret names predate Sampo. They refer to the existing installed App, not to a Bumpy dependency. The existing
 workflow used `BUMPY_APP_ID` as the App's **client ID**; keep that input contract when reusing the secret. Do not create

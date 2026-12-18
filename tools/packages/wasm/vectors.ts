@@ -118,6 +118,7 @@ function sample(all: [Uint8Array, Uint8Array][]): [Uint8Array, Uint8Array][] {
 	return small.filter((_, index) => index % step === 0).slice(0, 12);
 }
 
+/** Cross-runtime inputs and expected results for the Wasm checks. */
 export function vectors(): void {
 	const metadata = JSON.parse(run('cargo', ['metadata', '--format-version', '1', '--locked'])) as {
 		packages: { name: string; manifest_path: string }[];

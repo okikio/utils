@@ -17,6 +17,11 @@ mise run build:exports
 mise run release
 ```
 
+For a unique unscoped name, use `pnpm --filter dispose --fail-if-no-match run test:deno`.
+For a local module edit, `deno test --frozen --related=packages/dispose/mod.ts packages/dispose` follows
+Deno's import graph. Run the full owner when fixtures or runtime loading change. See the
+[migration record](../docs/maintenance/08-mise-migration.md) for coverage and merge requirements.
+
 Package names are optional selectors. pnpm also accepts paths, globs, dependencies and dependents. For example,
 `pnpm --filter '@okikio/server...' --fail-if-no-match --no-sort run check` checks Server and its workspace dependencies.
 `pnpm --filter '...{./packages/http}' --fail-if-no-match --no-sort run check` checks HTTP and its workspace consumers.
@@ -60,7 +65,7 @@ files left by an interrupted build.
 | `packages/npm/build.ts` | Prepare one member stage and emit its JavaScript and declarations. |
 | `packages/npm/inspect.ts` | Inspect public files and parsed runtime imports. |
 | `packages/npm/pack.ts` | Check physical archive contents and write their hashes. |
-| `packages/npm/consumer.ts` | Install archives outside the checkout and compose consumer checks. |
+| `packages/npm/consumer/mod.ts` | Install archives outside the checkout and compose consumer checks. |
 | `packages/npm/consumer/` | Check declaration resolution, selective bundles and authored scenarios. |
 | `packages/npm/command.ts` | Retain native command output and exit status. |
 
@@ -129,13 +134,46 @@ other platforms' checksums from release metadata; each is verified when that pla
 
 - `check:actions` runs jactionlint, zizmor and pinact on the workflows and local actions. zizmor and pinact use their
   online audits only in GitHub Actions; local runs stay offline.
-- `check:shell` runs shellcheck on every shell script, and `check:tasks` validates the Mise task graph.
+- `check:shell` runs shellcheck on every shell script, and `check:lock` validates the Mise task graph.
 - `check:lock` runs `mise lock --check`, which fails when a locked install would refuse a pinned tool.
 - `check:secrets` runs the pinned Gitleaks scanner on the available Git history. Git's native Trace2 status must also
   confirm that the selected patch traversal completed. Missing objects or incomplete status evidence fail the task,
   even when the scanner reports no findings. Valid shallow history remains supported. Each exception in
   `.gitleaksignore` is one exact fingerprint with a comment that says why it is not a secret. Never allow a whole file
   or a whole rule.
+
+CI selects affected packages with pnpm. The experimental Mise workspace graph includes development dependencies
+and currently rejects a cycle between Schema and Collection. Schema imports Collection in its runtime code,
+and Collection imports Schema in a browser fixture. Both dependencies belong in the package manifests.
+
+## Install the contributor skills and lint rules
+
+Use Mise 2026.12.8 or newer. From the Utils root run the following commands in order.
+
+```sh
+mise install --locked
+mise run prepare
+mise run check:lint
+mise skills sync
+```
+
+The engineering catalog contains all 29 skills from the reviewed [Skills distribution](https://github.com/okikio/skills/tree/6b9e5d93d83e5333f7160601a1d545761af28f59).
+Mise also links the two [Utils consumer skills](../skills/README.md) from this checkout.
+Only `mise skills sync` creates the project links in `.agents/skills` and `.claude/skills`.
+The full lint task exercises all four rules against a disposable fixture. Start at the
+[Utils entrypoint](../.agents/START.md) for the shared guides, references and handbook. Keep generated links local.
+
+Deno and Oxlint load the same plugin from the locked npm archive and the same Utils import rule.
+Use `mise run check:lint -- packages/streams` for a focused check. See the [lint policy](../lint/README.md)
+for diagnostics. Restore missing lint dependencies with `mise run prepare`. For guidance problems,
+inspect `mise skills ls`. Resolve any unmanaged directory collision before retrying. Do not overwrite
+local work or edit the shared Mise store.
+
+For an upgrade, review the new guidance distribution’s `source.json` and bundled documents. Set `skills.engineering.ref` in `mise.toml` to the full distribution
+commit. Run `MISE_LOCKED=false mise lock` once, review member names, commits and checksums, and run
+`mise lock --check`. Repeat the setup above. Keep both Mise files together when committing or rolling back.
+
+## Rust toolchain
 
 The root `rust-toolchain.toml` owns the Rust channel, profile, components and target that build the `@okikio/hash`
 WebAssembly modules. `mise.toml` sets `idiomatic_version_file_enable_tools = ["rust"]`, so Mise reads that file and its
@@ -153,7 +191,7 @@ trace before returning and never prints recorded arguments. Use standalone `--he
 selected patch parents and shallow clones. The ordinary native test lanes exercise the portable status checks without
 installing a scanner.
 
-`check:security` runs `deno audit` and osv-scanner in the advisory lane. Advisory databases change without a commit,
+`check:security` runs `deno audit` and osv-scanner in the required source lane. Advisory databases change without a commit,
 so this check never reuses an earlier pass. An exception goes in `osv-scanner.toml` with a reason and an `ignoreUntil`
 date, and the check fails when an exception has expired. `mise run ci:act .github/workflows/ci.yml --event workflow_dispatch`
 runs one workflow locally with act, which needs Docker. Each job shows its setup directly. Restoring downloads does not skip tests, reuse an unverified build or imply a passing check. The release
@@ -172,10 +210,10 @@ the existing package and container preparation share an all-browser cache. Each 
 browser profiles or test results. Successful trusted runs can save downloads under GitHub's ordinary ref scope;
 PR cache writes cannot populate main or release caches. Cache failures fall back to normal installation.
 
-Every job has a 10-minute limit. Ordinary PRs and the top of a native GitHub stack run every affected lane; the top
+Most jobs have a 10-minute limit. Each SQL target has 30 minutes. Ordinary PRs and the top of a native GitHub stack run every affected lane; the top
 compares its combined candidate with the ultimate stack base. Lower stack layers run only the source checks. A PR
-that joins a native stack after its last push is reselected on its next push or a rerun. Formatting and lint
-feedback run on main or manual requests. Dispatching CI runs all lanes on the selected branch.
+that joins a native stack after its last push is reselected on its next push or a rerun. Source checks include formatting, both lint engines and security scans. Merge groups, main pushes,
+manual dispatches and release qualification run every lane.
 
 Three changes keep the long lanes inside the limit:
 
@@ -186,7 +224,7 @@ Three changes keep the long lanes inside the limit:
 - **Images.** `tests/fixtures/images.ts` pins every image the tests start, including the testcontainers Ryuk
   sidecar. The container and PostgreSQL jobs load them from one Actions cache entry keyed by that file, and pull
   only what the archive did not restore (`.github/actions/cache/image`). The PostgreSQL job starts its database
-  from that image after the result cache check, so a job whose inputs already passed pulls and starts nothing.
+  from that image each time the database lane runs.
 - **Documentation.** The README example check runs one document per CPU core. Each document keeps its own
   temporary directory and runs its examples in order.
 
@@ -225,29 +263,17 @@ current source and executes each selected command. Full CI and release checks re
 Selecting all checks and rebuilding compiler state are separate choices. This cache is neither a test-success
 receipt nor a release artifact.
 
-The lane result cache (`.github/actions/cache/result`) is the one test-success receipt. After every step of a lane
-passes in a trusted run, the lane records a pass under a key built from the commit's tree hash, the lane and runtime,
-its selected projects and the runner image release (its date, not its build number). A later run with the same key skips that lane's remaining steps and
-prints a notice that links the run which passed. The tree hash covers every tracked file, including tests,
-lockfiles, `mise.toml` and the workflows, and container images are pinned by digest, so a key changes whenever an
-input can change. The commit message and the base commit are not inputs, so a rerun, a merge that leaves the tree
-unchanged, or Release checking a commit that its main push already tested, runs nothing twice. Release still runs
-the installed-package lane, because publication uses the npm candidates that lane builds. Only trusted refs record,
-and a PR records only in its own merge-ref scope. **fresh** bypasses this cache as well, for example to retry a
-suspected flaky test.
+Pull requests select affected owners and resource lanes. Merge groups, main pushes,
+manual qualification and releases run the full plan. Each selected job executes its
+checks, including all compatible SQL pairs. A failed, skipped or missing selected
+job fails the aggregate. Configure branch protection to require the merge queue
+and its Required checks job. A selective PR check alone cannot enforce this policy.
 
-A push to `main` selects work changed since the last commit whose CI passed, not since the previous push.
-`tools/workspace/evidence.ts baseline` reads the passing main-push runs and takes the newest one whose commit is an
-ancestor of the pushed commit. So when one push fails, the next push still selects the failed changes, until a run
-passes. When there is no such commit, or GitHub cannot be read, the plan selects all work. This baseline and the
-result cache answer two different questions. The baseline decides what a push must check. The result cache skips a
-selected lane whose exact inputs already passed.
-
-Automatic CI runs replace an older run for the same PR or branch. Ordinary manual CI uses the exact source SHA
+A new PR run cancels the preceding run for that PR. Ordinary manual CI uses the exact source SHA
 as its concurrency identity, so an automatic PR update cannot interrupt a complete manual check. The single
 pending slot coalesces ordinary requests with the same inputs; it does not skip a request already running or
 reuse its test result. Each **fresh** attempt has its own identity and executes independently. Changeset checks
-also restore and save the shared dependency download stores.
+restore shared downloads. Only successful main pushes can save them.
 
 Read [testing](../docs/maintenance/01-testing.md), [packaging](../docs/maintenance/02-packaging.md),
 [releases](../docs/maintenance/03-releases.md) and [artifact ownership](../docs/maintenance/05-artifacts.md) for the contracts

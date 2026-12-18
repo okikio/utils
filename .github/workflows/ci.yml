@@ -3,19 +3,19 @@ name: CI
 on:
   pull_request:
     # Only documented activity types. A PR that joins a native stack later is reselected on its next push.
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
       fresh:
-        description: Run every selected lane even if the same inputs passed, and rebuild Deno compiler state
+        description: Rebuild the Deno compiler state for diagnosis
         type: boolean
         default: false
 
 permissions:
-  # The Quality plan job reads earlier main-push runs to find its baseline.
-  actions: read
   contents: read
   # The Quality plan job reads native stack membership.
   pull-requests: read
@@ -24,7 +24,7 @@ concurrency:
   # Ordinary manual checks share their exact source; fresh attempts stay
   # independent. PR revisions cannot interrupt either manual request.
   group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && format('{0}-{1}', github.sha, inputs.fresh && format('{0}-{1}', github.run_id, github.run_attempt) || 'reuse') || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   queue: single
 
 # rust-toolchain.toml makes Rust a Mise tool; these jobs do not build Rust.
@@ -51,7 +51,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: 2026.11.12
+          version: 2026.12.8
           cache: true
       - uses: $/.github/actions/cache/dependency
         with:

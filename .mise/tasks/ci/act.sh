@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Run a GitHub Actions workflow locally with act"
+#MISE hide=true
 #MISE depends=[]
 # Example: mise run ci:act .github/workflows/ci.yml --event workflow_dispatch
 # The first argument is the workflow file. `--event <name>` selects the event

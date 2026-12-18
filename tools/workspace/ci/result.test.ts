@@ -7,6 +7,7 @@ import { requireSelectedResults } from './result.ts';
 function documentation() {
 	const lanes = [
 		'source',
+		'rust',
 		'runtimes',
 		'browser',
 		'packages',
@@ -65,14 +66,32 @@ it('requires the shared benchmark/examples job for either or both selected lanes
 	}
 });
 
-it('accepts a skipped interoperability shard only when its plan found every cell passed', () => {
+it('requires actual target execution and a successful interoperability plan', () => {
 	const jobs = documentation();
-	const selected = { ...jobs, plan: { ...jobs.plan, outputs: { ...jobs.plan.outputs, interop: 'true' } } };
-	const planned = (run: string, result = 'success') => ({ ...selected, 'interop-plan': { result, outputs: { run } } });
-	expect(() => requireSelectedResults({ ...planned('false'), interop: { result: 'skipped' } })).not.toThrow();
-	expect(() => requireSelectedResults({ ...planned('true'), interop: { result: 'success' } })).not.toThrow();
-	expect(() => requireSelectedResults({ ...planned('true'), interop: { result: 'skipped' } })).toThrow();
-	expect(() => requireSelectedResults({ ...planned('true'), interop: { result: 'failure' } })).toThrow();
-	expect(() => requireSelectedResults({ ...planned('false', 'failure'), interop: { result: 'skipped' } })).toThrow();
-	expect(() => requireSelectedResults({ ...selected, interop: { result: 'skipped' } })).toThrow();
+	const plan = { ...jobs.plan, outputs: { ...jobs.plan.outputs, interop: 'true' } };
+	const selected = { ...jobs, plan, 'interop-plan': { result: 'success' }, interop: { result: 'success' } };
+	expect(() => requireSelectedResults(selected)).not.toThrow();
+	for (const job of ['interop-plan', 'interop']) {
+		for (const result of ['skipped', 'failure', 'cancelled', '']) {
+			expect(() => requireSelectedResults({ ...selected, [job]: { result } })).toThrow();
+		}
+	}
+});
+
+it('rejects narrowed owners and omitted lanes independently of the full planner', () => {
+	const outputs: Record<string, string> = Object.fromEntries(
+		Object.keys(documentation().plan.outputs).map((key) => [key, 'true']),
+	);
+	outputs.projects = '[]';
+	const jobs = {
+		...Object.fromEntries(Object.keys(documentation()).map((key) => [key, { result: 'success' }])),
+		plan: { result: 'success', outputs },
+		'interop-plan': { result: 'success' },
+	};
+	expect(() => requireSelectedResults(jobs, true)).not.toThrow();
+	outputs.projects = '["dispose"]';
+	expect(() => requireSelectedResults(jobs, true)).toThrow('all package owners');
+	outputs.projects = '[]';
+	outputs.rust = 'false';
+	expect(() => requireSelectedResults(jobs, true)).toThrow('omitted rust');
 });

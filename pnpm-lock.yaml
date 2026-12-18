@@ -210,6 +210,9 @@ importers:
       '@okikio/duration':
         specifier: workspace:*
         version: link:packages/duration
+      '@okikio/engineering-lint':
+        specifier: file:lint/okikio-engineering-lint-0.1.1.tgz
+        version: file:lint/okikio-engineering-lint-0.1.1.tgz
       '@okikio/env':
         specifier: workspace:*
         version: link:packages/env
@@ -1924,6 +1927,10 @@ packages:
   '@noble/hashes@2.4.0':
     resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
     engines: {node: '>= 20.19.0'}
+
+  '@okikio/engineering-lint@file:lint/okikio-engineering-lint-0.1.1.tgz':
+    resolution: {integrity: sha512-Kz7fniOtmx0N0FDWo+V7VwcfmX+s7vByUzfUSexaazLVN9jihVwOaBEIIz2vn0xi6kR9PHxwjTeha6DEADgyFg==, tarball: file:lint/okikio-engineering-lint-0.1.1.tgz}
+    version: 0.1.1
 
   '@okikio/observables@1.4.0':
     resolution: {integrity: sha512-qyS+QLK0dHCzns6mSKcPCm1mBYWYCuLFT3HZmYzgH6OLNo4rVZOLeRuAa55tOMP9VBM2CpDg7VYAVXe7iKOeEQ==}
@@ -4778,6 +4785,8 @@ snapshots:
   '@neondatabase/serverless@1.2.1': {}
 
   '@noble/hashes@2.4.0': {}
+
+  '@okikio/engineering-lint@file:lint/okikio-engineering-lint-0.1.1.tgz': {}
 
   '@okikio/observables@1.4.0': {}
 

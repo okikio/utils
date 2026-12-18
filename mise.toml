@@ -1,10 +1,11 @@
-min_version = "2026.11.12"
+min_version = "2026.12.8"
 
 # Task families are the common local/CI interface. Helpers live under tools/;
 # package source and tests keep their own runtime and resource contracts.
 [settings]
 task.output = "keep-order"
 jobs = 4
+experimental = true
 # mise.lock pins each tool's download URL and sha256 for Linux, macOS and Windows. `locked` refuses an install the lock
 # does not cover, so a version bump here fails until `mise lock` records it. See tools/README.md.
 lockfile = true
@@ -13,6 +14,15 @@ lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "w
 # rust-toolchain.toml owns the Rust channel, profile and targets. Mise reads it, so the file wins over a
 # RUSTUP_TOOLCHAIN that Mise would otherwise set, and Renovate updates one pin.
 idiomatic_version_file_enable_tools = ["rust"]
+
+[settings.skills]
+dirs = [".agents/skills", ".claude/skills"]
+
+[skills.engineering]
+# Upstream publishes the self-contained skills from checked main commits to install.
+source = "git::https://github.com/okikio/skills.git"
+path = "plugins/okikio-guidance/skills/*"
+ref = "6b9e5d93d83e5333f7160601a1d545761af28f59"
 
 [tools]
 bun = "1.4.5"
@@ -27,6 +37,7 @@ yq = { version = "4.54.3", lazy = true }
 gitleaks = { version = "8.30.1", lazy = true }
 jactionlint = { version = "2.6.0", lazy = true }
 osv-scanner = { version = "2.7.1", lazy = true }
+"npm:oxlint" = { version = "1.98.0", lazy = true, lazy_bins = ["oxlint"] }
 pinact = { version = "5.0.2", lazy = true }
 shellcheck = { version = "0.11.0", lazy = true }
 zizmor = { version = "1.32.0", lazy = true }
@@ -52,6 +63,7 @@ raw_args = true
 run = "deno run --frozen -A tools/bench/measure.ts"
 
 [tasks."test:packages"]
+hide = true
 description = "Build and verify clean installed npm artifacts across supported hosts"
 run = ["mise run test:npm", "mise run test:consumer", "mise run test:browser:artifact"]
 
@@ -60,6 +72,7 @@ description = "Build all npm ESM and declarations; use native package filters fo
 depends = ["build:npm"]
 
 [tasks."build:wasm"]
+hide = true
 description = "Build or verify committed Rust/Wasm modules with explicit owner arguments"
 raw_args = true
 run = "node tools/packages/wasm/mod.ts"
@@ -67,7 +80,7 @@ run = "node tools/packages/wasm/mod.ts"
 [tasks."verify"]
 description = "Check source, portable runtimes and supported installed consumers"
 run = [
-  "mise run check",
+  "mise run --force --task-cache off check",
   "mise run test:deno",
   "mise run test:comparisons -- deno",
   "mise run test:examples -- --runtime deno",
@@ -104,11 +117,304 @@ raw_args = true
 run = "node tools/releases/publish.ts"
 
 [tasks."ci:plan"]
+hide = true
 description = "Select CI lanes from exact Git revisions and pnpm's native dependency graph"
 raw_args = true
 run = "node tools/workspace/ci/plan.ts"
 
 [tasks."ci:run"]
+hide = true
 description = "Execute one admitted CI lane through native package and task owners"
 raw_args = true
 run = "node tools/workspace/ci/execute.ts"
+
+[tasks."build:exports"]
+description = "Regenerate umbrella forwarding modules from focused package exports"
+hide = true
+run = "deno run --frozen --allow-read --allow-write --allow-env --allow-ffi --allow-run=pnpm tools/packages/exports.ts --write"
+
+[tasks."build:npm"]
+description = "Build ESM and declarations for all publishable packages"
+hide = true
+run = "node tools/packages/npm/mod.ts build"
+
+[tasks."check:contracts"]
+description = "Check that contracts/ is current and has no breaking change against a base revision (--base, or the pull request base)"
+hide = true
+raw_args = true
+run = "node tools/contracts/check.ts"
+
+[tasks."check:docs"]
+description = "Check the TSDoc of every public export with deno doc --lint"
+hide = true
+raw_args = true
+run = "deno run --frozen --allow-read --allow-env --allow-run=deno tools/packages/docs.ts"
+
+[tasks."check:format"]
+alias = "fmt"
+description = "Check formatting without modifying authored files"
+raw_args = true
+run = "deno fmt --check"
+
+[tasks."check:lock"]
+description = "Check tool pins and validate the Mise task graph"
+hide = true
+run = [
+  "mise lock --check",
+  "mise tasks validate",
+]
+
+[tasks."check:packages"]
+description = "Check package ownership, public exports and versions before checking each workspace member"
+hide = true
+run = [
+  "deno run --frozen --allow-read --allow-env --allow-run=pnpm tools/packages/check.ts",
+  "deno run --frozen --allow-read --allow-env --allow-ffi --allow-run=pnpm tools/packages/exports.ts --check",
+  "node tools/releases/versions.ts check",
+  "pnpm --config.verifyDepsBeforeRun=error --filter \"./packages/**\" --filter ./tools --fail-if-no-match --no-sort --workspace-concurrency 4 -r exec pnpm --config.verifyDepsBeforeRun=error run check",
+]
+
+[tasks."check:portable"]
+description = "Compile browser, worker and Node consumer views without unrelated runtime globals"
+hide = true
+run = "node tools/testing/portable.ts"
+
+[tasks."check:rust"]
+description = "Check formatting and lints of the hash Rust workspace"
+hide = true
+run = "node tools/packages/wasm/mod.ts --lint"
+
+[tasks."check:secrets"]
+description = "Scan the commit history for committed secrets with gitleaks"
+hide = true
+raw_args = true
+run = "mise exec gitleaks -- node tools/security/secrets.ts"
+
+[tasks."check:security"]
+description = "Check locked dependencies against published advisories"
+hide = true
+run = "node tools/security/check.ts"
+
+[tasks."check:tests"]
+description = "Check test ownership and pinned Hono fixture coverage"
+hide = true
+run = [
+  "node tools/testing/run.ts check",
+  "deno run --frozen --allow-read --allow-env tools/testing/hono/inventory.ts check",
+]
+
+[tasks."check:types"]
+description = "Compile source and public inference fixtures"
+hide = true
+run = "node node_modules/typescript-native/bin/tsc --pretty false --project tsconfig.json"
+
+[tasks."check:wasm"]
+description = "Check that committed hash WebAssembly modules match their Rust source"
+hide = true
+# Byte comparison only. Rebuilds, benchmarks and execution tests always run.
+cache = { enabled = true }
+sources = [
+  "mise.toml", "mise.lock", "package.json", "pnpm-lock.yaml", "rust-toolchain.toml",
+  "tools/package.json", "tools/packages/wasm/*.ts", "packages/hash/rust/**/*",
+  "packages/hash/rust/.cargo/**/*", "packages/hash/rust/.gitignore",
+  "packages/hash/wasm/manifest.json", "packages/hash/wasm/raw/*.wasm", "packages/hash/wasm/packed/*.ts",
+]
+outputs = []
+run = "node tools/packages/wasm/mod.ts"
+
+[tasks."prepare:node"]
+description = "Install the frozen workspace dependency graph"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."test:browser:artifact"]
+description = "Test real Chromium against the installed npm archive consumer"
+hide = true
+raw_args = true
+run = "node tools/testing/browser.ts --artifact"
+
+[tasks."test:browser"]
+description = "Test real Chromium input, pointer capture and module Worker ownership"
+hide = true
+raw_args = true
+run = "node tools/testing/browser.ts"
+
+[tasks."test:bun"]
+description = "Run the same discovered portable tests and Bun Web Workers; optional selectors"
+hide = true
+raw_args = true
+run = "node tools/testing/run.ts bun"
+
+[tasks."test:comparisons"]
+description = "Run prepared library comparisons: deno, node or bun, then optional selectors"
+hide = true
+raw_args = true
+depends = ["prepare:challengers"]
+run = "node tools/testing/run.ts comparisons"
+
+[tasks."test:containers"]
+description = "Test worker recovery, streaming through nginx and PostgreSQL promotion with Docker"
+hide = true
+raw_args = true
+run = "node tools/testing/run.ts containers"
+
+[tasks."test:docs"]
+description = "Compile and execute maintained documentation examples"
+hide = true
+raw_args = true
+run = "node tools/testing/run.ts docs"
+
+[tasks."test:examples"]
+description = "Execute workspace examples on an explicit native runtime"
+hide = true
+raw_args = true
+run = "node tools/testing/examples/execute.ts"
+
+[tasks."test:list"]
+description = "List all tests with runtime or resource requirements"
+hide = true
+raw_args = true
+run = "node tools/testing/run.ts list"
+
+[tasks."test:node"]
+description = "Run discovered portable tests and native Node adapters; optional selectors"
+hide = true
+raw_args = true
+run = "node tools/testing/run.ts node"
+
+[tasks."test:npm"]
+description = "Build, inspect, pack and test physically installed npm archives"
+hide = true
+run = "node tools/packages/npm/mod.ts verify"
+
+[tasks."test:postgres"]
+description = "Test workflow recovery, durable queues and persisted state against explicit UTILS_TEST_DATABASE_URL"
+hide = true
+raw_args = true
+run = "node tools/testing/run.ts postgres"
+
+[tasks."test:secrets"]
+description = "Verify secret scanning with the pinned scanner and disposable Git repositories"
+hide = true
+run = "mise exec gitleaks -- node --test tools/security/*.integration.ts"
+
+[tasks."test:soak"]
+description = "Run opt-in two-hour PostgreSQL writes, lease renewal and primary promotion"
+hide = true
+raw_args = true
+run = "node tools/testing/run.ts soak"
+
+[tasks."ci:source"]
+description = "Qualify source before runtime and artifact checks"
+hide = true
+depends = [
+  "check:format",
+  "check:docs",
+  "check:lint",
+  "check:security",
+  "check:types",
+  "check:portable",
+  "check:packages",
+  "check:tests",
+  "check:wasm",
+  "check:contracts",
+  "check:actions",
+  "check:shell",
+  "check:lock",
+  "check:secrets",
+]
+
+[tasks."bench:challengers"]
+description = "Record counterbalanced independent HTTP implementation measurements"
+hide = true
+raw_args = true
+depends = ["prepare:challengers"]
+run = "node tools/bench/challenger/repeat.ts"
+
+[tasks."bench:check"]
+description = "Run all untimed benchmark fixture checks in isolated processes"
+hide = true
+raw_args = true
+depends = ["prepare:challengers"]
+run = "deno run --frozen --allow-read --allow-env=__MINIMATCH_TESTING_PLATFORM__ --allow-run tools/bench/check.ts --check"
+
+[tasks."bench:claim"]
+description = "Measure concurrent PostgreSQL workflow claims against an explicit disposable database"
+hide = true
+raw_args = true
+depends = ["prepare:node"]
+run = "deno run --frozen -A tools/bench/claim.ts"
+
+[tasks."bench:compare"]
+description = "Compare six fresh counterbalanced HTTP parity measurements"
+hide = true
+raw_args = true
+depends = ["prepare:challengers"]
+run = "deno run --frozen -A tools/bench/parity.ts"
+
+[tasks."bench:fairness"]
+description = "Measure the fair PostgreSQL workflow claim against the scheduling load scenarios on an explicit disposable database"
+hide = true
+raw_args = true
+run = "node bench/fairness.bench.ts"
+
+[tasks."bench:freeze:run"]
+description = "Measure prepared frozen/plain treatments; pass --output and --seed for new evidence"
+hide = true
+raw_args = true
+run = "node bench/freeze/mod.bench.ts"
+
+[tasks."bench:freeze:summarize"]
+description = "Summarize explicit freeze reports from one source checkpoint with raw-file hashes"
+hide = true
+raw_args = true
+run = "node tools/bench/freeze/summarize.ts"
+
+[tasks."bench:freeze:verify"]
+description = "Verify freeze source, dependency and treatment hashes; read-only unless --write"
+hide = true
+raw_args = true
+run = "node tools/bench/freeze/verify.ts"
+
+[tasks."bench:npm"]
+description = "Measure installed npm root imports; --check validates fixtures without timing"
+hide = true
+raw_args = true
+run = "deno run --frozen --no-check --allow-read --allow-run bench/imports/npm.bench.ts"
+
+[tasks."bench:profile:bun"]
+description = "Record JavaScriptCore CPU profiles for selected HTTP workloads"
+hide = true
+raw_args = true
+depends = ["prepare:challengers"]
+run = "node tools/bench/profile/bun.ts"
+
+[tasks."bench:profile"]
+description = "Record isolated native CPU profiles for selected workloads"
+hide = true
+raw_args = true
+depends = ["prepare:challengers"]
+run = "node tools/bench/profile/mod.ts"
+
+[tasks."bench:queue"]
+description = "Measure bounded PostgreSQL queue completion batches against an explicit disposable database"
+hide = true
+raw_args = true
+depends = ["prepare:node"]
+run = "deno run --frozen -A tools/bench/queue.ts"
+
+[tasks."prepare:browser"]
+description = "Install selected browser revisions from the pinned Playwright package"
+hide = true
+raw_args = true
+run = "node node_modules/playwright/cli.js install"
+
+[tasks."prepare:challengers"]
+description = "Emit the pinned competitor fixture for comparison tests and benchmarks"
+hide = true
+run = "node tools/bench/challenger/prepare.ts"
+
+[tasks."test:interop"]
+description = "Run the SQL package through every ORM, driver, pooler and PostgreSQL-compatible server with Docker"
+hide = true
+raw_args = true
+run = "node tools/testing/run.ts interop"

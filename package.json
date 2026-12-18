@@ -39,6 +39,7 @@
 		}
 	},
 	"devDependencies": {
+		"@okikio/engineering-lint": "file:lint/okikio-engineering-lint-0.1.1.tgz",
 		"@arethetypeswrong/cli": "0.18.5",
 		"@okikio/activity": "workspace:*",
 		"@okikio/authz": "workspace:*",

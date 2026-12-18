@@ -167,7 +167,7 @@ timeout or a passing Chromium run cannot establish that Firefox starts and compl
 
 [`.github/workflows/quality.yml`](../../.github/workflows/quality.yml) selects jobs for source contracts, the
 Deno/Node/Bun matrix, native Chromium, installed packages, PostgreSQL recovery, container recovery, PostgreSQL
-interoperability, benchmark correctness, documentation and native examples. Formatting and linting run as separate advisory checks on main or manual requests. Every job checks
+interoperability, benchmark correctness, documentation and native examples. Source checks require formatting and both lint engines. Every job checks
 out the caller's commit and receives a read-only repository token. The runtime matrix, resource fixtures, pinned actions
 and report retention are defined once in that workflow.
 

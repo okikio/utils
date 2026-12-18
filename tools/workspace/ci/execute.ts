@@ -27,7 +27,7 @@ function command(binary: string, args: readonly string[]): void {
 
 /** Mise owns resource preparation and task dependencies; arguments remain separate argv entries. */
 function task(name: string, args: readonly string[] = []): void {
-	command('mise', ['run', name, '--', ...args]);
+	command('mise', ['run', '--force', '--task-cache', 'off', name, '--', ...args]);
 }
 
 if (values.help) {
@@ -38,25 +38,7 @@ if (values.help) {
 	const runtime = z.enum(['deno', 'node', 'bun']).parse(values.runtime);
 	switch (values.lane) {
 		case 'source':
-			for (
-				const name of [
-					'types',
-					'portable',
-					'exports',
-					'packages',
-					'members',
-					'hono',
-					'tests',
-					'versions',
-					'wasm',
-					'contracts',
-					'actions',
-					'shell',
-					'tasks',
-					'lock',
-					'secrets',
-				]
-			) task(`check:${name}`);
+			task('ci:source');
 			break;
 		case 'rust':
 			task('check:rust');
@@ -64,12 +46,6 @@ if (values.help) {
 			task('test:crates');
 			// Rebuild every module into .tmp/ and fail when it differs from the committed files.
 			task('build:wasm', ['--verify']);
-			break;
-		case 'advisory':
-			task('check:format');
-			task('check:lint');
-			// Advisory data changes without a commit, so this check stays outside the cached source lane.
-			task('check:security');
 			break;
 		case 'runtimes': {
 			const selection = values['projects-json'] === undefined

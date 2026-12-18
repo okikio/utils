@@ -1,0 +1,11 @@
+{
+	"categories": { "correctness": "off" },
+	"jsPlugins": ["./oxlint.mjs", "../node_modules/@okikio/engineering-lint/plugin.js"],
+	"rules": {
+		"okikio-utils/public-imports": "error",
+		"okikio-utils/portable-test": "error",
+		"okikio/no-skill-import": "error",
+		"okikio/export-docs": "error",
+		"okikio/file-size": "error"
+	}
+}

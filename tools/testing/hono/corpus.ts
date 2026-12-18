@@ -17,7 +17,9 @@ export const Upstream = Object.freeze({
 	commit: '06880c4a2b04de9dd74217f26dd831209b9c01f1',
 	version: '4.13.5',
 });
+/** Repository root resolved from this module so invocation directory does not matter. */
 export const Root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+/** Directory containing the preserved Hono sources and their manifest. */
 export const Corpus = join(Root, 'tests/fixtures/hono/upstream');
 
 /** Sorting paths makes capture and checks independent of directory enumeration order. */
