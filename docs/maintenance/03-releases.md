@@ -232,3 +232,18 @@ release.
 Upstream contracts: [Sampo CLI and release flow](https://github.com/bruits/sampo/blob/main/crates/sampo/README.md),
 [pnpm publication directory](https://github.com/pnpm/pnpm/blob/main/pnpm/docs/package_json.md),
 [Deno publishing](https://docs.deno.com/runtime/reference/cli/publish/).
+
+## Mirror an npm release to GitHub Packages
+
+A full **Release** publish copies the npm archives to GitHub Packages after npm confirms the downloads.
+To mirror an existing release, run **Release** on `main` with `operation=github-backfill` and
+`release_tag=@okikio/utils-v0.1.1`. The tag selects every public package and version. CI checks the public
+npm SHA-512 before uploading and downloads each GitHub archive to verify it against the same checksum.
+Retry the mirror after a partial failure. CI verifies versions that already exist and uploads the missing ones.
+
+GitHub Packages controls access separately from public npm. CI uses its repository token. For local
+installs, authenticate to `npm.pkg.github.com` with a GitHub classic token that can read the packages.
+Keep npmjs.org as the default registry and route `@okikio` to `https://npm.pkg.github.com/` in the consuming
+project. Utils also uses `@okikio/observables` from public npm. If your scope mapping sends that request to
+GitHub Packages, pin it in the consuming project's npm overrides to the public archive
+`https://registry.npmjs.org/@okikio/observables/-/observables-1.4.0.tgz` for the 0.1.1 release.
