@@ -197,7 +197,7 @@ export function listen<Target extends TextTarget>(
 		};
 		// Commit before delivery so reentrant input dispatch cannot publish this same value twice.
 		previous = value;
-		callback.call(change, sample, options.onError);
+		callback.invoke(change, sample, options.onError);
 	};
 	try {
 		owner.listen(target, 'compositionstart', () => {

@@ -1,7 +1,12 @@
 import { expect } from '@std/expect';
 import { describe, it } from 'node:test';
 import type { Context } from '@okikio/context';
-import { apply, bind, define as defineRequirement, scope as requirementScope } from '@okikio/capability/requirement';
+import {
+	attachViews,
+	define as defineRequirement,
+	enforce,
+	scope as requirementScope,
+} from '@okikio/capability/requirement';
 import * as permission from './mod.ts';
 /** Supply only the context shape used by permission checks; these inert instants cannot test clock arithmetic. */
 function baseContext(id: string): Context {
@@ -99,17 +104,17 @@ describe('@okikio/authz/permission runtime checks', () => {
 				interpreters: { permission: permission.interpreter(checker) },
 				unknown: 'reject',
 			});
-		const alice = bind(owner('alice'), full);
-		expect(bind(alice, full)).toBe(alice);
-		expect(bind(alice, subset)).toBe(alice);
-		await apply(bind(alice, subset), subset);
-		await apply(bind(alice, full), subset);
+		const alice = attachViews(owner('alice'), full);
+		expect(attachViews(alice, full)).toBe(alice);
+		expect(attachViews(alice, subset)).toBe(alice);
+		await enforce(attachViews(alice, subset), subset);
+		await enforce(attachViews(alice, full), subset);
 		// Subset binding preserves the original reachable target declaration.
 		expect(await permission.check(alice, ReadAsset, { id: 'asset' })).toBe(true);
-		const bob = bind(owner('bob'), full);
+		const bob = attachViews(owner('bob'), full);
 		expect(bob).not.toBe(alice);
 		expect(bob.signal).not.toBe(alice.signal);
-		await expect(apply(bind(bob, subset), subset)).rejects.toBeInstanceOf(permission.PermissionDeniedError);
+		await expect(enforce(attachViews(bob, subset), subset)).rejects.toBeInstanceOf(permission.PermissionDeniedError);
 		expect(observed).toEqual(['alice', 'alice', 'alice', 'bob']);
 	});
 

@@ -233,6 +233,34 @@ class Server<Request, Response, Notice, CallRequest, CallResponse> {
 		pause: PauseState,
 		calls: Map<string, PendingCall<CallResponse>>,
 	): Promise<void> {
+		const askParent = async (callRequest: CallRequest, messageOptions: WorkerMessageOptions = {}) => {
+			const contract = this.#options.protocol.call;
+			if (contract === undefined) {
+				throw new WorkerProtocolError(
+					'This Worker protocol does not declare reverse calls.',
+				);
+			}
+			contextCore.check(requestCtx);
+			const validated = await codec.write(contract.request, callRequest);
+			const callId = this.#createCallId();
+			assertId(callId, 'Worker reverse call');
+			if (calls.has(callId)) {
+				throw new WorkerProtocolError(
+					`Reverse call ID ${JSON.stringify(callId)} is already active.`,
+				);
+			}
+
+			const result = new Promise<CallResponse>((resolve, reject) => calls.set(callId, { resolve, reject }));
+			try {
+				this.#post(
+					Object.freeze({ type: 'call', id: requestId, callId, request: validated }),
+					messageOptions.transfer,
+				);
+				return await contextCore.observe(requestCtx.signal, result);
+			} finally {
+				calls.delete(callId);
+			}
+		};
 		const control = Object.freeze(
 			{
 				checkpoint: async () => {
@@ -249,34 +277,8 @@ class Server<Request, Response, Notice, CallRequest, CallResponse> {
 					contextCore.check(requestCtx);
 					this.#post(Object.freeze({ type: 'notice', id: requestId, notice: validated }), messageOptions.transfer);
 				},
-				call: async (callRequest: CallRequest, messageOptions: WorkerMessageOptions = {}) => {
-					const contract = this.#options.protocol.call;
-					if (contract === undefined) {
-						throw new WorkerProtocolError(
-							'This Worker protocol does not declare reverse calls.',
-						);
-					}
-					contextCore.check(requestCtx);
-					const validated = await codec.write(contract.request, callRequest);
-					const callId = this.#createCallId();
-					assertId(callId, 'Worker reverse call');
-					if (calls.has(callId)) {
-						throw new WorkerProtocolError(
-							`Reverse call ID ${JSON.stringify(callId)} is already active.`,
-						);
-					}
-
-					const result = new Promise<CallResponse>((resolve, reject) => calls.set(callId, { resolve, reject }));
-					try {
-						this.#post(
-							Object.freeze({ type: 'call', id: requestId, callId, request: validated }),
-							messageOptions.transfer,
-						);
-						return await contextCore.observe(requestCtx.signal, result);
-					} finally {
-						calls.delete(callId);
-					}
-				},
+				askParent,
+				call: askParent,
 			} satisfies WorkerRequestControl<Notice, CallRequest, CallResponse>,
 		);
 

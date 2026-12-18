@@ -45,7 +45,7 @@ describe('borrowed capability composition', () => {
 					},
 				},
 			});
-			await requirement.apply(ctx, [CanSave]);
+			await requirement.enforce(ctx, [CanSave]);
 			const store = await ctx.get(Store);
 			store.set('1', 'Remember the photo');
 			await effect.emit(ctx, Saved, { id: '1' }, { key: 'save:1' });
@@ -60,7 +60,7 @@ describe('borrowed capability composition', () => {
 			);
 			expect(cleanup).toBe(0);
 			const inspection = scope(ctx);
-			await requirement.apply(inspection, [CanSave]);
+			await requirement.enforce(inspection, [CanSave]);
 			await effect.emit(inspection, Saved, { id: '2' }, { key: 'save:2' });
 			expect(checks).toBe(2);
 			expect(accepted).toEqual(['save:1', 'save:2']);
@@ -78,7 +78,7 @@ describe('borrowed capability composition', () => {
 		ctx.defer(() => {
 			throw cleanup;
 		});
-		await expect(requirement.apply(ctx, [denied])).rejects.toBeInstanceOf(requirement.UnsupportedRequirementError);
+		await expect(requirement.enforce(ctx, [denied])).rejects.toBeInstanceOf(requirement.UnsupportedRequirementError);
 		await expect(owner[Symbol.asyncDispose]()).rejects.toBe(cleanup);
 		await expect(ctx[Symbol.asyncDispose]()).rejects.toBe(cleanup);
 	});

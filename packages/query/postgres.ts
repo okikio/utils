@@ -161,7 +161,7 @@ export function compile<Fields extends QueryFields>(value: QueryValue<Fields>, o
 		} ON (${pairs.join(' AND ')})`;
 	}
 	/** Bind only portable PostgreSQL scalar operands; reject objects rather than relying on driver coercion. */
-	function bind(operand: unknown): string {
+	function parameter(operand: unknown): string {
 		if (values.length >= 60_000) throw new RangeError('PostgreSQL query exceeds 60000 bound parameters.');
 		if (
 			operand !== null && typeof operand !== 'string' && typeof operand !== 'boolean' &&
@@ -198,17 +198,17 @@ export function compile<Fields extends QueryFields>(value: QueryValue<Fields>, o
 			}
 			if (node.operator === 'between') {
 				if (node.value.length !== 2) throw new TypeError('BETWEEN requires two operands.');
-				return `(${name} BETWEEN ${bind(node.value[0])} AND ${bind(node.value[1])})`;
+				return `(${name} BETWEEN ${parameter(node.value[0])} AND ${parameter(node.value[1])})`;
 			}
 			// Distinctness gives list membership the same null-safe equality as eq.
-			const comparisons = node.value.map((item) => `${name} IS NOT DISTINCT FROM ${bind(item)}`);
+			const comparisons = node.value.map((item) => `${name} IS NOT DISTINCT FROM ${parameter(item)}`);
 			const included = `(${comparisons.join(' OR ')})`;
 			return node.operator === 'nin' ? `(NOT ${included})` : included;
 		}
 		if (['contains', 'icontains', 'startsWith', 'endsWith'].includes(node.operator) && typeof node.value !== 'string') {
 			throw new TypeError('PostgreSQL text comparisons require string operands.');
 		}
-		const operand = bind(node.value);
+		const operand = parameter(node.value);
 		switch (node.operator) {
 			case 'eq':
 				return `(${name} IS NOT DISTINCT FROM ${operand})`;
@@ -268,7 +268,7 @@ export function compile<Fields extends QueryFields>(value: QueryValue<Fields>, o
 				throw new TypeError('Cursor key count must match ordering.');
 			}
 			if (continuation.values.at(-1) === null) throw new TypeError('The unique final cursor key must not be null.');
-			const keys = continuation.values.map(bind);
+			const keys = continuation.values.map(parameter);
 			const alternatives = value.order.map((entry, index) => {
 				const name = column(entry.field);
 				const key = continuation.values[index];
@@ -307,8 +307,8 @@ export function compile<Fields extends QueryFields>(value: QueryValue<Fields>, o
 			throw new RangeError('Pagination requires nonnegative safe integers.');
 		}
 	}
-	text += ` LIMIT ${bind(value.pagination.limit)}`;
-	if (value.pagination.kind === 'offset') text += ` OFFSET ${bind(value.pagination.offset)}`;
+	text += ` LIMIT ${parameter(value.pagination.limit)}`;
+	if (value.pagination.kind === 'offset') text += ` OFFSET ${parameter(value.pagination.offset)}`;
 	if (values.length > 60_000) throw new RangeError('PostgreSQL query exceeds 60000 bound parameters.');
 	return Object.freeze({ text, values: Object.freeze(values), ...(before ? { reversed: true as const } : {}) });
 }

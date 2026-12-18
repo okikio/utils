@@ -36,7 +36,7 @@ describe('worker payload contracts', () => {
 			async run(request, _ctx, control) {
 				expect(request).toBeInstanceOf(Date);
 				await control.notify(request);
-				const reply = await control.call(request);
+				const reply = await control.askParent(request);
 				expect(reply).toBeInstanceOf(Date);
 				return reply;
 			},
@@ -48,6 +48,7 @@ describe('worker payload contracts', () => {
 			notice(value) {
 				notices.push(value);
 			},
+			// Exercise the published option while the protocol suite uses onParentRequest.
 			call(value) {
 				expect(value).toBeInstanceOf(Date);
 				return value;

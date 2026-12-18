@@ -25,7 +25,7 @@ The examples use a few names that can otherwise make this small idea feel larger
 
 The business operation is still an ordinary function: trim the submitted title, uppercase it, then
 `await store.save(label)`. The declaration adds input/result checks around that call. Nothing is saved until
-`activity.call()` invokes the implementation.
+`activity.runLocal()` invokes the implementation.
 
 ```ts runnable=save-title.ts
 import * as activity from '@okikio/activity';
@@ -78,12 +78,12 @@ const SaveTitleLive = activity.implement(SaveTitle, {
 
 // Share one lazily opened store across both calls; this scope owns its cleanup.
 await using stores = await resource.open(StoreLive);
-const receipt = await activity.call(SaveTitleLive, { title: 'Summer trip' }, { resources: stores.collection });
+const receipt = await activity.runLocal(SaveTitleLive, { title: 'Summer trip' }, { resources: stores.collection });
 console.log(receipt.id, receipt.label);
 
 // A second call proves that schema rejection happens before the storage write.
 try {
-	await activity.call(SaveTitleLive, { title: '   ' }, { resources: stores.collection });
+	await activity.runLocal(SaveTitleLive, { title: '   ' }, { resources: stores.collection });
 } catch (error) {
 	if (!(error instanceof SchemaValidationError)) throw error;
 	console.log('Empty title rejected');

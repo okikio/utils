@@ -50,7 +50,7 @@ asset-1 asset-2
 ```
 
 The next example exposes the local pieces so you can see who runs work and who remembers answers. You do not need
-to reproduce this wiring for every application. For one checked call use `activity.call()`. For pause and cancellation
+to reproduce this wiring for every application. For one checked call use `activity.runLocal()`. For pause and cancellation
 in one process use Task. For accepted work that must survive process loss, use the
 [complete stored workflow](../../docs/workflows/01-basics.md), which selects a persistent store and owns the worker loop.
 The memory history below demonstrates replay in one process; it cannot recover after that process exits.

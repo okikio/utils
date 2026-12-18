@@ -351,7 +351,8 @@ class Channel<Request, Response, Notice, CallRequest, CallResponse> {
 
 	async #callRead(id: string, entry: Pending<Response>, message: Record<string, unknown>): Promise<void> {
 		const contract = this.#options.protocol.call;
-		if (contract === undefined || this.#options.call === undefined) {
+		const handler = this.#options.onParentRequest ?? this.#options.call;
+		if (contract === undefined || handler === undefined) {
 			throw new ChannelProtocolError('Child requested a reverse call that the parent does not provide.', message);
 		}
 		if (typeof message.callId !== 'string') {
@@ -362,7 +363,7 @@ class Channel<Request, Response, Notice, CallRequest, CallResponse> {
 		const request = await codec.read(contract.request, message.request);
 		this.#events.emit(Object.freeze({ type: 'call', id, callId }));
 		try {
-			const response = await this.#options.call(request, entry.ctx, id, callId);
+			const response = await handler.call(this.#options, request, entry.ctx, id, callId);
 			const value = await codec.write(contract.response, response);
 			if (this.#state !== 'open' || this.#pending.get(id) !== entry || entry.ctx.signal.aborted) return;
 			await this.#send({ type: 'call-result', id, callId, response: value });

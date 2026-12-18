@@ -155,7 +155,7 @@ export function listen<Target extends ListenerTarget>(
 		if (chosen === undefined) return;
 		event.preventDefault();
 		if (chosen.strokes.length === next) {
-			callback.call(chosen.run, event, options.onError);
+			callback.invoke(chosen.run, event, options.onError);
 			return;
 		}
 		// Higher scope/priority ownership is fixed for this prefix; lower scopes cannot steal its suffix.

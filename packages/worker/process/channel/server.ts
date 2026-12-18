@@ -207,6 +207,41 @@ class Server<Request, Response, Notice, CallRequest, CallResponse> {
 		pause: PauseState,
 		calls: Map<string, PendingCall<CallResponse>>,
 	): Promise<void> {
+		const askParent = async (callRequest: CallRequest) => {
+			const contract = this.#options.protocol.call;
+			if (contract === undefined) {
+				throw new ChannelProtocolError(
+					'This process protocol does not declare reverse calls.',
+				);
+			}
+			contextCore.check(ctx);
+			const value = await codec.write(contract.request, callRequest);
+			contextCore.check(ctx);
+			const callId = this.#createCallId();
+			assertId(callId, 'Process channel reverse call');
+			if (calls.has(callId)) {
+				throw new ChannelProtocolError(
+					`Reverse call ${JSON.stringify(callId)} is already active.`,
+				);
+			}
+			let abort!: () => void;
+			const result = new Promise<CallResponse>((resolve, reject) => {
+				calls.set(callId, { resolve, reject });
+				abort = () => reject(new contextCore.ContextCancelledError(ctx.signal.reason));
+				ctx.signal.addEventListener('abort', abort, { once: true });
+			});
+			try {
+				// Observe write failure immediately while request cancellation can settle the reverse call.
+				void this.#send({ type: 'call', id, callId, request: value }).catch((reason) =>
+					calls.get(callId)?.reject(reason)
+				);
+				if (ctx.signal.aborted) abort();
+				return await result;
+			} finally {
+				ctx.signal.removeEventListener('abort', abort);
+				calls.delete(callId);
+			}
+		};
 		const control = Object.freeze(
 			{
 				checkpoint: async () => {
@@ -225,41 +260,8 @@ class Server<Request, Response, Notice, CallRequest, CallResponse> {
 					contextCore.check(ctx);
 					await this.#send({ type: 'notice', id, notice: value });
 				},
-				call: async (callRequest: CallRequest) => {
-					const contract = this.#options.protocol.call;
-					if (contract === undefined) {
-						throw new ChannelProtocolError(
-							'This process protocol does not declare reverse calls.',
-						);
-					}
-					contextCore.check(ctx);
-					const value = await codec.write(contract.request, callRequest);
-					contextCore.check(ctx);
-					const callId = this.#createCallId();
-					assertId(callId, 'Process channel reverse call');
-					if (calls.has(callId)) {
-						throw new ChannelProtocolError(
-							`Reverse call ${JSON.stringify(callId)} is already active.`,
-						);
-					}
-					let abort!: () => void;
-					const result = new Promise<CallResponse>((resolve, reject) => {
-						calls.set(callId, { resolve, reject });
-						abort = () => reject(new contextCore.ContextCancelledError(ctx.signal.reason));
-						ctx.signal.addEventListener('abort', abort, { once: true });
-					});
-					try {
-						// Observe write failure immediately while request cancellation can settle the reverse call.
-						void this.#send({ type: 'call', id, callId, request: value }).catch((reason) =>
-							calls.get(callId)?.reject(reason)
-						);
-						if (ctx.signal.aborted) abort();
-						return await result;
-					} finally {
-						ctx.signal.removeEventListener('abort', abort);
-						calls.delete(callId);
-					}
-				},
+				askParent,
+				call: askParent,
 			} satisfies ProcessRequestControl<Notice, CallRequest, CallResponse>,
 		);
 

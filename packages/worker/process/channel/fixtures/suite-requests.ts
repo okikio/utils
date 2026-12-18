@@ -40,7 +40,10 @@ export function registerCases() {
 				async run(request, _ctx, control) {
 					expect(request).toBeInstanceOf(Date);
 					await control.notify(request);
-					const response = await control.call(request);
+					if (control.call !== control.askParent) {
+						throw new Error('The deprecated parent request method must share its implementation.');
+					}
+					const response = await control.askParent(request);
 					expect(response).toBeInstanceOf(Date);
 					return response;
 				},
@@ -50,7 +53,7 @@ export function registerCases() {
 				notice(value) {
 					notices.push(value);
 				},
-				call(value) {
+				onParentRequest(value) {
 					expect(value).toBeInstanceOf(Date);
 					return value;
 				},
@@ -212,7 +215,7 @@ export function registerCases() {
 				callId: () => 'permission-1',
 				async run(request, _ctx, control) {
 					await control.notify({ phase: 'checking' });
-					const decision = await control.call({ permission: 'media.read' });
+					const decision = await control.askParent({ permission: 'media.read' });
 					return { upper: decision.allowed ? request.value.toUpperCase() : 'DENIED' };
 				},
 			});
@@ -224,7 +227,7 @@ export function registerCases() {
 				notice(value) {
 					notices.push(value.phase);
 				},
-				call(request) {
+				onParentRequest(request) {
 					expect(request.permission).toBe('media.read');
 					return { allowed: true };
 				},
@@ -254,7 +257,7 @@ export function registerCases() {
 					protocol,
 					async run(request, _ctx, control) {
 						try {
-							await control.call({ permission: 'media.read' });
+							await control.askParent({ permission: 'media.read' });
 						} catch (reason) {
 							rejectCall(reason);
 							throw reason;
@@ -264,7 +267,7 @@ export function registerCases() {
 				});
 				await using client = channel.open(owner, transport.process, {
 					protocol,
-					async call() {
+					async onParentRequest() {
 						entered();
 						// The adapter intentionally cannot reply until the child observes cancellation.
 						await childRejected;

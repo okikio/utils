@@ -31,7 +31,7 @@ export function registerCases() {
 				baseUrl: 'https://local.invalid',
 				fetch: async () => native,
 			})
-				.call(Route.operations[0], {});
+				.send(Route.operations[0], {});
 			if (result.kind !== 'success') throw new Error('Expected stream');
 			expect(result.value).toBe(native);
 			expect(pulls).toBe(0);
@@ -59,7 +59,7 @@ export function registerCases() {
 						}),
 						{ headers: { 'content-type': 'application/json' } },
 					),
-			}).call(Json.operations[0], {}, { signal: abort.signal });
+			}).send(Json.operations[0], {}, { signal: abort.signal });
 			await expect(pending).rejects.toBe(reason);
 		});
 	});
@@ -82,7 +82,7 @@ export function registerCases() {
 		const before = service.document(compiled);
 		await using runtime = service.create(compiled, { host: {} });
 		const result = await client.create(Route, { ...bounds, baseUrl: 'https://local.invalid', fetch: runtime.fetch })
-			.call(
+			.send(
 				Route.operations[0],
 				{},
 			);
@@ -113,7 +113,7 @@ export function registerCases() {
 			{ host: {} },
 		);
 		const result = await client.create(Route, { ...bounds, baseUrl: 'https://local.invalid', fetch: runtime.fetch })
-			.call(
+			.send(
 				Route.operations[0],
 				{
 					query: { tag: ['a', 'b'] },
@@ -162,7 +162,7 @@ export function registerCases() {
 			baseUrl: 'https://local.invalid',
 			fetch: () => new Response(null, { status: 200 }),
 		});
-		const value = await caller.call(Route.operations[0], {});
+		const value = await caller.send(Route.operations[0], {});
 		expect(value.kind).toBe('success');
 		if (value.kind === 'success') expect(value.value).toBeUndefined();
 	});

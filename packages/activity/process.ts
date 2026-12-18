@@ -302,12 +302,12 @@ export async function create(options: ProcessProviderOptions): Promise<ProcessPr
 						const current = active.get(requestId);
 						if (current !== undefined) await options.observe?.(notice.value, current.attempt);
 					},
-					async call(call, requestCtx, requestId) {
+					async onParentRequest(parentRequest, requestCtx, requestId) {
 						const current = active.get(requestId);
 						if (current === undefined) {
 							throw new TypeError(`Process reverse call used inactive request ${JSON.stringify(requestId)}.`);
 						}
-						return await transport.answer(requestCtx, current.activity, current.control, options, call);
+						return await transport.answer(requestCtx, current.activity, current.control, options, parentRequest);
 					},
 				}),
 			);
@@ -386,7 +386,7 @@ export function serve(options: ProcessServeOptions): channel.ProcessServer {
 					fault: remote.fault(new activity.InvalidEngineError(attempt.activityId, attempt.engineId)),
 				});
 			}
-			const call = (request: transport.HostCallType) => control.call(request);
+			const requestParent = (request: transport.HostCallType) => control.askParent(request);
 			try {
 				const value = await activity.run({
 					implementation,
@@ -398,11 +398,11 @@ export function serve(options: ProcessServeOptions): channel.ProcessServer {
 					physicalHost: attempt.physicalHost,
 					attempt: attempt.attempt,
 					admitted: attempt.admitted,
-					permission: transport.checker(call, maximumChecks),
-					effect: transport.emitter(call),
+					permission: transport.checker(requestParent, maximumChecks),
+					effect: transport.emitter(requestParent),
 					...(options.requirements === undefined ? {} : { requirements: options.requirements }),
 					checkpoint: () => control.checkpoint(),
-					heartbeat: (value) => transport.heartbeat(call, value),
+					heartbeat: (value) => transport.heartbeat(requestParent, value),
 				});
 				return Object.freeze({ type: 'success', value });
 			} catch (error) {

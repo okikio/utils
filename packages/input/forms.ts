@@ -190,7 +190,7 @@ export function listen<Event, Value>(
 		}
 		if (busy && options.pending !== 'allow') return;
 		const submitter = event.submitter;
-		callback.call(
+		callback.invoke(
 			() => {
 				const entries = read<Value>(form, { ...options, submitter });
 				busy = true;

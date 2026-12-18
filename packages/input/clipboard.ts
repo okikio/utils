@@ -182,7 +182,7 @@ export function listen<Target extends ListenerTarget>(
 		owner.listen(target, 'paste', (event) => {
 			if (!targets.object(event) || !targets.object(event.clipboardData)) return;
 			const transfer = event.clipboardData;
-			callback.call(
+			callback.invoke(
 				() => {
 					const get = (type: string) =>
 						typeof transfer.getData === 'function' ? String(Reflect.apply(transfer.getData, transfer, [type])) : '';

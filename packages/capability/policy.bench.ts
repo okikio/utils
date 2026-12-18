@@ -29,7 +29,7 @@ for (const count of [1, 100, 1000]) {
 		);
 		bench(
 			'ordinary apply reference without report',
-			async () => do_not_optimize(await requirement.apply(ctx, entries)),
+			async () => do_not_optimize(await requirement.enforce(ctx, entries)),
 		);
 	});
 }

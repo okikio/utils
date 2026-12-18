@@ -1,6 +1,6 @@
 /** Run saved jobs in this worker. PostgreSQL keeps progress when the worker stops. @module */
 
-import { bind } from './engines.ts';
+import { attachEngine } from './engines.ts';
 
 import { ProgressEffect } from '@okikio/task';
 
@@ -36,7 +36,7 @@ export type { ServeOptions, Serving } from './serving.ts';
  * and its database pool. This operation does not install or close those owners.
  */
 export async function serve(input: ServeOptions): Promise<Serving> {
-	const engines = (input.engines ?? []).map(bind);
+	const engines = (input.engines ?? []).map(attachEngine);
 	const remote = new Map(
 		engines.flatMap((entry) => entry.activities.map((implementation) => [implementation.definition, entry] as const)),
 	);

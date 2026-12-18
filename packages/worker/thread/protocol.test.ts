@@ -71,7 +71,7 @@ describe('Worker intermediate protocol', () => {
 				call: { request: CallRequestSchema, response: CallResponseSchema },
 			}),
 			create: () => fake,
-			call(request) {
+			onParentRequest(request) {
 				expect(request.permission).toBe('media.read');
 				return { allowed: true };
 			},

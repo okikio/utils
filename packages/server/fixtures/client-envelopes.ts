@@ -22,17 +22,19 @@ export function registerCases() {
 			const Route = endpoint.get({ id: 'envelope', path: '/', responses: [Saved] });
 			const value = Saved.mode === 'page' ? ['note'] : 'note';
 			for (const body of [{ data: value }, { data: value, meta: { future: true } }]) {
-				const result = await client.create(Route, {
+				const caller = client.create(Route, {
 					...bounds,
 					baseUrl: 'https://local.invalid',
 					fetch: () => Response.json(body),
-				}).call(Route.operations[0], {});
+				});
+				expect(caller.call).toBe(caller.send);
+				const result = await caller.send(Route.operations[0], {});
 				if (result.kind !== 'success') throw new Error('Expected declared envelope');
 				expect(result.value).toEqual(value);
 			}
 			await expect(
 				client.create(Route, { ...bounds, baseUrl: 'https://local.invalid', fetch: () => Response.json({ meta: {} }) })
-					.call(Route.operations[0], {}),
+					.send(Route.operations[0], {}),
 			).rejects.toThrow('Missing success envelope.');
 		}
 	});
@@ -57,7 +59,7 @@ export function registerCases() {
 				...bounds,
 				baseUrl: 'https://local.invalid',
 				fetch: () => Response.json('wire'),
-			}).call(Route.operations[0], {}, { signal: abort.signal });
+			}).send(Route.operations[0], {}, { signal: abort.signal });
 			if (cancelled) await expect(pending).rejects.toBe(reason);
 			else await expect(pending).rejects.toMatchObject({ name: 'ProtocolError', status: 200, cause });
 		}
@@ -72,7 +74,7 @@ export function registerCases() {
 				baseUrl: 'https://local.invalid',
 				fetch: () => Response.json(body),
 			});
-			const result = await caller.call(Route.operations[0], {});
+			const result = await caller.send(Route.operations[0], {});
 			if (result.kind !== 'success') throw new Error('Expected plain success');
 			expect(result.value).toEqual(body);
 		}
@@ -92,7 +94,7 @@ export function registerCases() {
 				{ host: {} },
 			);
 			const caller = client.create(Route, { ...bounds, baseUrl: 'https://local.invalid', fetch: runtime.fetch });
-			const result = await caller.call(Route.operations[0], {});
+			const result = await caller.send(Route.operations[0], {});
 			if (result.kind !== 'success') throw new Error('Expected representation');
 			expect(result.definition).toBe(declaration);
 			expect(result.value).toEqual(body);
@@ -102,7 +104,7 @@ export function registerCases() {
 			baseUrl: 'https://local.invalid',
 			fetch: () => new Response('# Note', { headers: { 'content-type': 'Text/Markdown; charset=utf-8' } }),
 		});
-		const result = await caller.call(Route.operations[0], {});
+		const result = await caller.send(Route.operations[0], {});
 		expect(result.definition).toBe(Markdown);
 	});
 
@@ -157,7 +159,7 @@ export function registerCases() {
 					{ headers: { 'content-type': 'application/octet-stream' } },
 				),
 		});
-		await expect(caller.call(Route.operations[0], {})).rejects.toMatchObject({
+		await expect(caller.send(Route.operations[0], {})).rejects.toMatchObject({
 			status: 200,
 			name: 'ProtocolError',
 		});
@@ -189,7 +191,7 @@ export function registerCases() {
 			]
 		) {
 			const caller = client.create(Route, { ...bounds, baseUrl: 'https://local.invalid', fetch: () => incoming });
-			await expect(caller.call(Route.operations[0], {})).rejects.toMatchObject({
+			await expect(caller.send(Route.operations[0], {})).rejects.toMatchObject({
 				name: 'ProtocolError',
 				status: incoming.status,
 				cause: expect.any(Error),
@@ -256,7 +258,7 @@ export function registerCases() {
 				return runtime.fetch(request);
 			},
 		});
-		const result = await caller.call(Route.operations[0], { param: { id: 'a/b ?#%' }, json: { title: 'present' } });
+		const result = await caller.send(Route.operations[0], { param: { id: 'a/b ?#%' }, json: { title: 'present' } });
 		expect(result.kind).toBe('success');
 		if (result.kind === 'success') {
 			expect(result.definition).toBe(Saved);
@@ -266,10 +268,10 @@ export function registerCases() {
 		expect(credentials).toBe('omit');
 		expect(redirects).toBe('manual');
 		expect([inputs, encodes, decodes]).toEqual([2, 1, 1]);
-		expect((await caller.call(Route.operations[0], { param: { id: 'gone' }, json: { title: 'missing' } })).kind).toBe(
+		expect((await caller.send(Route.operations[0], { param: { id: 'gone' }, json: { title: 'missing' } })).kind).toBe(
 			'problem',
 		);
-		await expect(caller.call(Route.operations[0], { param: { id: '..' }, json: { title: 'bad' } })).rejects.toThrow(
+		await expect(caller.send(Route.operations[0], { param: { id: '..' }, json: { title: 'bad' } })).rejects.toThrow(
 			TypeError,
 		);
 	});
@@ -329,7 +331,7 @@ export function registerCases() {
 						return scenario.create();
 					},
 				});
-				const pending = caller.call(Route.operations[0], {});
+				const pending = caller.send(Route.operations[0], {});
 
 				await expect(pending).rejects.toBeInstanceOf(client.ProtocolError);
 				await expect(pending).rejects.toMatchObject({ status: scenario.status });
@@ -355,7 +357,7 @@ export function registerCases() {
 				{ status: 503 },
 			);
 			await expect(
-				client.create(Route, { ...bounds, baseUrl: 'https://local.invalid', fetch: async () => incoming }).call(
+				client.create(Route, { ...bounds, baseUrl: 'https://local.invalid', fetch: async () => incoming }).send(
 					Route.operations[0],
 					{},
 				),

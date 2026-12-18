@@ -26,7 +26,7 @@ export interface BoundEngine {
 }
 
 /** Adapt without replacing the provider's process/channel/worker ownership machinery. */
-export function bind(binding: EngineBinding): BoundEngine {
+export function attachEngine(binding: EngineBinding): BoundEngine {
 	const { capacity, reserved = 0 } = binding;
 	if (
 		!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 1024 ||

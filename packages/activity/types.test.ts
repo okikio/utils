@@ -56,12 +56,12 @@ void contracts;
 async function localCall(): Promise<void> {
 	const Upper = activity.define({ id: 'types.call', version: '1', input: schema.string(), result: schema.string() });
 	const live = activity.implement(Upper, { run: (ctx) => ctx.input.toUpperCase() });
-	const text: string = await activity.call(live, 'hello');
+	const text: string = await activity.runLocal(live, 'hello');
 	void text;
 	// @ts-expect-error A local call accepts the input declared by its exact implementation.
-	await activity.call(live, 1);
+	await activity.runLocal(live, 1);
 	// @ts-expect-error The checked output remains string, including in emitted declarations.
-	const number: number = await activity.call(live, 'hello');
+	const number: number = await activity.runLocal(live, 'hello');
 	void number;
 }
 void localCall;

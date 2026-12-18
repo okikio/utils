@@ -102,7 +102,7 @@ export function interpreter(
 			);
 			if (definitions.length === 0) return;
 
-			// `requirement.bind()` installs the family view from the reachable graph
+			// `requirement.attachViews()` installs the family view from the reachable graph
 			// before admission. Reusing that view keeps one permission authority on
 			// the context and prevents an active subset from replacing declarations
 			// that later dynamic checks can still need.

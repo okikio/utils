@@ -178,7 +178,7 @@ const notes = client.create(Save, {
 	maximumRequestBytes: 4096,
 	maximumResponseBytes: 4096,
 });
-const result = await notes.call(Save.operations[0], { json: { title: 'Second note' } });
+const result = await notes.send(Save.operations[0], { json: { title: 'Second note' } });
 if (result.kind === 'success') console.log(result.value.title);
 ```
 

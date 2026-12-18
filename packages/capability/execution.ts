@@ -29,7 +29,7 @@ export interface ScopeOptions<Allowed extends ResourceDefinition = never> {
  * view borrows the original signal, clock, cleanup methods, collection, and
  * recipient. Closing the view is closing the same owner, not a second owner.
  * Task and Activity use this composition while keeping their own execution and
- * checkpoint policy. Use requirement.apply() where a requirement becomes active.
+ * checkpoint policy. Use requirement.enforce() where a requirement becomes active.
  *
  * Resource access is always explicit. Omitting resources creates an empty
  * resolver, including when the source view had access to a broader collection.

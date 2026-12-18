@@ -4,7 +4,7 @@
  * selects an interpreter: an application callback that understands that kind of rule.
  *
  * Definitions can be inspected without starting a billing or permission SDK. During execution,
- * apply() invokes the interpreters for the active requirements and waits for their decisions.
+ * enforce() invokes the interpreters for the active requirements and waits for their decisions.
  * Missing interpreters reject by default. A scoped view borrows its Context lifetime.
  *
  * The example records which requirements reached its callback. It demonstrates the handoff,
@@ -22,7 +22,7 @@
  * const ctx = requirement.scope(owner, { interpreters: {
  *   entitlement: { async apply(_ctx, entries) { applied.push(...entries.map((entry) => entry.definition.id)); } },
  * } });
- * await requirement.apply(ctx, [NeedsExport]);
+ * await requirement.enforce(ctx, [NeedsExport]);
  * console.log(applied.join(','));
  * ```
  *
@@ -79,11 +79,11 @@ export function scope<Base extends import('@okikio/context').Context>(
 /**
  * Attach runtime views supplied by configured requirement-family interpreters.
  *
- * Reachable requirements are declaration evidence only. `bind()` never applies
- * them. It lets families such as permissions expose runtime operations for
- * later dynamic checks while `apply()` remains the only activation operation.
+ * Prepare family-specific views for later checks. For example, a permission
+ * interpreter can put its checker on the context before a report runs.
+ * Use enforce() when the report reaches the operation that requires permission.
  */
-export function bind<Base extends import('@okikio/context').Context>(ctx: Base, input: RequirementInput): Base {
+export function attachViews<Base extends import('@okikio/context').Context>(ctx: Base, input: RequirementInput): Base {
 	let current: import('@okikio/context').Context = ctx;
 	const state = runtime(ctx);
 	const groups = group(compose(input));
@@ -96,12 +96,12 @@ export function bind<Base extends import('@okikio/context').Context>(ctx: Base, 
 }
 
 /**
- * Apply requirements that are active at the current execution point.
+ * Check the requirements that gate the operation you are about to run.
  *
  * Families are grouped once, then each configured interpreter receives its
  * authored order. An unknown family follows the scope's explicit policy.
  */
-export async function apply(ctx: import('@okikio/context').Context, input: RequirementInput): Promise<void> {
+export async function enforce(ctx: import('@okikio/context').Context, input: RequirementInput): Promise<void> {
 	context.check(ctx);
 	const entries = compose(input);
 	if (entries.length === 0) return;
@@ -134,7 +134,7 @@ export interface ExplainOptions {
 
 /**
  * Inspect configured enforcement or explicitly apply requirements with redacted outcome evidence.
- * Apply mode uses the same grouped activation as apply(), stops after the first rejection and marks
+ * Apply mode uses the same grouped activation as enforce(), stops after the first rejection and marks
  * later families unreached. Denials require the caller's exact family classifier; error text is never
  * guessed or retained. Cancellation and classifier defects propagate. Reports are snapshots, not
  * authorization, retry instructions or proof of future operation success. Pass a flat declaration
@@ -252,3 +252,9 @@ export type {
 	RequirementScopeOptions,
 	UnknownRequirementPolicyType,
 } from './types.ts';
+
+/** @deprecated Use attachViews() to prepare family-specific context views. */
+export const bind: typeof attachViews = attachViews;
+
+/** @deprecated Use enforce() to check the active requirements before continuing. */
+export const apply: typeof enforce = enforce;

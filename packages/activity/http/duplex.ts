@@ -159,13 +159,13 @@ export function create(options: DuplexClientOptions): EngineProvider {
 						throw new HttpActivityError('Duplex call budget or sequence exceeded.');
 					}
 					lastCall = frame.callId;
-					const call = await schema.parse(transport.CallSchema, frame.request);
+					const parentRequest = await schema.parse(transport.CallSchema, frame.request);
 					// Do not block stream consumption while authority runs: other replies and cancellation must progress.
 					const task = (async () => {
 						let reply: transport.HostReplyType | undefined;
 						let failed = false;
 						try {
-							reply = await transport.answer(ctx, definition, control, {}, call);
+							reply = await transport.answer(ctx, definition, control, {}, parentRequest);
 						} catch {
 							failed = true;
 						}
@@ -350,7 +350,7 @@ export function handler(options: DuplexHandlerOptions): Handler {
 				bounds.timeoutMs,
 			);
 			/** One call ID belongs to one unresolved authority request and can be settled once only. */
-			const call = async (request: transport.HostCallType): Promise<transport.HostReplyType> => {
+			const requestParent = async (request: transport.HostCallType): Promise<transport.HostReplyType> => {
 				controller.signal.throwIfAborted();
 				if (++calls > bounds.maximumCalls || pending.size >= bounds.maximumPending) {
 					throw new HttpActivityError('Duplex reverse-call budget exceeded.');
@@ -382,8 +382,8 @@ export function handler(options: DuplexHandlerOptions): Handler {
 					try {
 						controller.signal.throwIfAborted();
 						await using ctx = context.restore(attempt.context, { signal: controller.signal });
-						const checker = transport.checker(call, 1000);
-						const emitter = transport.emitter(call);
+						const checker = transport.checker(requestParent, 1000);
+						const emitter = transport.emitter(requestParent);
 						/** Detached controls still have an owner for rejection and terminal fault reporting. */
 						const observe = <Value>(operation: Promise<Value>): Promise<Value> => {
 							void operation.catch((reason) => {
@@ -392,7 +392,7 @@ export function handler(options: DuplexHandlerOptions): Handler {
 							return operation;
 						};
 						result = await options.provider.run(ctx, attempt, {
-							heartbeat: (value) => observe(transport.heartbeat(call, value)),
+							heartbeat: (value) => observe(transport.heartbeat(requestParent, value)),
 							permission: {
 								maximumChecks: checker.maximumChecks,
 								check: (ctx, requests) => observe(checker.check(ctx, requests)),

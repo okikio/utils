@@ -54,6 +54,8 @@ export interface ProcessChannelOptions<Request, Response, Notice = never, CallRe
 	/** Optional observation contract or callback for this process channel. */
 	readonly notice?: ProcessNoticeSink<Notice>;
 	/** Make one correlated reverse request while this process channel remains active. */
+	readonly onParentRequest?: ProcessCallRun<CallRequest, CallResponse>;
+	/** @deprecated Use onParentRequest to answer child requests. */
 	readonly call?: ProcessCallRun<CallRequest, CallResponse>;
 }
 
@@ -80,6 +82,8 @@ export interface ProcessRequestControl<Notice = never, CallRequest = never, Call
 	/** Publish one optional non-authoritative notice to the parent. */
 	notify(notice: Notice): Promise<void>;
 	/** Make one correlated reverse call to the parent and await its result. */
+	askParent(request: CallRequest): Promise<CallResponse>;
+	/** @deprecated Use askParent() for a correlated request to the parent. */
 	call(request: CallRequest): Promise<CallResponse>;
 }
 

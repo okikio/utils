@@ -22,15 +22,15 @@ async function inference(): Promise<void> {
 		maximumRequestBytes: 100,
 		maximumResponseBytes: 100,
 	});
-	const value = await caller.call(Route.operations[0], { json: { text: 'wire' } });
+	const value = await caller.send(Route.operations[0], { json: { text: 'wire' } });
 	if (value.kind === 'success') {
 		const number: number = value.value;
 		void number;
 	}
 	// @ts-expect-error Authored request shape has a string field.
-	caller.call(Route.operations[0], { json: { text: 42 } });
+	caller.send(Route.operations[0], { json: { text: 42 } });
 	// @ts-expect-error Required JSON input is not optional.
-	caller.call(Route.operations[0], {});
+	caller.send(Route.operations[0], {});
 	const Head = endpoint.head({
 		id: 'typed.head',
 		path: '/typed',
@@ -43,7 +43,7 @@ async function inference(): Promise<void> {
 		maximumRequestBytes: 100,
 		maximumResponseBytes: 100,
 	});
-	const result = await head.call(Head.operations[0], {});
+	const result = await head.send(Head.operations[0], {});
 	if (result.kind === 'success') {
 		const absent: undefined = result.value;
 		void absent;

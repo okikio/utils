@@ -27,7 +27,7 @@ import { execFileSync } from 'node:child_process';
 			maximumDeclarations: 10,
 			maximumRequestBytes: 4096,
 			maximumResponseBytes: 4096,
-		}).call(Route.operations[0], {});
+		}).send(Route.operations[0], {});
 		assert.equal(result.kind, 'success');
 		assert.equal(result.definition, declaration);
 		// Object schemas return a record without Object.prototype; transport must preserve its fields.
@@ -43,7 +43,7 @@ import { execFileSync } from 'node:child_process';
 			maximumDeclarations: 10,
 			maximumRequestBytes: 4096,
 			maximumResponseBytes: 4096,
-		}).call(Route.operations[0], {}),
+		}).send(Route.operations[0], {}),
 		(error) => error instanceof client.ProtocolError && error.status === 200 && error.cause instanceof Error,
 	);
 }
@@ -94,7 +94,7 @@ console.log('Packed Server preserves plain fields, selects media and retains val
 				...bounds,
 				baseUrl: 'https://packed.invalid',
 				fetch: () => incoming,
-			}).call(Route.operations[0], {});
+			}).send(Route.operations[0], {});
 			assert.equal(result.kind, 'success');
 			assert.equal(result.definition, Saved);
 			assert.deepEqual(JSON.parse(JSON.stringify(result.value)), expected);
@@ -106,7 +106,7 @@ console.log('Packed Server preserves plain fields, selects media and retains val
 				...bounds,
 				baseUrl: 'https://packed.invalid',
 				fetch: () => Response.json({ meta: { source: 'handler' } }),
-			}).call(Route.operations[0], {}),
+			}).send(Route.operations[0], {}),
 			(error) => error instanceof client.ProtocolError && error.status === 200,
 		);
 	}
