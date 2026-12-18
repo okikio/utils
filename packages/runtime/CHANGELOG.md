@@ -1,5 +1,20 @@
 # @okikio/runtime
 
+## 0.1.0 — 2026-12-18
+
+### Minor changes
+
+- Publish the first post-beta version of the Utils workspace. Use `0.1.0` for this package and its Utils dependencies. When upgrading from a beta, review the entries below for API and database migration instructions.
+
+### Patch changes
+
+- [e9a310e6](https://github.com/okikio/utils/commit/e9a310e605928e95c735ab9d69b225d3885ea8bc) Use usage.settle() to retain measurements when work fails. A failed final reading leaves the original outcome available.
+- [b36613ef](https://github.com/okikio/utils/commit/b36613ef6541e0ab1228d970bc9058da3e48e326) Use `@okikio/runtime/usage` to read the CPU, memory, storage I/O and network usage of a process or of its cgroup on
+  Linux. Every counter is an exact bigint, or `'unavailable'` when the host cannot read it. `measure()` wraps one call,
+  `delta()` subtracts two readings and `sample()` reads on an interval until a context ends.
+- Publish the first test release on npm and JSR.
+- Updated dependencies: @okikio/context (npm)@0.1.0, @okikio/dispose (npm)@0.1.0, @okikio/duration (npm)@0.1.0, @okikio/schema (npm)@0.1.0, @okikio/streams (npm)@0.1.0, @okikio/worker (npm)@0.1.0
+
 ## 0.0.1-beta.2 — 2026-12-16
 
 ### Patch changes

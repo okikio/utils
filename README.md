@@ -4,9 +4,14 @@ Use these TypeScript utilities to read a CSV file, give a download a time limit,
 up later. Each package solves one part of the job. Start with that package, then add others when you need them. For
 example, Duration expresses a two-second limit and Context passes that limit to the work that should stop.
 
-This checkout contains 27 experimental packages. The `@okikio/utils` package lets you install the suite together and
+This workspace contains 27 experimental packages. The `@okikio/utils` package lets you install the suite together and
 import one part at a time, such as `@okikio/utils/format/csv`. That import uses the same CSV code as the individual
-Format package. The examples below use the code in this checkout; `0.0.0` does not indicate a published version.
+Format package.
+
+For npm, add the [JSR compatibility registry](docs/maintenance/02-packaging.md#npm-registry-setup) to your project's
+`.npmrc`, then run `npm install @okikio/utils@0.1.0`. Install a focused package by name if you only need one utility.
+On JSR, start with Collection, Dispose, Duration, Env, Result, or Schema. For example, run
+`deno add jsr:@okikio/duration@0.1.0`.
 
 ## Choose by what you need to do
 

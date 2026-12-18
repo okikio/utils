@@ -1,5 +1,59 @@
 # @okikio/http
 
+## 0.1.0 — 2026-12-18
+
+### Minor changes
+
+- Publish the first post-beta version of the Utils workspace. Use `0.1.0` for this package and its Utils dependencies. When upgrading from a beta, review the entries below for API and database migration instructions.
+
+### Patch changes
+
+- [11e5045e](https://github.com/okikio/utils/commit/11e5045e5f5f630ef0bc9bfdc7ecc0fda2a2e116) Build native Fetch responses with `response.body`, `response.json` and `response.withBody`. A replacement body inherits the upstream status and drops the inherited Content-Length.
+- [99ab878f](https://github.com/okikio/utils/commit/99ab878fa94bb5bb4d54d6089291fa5b747c8d3e) Public names now say what they do, and type names follow one rule: a type inferred from a schema ends in `Type`, and
+  an interface for behavior or options uses the plain noun. There are no aliases. Change each call site as listed.
+
+  | Package | Before | After |
+  | --- | --- | --- |
+  | env | `env.env` | `env.ambient` |
+  | result | `result.getOr`, `result.getOrElse` | `result.unwrapOr`, `result.unwrapOrElse` |
+  | scheduler | `mapPooledOrdered`, `mapPooledUnordered`, `runBoundedQueue` | `mapOrdered`, `mapUnordered`, `each` |
+  | scheduler | `QueueRef` | `QueueReference` |
+  | http | `request.DefaultRequestParsingLimits` | `request.DefaultLimits` |
+  | http | `response.statusAny` | `response.anyStatus` |
+  | query | `expression.inspectExpression` | `expression.inspect` (the root keeps `inspectExpression`) |
+  | server | `http.compareRouteSpecificity` | `http.comparePaths` |
+  | server | `client.ClientResponseError` | `client.ProtocolError` |
+  | server | `CreateOptionsType` | `CreateOptions` |
+  | workflow | `ClientType`, `ActivityRefType`, `ControlOptions` | `Client`, `ActivityItemReference`, `ControlOptionsType` |
+  | storage | `StoreType` | `Store` |
+  | storage | `Inspection`, `InspectionOptions`, `InspectedRun`, `InspectedAttempts`, `InspectedWaits`, `InspectedProgress`, `InspectedHistory`, `InspectedQueue`, `InspectedHosts` | the same names with `Type` |
+  | worker | `SupervisorType`, `GenerationType`, `UnavailableError` | `Supervisor`, `Generation`, `RefusedError` |
+  | input | `WalkOptionsType`, `SelectOptionsType`, `AttemptOptionsType`, `MappingOptionsType`, `EditOptionsType` | the same names without `Type` |
+  | collection | `StringifyOptionsType` | `StringifyOptions` |
+  | schema | `RecursionOptionsType` | `RecursionOptions` |
+  | hash | `HasherType`, `SignerType` | `Hasher`, `Signer` |
+
+  `@okikio/utils` re-exports each package, so the same renames apply to its subpaths.
+
+  ```ts
+  import * as result from '@okikio/result';
+  import { mapOrdered } from '@okikio/scheduler/concurrency';
+
+  const value = result.unwrapOr(result.fail('missing'), 'default');
+  for await (const length of mapOrdered({ items: ['a', 'bb'], map: async (text) => text.length, concurrency: 2 })) {
+      console.log(value, length);
+  }
+  ```
+- [2e832f9c](https://github.com/okikio/utils/commit/2e832f9ce34c5a1cfab52cec80e09b50f039b949) Preserve response cancellation while a source read is pending. Retain the caller's reason, release the reader promptly and keep source cleanup failures on the cancellation Promise.
+- Publish the first test release on npm and JSR.
+- [47a07146](https://github.com/okikio/utils/commit/47a07146a5bc18484983ff8a1cb0562e1ce16251) Reject raw tab, carriage-return and line-feed characters in HTTP client paths before Fetch can normalize them.
+  Read the path once so a caller header getter cannot replace the validated destination. The same admission applies
+  to decoded requests, transferred response bodies and streaming responses.
+- [f2f5e622](https://github.com/okikio/utils/commit/f2f5e622a31f6b0d65529c7631c504a0a85b9750) Move dependencies to their latest releases. Telemetry's optional OpenTelemetry packages move to the 3.1.1 stable line, the 0.301.2 exporters and API 1.10.0; callers that pass their own OpenTelemetry 2.x providers or exporters should upgrade them too. Duration uses `temporal-polyfill` 1.0.8, storage uses `postgres` 4.1.1, and the `@std/async` and `@std/http` floors move to 1.5.1 and 1.1.4.
+- [0396bfbb](https://github.com/okikio/utils/commit/0396bfbba751b9fd8d586737e093c9cd5cf8569d) Use `@okikio/http/client` to call an upstream without a service definition. The client preserves the caller's
+  cancellation reason, bounds JSON response reads, and keeps a request deadline active through streaming when selected.
+- Updated dependencies: @okikio/collection (npm)@0.1.0, @okikio/dispose (npm)@0.1.0, @okikio/duration (npm)@0.1.0, @okikio/hash (npm)@0.1.0, @okikio/schema (npm)@0.1.0, @okikio/streams (npm)@0.1.0
+
 ## 0.0.1-beta.2 — 2026-12-16
 
 ### Patch changes

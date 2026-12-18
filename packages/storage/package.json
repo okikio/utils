@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/storage",
-	"version": "0.1.0-beta.1",
+	"version": "0.1.0",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -24,17 +24,17 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/capability": "workspace:^0.0.1-beta.2",
-		"@okikio/collection": "workspace:^0.0.1-beta.2",
-		"@okikio/context": "workspace:^0.0.1-beta.2",
-		"@okikio/dispose": "workspace:^0.0.1-beta",
-		"@okikio/duration": "workspace:^0.0.1-beta",
-		"@okikio/result": "workspace:^0.0.1-beta.2",
-		"@okikio/scheduler": "workspace:^0.0.1-beta.2",
-		"@okikio/schema": "workspace:^0.0.1-beta.2",
-		"@okikio/sql": "workspace:^0.0.1-beta",
-		"@okikio/telemetry": "workspace:^0.0.1-beta.2",
-		"@okikio/workflow": "workspace:^0.1.0-beta.1",
+		"@okikio/capability": "workspace:^0.1.0",
+		"@okikio/collection": "workspace:^0.1.0",
+		"@okikio/context": "workspace:^0.1.0",
+		"@okikio/dispose": "workspace:^0.1.0",
+		"@okikio/duration": "workspace:^0.1.0",
+		"@okikio/result": "workspace:^0.1.0",
+		"@okikio/scheduler": "workspace:^0.1.0",
+		"@okikio/schema": "workspace:^0.1.0",
+		"@okikio/sql": "workspace:^0.1.0",
+		"@okikio/telemetry": "workspace:^0.1.0",
+		"@okikio/workflow": "workspace:^0.1.0",
 		"@okikio/observables": "^1.4.0",
 		"postgres": "4.1.1"
 	},

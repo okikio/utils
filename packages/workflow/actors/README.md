@@ -4,16 +4,16 @@ Give each cart, account, or device a stable address and a small piece of state. 
 ticket. A worker processes that actor's commands in admission order. If the worker disappears or an HTTP request ends,
 another worker can resume the actor and the caller can recover the reply from the same ticket.
 
-## Install the npm beta
+## Install from npm
 
 Add the [JSR registry mapping](../../../docs/maintenance/02-packaging.md#npm-registry-setup) to your project's `.npmrc`.
-Install the beta tags to run the counter example. The default npm tags can still resolve to placeholder packages.
+Install Workflow and Schema to run the counter example.
 
 ```sh
-npm install @okikio/workflow@beta @okikio/schema@beta
+npm install @okikio/workflow@0.1.0 @okikio/schema@0.1.0
 ```
 
-Install `@okikio/storage@beta` to use the PostgreSQL adapter. The umbrella beta exposes the same APIs at
+Install `@okikio/storage@0.1.0` to use the PostgreSQL adapter. The umbrella package exposes the same APIs at
 `@okikio/utils/workflow/actors`, `@okikio/utils/workflow/actors/store`, and `@okikio/utils/storage/actors/postgres`.
 
 ## Define the turn

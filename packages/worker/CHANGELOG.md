@@ -1,5 +1,52 @@
 # @okikio/worker
 
+## 0.1.0 — 2026-12-18
+
+### Minor changes
+
+- Publish the first post-beta version of the Utils workspace. Use `0.1.0` for this package and its Utils dependencies. When upgrading from a beta, review the entries below for API and database migration instructions.
+
+### Patch changes
+
+- [99ab878f](https://github.com/okikio/utils/commit/99ab878fa94bb5bb4d54d6089291fa5b747c8d3e) Public names now say what they do, and type names follow one rule: a type inferred from a schema ends in `Type`, and
+  an interface for behavior or options uses the plain noun. There are no aliases. Change each call site as listed.
+
+  | Package | Before | After |
+  | --- | --- | --- |
+  | env | `env.env` | `env.ambient` |
+  | result | `result.getOr`, `result.getOrElse` | `result.unwrapOr`, `result.unwrapOrElse` |
+  | scheduler | `mapPooledOrdered`, `mapPooledUnordered`, `runBoundedQueue` | `mapOrdered`, `mapUnordered`, `each` |
+  | scheduler | `QueueRef` | `QueueReference` |
+  | http | `request.DefaultRequestParsingLimits` | `request.DefaultLimits` |
+  | http | `response.statusAny` | `response.anyStatus` |
+  | query | `expression.inspectExpression` | `expression.inspect` (the root keeps `inspectExpression`) |
+  | server | `http.compareRouteSpecificity` | `http.comparePaths` |
+  | server | `client.ClientResponseError` | `client.ProtocolError` |
+  | server | `CreateOptionsType` | `CreateOptions` |
+  | workflow | `ClientType`, `ActivityRefType`, `ControlOptions` | `Client`, `ActivityItemReference`, `ControlOptionsType` |
+  | storage | `StoreType` | `Store` |
+  | storage | `Inspection`, `InspectionOptions`, `InspectedRun`, `InspectedAttempts`, `InspectedWaits`, `InspectedProgress`, `InspectedHistory`, `InspectedQueue`, `InspectedHosts` | the same names with `Type` |
+  | worker | `SupervisorType`, `GenerationType`, `UnavailableError` | `Supervisor`, `Generation`, `RefusedError` |
+  | input | `WalkOptionsType`, `SelectOptionsType`, `AttemptOptionsType`, `MappingOptionsType`, `EditOptionsType` | the same names without `Type` |
+  | collection | `StringifyOptionsType` | `StringifyOptions` |
+  | schema | `RecursionOptionsType` | `RecursionOptions` |
+  | hash | `HasherType`, `SignerType` | `Hasher`, `Signer` |
+
+  `@okikio/utils` re-exports each package, so the same renames apply to its subpaths.
+
+  ```ts
+  import * as result from '@okikio/result';
+  import { mapOrdered } from '@okikio/scheduler/concurrency';
+
+  const value = result.unwrapOr(result.fail('missing'), 'default');
+  for await (const length of mapOrdered({ items: ['a', 'bb'], map: async (text) => text.length, concurrency: 2 })) {
+      console.log(value, length);
+  }
+  ```
+- Publish the first test release on npm and JSR.
+- [0a2772d7](https://github.com/okikio/utils/commit/0a2772d7b6a2d11d40a0a72c14323b17609a83f1) Add `joinTree(timeoutMs)` to process handles from `start()`. It waits, without signalling, until the leader has exited and its POSIX process group is empty, and reports whether that happened in time. `start()` now returns `OwnedProcess`, which extends `Process`, so code that builds its own `Process` is unchanged.
+- Updated dependencies: @okikio/context (npm)@0.1.0, @okikio/dispose (npm)@0.1.0, @okikio/result (npm)@0.1.0, @okikio/runtime (npm)@0.1.0, @okikio/schema (npm)@0.1.0, @okikio/telemetry (npm)@0.1.0
+
 ## 0.0.1-beta.2 — 2026-12-16
 
 ### Patch changes

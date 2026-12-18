@@ -1,5 +1,17 @@
 # @okikio/authz
 
+## 0.1.0 — 2026-12-18
+
+### Minor changes
+
+- Publish the first post-beta version of the Utils workspace. Use `0.1.0` for this package and its Utils dependencies. When upgrading from a beta, review the entries below for API and database migration instructions.
+
+### Patch changes
+
+- Publish the first test release on npm and JSR.
+- [652fdd8c](https://github.com/okikio/utils/commit/652fdd8cbdddbe293a4ac89cfbfd1973f18a5d8b) Add permission catalog membership, lookup, ID and requirement projections with public result types. Require exact permission declaration identity when creating requirement scopes, so a copied same-ID object cannot become a declared permission.
+- Updated dependencies: @okikio/capability (npm)@0.1.0, @okikio/collection (npm)@0.1.0, @okikio/context (npm)@0.1.0, @okikio/schema (npm)@0.1.0
+
 ## 0.0.1-beta.2 — 2026-12-16
 
 ### Patch changes

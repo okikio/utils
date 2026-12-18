@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/telemetry",
-	"version": "0.0.1-beta.2",
+	"version": "0.1.0",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
@@ -23,17 +23,17 @@
 		"./progress": "./progress/mod.ts"
 	},
 	"dependencies": {
-		"@okikio/collection": "workspace:^0.0.1-beta.2",
-		"@okikio/result": "workspace:^0.0.1-beta.2",
-		"@okikio/schema": "workspace:^0.0.1-beta.2",
+		"@okikio/collection": "workspace:^0.1.0",
+		"@okikio/result": "workspace:^0.1.0",
+		"@okikio/schema": "workspace:^0.1.0",
 		"@okikio/observables": "^1.4.0"
 	},
 	"devDependencies": {
-		"@okikio/pool": "workspace:^0.0.1-beta.2",
-		"@okikio/scheduler": "workspace:^0.0.1-beta.2",
-		"@okikio/server": "workspace:^0.0.1-beta.2",
+		"@okikio/pool": "workspace:^0.1.0",
+		"@okikio/scheduler": "workspace:^0.1.0",
+		"@okikio/server": "workspace:^0.1.0",
 		"@okikio/tools": "workspace:*",
-		"@okikio/worker": "workspace:^0.0.1-beta.2",
+		"@okikio/worker": "workspace:^0.1.0",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"mitata": "^1.0.34"
 	},
