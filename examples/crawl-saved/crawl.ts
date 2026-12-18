@@ -6,7 +6,10 @@ import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
 import * as resource from '@okikio/capability/resource';
 
+/** Select workers that can read the tutorial's local pages. */
 export const Local = engine.define({ id: 'crawl.local' });
+
+/** Give the reader the database that owns the activity claim and its receipt. */
 export const Database = resource.define<postgres.Store>()({
 	id: 'crawl.database',
 	description: 'Borrow the store that issued this activity claim.',
@@ -15,6 +18,7 @@ export const Database = resource.define<postgres.Store>()({
 const PageSchema = schema.union([schema.literal('index'), schema.literal('details')]);
 const TitleSchema = schema.string({ minLength: 1, maxLength: 128 });
 
+/** Read one named page on a local worker and return its validated title. */
 export const Read = activity.define({
 	id: 'crawl.read',
 	version: '1',
@@ -23,6 +27,8 @@ export const Read = activity.define({
 	placement: engine.require(Local),
 	resources: [Database],
 });
+
+/** Save the two titles together after both page reads complete. */
 export const Crawl = workflow.define({
 	id: 'crawl.saved',
 	version: '1',
