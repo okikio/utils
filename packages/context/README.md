@@ -13,6 +13,8 @@ An `AbortSignal` is a notification that work should stop. It only affects operat
 latest allowed time; reaching it aborts the signal. **Cleanup** is the separate work of closing a reader, timer or client.
 The code that creates the context owns that cleanup and must await it before treating the operation as finished.
 
+For coding agents, see the [cancel work and release its resources skill](./skills/cancel-work-with-okikio-utils/SKILL.md).
+
 ## Download with a budget
 
 The child allows two elapsed seconds for both the request and the body read. The `data:` URL supplies real offline
