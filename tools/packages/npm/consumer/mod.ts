@@ -52,8 +52,8 @@ export async function consumer(workspace: SourceType): Promise<void> {
 		],
 		directory,
 	);
-	const paths = [];
-	const denoPaths = [];
+	const paths: string[] = [];
+	const denoPaths: string[] = [];
 	for (const [name, source] of portable) {
 		for (const [key, target] of Object.entries(source.exports)) {
 			// Raw WebAssembly files are not ESM entry points; inspect() already proved they are packed.
