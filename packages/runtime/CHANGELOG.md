@@ -1,5 +1,12 @@
 # @okikio/runtime
 
+## 0.1.2 — 2026-12-18
+
+### Patch changes
+
+- [04a19617](https://github.com/okikio/utils/commit/04a19617b27414541c80bd35bfd87189dc2dada4) Expose the native Deno Runtime adapters and their umbrella subpaths from npm as well as JSR.
+- Updated dependencies: @okikio/context (npm)@0.1.2, @okikio/schema (npm)@0.1.2, @okikio/streams (npm)@0.1.2, @okikio/worker (npm)@0.1.2
+
 ## 0.1.1 — 2026-12-18
 
 ### Patch changes
