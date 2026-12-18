@@ -23,6 +23,8 @@ input stops between records when its owner aborts. CSV callers with a known deli
 
 Read the [CSV](./csv/README.md) and [Sitemap](./sitemap/README.md) guides for options and complete examples.
 
+For coding agents, see the [Import CSV records skill](./skills/import-csv-with-okikio-utils/SKILL.md).
+
 ## Preserve a quoted CSV field
 
 Parse one CSV record whose company name contains a comma. Quoting keeps that comma inside the name, and the parsed

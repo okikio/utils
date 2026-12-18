@@ -46,6 +46,8 @@ The native builders are enough for this form. Choose the next section by the tas
 | Integrate an existing Ajv or TypeBox validator | [Ajv](#use-generated-schemas-with-ajv) or [TypeBox](#use-typebox-through-an-explicit-adapter) |
 | Reject recursive input that exceeds a depth or node budget | [Recursive values and exact time](#read-recursive-values-and-exact-time-formats) |
 
+For coding agents, see the [validate data at a boundary skill](./skills/validate-data-with-okikio-utils/SKILL.md).
+
 ## Compose ordinary data
 
 ```ts
