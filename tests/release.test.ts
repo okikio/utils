@@ -6,10 +6,32 @@ import { resolve } from 'node:path';
 import { expect } from '@std/expect';
 import { independent } from '#tools/releases/independent.ts';
 import { candidates } from '#tools/releases/candidates.ts';
+import { jsrStatus, registryNotes } from '#tools/releases/github.ts';
 import { jsrConfig, jsrMembers } from '#tools/releases/jsr.ts';
 import { checkLinks } from '#tools/releases/links.ts';
 import { prepareNotes } from '#tools/releases/first.ts';
 import { versions } from '#tools/releases/versions.ts';
+
+describe('GitHub release registry table', () => {
+	it('lists every npm package and distinguishes published, pending and unverified JSR versions', async () => {
+		const version = '0.1.0';
+		const results = await Promise.all([
+			jsrStatus({ name: '@okikio/duration', version }, async () => Response.json({ versions: { [version]: {} } })),
+			jsrStatus({ name: '@okikio/workflow', version }, async () => new Response(null, { status: 404 })),
+			jsrStatus({ name: '@okikio/utils', version }, async () => new Response(null, { status: 503 })),
+			jsrStatus(
+				{ name: '@okikio/result', version },
+				async () => Response.json({ versions: { [version]: { yanked: true } } }),
+			),
+		]);
+		const notes = registryNotes(results);
+		expect(notes).toContain('**npm:** 4 public workspace packages. **JSR:** 1 of 4 verified.');
+		expect(notes).toContain('[0.1.0](https://jsr.io/@okikio/duration@0.1.0)');
+		expect(notes).toContain('[0.1.0](https://www.npmjs.com/package/@okikio/workflow/v/0.1.0) | Pending');
+		expect(notes).toContain('[0.1.0](https://www.npmjs.com/package/@okikio/utils/v/0.1.0) | Could not verify');
+		expect(notes).toContain('[0.1.0](https://www.npmjs.com/package/@okikio/result/v/0.1.0) | Pending');
+	});
+});
 
 /** Own a disposable repository partition; no assertion can write the actual package manifests. */
 async function fixture() {
