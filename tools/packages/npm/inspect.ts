@@ -1,9 +1,9 @@
 /** Inspect the actual public paths and emitted runtime graph of every npm package. @module */
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { parseSync } from 'oxc-parser';
 import { files } from './files.ts';
-import { excluded } from './source.ts';
+import { denoOnly } from './source.ts';
 import type { SourceType } from './source.ts';
 
 /** Inspect all staged public targets and runtime modules, not merely the root entry. */
@@ -12,16 +12,23 @@ export async function inspect(workspace: SourceType): Promise<void> {
 	const portable = [...manifests];
 
 	let subpaths = 0;
-	for (const [name] of portable) {
+	for (const [name, source] of portable) {
 		const stage = resolve(output, name);
 		const manifest = JSON.parse(await readFile(resolve(stage, 'package.json'), 'utf8'));
+		for (const key of Object.keys(source.exports)) {
+			if (!Object.hasOwn(manifest.exports, key)) throw new Error(`${name} omitted public export ${key}.`);
+		}
 		for (const [key, value] of Object.entries(manifest.exports)) {
-			if (excluded(name, key)) throw new Error(`${name} retained excluded export ${key}.`);
+			if (!Object.hasOwn(source.exports, key)) throw new Error(`${name} added undeclared export ${key}.`);
 			// A raw WebAssembly export is a file path, not import conditions; it must exist in the stage.
 			if (typeof value === 'string') {
 				await readFile(resolve(stage, value));
 				subpaths++;
 				continue;
+			}
+			const conditions = Object.keys(value as object).join(',');
+			if (conditions !== (denoOnly(name, key) ? 'deno,default' : 'import')) {
+				throw new Error(`${name}${key} has unexpected export conditions ${conditions}.`);
 			}
 			for (const branch of Object.values(value as Record<string, Record<string, string>>)) {
 				for (const target of Object.values(branch)) await readFile(resolve(stage, target));
@@ -30,6 +37,8 @@ export async function inspect(workspace: SourceType): Promise<void> {
 		}
 		for await (const file of files(resolve(stage, 'dist'))) {
 			if (!/\.mjs$/.test(file)) continue;
+			// Only Runtime's native adapter implementation can depend directly on the Deno global.
+			const native = name === 'runtime' && relative(stage, file).replaceAll('\\', '/').startsWith('dist/deno/');
 			const text = await readFile(file, 'utf8');
 			const parsed = parseSync(file, text);
 			if (parsed.errors.length) throw new Error(`Cannot parse emitted runtime module ${file}.`);
@@ -48,7 +57,7 @@ export async function inspect(workspace: SourceType): Promise<void> {
 				}
 				// Comments and optional globalThis.Deno capability detection are not hard runtime dependencies.
 				if (
-					node.type === 'MemberExpression' &&
+					!native && node.type === 'MemberExpression' &&
 					(node.object as Record<string, unknown> | undefined)?.type === 'Identifier' &&
 					(node.object as Record<string, unknown>).name === 'Deno'
 				) throw new Error(`Deno runtime dependency leaked into ${file}.`);

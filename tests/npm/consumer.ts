@@ -340,20 +340,6 @@ for (const load of [async (name: string) => import(name)]) {
 }
 const all = await import('@okikio/utils/all');
 assert.equal('deno' in all, false);
-for (
-	const specifier of [
-		'@okikio/runtime/deno',
-		'@okikio/utils/runtime/deno',
-		'@okikio/utils/runtime/deno/process',
-		'@okikio/runtime/deno/process',
-		'@okikio/runtime/deno/worker',
-	]
-) {
-	await assert.rejects(
-		import(specifier),
-		(error: { code?: string }) => ['ERR_MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED'].includes(error.code ?? ''),
-	);
-}
 console.log(
 	`Executed ${paths.length} public subpaths through ESM plus data, result, duration and child-process behavior.`,
 );

@@ -3,7 +3,7 @@ import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { command } from '../command.ts';
-import { excluded } from '../source.ts';
+import { denoOnly } from '../source.ts';
 import type { SourceType } from '../source.ts';
 import { bundles } from './bundles.ts';
 import { scenarios } from './scenarios.ts';
@@ -53,14 +53,16 @@ export async function consumer(workspace: SourceType): Promise<void> {
 		directory,
 	);
 	const paths = [];
+	const denoPaths = [];
 	for (const [name, source] of portable) {
 		for (const [key, target] of Object.entries(source.exports)) {
 			// Raw WebAssembly files are not ESM entry points; inspect() already proved they are packed.
 			if (String(target).endsWith('.wasm')) continue;
-			if (!excluded(name, key)) paths.push(source.name + (key === '.' ? '' : key.slice(1)));
+			const specifier = source.name + (key === '.' ? '' : key.slice(1));
+			(denoOnly(name, key) ? denoPaths : paths).push(specifier);
 		}
 	}
-	await writeFile(resolve(directory, 'paths.json'), JSON.stringify(paths));
+	await writeFile(resolve(directory, 'paths.json'), JSON.stringify([...paths, ...denoPaths]));
 	const typeSource = paths.map((path, index) =>
 		`import * as entry${index} from ${JSON.stringify(path)}; void entry${index};`
 	).join('\n');
@@ -98,6 +100,19 @@ export async function consumer(workspace: SourceType): Promise<void> {
 		recursive: true,
 	});
 	await types(workspace, directory, paths);
+	// Deno checks native declarations with its own types. The Node check still catches globals leaking into portable APIs.
+	const denoImports = denoPaths.map((path) => `import ${JSON.stringify(path)};`).join('\n');
+	const denoExample = await readFile(resolve(root, 'tests/npm/deno.ts'), 'utf8');
+	await writeFile(resolve(directory, 'deno-consumer.ts'), `${denoImports}\n${denoExample}`);
+	command(workspace, 'deno', [
+		'run',
+		'--check=all',
+		'--no-config',
+		'--no-lock',
+		'--node-modules-dir=manual',
+		'--allow-net=127.0.0.1',
+		'deno-consumer.ts',
+	], directory);
 	await cp(resolve(root, 'tests/npm/consumer.ts'), resolve(directory, 'consumer.ts'));
 	command(workspace, 'node', ['consumer.ts'], directory);
 	await bundles(workspace, directory);

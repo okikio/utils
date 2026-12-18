@@ -6,7 +6,7 @@ import { projection } from '../../../tsdown.config.ts';
 import { npmRegistry } from '../../releases/candidates.ts';
 import { command } from './command.ts';
 import { files } from './files.ts';
-import { excluded } from './source.ts';
+import { denoOnly } from './source.ts';
 import type { Manifest, SourceType } from './source.ts';
 
 /** Preserve prior output and build each member serially so declaration graphs have separate lifetimes. */
@@ -54,7 +54,6 @@ export async function member(workspace: SourceType, memberName: string | undefin
 		const exports: Record<string, unknown> = {};
 		const entries: Record<string, string> = {};
 		for (const [key, target] of Object.entries(source.exports)) {
-			if (excluded(name, key)) continue;
 			if (typeof target !== 'string') throw new Error(`Canonical source export ${name}${key} must be a path.`);
 			// A raw WebAssembly file is copied into dist below, at the same relative path, and exported as itself.
 			if (target.endsWith('.wasm')) {
@@ -63,9 +62,8 @@ export async function member(workspace: SourceType, memberName: string | undefin
 			}
 			const stem = target.replace(/^\.\//, '').replace(/\.ts$/, '');
 			entries[stem] = resolve(stage, 'src', target);
-			exports[key] = {
-				import: { types: `./dist/${stem}.d.mts`, default: `./dist/${stem}.mjs` },
-			};
+			const entry = { types: `./dist/${stem}.d.mts`, default: `./dist/${stem}.mjs` };
+			exports[key] = denoOnly(name, key) ? { deno: entry, default: entry } : { import: entry };
 		}
 		const manifest: Manifest = {
 			...source,
