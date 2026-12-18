@@ -82,7 +82,15 @@ export interface Actor<Message, Reply> {
 
 const PollSchema = schema.number({ integer: true, minimum: 1, maximum: 60_000 });
 
-/** Bind an authorized address to a borrowed store. Opening a handle performs no I/O. */
+/**
+ * Make a handle for one actor address, such as the counter for invoice imports
+ * in one workspace. Pass the store that owns its saved messages and state.
+ * Call submit() to save a message and receive its ticket. Use that ticket with
+ * status() or wait() to recover the committed reply, even if a worker restarts.
+ *
+ * Opening a handle validates the address and prepares the initial value in
+ * memory. Start workers separately to run accepted messages.
+ */
 export function open<State extends JsonValue, Message extends JsonValue, Reply extends JsonValue>(
 	definition: Definition<State, Message, Reply>,
 	options: { readonly store: Store; readonly scope: string; readonly id: string },

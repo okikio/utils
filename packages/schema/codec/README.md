@@ -138,10 +138,27 @@ strip default; only an explicitly present preserve policy promises an unknown-fi
 `input(contract)` and `output(contract)` expose those Standard Schema directions when a consumer needs validation
 metadata.
 
-Native identity validators can be written directly. Generic Standard Schema validators have no promised inverse, and
-arbitrary transformations have no automatically inferred encoder. `write()` rejects them until an explicit codec is
-supplied. `identity(schema)` declares that the author intends the validator's output to be accepted unchanged as a
-canonical representation. It should not be used merely to silence an unsupported-conversion error.
+Use `identity()` when the application and the value you send or store use the same form. An invoice ID stays
+the same string in both directions. The validator still checks each argument.
+
+```ts runnable
+import * as schema from '@okikio/schema';
+import * as codec from '@okikio/schema/codec';
+
+const InvoiceId = codec.identity(schema.string({ minLength: 1 }));
+const incoming = 'inv-42';
+const id = await codec.read(InvoiceId, incoming);
+const outgoing = await codec.write(InvoiceId, id);
+console.log(outgoing === incoming, outgoing);
+```
+
+```text output
+true inv-42
+```
+
+A native validator such as `schema.string()` already supports `write()` directly. Wrap a third-party validator
+with `identity()` only if it returns its own output unchanged when it validates it again. Use `define()` to
+supply both directions when reading changes the form, such as turning timestamp text into a Date.
 
 A codec does not guarantee JSON safety, durability, idempotent side effects or a particular transport. The transport
 validates its supported representation and controls its own byte, depth and resource limits.

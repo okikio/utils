@@ -178,10 +178,14 @@ async function now(tx: Executor): Promise<number> {
 	return (await sql.one(tx, statements.now))!.now;
 }
 /**
- * Create an inert namespace view. append() borrows the application's existing transaction;
- * it never commits it. All other operations own short transactions on the borrowed pool.
- * A failed COMMIT is uncertain: retry append with the same key and payload to reconcile.
- * Retention defines the deduplication window; pruning permits later acceptance under that key.
+ * Prepare an outbox for one namespace. To send an invoice notification after
+ * saving the invoice, call append() inside the same transaction as the save.
+ * The application commits both writes together. A delivery worker later claims
+ * and sends the saved message using its own short transactions.
+ *
+ * If the database connection drops during commit, retry with the same message
+ * key and payload. Retained messages let the outbox recognize the retry.
+ * Pruning a message allows that key to be accepted again.
  */
 export function open(
 	options: Options,

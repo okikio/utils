@@ -44,12 +44,13 @@ interface Deferred {
 }
 
 /**
- * Start one process-local Task.
+ * Start one operation you can pause or cancel while this process is running.
+ * For example, a CSV import can call checkpoint() between batches so a pause
+ * takes effect after the batch already in progress.
  *
- * The Task owns its child context and values registered through that context.
- * It borrows an optional resource collection. Pausing is cooperative: an
- * indivisible provider call can finish before the next `checkpoint()` waits.
- * Capability setup failures reject done after child cleanup, without calling run.
+ * The Task owns its child context and the cleanup registered there. It borrows
+ * the resources you pass in. Await done to see the result after cleanup. If
+ * setup fails, done rejects after cleanup and the work function never runs.
  */
 export function start<
 	Value,
