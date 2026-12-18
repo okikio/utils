@@ -393,5 +393,9 @@ export type {
 
 export { InvalidEngineError, UndeclaredFailureError } from './errors.ts';
 
-/** @deprecated Use runLocal() to run an Activity in this process. */
+/**
+ * Run one Activity attempt in this process and return its validated result.
+ *
+ * @deprecated Use {@link runLocal} for the same operation.
+ */
 export const call: typeof runLocal = runLocal;
