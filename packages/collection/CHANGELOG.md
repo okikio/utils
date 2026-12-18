@@ -1,5 +1,11 @@
 # @okikio/collection
 
+## 0.1.3 — 2026-12-18
+
+### Patch changes
+
+- Updated dependencies: @okikio/schema (npm)@0.1.3
+
 ## 0.1.2 — 2026-12-18
 
 ### Patch changes
