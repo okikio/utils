@@ -1,5 +1,11 @@
 # @okikio/hono
 
+## 0.1.3 — 2026-12-18
+
+### Patch changes
+
+- Updated dependencies: @okikio/capability (npm)@0.1.3, @okikio/http (npm)@0.1.3, @okikio/server (npm)@0.1.3
+
 ## 0.1.2 — 2026-12-18
 
 ### Patch changes

@@ -1,5 +1,12 @@
 # @okikio/result
 
+## 0.1.3 — 2026-12-18
+
+### Patch changes
+
+- [1e3bdb9b](https://github.com/okikio/utils/commit/1e3bdb9b661a596c3b4e1c5a2e9c18ed78640ec0) Explain public utility calls with concrete inputs, outputs, and cleanup. Ship operation skills for Schema, Format, and Context.
+- Updated dependencies: @okikio/collection (npm)@0.1.3, @okikio/schema (npm)@0.1.3
+
 ## 0.1.2 — 2026-12-18
 
 ### Patch changes

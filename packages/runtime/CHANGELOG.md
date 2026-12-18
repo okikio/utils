@@ -1,5 +1,11 @@
 # @okikio/runtime
 
+## 0.1.3 — 2026-12-18
+
+### Patch changes
+
+- Updated dependencies: @okikio/context (npm)@0.1.3, @okikio/schema (npm)@0.1.3, @okikio/streams (npm)@0.1.3, @okikio/worker (npm)@0.1.3
+
 ## 0.1.2 — 2026-12-18
 
 ### Patch changes

@@ -1,5 +1,12 @@
 # @okikio/authz
 
+## 0.1.3 — 2026-12-18
+
+### Patch changes
+
+- [2e0fbec1](https://github.com/okikio/utils/commit/2e0fbec16e9084c41d2efb9d43ae56cc81dc78d9) Name local Activity runs, requirement checks, HTTP sends, and parent requests explicitly. Keep the earlier names as deprecated aliases and document the replacement operations.
+- Updated dependencies: @okikio/capability (npm)@0.1.3, @okikio/collection (npm)@0.1.3, @okikio/context (npm)@0.1.3, @okikio/schema (npm)@0.1.3
+
 ## 0.1.2 — 2026-12-18
 
 ### Patch changes

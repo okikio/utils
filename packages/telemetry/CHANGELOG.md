@@ -1,5 +1,11 @@
 # @okikio/telemetry
 
+## 0.1.3 — 2026-12-18
+
+### Patch changes
+
+- Updated dependencies: @okikio/collection (npm)@0.1.3, @okikio/pool (npm)@0.1.3, @okikio/result (npm)@0.1.3, @okikio/scheduler (npm)@0.1.3, @okikio/schema (npm)@0.1.3, @okikio/server (npm)@0.1.3, @okikio/worker (npm)@0.1.3
+
 ## 0.1.2 — 2026-12-18
 
 ### Patch changes
