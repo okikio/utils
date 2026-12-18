@@ -325,6 +325,7 @@ export function pick<Value extends FileValue>(
 	host: Picker<Value>,
 	options?: PickOptions,
 ): Promise<readonly Value[]>;
+/** Ask the configured file picker for the selected files. */
 export async function pick<Value extends FileValue>(
 	host: Picker<Value> | Native<'Window'>,
 	options: PickOptions = {},

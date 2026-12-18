@@ -8,6 +8,7 @@ import { createUtilsRouting } from '#fixtures/http-parity/utils.ts';
 import { createHonoProxy, createUtilsProxy } from '#fixtures/hono/proxy/implementations.ts';
 import type { Transport } from '#fixtures/hono/proxy/implementations.ts';
 
+/** Implementation under comparison for the same benchmark workload. */
 export type Candidate = 'utils' | 'hono';
 /** Setup is owned by open(), and run() consumes or cancels every finite body it produces. */
 export interface HttpProfileCase {

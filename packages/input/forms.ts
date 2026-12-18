@@ -51,6 +51,7 @@ export function read<Value>(
 ): readonly Entry<Value>[];
 /** Read a union of native and portable sources without dropping its declared value type. */
 export function read<Value>(source: Source<Value>, options?: ReadOptions): readonly Entry<Value>[];
+/** Collect form entries in source order using the caller's read options. */
 export function read(source: Source<unknown>, options: ReadOptions = {}): readonly Entry<unknown>[] {
 	const maximum = options.maxEntries ?? 4096;
 	if (!Number.isSafeInteger(maximum) || maximum < 1) {

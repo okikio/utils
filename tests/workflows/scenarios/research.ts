@@ -19,6 +19,7 @@ import {
 } from './contracts.ts';
 import { ImportEngine, RecordExit } from './import.ts';
 
+/** Validate extraction values at the fixture boundary. */
 export const ExtractionSchema = schemaCore.extend(KnowledgeInputSchema, {
 	claimDigest: schemaCore.refine(
 		schemaCore.string(),
@@ -26,6 +27,7 @@ export const ExtractionSchema = schemaCore.extend(KnowledgeInputSchema, {
 		'String does not match the required pattern.',
 	),
 });
+/** Validate analysis values at the fixture boundary. */
 export const AnalysisSchema = schemaCore.extend(ExtractionSchema, {
 	characters: schemaCore.refine(
 		schemaCore.refine(
@@ -37,6 +39,7 @@ export const AnalysisSchema = schemaCore.extend(ExtractionSchema, {
 		'Value exceeds the maximum.',
 	),
 });
+/** Validate stage result values at the fixture boundary. */
 export const StageResultSchema = schemaCore.object({
 	stage: schemaCore.refine(
 		schemaCore.string(),
@@ -44,6 +47,7 @@ export const StageResultSchema = schemaCore.object({
 		'Expected a UUID.',
 	),
 });
+/** Validate commit input values at the fixture boundary. */
 export const CommitInputSchema = schemaCore.extend(AnalysisSchema, {
 	stage: schemaCore.refine(
 		schemaCore.string(),
@@ -60,6 +64,7 @@ export const Authorize = activity.define({
 	placement: engine.require(ImportEngine),
 	resources: [Database],
 });
+/** Check the database grant before passing a request to the capture provider. */
 export const AuthorizeLive = activity.implement(Authorize, {
 	async run(ctx) {
 		const { sql } = await ctx.get(Database);
@@ -83,6 +88,7 @@ export const Capture = activity.define({
 	placement: engine.oneOf(engine.allow(ImportEngine), engine.allow(CaptureEngine)),
 	resources: [Provider, Store, Gate],
 });
+/** Capture provider output once and return its stored receipt on retry. */
 export const CaptureLive = activity.implement(Capture, {
 	async run(ctx) {
 		const provider = await ctx.get(Provider);
@@ -123,6 +129,7 @@ export const Extract = activity.define({
 	placement: engine.require(ImportEngine),
 	resources: [Database, Gate],
 });
+/** Pause at the extraction gate before reading the captured source. */
 export const ExtractLive = activity.implement(Extract, {
 	async run(ctx) {
 		await (await ctx.get(Gate)).reach('research.extract.before-read', { job: ctx.jobId });
@@ -145,6 +152,7 @@ export const Analyze = activity.define({
 	placement: engine.require(ImportEngine),
 	resources: [Database],
 });
+/** Count characters in the stored body for this request. */
 export const AnalyzeLive = activity.implement(Analyze, {
 	async run(ctx) {
 		const { sql } = await ctx.get(Database);
@@ -168,6 +176,7 @@ export const Stage = activity.define({
 	placement: engine.require(ImportEngine),
 	resources: [Store, Gate],
 });
+/** Stage the result under the current claim and record a durable receipt. */
 export const StageLive = activity.implement(Stage, {
 	async run(ctx) {
 		await (await ctx.get(Gate)).reach('research.stage.before-write', { job: ctx.jobId });
@@ -202,6 +211,7 @@ export const Commit = activity.define({
 	placement: engine.require(ImportEngine),
 	resources: [Store, Gate],
 });
+/** Commit the staged result with a gate for testing interrupted writes. */
 export const CommitLive = activity.implement(Commit, {
 	async run(ctx) {
 		const store = await ctx.get(Store);
@@ -235,6 +245,7 @@ export const Knowledge = workflow.define({
 	result: KnowledgeResultSchema,
 	activities: [Stage, Commit],
 });
+/** Pass the exact stage identifier from staging to commit. */
 export const KnowledgeLive = workflow.implement(Knowledge, function* (ctx) {
 	const staged = yield* activity.request(Stage, ctx.input, { key: 'stage-v1' });
 	return yield* activity.request(Commit, { ...ctx.input, stage: staged.stage }, { key: 'commit-v1' });
@@ -248,6 +259,7 @@ export const Delete = activity.define({
 	placement: engine.require(ImportEngine),
 	resources: [Store, Gate],
 });
+/** Check retention before removing stored research data. */
 export const DeleteLive = activity.implement(Delete, {
 	async run(ctx) {
 		const gate = await ctx.get(Gate);
@@ -287,6 +299,7 @@ export const Expire = workflow.define({
 	result: ExpiryResultSchema,
 	activities: [Delete],
 });
+/** Wait for the retention deadline and reschedule deletion when the deadline moves. */
 export const ExpireLive = workflow.implement(Expire, function* (ctx) {
 	let until = ctx.input.expiresAt;
 	for (let pass = 0; pass < 8; pass++) {
@@ -307,6 +320,7 @@ export const Acquire = workflow.define({
 	activities: [Authorize, Capture, Extract, Analyze],
 	workflows: [Expire, Knowledge],
 });
+/** Authorize capture and schedule independent expiry before contacting the provider. */
 export const AcquireLive = workflow.implement(Acquire, function* (ctx) {
 	const request = yield* activity.request(Authorize, ctx.input, { key: 'grant-v1' });
 	// Save the independent deletion job before any capture can create raw bytes. Parent cancellation keeps that job.

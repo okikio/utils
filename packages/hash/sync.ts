@@ -31,6 +31,7 @@ export function digest(name: AlgorithmType, input: InputType, encoding?: 'bytes'
 export function digest(name: AlgorithmType, input: InputType, encoding: 'hex' | 'base64url'): string;
 /** Support a runtime-selected encoding. */
 export function digest(name: AlgorithmType, input: InputType, encoding: EncodingType): Uint8Array | string;
+/** Compute the content identifier used by the workflow assertions. */
 export function digest(name: AlgorithmType, input: InputType, encoding: EncodingType = 'bytes'): Uint8Array | string {
 	const provider = native.provider();
 	if (provider) return native.digest(provider, name, input, encoding);

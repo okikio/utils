@@ -48,6 +48,7 @@ const rows = [
 	},
 ];
 
+/** Cases that compare value encoding and decoding across drivers. */
 export const values: readonly CaseType[] = [
 	{
 		name: 'dates, intervals, bytes, arrays and composites round-trip',

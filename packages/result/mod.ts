@@ -168,6 +168,7 @@ export function all<Value, Reason>(
 	values: Iterable<Result<Value, Reason>>,
 	options: AggregateOptionsType,
 ): Result<readonly Value[], Reason>;
+/** Collect successful results in input order or propagate a failure. */
 export function all(
 	values: Iterable<Result<unknown, unknown>>,
 	options?: AggregateOptionsType,

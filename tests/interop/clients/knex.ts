@@ -4,6 +4,7 @@ import { type ClientType, port, positional, urlOf } from './types.ts';
 
 type Rows = readonly Record<string, unknown>[];
 
+/** Configure the knex client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'knex',
 	about: 'knex 3 through `raw(text, values)` with `?` placeholders.',

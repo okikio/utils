@@ -70,6 +70,7 @@ export function begin<Value>(database: Sql, callback: (tx: Transaction) => Promi
 /** Open a transaction on any other database. `tx` is an `Executor` that `client.in(tx)` can join. */
 export function begin<Value>(database: Database, callback: (tx: Executor) => Promise<Value>): Promise<Value>;
 
+/** Run the callback inside a transaction owned by the supplied database. */
 export async function begin<Value>(database: Source, callback: (tx: never) => Promise<Value>): Promise<Value> {
 	const work = async (tx: Tx) => {
 		const lifetime = { database, active: true };
@@ -143,8 +144,10 @@ function band(value: unknown): 1 | 2 | 3 | 4 | 5 {
 	schema.reject('Expected a stored priority band from 1 to 5.');
 }
 
+/** Validated representation of a stored workflow run. */
 export type RunType = schema.Output<typeof RunSchema>;
 
+/** Connection or transaction accepted by the query adapters. */
 export type Native = Tx | Sql;
 
 /** One saved job, decoded with the column types. */
@@ -153,6 +156,7 @@ export type JobRow = sql.RowOf<typeof tables.jobs.columns>;
 /** Required order: registration share lock, run update lock, job update lock, then application domain locks. */
 export type GuardType = { run: RunType; job: JobRow | undefined };
 
+/** Identify a run state that cannot transition back to active work. */
 export const terminal = ['completed', 'failed', 'cancelled', 'continued'];
 
 /** The terminal run state an intended outcome ends in. */

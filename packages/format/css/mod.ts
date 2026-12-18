@@ -23,6 +23,8 @@ import {
 	type WalkContext,
 } from 'css-tree';
 
+export type { CssLocation, CssNode };
+
 /** CSS source context accepted by CSSTree. */
 export type ParseContext =
 	| 'stylesheet'
@@ -41,15 +43,21 @@ export type ParseContext =
 
 /** One recoverable CSS parser problem. */
 export interface ParseProblem {
+	/** Parser explanation for this recoverable error. */
 	readonly message: string;
+	/** Zero-based offset in the original CSS. */
 	readonly offset: number;
+	/** One-based source line. */
 	readonly line: number;
+	/** One-based column within that line. */
 	readonly column: number;
 }
 
 /** Parsed CSS AST plus non-fatal parser problems. */
 export interface ParsedStylesheet {
+	/** Root node in the requested parse context. */
 	readonly ast: CssNode;
+	/** Recoverable diagnostics in parser order. */
 	readonly problems: readonly ParseProblem[];
 }
 
@@ -58,10 +66,15 @@ export type ResourceKind = 'font' | 'image' | 'import' | 'other';
 
 /** One external URL referenced by CSS and the syntax context that owns it. */
 export interface ResourceReference {
+	/** URL text before resolution against a base URL. */
 	readonly url: string;
+	/** Resource category inferred from its surroundings. */
 	readonly kind: ResourceKind;
+	/** Containing declaration name, when present. */
 	readonly property?: string;
+	/** Enclosing at-rule name, when present. */
 	readonly atRule?: string;
+	/** Source range when position tracking is enabled. */
 	readonly location?: CssLocation;
 }
 

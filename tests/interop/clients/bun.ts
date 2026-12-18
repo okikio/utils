@@ -43,6 +43,7 @@ export async function open(
 	};
 }
 
+/** Enumerate the bun clients for the interoperability matrix. */
 export const clients: readonly ClientType[] = [
 	{
 		name: 'bun-sql',

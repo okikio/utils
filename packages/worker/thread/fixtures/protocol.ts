@@ -6,6 +6,7 @@ import * as context from '@okikio/context';
 import * as worker from '../mod.ts';
 import type { RawWorker } from '../types.ts';
 
+/** Adapt a fixture type guard and failure message to Standard Schema. */
 export function schema<Value>(
 	check: (value: unknown) => value is Value,
 	message: string,
@@ -13,12 +14,14 @@ export function schema<Value>(
 	return schemaCore.guard(check, message);
 }
 
+/** Validate request values at the fixture boundary. */
 export const RequestSchema = schema(
 	(value): value is Readonly<{ readonly value: string }> =>
 		typeof value === 'object' && value !== null && typeof (value as { value?: unknown }).value === 'string',
 	'Expected a request value.',
 );
 
+/** Validate response values at the fixture boundary. */
 export const ResponseSchema = schema(
 	(value): value is Readonly<{ readonly upper: string }> =>
 		typeof value === 'object' && value !== null && typeof (value as { upper?: unknown }).upper === 'string',
@@ -149,18 +152,21 @@ export class FakeWorkerScope implements worker.RawWorkerScope {
 	}
 }
 
+/** Validate notice values at the fixture boundary. */
 export const NoticeSchema = schema(
 	(value): value is Readonly<{ readonly phase: string }> =>
 		typeof value === 'object' && value !== null && typeof (value as { phase?: unknown }).phase === 'string',
 	'Expected a notice phase.',
 );
 
+/** Validate call request values at the fixture boundary. */
 export const CallRequestSchema = schema(
 	(value): value is Readonly<{ readonly permission: string }> =>
 		typeof value === 'object' && value !== null && typeof (value as { permission?: unknown }).permission === 'string',
 	'Expected a permission request.',
 );
 
+/** Validate call response values at the fixture boundary. */
 export const CallResponseSchema = schema(
 	(value): value is Readonly<{ readonly allowed: boolean }> =>
 		typeof value === 'object' && value !== null && typeof (value as { allowed?: unknown }).allowed === 'boolean',
@@ -188,4 +194,5 @@ export function admission() {
 	return { contract: codecs.identity(contract), entered: entered.promise, release };
 }
 
+/** Context used to exercise worker admission before a request starts. */
 export const admissionContext = { id: 'admission', startedAt: '2026-01-01T00:00:00Z' };

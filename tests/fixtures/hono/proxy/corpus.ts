@@ -5,6 +5,7 @@ export const upstreamSource = Object.freeze({
 	path: 'src/helper/proxy/index.test.ts',
 });
 
+/** Proxy behavior selected for one comparison. */
 export type ProxyMode =
 	| 'input-request'
 	| 'raw'
@@ -17,6 +18,7 @@ export type ProxyMode =
 	| 'none'
 	| 'manual';
 
+/** Expected observation for a proxied request. */
 export interface ProxyExpectation {
 	readonly status: number;
 	readonly body?: string;
@@ -29,6 +31,7 @@ export interface ProxyExpectation {
 	readonly headers?: Readonly<Record<string, string | null>>;
 }
 
+/** Proxy input and expected transport behavior. */
 export interface ProxyVector {
 	readonly id: string;
 	readonly title: string;

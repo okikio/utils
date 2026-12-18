@@ -3,6 +3,7 @@ import { images } from './images.ts';
 import { plain } from './server.ts';
 import type { TargetType } from './types.ts';
 
+/** Configure the alloydb target for the SQL interoperability cases. */
 export const target: TargetType = plain(
 	'alloydb-omni',
 	images.alloydb,

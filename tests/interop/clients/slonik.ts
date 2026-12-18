@@ -4,6 +4,7 @@ import { type ClientType, port, template, upper, urlOf } from './types.ts';
 
 type Rows = readonly Record<string, unknown>[];
 
+/** Configure the slonik client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'slonik',
 	about: 'Slonik 47 through `sql.unsafe` with the frozen template pieces.',

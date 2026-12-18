@@ -1,5 +1,5 @@
 /**
- * Which clients run against which targets. The suite and the CI planner both read this, so a cell the planner keys is
+ * Which clients run against which targets. The suite and the CI planner both read this, so a cell the planner selects is
  * a cell the suite runs.
  *
  * @module

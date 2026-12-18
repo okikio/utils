@@ -36,6 +36,7 @@ export function signal<const Contract extends WorkflowSchema>(
 	value: Contract,
 ): WorkflowSignal<codec.ContractOutput<Contract>>;
 
+/** Define a named workflow event and its payload contract. */
 export function signal<const Contract extends WorkflowSchema>(
 	input: string | Readonly<{ readonly id: string; readonly description?: string; readonly value: Contract }>,
 	value?: Contract,

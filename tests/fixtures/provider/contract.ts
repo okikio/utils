@@ -3,12 +3,15 @@ import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
 import * as schema from '@okikio/schema';
 import * as failure from '@okikio/result/failure';
+/** Engine identity shared by the fixture's workflow definitions. */
 export const Engine = engine.define({ id: 'native.provider' });
+/** Declared rejection used to exercise failure handling. */
 export const Rejected = failure.define({
 	id: 'native.provider.rejected',
 	description: 'A deliberate declared provider failure.',
 	data: schema.string(),
 });
+/** Run the same checked input corpus on every native provider. */
 export const Work = activity.define({
 	id: 'native.provider.work',
 	version: '1',
@@ -18,6 +21,7 @@ export const Work = activity.define({
 	failures: [Rejected],
 	placement: engine.require(Engine),
 });
+/** Expose provider behavior for normal requests and stuck calls that send a heartbeat. */
 export const Live = activity.implement(Work, {
 	async run(ctx) {
 		if (ctx.input === 'stuck') {

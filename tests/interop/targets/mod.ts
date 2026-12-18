@@ -15,6 +15,7 @@ import { target as yugabyte } from './yugabyte.ts';
 
 export type { StartedType, TargetType } from './types.ts';
 
+/** Enumerate the available targets for the interoperability matrix. */
 export const targets: readonly TargetType[] = [
 	...postgres,
 	...pgbouncer,

@@ -9,6 +9,7 @@ export function cell(
 ): string;
 /** Encode one scalar using comma and CRLF framing defaults. */
 export function cell(value: string): string;
+/** Quote a CSV field when its contents would otherwise change the row structure. */
 export function cell(
 	value: string,
 	dialect?: Pick<source.CsvDialectType, 'delimiter' | 'quoting' | 'recordDelimiter'>,

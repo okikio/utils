@@ -43,16 +43,19 @@ export function lock(address: Address) {
 	return sql.select(a).from(actors).where(actor(address)).for();
 }
 
+/** Find a previous admission by its idempotency key. */
 export function keyed(address: Address, key: string) {
 	return sql.select({ sequence: m.sequence, fingerprint: m.fingerprint }).from(messages)
 		.where(message(address), m.key.eq(key));
 }
 
+/** Fetch the message at the actor's current sequence. */
 export function head(address: Address, sequence: number) {
 	return sql.select({ key: m.key, input: m.input, status: m.status }).from(messages)
 		.where(message(address), m.sequence.eq(sequence));
 }
 
+/** Insert a pending message at the allocated sequence number. */
 export function append(admission: Pick<Admission, 'address' | 'key' | 'fingerprint' | 'message'>, sequence: number) {
 	return sql.insert(messages, {
 		...admission.address,
@@ -64,10 +67,12 @@ export function append(admission: Pick<Admission, 'address' | 'key' | 'fingerpri
 	});
 }
 
+/** Advance the admission sequence and record when the actor is ready. */
 export function admit(address: Address, next: number, ready: number | null) {
 	return sql.update(actors, { next, ready }).where(actor(address));
 }
 
+/** Look up the current state of a message by ticket. */
 export function status(ticket: Ticket) {
 	return sql.select({ status: m.status, reply: m.reply, expired: m.expired, skipped: m.skipped }).from(messages)
 		.join(actors, sql.and(a.scope.eq(m.scope), a.kind.eq(m.kind), a.id.eq(m.id)))
@@ -106,10 +111,12 @@ export function alarm(address: Address, value: Alarm | null, generation: number)
 	}).where(actor(address));
 }
 
+/** Record the worker's time-limited claim on this actor. */
 export function lease(address: Address, generation: number, expires: number) {
 	return sql.update(actors, { generation, ready: expires }).where(actor(address));
 }
 
+/** Save the outcome for the addressed message. */
 export function reply(ticket: Ticket, value: JsonValue) {
 	return sql.update(messages, { status: 'committed', reply: value }).where(
 		message(ticket.address),
@@ -119,10 +126,12 @@ export function reply(ticket: Ticket, value: JsonValue) {
 	).returning({ sequence: m.sequence });
 }
 
+/** Move the actor past the processed message. */
 export function advance(address: Address, head: number, ready: number | null, state: JsonValue) {
 	return sql.update(actors, { state, head, ready }).where(actor(address));
 }
 
+/** Mark the message as blocked so it cannot advance normally. */
 export function block(ticket: Ticket) {
 	return sql.update(messages, { status: 'blocked' }).where(
 		message(ticket.address),
@@ -132,6 +141,7 @@ export function block(ticket: Ticket) {
 	).returning({ sequence: m.sequence });
 }
 
+/** Suspend processing for the selected actor. */
 export function pause(address: Address) {
 	return sql.update(actors, { blocked: true, ready: null }).where(actor(address));
 }

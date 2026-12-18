@@ -7,16 +7,21 @@ import * as workflow from '@okikio/workflow';
 import type { Sql } from 'postgres';
 import * as schemaCore from '@okikio/schema';
 
+/** Engine identity for work assigned to a child process. */
 export const Process = engine.define({ id: 'consumer.process' });
+/** Engine identity for work assigned to a thread. */
 export const Thread = engine.define({ id: 'consumer.thread' });
+/** Database access supplied to the scenario's activities. */
 export const Database = resource.define<{ sql: Sql; namespace: string }>({
 	id: 'consumer.database',
 	description: 'Borrow the application SQL pool.',
 });
+/** Validate input values at the fixture boundary. */
 export const InputSchema = schemaCore.object({
 	source: schemaCore.string(),
 	gate: schemaCore.optional(schemaCore.string()),
 });
+/** Validate work values at the fixture boundary. */
 export const WorkSchema = schemaCore.extend(InputSchema, {
 	batch: schemaCore.refine(
 		schemaCore.refine(schemaCore.number(), Number.isSafeInteger, 'Expected a safe integer.'),
@@ -25,8 +30,11 @@ export const WorkSchema = schemaCore.extend(InputSchema, {
 	),
 	label: schemaCore.string(),
 });
+/** Validate result values at the fixture boundary. */
 export const ResultSchema = schemaCore.object({ value: schemaCore.number() });
+/** Signal that releases the workflow's approval wait. */
 export const Approved = workflow.signal('consumer.approved', schemaCore.boolean());
+/** Activity contract for saving workflow output. */
 export const Write = activity.define({
 	id: 'consumer.write',
 	version: '1',
@@ -36,6 +44,7 @@ export const Write = activity.define({
 	placement: engine.require(Process),
 	effects: [task.ProgressEffect],
 });
+/** Activity contract for analyzing the supplied data. */
 export const Analyze = activity.define({
 	id: 'consumer.analyze',
 	version: '1',
@@ -45,6 +54,7 @@ export const Analyze = activity.define({
 	placement: engine.require(Thread),
 	effects: [task.ProgressEffect],
 });
+/** Activity contract for removing temporary data. */
 export const Clean = activity.define({
 	id: 'consumer.clean',
 	version: '1',
@@ -54,6 +64,7 @@ export const Clean = activity.define({
 	placement: engine.require(Process),
 	effects: [task.ProgressEffect],
 });
+/** Activity contract for delivering notifications. */
 export const Notify = activity.define({
 	id: 'consumer.notify',
 	version: '1',
@@ -63,6 +74,7 @@ export const Notify = activity.define({
 	placement: engine.require(Process),
 	effects: [task.ProgressEffect],
 });
+/** Import workflow contract consumed by the scenario host. */
 export const Import = workflow.define({
 	id: 'consumer.import',
 	version: '1',
@@ -70,6 +82,7 @@ export const Import = workflow.define({
 	result: ResultSchema,
 	activities: [Write, Clean, Notify],
 });
+/** Knowledge workflow contract consumed by the scenario host. */
 export const Knowledge = workflow.define({
 	id: 'consumer.knowledge',
 	version: '1',
@@ -77,6 +90,7 @@ export const Knowledge = workflow.define({
 	result: ResultSchema,
 	activities: [Write],
 });
+/** Research workflow contract consumed by the scenario host. */
 export const Research = workflow.define({
 	id: 'consumer.research',
 	version: '1',
@@ -86,6 +100,7 @@ export const Research = workflow.define({
 	workflows: [Knowledge],
 });
 
+/** Run the import workflow through its approval step. */
 export const imports = workflow.implement(Import, function* (ctx) {
 	yield* workflow.defer(ctx.trigger(Clean, { ...ctx.input, batch: 0, label: 'outer' }));
 	yield* workflow.defer(ctx.trigger(Clean, { ...ctx.input, batch: 0, label: 'inner' }));
@@ -98,9 +113,11 @@ export const imports = workflow.implement(Import, function* (ctx) {
 	if (approved.type === 'received' && !approved.value) throw new Error('Import rejected.');
 	return { value };
 });
+/** Execute the knowledge workflow with its declared dependencies. */
 export const knowledge = workflow.implement(Knowledge, function* (ctx) {
 	return yield* ctx.trigger(Write, ctx.input);
 });
+/** Run the research workflow using the scenario activities. */
 export const research = workflow.implement(Research, function* (ctx) {
 	yield* workflow.defer(ctx.trigger(Knowledge, { ...ctx.input, batch: 0, label: 'child.cleanup' }));
 	// A composed generator owns its branch cleanup and still appears in saved history.
@@ -126,6 +143,7 @@ const attempt = {
 	delay: { initialMs: 20, maximumMs: 50 },
 	requires: [],
 } as const;
+/** Execution policy shared by the workflows in this scenario. */
 export const Policy = workflow.PolicySchema.parse({
 	id: 'consumer',
 	version: '1',

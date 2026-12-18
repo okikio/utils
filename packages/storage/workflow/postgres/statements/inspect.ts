@@ -56,6 +56,7 @@ export type RunRow = sql.RowOfShape<typeof projection>;
 export const timeout: sql.Statement<{ value: string }> = sql.select({
 	value: sql.fn.setLocal('statement_timeout', '5s'),
 });
+/** Read the database clock for the inspection timestamp. */
 export const observed: sql.Statement<{ at: Temporal.Instant }> = sql.select({ at: now });
 
 /** The run, only when every part of the reference matches what was saved. */

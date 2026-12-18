@@ -4,6 +4,7 @@
 // Keep the differences visible instead of normalizing candidate results into standards compliance.
 const bun = 'Bun' in globalThis;
 
+/** Read request metadata using the native Request API. */
 export const nativeRequestMetadata = {
 	textHeader: bun ? '' : 'text/plain;charset=utf-8',
 	bytesBlobType: bun ? 'text/plain;charset=utf-8' : '',

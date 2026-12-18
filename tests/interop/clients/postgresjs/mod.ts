@@ -1,6 +1,7 @@
 /** The `postgresjs` client. @module */
 import { type ClientType, urlOf } from '../types.ts';
 
+/** Configure the postgresjs client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'postgresjs',
 	about: 'Postgres.js 4 through the package binding, with named prepared statements.',

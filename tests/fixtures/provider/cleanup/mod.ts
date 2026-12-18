@@ -5,7 +5,9 @@ import * as engine from '@okikio/activity/engine';
 import * as schema from '@okikio/schema';
 import type { ActivityAttemptType } from '@okikio/workflow';
 
+/** Engine identity shared by the fixture's workflow definitions. */
 export const Engine = engine.define({ id: 'cleanup.host' });
+/** Wait for cancellation and join the cleanup owned by the activity. */
 export const Work = activity.define({
 	id: 'cleanup.work',
 	version: '1',
@@ -14,6 +16,7 @@ export const Work = activity.define({
 	result: schema.string(),
 	placement: engine.require(Engine),
 });
+/** Defer observable disposal so a caller can distinguish cancellation from completed cleanup. */
 export const Live = activity.implement(Work, {
 	async run(ctx) {
 		ctx.defer(async () => {

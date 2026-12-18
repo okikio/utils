@@ -40,6 +40,7 @@ export function total(value: DurationInput, unit: Unit, options: ConversionOptio
 export function convert(value: number, source: Unit, target: Unit, options?: ConversionOptions): number;
 /** Convert an exact bigint clock count to a Number total; use elapsedNanoseconds() for an exact bigint result. */
 export function convert(value: bigint, source: ClockUnit, target: Unit, options?: ConversionOptions): number;
+/** Express the source amount in the target unit using the requested conversion options. */
 export function convert(value: number | bigint, source: Unit, target: Unit, options: ConversionOptions = {}): number {
 	return total(typeof value === 'bigint' ? from(value, source as ClockUnit) : from(value, source), target, options);
 }

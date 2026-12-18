@@ -81,6 +81,7 @@ export type NormalizedOpenApiOptions =
 	& Readonly<{
 		readonly specVersion: OpenApiSpecVersion;
 	}>;
+/** Endpoint and traversal context supplied to a document visitor. */
 export interface EndpointVisit {
 	readonly endpoint: EndpointDefinition;
 	readonly path: string;

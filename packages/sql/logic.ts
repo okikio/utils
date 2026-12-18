@@ -162,6 +162,7 @@ export function choose<C extends Expr<boolean, string>, V extends AnyExpr, const
 	then: V,
 	otherwise: X,
 ): Expr<ValueOf<V>, OwnersOf<C> | OwnersOf<V> | OwnersOf<X>>;
+/** Build a SQL CASE expression with the supplied condition and alternatives. */
 export function choose<T>(
 	condition: Expr<boolean, string>,
 	then: Expr<T, string>,

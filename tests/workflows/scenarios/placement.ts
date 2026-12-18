@@ -12,7 +12,9 @@ import * as engines from '@okikio/activity/engine';
 import * as context from '@okikio/context';
 import * as resource from '@okikio/capability/resource';
 
+/** Engine identity shared by the fixture's workflow definitions. */
 export const Engine = engines.define({ id: 'placement.container' });
+/** Require the registered engine to execute this string activity. */
 export const Work = activity.define({
 	id: 'placement.work',
 	version: '1',
@@ -20,6 +22,7 @@ export const Work = activity.define({
 	result: schema.string(),
 	placement: engines.require(Engine),
 });
+/** Nested workflow invoked by the parent in this scenario. */
 export const Child = workflow.define({
 	id: 'placement.child',
 	version: '1',
@@ -27,6 +30,7 @@ export const Child = workflow.define({
 	result: schema.string(),
 	activities: [Work],
 });
+/** Workflow that delegates part of its work to the child. */
 export const Parent = workflow.define({
 	id: 'placement.parent',
 	version: '1',
@@ -36,6 +40,7 @@ export const Parent = workflow.define({
 });
 // Keep this entry independent of other executable fixtures. Bundling an imported
 // entry can make its import.meta.main branch run inside this process too.
+/** Execution policy shared by the workflows in this scenario. */
 export const Policy = workflow.PolicySchema.parse({
 	id: 'placement.container.policy',
 	version: '1',

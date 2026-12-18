@@ -47,6 +47,7 @@ export function digest(reference: string): string {
 
 const mirror = process.env.INTEROP_MIRROR?.replace(/\/+$/u, '') || undefined;
 
+/** Pinned database images used to provision interoperability targets. */
 export const images: { readonly [K in keyof typeof pins]: string } = Object.freeze(
 	Object.fromEntries(
 		Object.entries(pins).map(([key, reference]) => [key, mirrored(reference, mirror)]),

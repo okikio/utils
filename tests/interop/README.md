@@ -17,35 +17,12 @@ The report is written to `.tmp/tests/interop/report.md`, with every outcome in
 `results.json`. `INTEROP_CONCURRENCY=4` runs four clients against one server at
 once, each in its own schema.
 
-## How CI runs only what changed
+## How CI selects work
 
-Each target × client pair is a cell, and each cell has a key built from exactly
-what it runs (`tools/testing/interop/keys.ts`):
-
-- the files its imports reach, from `matrix.test.ts`, its own client module and
-  its own target module, through `@okikio/sql` and the cases;
-- the pnpm lock closure of every npm package those imports load;
-- the pinned Node, Bun or Deno version from `mise.toml`;
-- the digests of the images its target starts;
-- only the known limits that apply to that cell.
-
-So a change to `clients/postgresjs.ts` reruns only the Postgres.js cells, a
-change to `packages/sql/postgres/pg.ts` only the clients that load the `pg`
-binding, a new CockroachDB limit only CockroachDB's cells, and a Renovate bump
-of knex only knex's cells.
-
-CI keeps every passed key in a ledger, a workflow artifact that lasts 90 days
-from its last upload and is uploaded again at least monthly while CI runs. The
-plan job starts one job per target that has a cell the ledger lacks, holding
-only those clients; a target whose cells all passed starts no job. Images are
-pulled by digest through `mirror.gcr.io`: in measured CI runs that beat
-restoring `docker save` archives from the Actions cache for every image
-measured. Dispatching CI with `fresh` runs every cell again.
-
-```sh
-node tools/testing/interop/cli.ts explain --target postgres-18 --client pg   # what one cell's key holds
-node tools/testing/interop/cli.ts plan --out .tmp/interop/plan.json          # cells and shards, with no ledger
-```
+When the SQL lane is selected, CI runs every compatible target and client pair.
+The matrix uses the same reachability rule as the test suite. Targets that require
+serial access set `concurrency: 1`. The default is four. Run
+`node tools/testing/interop/matrix.ts` to inspect the shards without starting Docker.
 
 ## What runs
 

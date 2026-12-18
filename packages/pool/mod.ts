@@ -31,72 +31,17 @@
  *
  * @module
  */
+import { LeaseBook } from './leases.ts';
+import type { Acquisition } from './leases.ts';
 import * as telemetry from '@okikio/telemetry/instrument';
-import { EventBus } from '@okikio/observables/events';
 import { observe } from '@okikio/telemetry/observe';
 import * as context from '@okikio/context';
-import * as duration from '@okikio/duration';
-import { type Temporal } from '@okikio/duration/temporal';
-import type { Context, Owned } from '@okikio/context';
-import { AsyncDisposableStack, SuppressedError } from '@okikio/dispose';
+import type { Context } from '@okikio/context';
+import { AsyncDisposableStack } from '@okikio/dispose';
 
-import type { CreateOptions, Event, Lease, Pool, Stats } from './types.ts';
-import { PoolAcquireTimeoutError, PoolSelectionError, PoolUnavailableError, PoolWaitLimitError } from './errors.ts';
+import type { CreateOptions, Lease, Pool, Stats } from './types.ts';
+import { PoolAcquireTimeoutError, PoolSelectionError, PoolUnavailableError } from './errors.ts';
 import { type Limits, resolve } from './limits.ts';
-
-/** Identity of one acquisition, independent from its possibly equal or undefined value. */
-interface Slot<Value> {
-	/** Provider value owned by this acquisition only. */
-	readonly value: Value;
-	/** Owning clock instant after provider creation completed, independent from idle return time. */
-	readonly createdAt: Temporal.Instant;
-	/** Granted leases, incremented only when ownership is transferred to a borrower. */
-	uses: number;
-	/** Retirement stops reuse immediately but capacity remains owned through close. */
-	retired?: boolean;
-	/** Published before invoking close so reentrant retirement joins the same receipt. */
-	closing?: Promise<void>;
-	/** Settles after physical close, including failure; created only for explicit retirement. */
-	retirement?: ReturnType<typeof Promise.withResolvers<void>>;
-}
-
-/** One reusable acquisition retained after its previous lease returned it. */
-interface Idle<Value> {
-	/** Stable acquisition identity retained through health checks, leases and cleanup. */
-	readonly slot: Slot<Value>;
-	/** Time when the previous lease returned the value to idle ownership. */
-	readonly returnedAt: Temporal.Instant;
-}
-
-/** One FIFO acquisition continuation blocked while the pool is at capacity. */
-interface Waiter {
-	/** Resume the acquisition after a state change can make progress possible. */
-	readonly resolve: () => void;
-	/** Reject the acquisition when cancellation or pool shutdown ends the wait. */
-	readonly reject: (reason: unknown) => void;
-	/** Remove the waiter's abort listener before the continuation is released. */
-	readonly unlink: () => void;
-}
-
-/** Mutable ownership state retained behind one immutable public lease. */
-interface LeaseState {
-	/** Whether the borrower marked the value unsafe to reuse. */
-	invalid: boolean;
-	/** Optional invalidation reason passed to provider cleanup. */
-	reason?: unknown;
-	/** Whether this lease has already completed its one release transition. */
-	released: boolean;
-	/** Shared completion keeps repeated disposal joined to the original return or close. */
-	completion?: Promise<void>;
-}
-
-/** Acquisition-scoped child context and its owned cleanup path. */
-interface Acquisition {
-	/** Context passed to provider creation and pool wait checks. */
-	readonly ctx: Context;
-	/** Normalized timeout used to map a deadline failure into the pool error type. */
-	readonly timeout?: Temporal.Duration;
-}
 
 /**
  * Create a bounded reusable-value pool with explicit ownership and FIFO waiter wakeups.
@@ -133,48 +78,13 @@ export async function create<Value>(options: CreateOptions<Value>): Promise<Pool
  * every transition that can still own a value.
  */
 class Runtime<Value> {
-	/** Caller-owned provider behavior and parent context borrowed for this pool. */
-	readonly #options: CreateOptions<Value>;
-	/** Validated capacity and timing policy captured before provider work begins. */
-	readonly #limits: Limits;
-	/** Child context that owns the complete pool lifetime after startup. */
-	readonly #owner: Owned;
-	/** Lifecycle event bus disposed with the pool. */
-	readonly #events = new EventBus<Event>();
 	/** Immutable public facade. Mutable lifecycle state stays private to this owner. */
 	readonly #pool: Pool<Value>;
-	/** Reusable values currently retained by the pool. */
-	readonly #idle: Idle<Value>[] = [];
-	/** Values temporarily borrowed by live leases. */
-	readonly #leased = new Map<Slot<Value>, LeaseState>();
-	/** Values in health, creation or close transitions still reserve capacity until ownership transfers. */
-	readonly #reserved = new Set<Slot<Value>>();
-	/** FIFO acquisitions blocked because the pool cannot currently make progress. */
-	readonly #waiters: Waiter[] = [];
-	/** Cleanup failures retained so drain cannot falsely report successful shutdown. */
-	readonly #failures: unknown[] = [];
-	/** Provider creations that may still produce a pool-owned value. */
-	#creating = 0;
-	/** Async transitions that can still inspect, return, create, or close a value. */
-	#operations = 0;
-	/** Current admission and ownership state. */
-	#state: 'active' | 'draining' | 'disposed' = 'active';
-	/** Reason supplied when drain or disposal stopped new admission. */
-	#reason: unknown;
-	/** Shared drain barrier used by concurrent drain/dispose callers. */
-	#drain: Promise<void> | undefined;
-	/** Complete shutdown, including context and event cleanup, shared before any observer can reenter. */
-	#disposal: Promise<void> | undefined;
-	/** Resolver released only after every pool-owned transition has settled. */
-	#resolve: (() => void) | undefined;
-
-	/** Create one lifecycle owner and its frozen public facade without starting provider work. */
+	readonly #ownerState: LeaseBook<Value>;
 	constructor(options: CreateOptions<Value>, limits: Limits) {
-		this.#options = options;
-		this.#limits = limits;
-		this.#owner = context.child(options.ctx, { id: `${options.ctx.id}:pool` });
+		this.#ownerState = new LeaseBook<Value>(options, limits);
 		this.#pool = Object.freeze({
-			events: observe(this.#events.events),
+			events: observe(this.#ownerState.events.events),
 			acquire: (ctx: Context) => this.acquire(ctx),
 			select: (ctx: Context, value: Value) => this.select(ctx, value),
 			retire: (value: Value, reason?: unknown) => this.retire(value, reason),
@@ -198,20 +108,22 @@ class Runtime<Value> {
 	 * was already created is closed before the failure escapes.
 	 */
 	async start(): Promise<void> {
-		await using startupCtx = context.child(this.#options.ctx, { id: `${this.#options.ctx.id}:pool-startup` });
+		await using startupCtx = context.child(this.#ownerState.options.ctx, {
+			id: `${this.#ownerState.options.ctx.id}:pool-startup`,
+		});
 		try {
-			for (let index = 0; index < this.#limits.minimum; index += 1) {
-				const value = await this.#create(startupCtx);
+			for (let index = 0; index < this.#ownerState.limits.minimum; index += 1) {
+				const value = await this.#ownerState.create(startupCtx);
 				try {
 					context.check(startupCtx);
 				} catch (error) {
-					await this.#discard(value, error);
+					await this.#ownerState.discard(value, error);
 				}
-				this.#reserved.delete(value);
-				this.#idle.push({ slot: value, returnedAt: this.#options.ctx.clock.now() });
+				this.#ownerState.reserved.delete(value);
+				this.#ownerState.idle.push({ slot: value, returnedAt: this.#ownerState.options.ctx.clock.now() });
 			}
 		} catch (error) {
-			await this.#cleanup(error);
+			await this.#ownerState.cleanup(error);
 		}
 	}
 
@@ -221,45 +133,45 @@ class Runtime<Value> {
 	}
 	/** Retain capacity through acquisition and cleanup. Observation does not own the lease or caller cancellation. */
 	async #acquire(ctx: Context): Promise<Lease<Value>> {
-		this.#begin();
+		this.#ownerState.begin();
 		let acquisition: Acquisition | undefined;
 		let granted: Lease<Value> | undefined;
 		try {
 			await using resources = new AsyncDisposableStack();
-			acquisition = this.#context(ctx, resources);
+			acquisition = this.#ownerState.context(ctx, resources);
 			// A wakeup only means capacity may have changed. Another caller or a
 			// health check can take that capacity, so repeat admission before lending.
 			// Waiting here releases the JavaScript event loop, not an existing lease.
 			while (true) {
-				this.#check(acquisition.ctx);
-				this.#admit();
-				if (this.#idle.length === 0 && this.#owned() >= this.#limits.maximum) {
-					await this.#wait(acquisition.ctx);
+				this.#ownerState.check(acquisition.ctx);
+				this.#ownerState.admit();
+				if (this.#ownerState.idle.length === 0 && this.#ownerState.owned() >= this.#ownerState.limits.maximum) {
+					await this.#ownerState.wait(acquisition.ctx);
 					continue;
 				}
 
-				await this.#expire();
-				const reused = await this.#take();
+				await this.#ownerState.expire();
+				const reused = await this.#ownerState.take();
 				if (reused !== undefined) {
 					try {
-						this.#check(acquisition.ctx);
-						this.#admit();
+						this.#ownerState.check(acquisition.ctx);
+						this.#ownerState.admit();
 					} catch (error) {
-						await this.#discard(reused, error);
+						await this.#ownerState.discard(reused, error);
 					}
-					return granted = this.#lease(reused);
+					return granted = this.#ownerState.lease(reused);
 				}
-				if (this.#owned() < this.#limits.maximum) {
-					const value = await this.#create(acquisition.ctx);
+				if (this.#ownerState.owned() < this.#ownerState.limits.maximum) {
+					const value = await this.#ownerState.create(acquisition.ctx);
 					try {
-						this.#check(acquisition.ctx);
-						this.#admit();
+						this.#ownerState.check(acquisition.ctx);
+						this.#ownerState.admit();
 					} catch (error) {
-						await this.#discard(value, error);
+						await this.#ownerState.discard(value, error);
 					}
-					return granted = this.#lease(value);
+					return granted = this.#ownerState.lease(value);
 				}
-				await this.#wait(acquisition.ctx);
+				await this.#ownerState.wait(acquisition.ctx);
 			}
 		} catch (error) {
 			const failure = acquisition?.timeout !== undefined && error instanceof context.ContextDeadlineExceededError
@@ -274,38 +186,45 @@ class Runtime<Value> {
 			}
 			throw failure;
 		} finally {
-			this.#end();
+			this.#ownerState.end();
 		}
 	}
 
 	/** Exact selection reserves idle ownership before any health-check await. Busy selection never queues. */
 	async select(ctx: Context, target: Value): Promise<Lease<Value>> {
-		this.#begin();
+		this.#ownerState.begin();
 		let granted: Lease<Value> | undefined;
 		try {
-			this.#check(ctx);
-			this.#admit();
-			await this.#expire();
+			this.#ownerState.check(ctx);
+			this.#ownerState.admit();
+			await this.#ownerState.expire();
 			this.#unique(target);
-			const index = this.#idle.findIndex((entry) => Object.is(entry.slot.value, target));
+			const index = this.#ownerState.idle.findIndex((entry) => Object.is(entry.slot.value, target));
 			if (index < 0) {
-				const slot = [...this.#leased.keys(), ...this.#reserved].find((slot) => Object.is(slot.value, target));
+				const slot = [...this.#ownerState.leased.keys(), ...this.#ownerState.reserved].find((slot) =>
+					Object.is(slot.value, target)
+				);
 				throw new PoolSelectionError(slot && !slot.retired ? 'busy' : 'missing');
 			}
-			const slot = this.#idle.splice(index, 1)[0]!.slot;
-			this.#reserved.add(slot);
+			const slot = this.#ownerState.idle.splice(index, 1)[0]!.slot;
+			this.#ownerState.reserved.add(slot);
 			try {
-				if (this.#rotated(slot, this.#options.ctx.clock.now()) || !await this.#healthy(slot)) {
-					await this.#discard(slot, new PoolSelectionError('missing'));
+				if (
+					this.#ownerState.rotated(slot, this.#ownerState.options.ctx.clock.now()) ||
+					!await this.#ownerState.healthy(slot)
+				) {
+					await this.#ownerState.discard(slot, new PoolSelectionError('missing'));
 				}
-				this.#check(ctx);
-				this.#admit();
-				if (this.#rotated(slot, this.#options.ctx.clock.now())) throw new PoolSelectionError('missing');
+				this.#ownerState.check(ctx);
+				this.#ownerState.admit();
+				if (this.#ownerState.rotated(slot, this.#ownerState.options.ctx.clock.now())) {
+					throw new PoolSelectionError('missing');
+				}
 			} catch (error) {
-				if (!slot.closing) await this.#discard(slot, error);
+				if (!slot.closing) await this.#ownerState.discard(slot, error);
 				throw error;
 			}
-			return granted = this.#lease(slot);
+			return granted = this.#ownerState.lease(slot);
 		} catch (error) {
 			if (granted) {
 				granted.invalidate(error);
@@ -313,13 +232,17 @@ class Runtime<Value> {
 			}
 			throw error;
 		} finally {
-			this.#end();
+			this.#ownerState.end();
 		}
 	}
 
 	/** Value identity is only addressable when it denotes one slot; equal primitive or reused object values are ambiguous. */
 	#unique(target: Value): void {
-		const matches = [...this.#idle.map((entry) => entry.slot), ...this.#leased.keys(), ...this.#reserved]
+		const matches = [
+			...this.#ownerState.idle.map((entry) => entry.slot),
+			...this.#ownerState.leased.keys(),
+			...this.#ownerState.reserved,
+		]
 			.filter((slot) => Object.is(slot.value, target));
 		if (matches.length > 1) throw new TypeError('Exact pool selection requires a unique value identity.');
 	}
@@ -327,7 +250,11 @@ class Runtime<Value> {
 	/** Mark even a health-check/return slot before awaiting; that transition must observe retirement before reuse. */
 	retire(target: Value, reason?: unknown): Promise<void> {
 		this.#unique(target);
-		const slot = [...this.#idle.map((entry) => entry.slot), ...this.#leased.keys(), ...this.#reserved]
+		const slot = [
+			...this.#ownerState.idle.map((entry) => entry.slot),
+			...this.#ownerState.leased.keys(),
+			...this.#ownerState.reserved,
+		]
 			.find((slot) => Object.is(slot.value, target));
 		if (!slot) return Promise.reject(new PoolSelectionError('missing'));
 		if (slot.retirement) return slot.retirement.promise;
@@ -335,14 +262,14 @@ class Runtime<Value> {
 		// A borrower may close first; keep the public rejection while avoiding an unobserved internal receipt.
 		void slot.retirement.promise.catch(() => {});
 		slot.retired = true;
-		const leased = this.#leased.get(slot);
-		if (leased) this.#invalidate(leased, reason);
-		const index = this.#idle.findIndex((entry) => entry.slot === slot);
+		const leased = this.#ownerState.leased.get(slot);
+		if (leased) this.#ownerState.invalidate(leased, reason);
+		const index = this.#ownerState.idle.findIndex((entry) => entry.slot === slot);
 		if (index >= 0) {
-			this.#idle.splice(index, 1);
-			this.#reserved.add(slot);
-			this.#begin();
-			void this.#close(slot, reason).catch(() => {}).finally(() => this.#end());
+			this.#ownerState.idle.splice(index, 1);
+			this.#ownerState.reserved.add(slot);
+			this.#ownerState.begin();
+			void this.#ownerState.close(slot, reason).catch(() => {}).finally(() => this.#ownerState.end());
 		} else if (slot.closing) {
 			void slot.closing.then(slot.retirement.resolve, slot.retirement.reject);
 		}
@@ -351,32 +278,38 @@ class Runtime<Value> {
 
 	/** Do not expose a factory result before the pool has recorded ownership; provider discovery relies on this boundary. */
 	values(): readonly Value[] {
-		return Object.freeze([...this.#idle.map((entry) => entry.slot), ...this.#leased.keys(), ...this.#reserved]
-			.map((slot) => slot.value));
+		return Object.freeze(
+			[
+				...this.#ownerState.idle.map((entry) => entry.slot),
+				...this.#ownerState.leased.keys(),
+				...this.#ownerState.reserved,
+			]
+				.map((slot) => slot.value),
+		);
 	}
 
 	/** Return an immutable snapshot of current pool occupancy and waiter pressure. */
 	stats(): Stats {
 		return Object.freeze({
-			state: this.#state,
-			minimum: this.#limits.minimum,
-			maximum: this.#limits.maximum,
-			maximumWaiting: this.#limits.maximumWaiting,
-			idle: this.#idle.length,
-			leased: this.#leased.size,
-			creating: this.#creating,
-			waiting: this.#waiters.length,
+			state: this.#ownerState.state,
+			minimum: this.#ownerState.limits.minimum,
+			maximum: this.#ownerState.limits.maximum,
+			maximumWaiting: this.#ownerState.limits.maximumWaiting,
+			idle: this.#ownerState.idle.length,
+			leased: this.#ownerState.leased.size,
+			creating: this.#ownerState.creating,
+			waiting: this.#ownerState.waiters.length,
 		});
 	}
 
 	/** Retire idle values; idle-age expiry preserves minimum, while absolute-age rotation may go below it. */
 	async maintain(): Promise<void> {
-		this.#begin();
+		this.#ownerState.begin();
 		try {
-			this.#admit();
-			await this.#expire();
+			this.#ownerState.admit();
+			await this.#ownerState.expire();
 		} finally {
-			this.#end();
+			this.#ownerState.end();
 		}
 	}
 
@@ -388,36 +321,36 @@ class Runtime<Value> {
 	 * operations can still change ownership.
 	 */
 	async drain(reason?: unknown): Promise<void> {
-		if (this.#state === 'disposed') {
-			this.#throwFailures();
+		if (this.#ownerState.state === 'disposed') {
+			this.#ownerState.throwFailures();
 			return;
 		}
-		if (this.#drain === undefined) {
+		if (this.#ownerState.drain === undefined) {
 			// Publish the shared barrier before notifying observers: an observer can
 			// reenter drain without creating another shutdown owner. Idle closure is
 			// itself an owned transition, even after the idle array has been emptied.
-			this.#drain = new Promise<void>((resolve) => this.#resolve = resolve);
-			this.#begin();
-			this.#state = 'draining';
-			this.#reason = reason;
-			this.#events.emit(Object.freeze({ type: 'draining', ...(reason === undefined ? {} : { reason }) }));
-			this.#rejectAll(new PoolUnavailableError('draining', reason));
+			this.#ownerState.drain = new Promise<void>((resolve) => this.#ownerState.resolve = resolve);
+			this.#ownerState.begin();
+			this.#ownerState.state = 'draining';
+			this.#ownerState.reason = reason;
+			this.#ownerState.events.emit(Object.freeze({ type: 'draining', ...(reason === undefined ? {} : { reason }) }));
+			this.#ownerState.rejectAll(new PoolUnavailableError('draining', reason));
 			try {
-				const values = this.#idle.splice(0).map((entry) => entry.slot);
-				await Promise.allSettled(values.map((value) => this.#close(value, reason)));
+				const values = this.#ownerState.idle.splice(0).map((entry) => entry.slot);
+				await Promise.allSettled(values.map((value) => this.#ownerState.close(value, reason)));
 			} finally {
-				this.#end();
+				this.#ownerState.end();
 			}
 		}
-		await this.#drain;
-		this.#throwFailures();
+		await this.#ownerState.drain;
+		this.#ownerState.throwFailures();
 	}
 
 	/** Publish one complete shutdown before drain observers or cleanup can reenter disposal. */
 	dispose(): Promise<void> {
-		if (this.#disposal !== undefined) return this.#disposal;
+		if (this.#ownerState.disposal !== undefined) return this.#ownerState.disposal;
 		const completion = Promise.withResolvers<void>();
-		this.#disposal = completion.promise;
+		this.#ownerState.disposal = completion.promise;
 		void this.#dispose().then(completion.resolve, completion.reject);
 		return completion.promise;
 	}
@@ -425,335 +358,14 @@ class Runtime<Value> {
 	/** Join the owner context, then notify and release observers, retaining every shutdown failure. */
 	async #dispose(): Promise<void> {
 		await using resources = new AsyncDisposableStack();
-		resources.use(this.#events);
-		resources.defer(() => this.#events.emit(Object.freeze({ type: 'disposed' })));
-		resources.use(this.#owner);
+		resources.use(this.#ownerState.events);
+		resources.defer(() => this.#ownerState.events.emit(Object.freeze({ type: 'disposed' })));
+		resources.use(this.#ownerState.owner);
 		try {
 			await this.drain('Pool was disposed.');
 		} finally {
-			this.#state = 'disposed';
+			this.#ownerState.state = 'disposed';
 		}
-	}
-
-	/** Register each child with the acquisition scope before another clock or deadline operation can fail. */
-	#context(ctx: Context, resources: AsyncDisposableStack): Acquisition {
-		const borrowed = resources.use(context.child(this.#owner, {
-			id: ctx.id,
-			signal: ctx.signal,
-			deadline: ctx.deadline,
-			clock: ctx.clock,
-		}));
-		const timeout = this.#limits.acquireTimeout;
-		const selected = timeout === undefined
-			? borrowed
-			: resources.use(context.deadline(borrowed, borrowed.clock.now().add(timeout)));
-		return Object.freeze({
-			ctx: selected,
-			...(timeout === undefined ? {} : { timeout }),
-		});
-	}
-
-	/** Reject cancellation/deadline before a pool action can transfer or create ownership. */
-	#check(ctx: Context): void {
-		if (ctx.signal.aborted) throw ctx.signal.reason ?? new context.ContextCancelledError();
-		context.check(ctx);
-	}
-
-	/** Reject new work after drain has stopped admission. */
-	#admit(): void {
-		if (this.#state === 'active') return;
-		throw new PoolUnavailableError(this.#state, this.#reason);
-	}
-
-	/** Count every owned value, including asynchronous health, return and close transitions. */
-	#owned(): number {
-		return this.#idle.length + this.#leased.size + this.#creating + this.#reserved.size;
-	}
-
-	/** Create one provider value while keeping drain aware of in-flight ownership. */
-	async #create(ctx: Context): Promise<Slot<Value>> {
-		this.#creating += 1;
-		this.#events.emit(Object.freeze({ type: 'creating' }));
-		try {
-			const created = await this.#options.create(ctx);
-			const value: Slot<Value> = { value: created, createdAt: this.#options.ctx.clock.now(), uses: 0 };
-			this.#reserved.add(value);
-			this.#events.emit(Object.freeze({ type: 'created' }));
-			return value;
-		} finally {
-			this.#creating -= 1;
-			this.#settle();
-		}
-	}
-
-	/** Reserve each removed idle value against capacity until health checking transfers or closes it. */
-	async #take(): Promise<Slot<Value> | undefined> {
-		while (this.#idle.length > 0) {
-			const entry = this.#idle.shift()!;
-			this.#reserved.add(entry.slot);
-			if (
-				!this.#rotated(entry.slot, this.#options.ctx.clock.now()) && await this.#healthy(entry.slot) &&
-				!this.#rotated(entry.slot, this.#options.ctx.clock.now())
-			) {
-				return entry.slot;
-			}
-			await this.#close(entry.slot, 'Pool health check failed.');
-		}
-		return undefined;
-	}
-
-	/** Create one immutable lease whose disposal performs exactly one return-or-close transition. */
-	#lease(value: Slot<Value>): Lease<Value> {
-		const acquiredAt = this.#options.ctx.clock.now();
-		const state: LeaseState = { invalid: false, released: false };
-		this.#reserved.delete(value);
-		value.uses++;
-		this.#leased.set(value, state);
-		this.#events.emit(Object.freeze({ type: 'acquired', acquiredAt: acquiredAt.toString() }));
-
-		return Object.freeze({
-			value: value.value,
-			acquiredAt,
-			get invalid() {
-				return state.invalid;
-			},
-			invalidate: (reason?: unknown) => this.#invalidate(state, reason),
-			[Symbol.asyncDispose]: () => this.#release(value, state),
-		});
-	}
-
-	/** Mark one live lease invalid without closing it before the borrower releases ownership. */
-	#invalidate(state: LeaseState, reason?: unknown): void {
-		if (state.released || state.invalid) return;
-		state.invalid = true;
-		state.reason = reason;
-		this.#events.emit(Object.freeze({ type: 'invalidated', ...(reason === undefined ? {} : { reason }) }));
-	}
-
-	/** Publish the lease's one return transition so repeated disposal joins in-flight provider cleanup. */
-	#release(value: Slot<Value>, lease: LeaseState): Promise<void> {
-		if (lease.completion !== undefined) return lease.completion;
-		const completion = Promise.withResolvers<void>();
-		lease.completion = completion.promise;
-		lease.released = true;
-		void this.#return(value, lease).then(completion.resolve, completion.reject);
-		return completion.promise;
-	}
-
-	/** Return a released healthy value to idle ownership or close it before waking the next waiter. */
-	async #return(value: Slot<Value>, lease: LeaseState): Promise<void> {
-		this.#begin();
-		// Keep the returned value counted while reset and health checks await I/O.
-		// Otherwise another acquire could open a replacement above maximum.
-		this.#reserved.add(value);
-		this.#leased.delete(value);
-		let reusable = false;
-		let closing = false;
-		let releaseFailed = false;
-		let releaseFailure: unknown;
-		try {
-			reusable = !lease.invalid && this.#state === 'active' && !this.#rotated(value, this.#options.ctx.clock.now());
-			if (reusable && this.#options.reset !== undefined) {
-				try {
-					await this.#options.reset(value.value);
-				} catch (failure) {
-					// The failed reset still owns a value. Retire it before releasing capacity or reporting failure.
-					reusable = false;
-					closing = true;
-					await this.#discard(value, failure);
-				}
-			}
-			reusable = reusable && this.#state === 'active' && await this.#healthy(value);
-			// Drain can begin while the provider checks health. A healthy value must
-			// still be closed when its owner has stopped admitting reusable values.
-			reusable = reusable && this.#state === 'active' && !this.#rotated(value, this.#options.ctx.clock.now());
-			if (reusable && this.#idle.length < this.#limits.maximumIdle) {
-				this.#idle.push({ slot: value, returnedAt: this.#options.ctx.clock.now() });
-			} else {
-				reusable = false;
-				closing = true;
-				await this.#close(value, lease.reason ?? this.#reason);
-			}
-		} catch (error) {
-			releaseFailed = true;
-			releaseFailure = error;
-			// Provider-close failures are retained by their single cleanup owner.
-			// Preserve another release failure without counting that close twice.
-			if (!closing) this.#failures.push(error);
-		} finally {
-			this.#reserved.delete(value);
-			this.#events.emit(Object.freeze({ type: 'released', reusable }));
-			this.#wake();
-			this.#end();
-		}
-		if (releaseFailed) throw releaseFailure;
-	}
-
-	/** Rotation excludes active borrowers; every return/reuse checks the creation clock and granted-use count. */
-	#rotated(value: Slot<Value>, now: Temporal.Instant): boolean {
-		return value.retired === true ||
-			(this.#limits.maximumUses !== undefined && value.uses >= this.#limits.maximumUses) ||
-			(this.#limits.maximumAge !== undefined &&
-				duration.compare(value.createdAt.until(now), this.#limits.maximumAge) >= 0);
-	}
-
-	/** Treat provider health-check exceptions as an unhealthy reusable value. */
-	async #healthy(value: Slot<Value>): Promise<boolean> {
-		if (this.#options.check === undefined) return true;
-		try {
-			return await this.#options.check(value.value);
-		} catch {
-			return false;
-		}
-	}
-
-	/** Close one pool-owned value, retaining each cleanup failure once for shutdown. */
-	#close(value: Slot<Value>, reason?: unknown): Promise<void> {
-		if (value.closing) return value.closing;
-		const done = Promise.withResolvers<void>();
-		value.closing = done.promise;
-		void (async () => {
-			try {
-				await this.#options.close(value.value, reason);
-			} catch (error) {
-				this.#failures.push(error);
-				throw error;
-			} finally {
-				this.#reserved.delete(value);
-				this.#events.emit(Object.freeze({ type: 'closed-value', ...(reason === undefined ? {} : { reason }) }));
-				this.#wake();
-			}
-		})().then(() => {
-			value.retirement?.resolve();
-			done.resolve();
-		}, (error: unknown) => {
-			value.retirement?.reject(error);
-			done.reject(error);
-		});
-		return done.promise;
-	}
-
-	/** Close a value created after its acquisition became invalid, preserving primary and cleanup failures. */
-	async #discard(value: Slot<Value>, primaryFailure: unknown): Promise<never> {
-		try {
-			await this.#close(value, primaryFailure);
-		} catch (closeFailure) {
-			throw new SuppressedError(closeFailure, primaryFailure, 'Pool acquisition and cleanup failed.');
-		}
-		throw primaryFailure;
-	}
-
-	/** Retire absolute-age/use rotations unconditionally; apply the minimum floor only to idle-age expiry. */
-	async #expire(): Promise<void> {
-		if (
-			(this.#limits.maximumIdleAge === undefined && this.#limits.maximumAge === undefined) || this.#idle.length === 0
-		) return;
-		const now = this.#options.ctx.clock.now();
-		const retained: Idle<Value>[] = [];
-		const expired: Slot<Value>[] = [];
-		for (const entry of this.#idle) {
-			const age = entry.returnedAt.until(now);
-			if (
-				this.#rotated(entry.slot, now) || (this.#limits.maximumIdleAge !== undefined &&
-					duration.compare(age, this.#limits.maximumIdleAge) >= 0 &&
-					this.#idle.length - expired.length > this.#limits.minimum)
-			) {
-				this.#reserved.add(entry.slot);
-				expired.push(entry.slot);
-			} else {
-				retained.push(entry);
-			}
-		}
-		this.#idle.splice(0, this.#idle.length, ...retained);
-		const settled = await Promise.allSettled(expired.map((value) => this.#close(value, 'Pool idle timeout elapsed.')));
-		const failures = settled
-			.filter((result): result is PromiseRejectedResult => result.status === 'rejected')
-			.map((result) => result.reason);
-		if (failures.length > 0) {
-			throw new AggregateError(failures, 'One or more expired pooled values could not be closed.');
-		}
-	}
-
-	/** Block one acquisition without transferring value ownership to the waiter. */
-	#wait(ctx: Context): Promise<void> {
-		if (this.#waiters.length >= this.#limits.maximumWaiting) {
-			return Promise.reject(new PoolWaitLimitError(this.#limits.maximumWaiting));
-		}
-		return new Promise<void>((resolve, reject) => {
-			const abort = () => {
-				const index = this.#waiters.indexOf(waiter);
-				if (index >= 0) this.#waiters.splice(index, 1);
-				reject(ctx.signal.reason ?? new context.ContextCancelledError());
-			};
-			const unlink = () => ctx.signal.removeEventListener('abort', abort);
-			const waiter: Waiter = { resolve, reject, unlink };
-			if (ctx.signal.aborted) {
-				reject(ctx.signal.reason ?? new context.ContextCancelledError());
-				return;
-			}
-			this.#waiters.push(waiter);
-			ctx.signal.addEventListener('abort', abort, { once: true });
-		});
-	}
-
-	/** Wake the oldest waiter after release or cleanup may have made capacity available. */
-	#wake(): void {
-		const waiter = this.#waiters.shift();
-		if (waiter === undefined) return;
-		waiter.unlink();
-		waiter.resolve();
-	}
-
-	/** Reject every waiter when drain makes future acquisition impossible. */
-	#rejectAll(reason: unknown): void {
-		while (this.#waiters.length > 0) {
-			const waiter = this.#waiters.shift()!;
-			waiter.unlink();
-			waiter.reject(reason);
-		}
-	}
-
-	/** Record one async transition that can still affect pool ownership. */
-	#begin(): void {
-		this.#operations += 1;
-	}
-
-	/** Finish one async ownership transition and re-evaluate the drain barrier. */
-	#end(): void {
-		this.#operations -= 1;
-		if (this.#operations < 0) throw new Error('Pool active-operation count became negative.');
-		this.#settle();
-	}
-
-	/** Release the drain barrier only when no lease, creation, or async ownership transition remains. */
-	#settle(): void {
-		if (this.#state !== 'draining' || this.#leased.size > 0 || this.#creating > 0 || this.#operations > 0) return;
-		this.#resolve?.();
-		this.#resolve = undefined;
-	}
-
-	/** Surface retained provider-close failures instead of reporting a clean drain. */
-	#throwFailures(): void {
-		if (this.#failures.length === 0) return;
-		throw new AggregateError([...this.#failures], 'One or more pooled values could not be closed.');
-	}
-
-	/** Release partially initialized values and runtime resources after startup fails. */
-	async #cleanup(primaryFailure: unknown): Promise<never> {
-		await using resources = new AsyncDisposableStack();
-		resources.use(this.#events);
-		resources.use(this.#owner);
-		this.#state = 'draining';
-		const settled = await Promise.allSettled(
-			this.#idle.splice(0).map((entry) => this.#close(entry.slot, primaryFailure)),
-		);
-		const closeFailures = settled
-			.filter((result): result is PromiseRejectedResult => result.status === 'rejected')
-			.map((result) => result.reason);
-		if (closeFailures.length > 0) {
-			throw new AggregateError([primaryFailure, ...closeFailures], 'Pool startup and cleanup failed.');
-		}
-		throw primaryFailure;
 	}
 }
 

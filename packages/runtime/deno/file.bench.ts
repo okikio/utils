@@ -6,7 +6,7 @@ import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import * as file from './file.ts';
 
-const scratch = new URL('../../.tmp/bench/file-policy/', import.meta.url);
+const scratch = new URL('../../../.tmp/bench/file-policy/', import.meta.url);
 await Deno.mkdir(scratch, { recursive: true });
 const directory = await Deno.makeTempDir({ dir: fileURLToPath(scratch), prefix: 'run-' });
 try {

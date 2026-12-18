@@ -5,11 +5,13 @@ export interface SourceType {
 	readonly title: string;
 }
 
+/** Matched handler and the parameters extracted from the path. */
 export interface MatchType {
 	readonly handler: string;
 	readonly params: Readonly<Record<string, string>>;
 }
 
+/** Route input and expected matches including intentional differences. */
 export interface RouterCaseType {
 	readonly id: string;
 	readonly source: SourceType;
@@ -21,6 +23,7 @@ export interface RouterCaseType {
 	readonly difference?: string;
 }
 
+/** Request operation and expected result with upstream provenance. */
 export interface RequestCaseType {
 	readonly id: string;
 	readonly source: SourceType;
@@ -52,6 +55,7 @@ export interface RequestCaseType {
 	readonly difference?: string;
 }
 
+/** Response operation and expected result with upstream provenance. */
 export interface ResponseCaseType {
 	readonly id: string;
 	readonly source: SourceType;
@@ -81,6 +85,7 @@ export interface ResponseCaseType {
 	readonly adaptation?: string;
 }
 
+/** Observable response fields compared across implementations. */
 export interface ResponseObservationType {
 	readonly status?: number;
 	readonly body?: string;
@@ -91,6 +96,7 @@ export interface ResponseObservationType {
 	readonly bodyMissing?: boolean;
 }
 
+/** Application action and expected result with upstream provenance. */
 export interface ApplicationCaseType {
 	readonly id: string;
 	readonly source: SourceType;
@@ -104,6 +110,7 @@ export interface ApplicationCaseType {
 	readonly adaptation?: string;
 }
 
+/** Application surface exercised by the parity tests. */
 export type ApplicationType =
 	| 'encoded-param'
 	| 'encoded-static'

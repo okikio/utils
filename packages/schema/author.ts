@@ -165,6 +165,7 @@ export function object<const Fields extends Shape, const Options extends ObjectO
 	fields: Fields,
 	options: Options,
 ): ObjectReader<Fields, ResolveObjectPolicy<Options, 'reject'>>;
+/** Build an object contract from the declared fields and unknown-key policy. */
 export function object<const Fields extends Shape>(
 	fields: Fields,
 	options: ObjectOptions = {},
@@ -232,6 +233,7 @@ export function extend<
 	added: Added,
 	options: Options,
 ): ObjectReader<Omit<ObjectFields<Base>, keyof Added> & Added, ResolveObjectPolicy<Options, ObjectPolicy<Base>>>;
+/** Add fields to an existing object schema and derive the extended output shape. */
 export function extend<
 	const Base extends Shape | ObjectReader<Shape, UnknownKeys>,
 	const Added extends Shape,

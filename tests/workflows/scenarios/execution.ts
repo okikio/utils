@@ -12,6 +12,7 @@ import * as resource from '@okikio/capability/resource';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import { Approved, Engine, Policy as Base } from './events.ts';
 
+/** Transient failure used to exercise the busy path. */
 export const Busy = failure.define({
 	id: 'execution.busy',
 	description: 'The recipient is temporarily busy.',
@@ -22,6 +23,7 @@ const InputSchema = schemaCore.object({
 	fail: schemaCore.optional(schemaCore.boolean()),
 	hold: schemaCore.optional(schemaCore.boolean()),
 });
+/** Write a numeric result or signal contention with the declared Busy failure. */
 export const Work = activity.define({
 	id: 'execution.write',
 	version: '1',
@@ -41,9 +43,11 @@ export async function write(signal: AbortSignal, input: schemaCore.Output<typeof
 	if (input.fail) throw await failure.create(Busy, { data: { value: input.value } });
 	return input.value;
 }
+/** Honor the requested hold only on the first attempt so a retry can finish. */
 export const WorkLive = activity.implement(Work, {
 	run: (ctx) => write(ctx.signal, ctx.attempt > 1 ? { ...ctx.input, hold: false } : ctx.input),
 });
+/** Entry workflow driven by this scenario's test host. */
 export const Program = workflow.define({
 	id: 'execution.import',
 	version: '1',
@@ -175,6 +179,7 @@ export const ProgramLive = workflow.implement(Program, function* (ctx) {
 			return [];
 	}
 });
+/** Execution policy shared by the workflows in this scenario. */
 export const Policy = workflow.PolicySchema.parse({
 	...Base,
 	id: 'execution.policy',

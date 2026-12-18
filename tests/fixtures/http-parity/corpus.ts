@@ -23,7 +23,9 @@ export interface CaseType {
 	readonly jsonFields?: readonly string[];
 }
 
+/** Maximum body size exercised by the parity cases. */
 export const bodyLimit = 14;
+/** JSON body size boundary used in parity checks. */
 export const jsonLimit = 48;
 
 /** Explicit routing, state, error, and real streamed-input cases, including adapted upstream contracts. */
@@ -233,6 +235,7 @@ export async function upstream(request: Request): Promise<Response> {
 	});
 }
 
+/** Requests and expected responses shared by gateway implementations. */
 export const gatewayCases: readonly CaseType[] = [{
 	id: 'gateway-forwarding-policy',
 	path: '/service/echo?tag=a&tag=b',

@@ -22,6 +22,8 @@ export interface StartedType {
 
 /** A PostgreSQL-compatible server, pooler or proxy that the suite starts and stops. */
 export interface TargetType {
+	/** Maximum simultaneous client suites on one CI server. Defaults to four. */
+	readonly concurrency?: number;
 	readonly name: string;
 	/** One line for the report: what this target is and how it is configured. */
 	readonly about: string;

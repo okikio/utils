@@ -44,6 +44,7 @@ async function stopped(db: sql.Database, label: string): Promise<void> {
 }
 const json = (v: unknown) => sql.select({ v: sql.value(v, types.jsonb()) });
 
+/** Boundary cases shared by the SQL clients. */
 export const edges: readonly CaseType[] = [
 	{
 		name: 'more than 65,535 parameters fail before sending',

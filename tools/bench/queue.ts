@@ -49,7 +49,6 @@ const harnessFiles = [
 	'tools/bench/queue.ts',
 	'tools/bench/output.ts',
 	'mise.toml',
-	'.mise/tasks/bench/queue.sh',
 	'pnpm-workspace.yaml',
 	'node_modules/postgres/package.json',
 ];

@@ -7,7 +7,9 @@ const space = sql.schema('utils_actors');
 
 /** Bounds that preserve receipt keys instead of silently applying old retries again. */
 export const MaximumRetained = 4096;
+/** Upper bound on pending messages admitted for one actor. */
 export const MaximumPending = 256;
+/** Schema revision expected by this implementation. */
 export const revision = 3;
 
 const version = space.table('version', {
@@ -100,9 +102,11 @@ export const repairs = space.table('repairs', {
 export const migrationLock: sql.Statement<{ locked: undefined }> = sql.select({
 	locked: sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty)(776161007n),
 });
+/** Check whether the actor schema has already been installed. */
 export const installed: sql.Statement<{ present: boolean }> = sql.select({
 	present: sql.fn.tableExists('utils_actors', 'version'),
 });
+/** Check for the schema objects required to use the actor store. */
 export const complete: sql.Statement<{ present: boolean }> = sql.select({
 	present: sql.and(sql.fn.tableExists('utils_actors', 'actors'), sql.fn.tableExists('utils_actors', 'messages')),
 });
@@ -110,6 +114,7 @@ export const complete: sql.Statement<{ present: boolean }> = sql.select({
 export const auditable: sql.Statement<{ present: boolean }> = sql.select({
 	present: sql.fn.tableExists('utils_actors', 'repairs'),
 });
+/** Read the schema revision recorded in the database. */
 export const stored: sql.Statement<{ revision: number }> = sql.select({ revision: version.c.revision }).from(version)
 	.where(version.c.id);
 const alarmIndex = sql.createIndex(actors, {
@@ -117,6 +122,7 @@ const alarmIndex = sql.createIndex(actors, {
 	on: [actors.c.scope, actors.c.kind, actors.c.version, actors.c.alarm_at, actors.c.id],
 	where: sql.and(actors.c.alarm_at.isNotNull(), sql.not(actors.c.blocked)),
 });
+/** Statements to initialize a new actor store in dependency order. */
 export const install: readonly (sql.Ddl | sql.Statement<unknown>)[] = [
 	sql.createSchema('utils_actors'),
 	sql.createTable(version),

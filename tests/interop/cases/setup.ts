@@ -4,6 +4,7 @@ import { run } from './check.ts';
 import type { CaseType } from './types.ts';
 import { typeStatements } from './schema.ts';
 
+/** Cases that prepare database objects for later statements. */
 export const setup: readonly CaseType[] = [
 	{
 		name: 'create schema',

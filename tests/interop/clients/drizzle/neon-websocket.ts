@@ -2,6 +2,7 @@
 import { neonDriver } from '../neon/mod.ts';
 import { type ClientType } from '../types.ts';
 
+/** Configure the drizzle neon-websocket client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'drizzle-neon-websocket',
 	about: 'Drizzle on Neon over WebSockets through the package binding.',

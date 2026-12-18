@@ -24,7 +24,11 @@ async function save(ctx: ActivityContext<typeof Write | typeof Analyze | typeof 
 	) throw new Error('Cleanup destination unavailable.');
 	return { value: input.batch };
 }
+/** Persist the consumer scenario output. */
 export const write = activity.implement(Write, { run: save });
+/** Implement the analysis step for the consumer scenario. */
 export const analyze = activity.implement(Analyze, { run: save });
+/** Release the consumer scenario's temporary data. */
 export const clean = activity.implement(Clean, { run: save });
+/** Deliver the consumer scenario notification. */
 export const notify = activity.implement(Notify, { run: save });

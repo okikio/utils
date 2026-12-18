@@ -1,6 +1,7 @@
 /** The `pg` client. @module */
 import { type ClientType, urlOf } from '../types.ts';
 
+/** Configure the pg client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'pg',
 	about: 'node-postgres 8 through the package binding, which cancels by signal.',

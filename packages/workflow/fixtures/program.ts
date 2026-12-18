@@ -22,8 +22,10 @@ export function schema<Output>(validate: (value: unknown) => Output): StandardSc
 	});
 }
 
+/** Schema with the fixture's concrete payload type erased. */
 export const AnySchema = schema((value) => value);
 
+/** Failure injected by the fixture to exercise error propagation. */
 export const TestFailure = failures.define({
 	id: 'test.failure',
 	description: 'Expected failure used by workflow programming-model tests.',
@@ -35,6 +37,7 @@ export async function expected(data: unknown, message: string): Promise<failures
 	return await failures.create(TestFailure, { data, message });
 }
 
+/** Validate the text payload used by the workflow fixture. */
 export const StringSchema = schema((value) => {
 	if (typeof value !== 'string') throw new TypeError('Expected a string.');
 	return value;
@@ -85,11 +88,13 @@ export function definition(result: StandardSchemaV1 = StringSchema): workflow.Wo
 	});
 }
 
+/** Host contract used to execute fixture activities. */
 export type ActivityHost = (
 	ctx: context.Context,
 	attempt: workflow.ActivityAttemptType,
 ) => Promise<workflow.ActivityAttemptResultType>;
 
+/** Controls passed to the workflow test executor. */
 export interface ExecuteOptions {
 	/** Replace the registered local provider operation while preserving Scheduler admission and cleanup. */
 	readonly activity?: ActivityHost;

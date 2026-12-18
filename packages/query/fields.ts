@@ -45,6 +45,7 @@ export function field<const Definition extends Codec>(
 	definition: Definition,
 	options?: Omit<QueryFieldOptions<Definition['decode']>, 'encode'>,
 ): QueryField<Definition['decode']>;
+/** Describe a field and the operations a query can apply to it. */
 export function field(
 	contract: StandardSchemaV1 | Codec,
 	options: QueryFieldOptions = {},

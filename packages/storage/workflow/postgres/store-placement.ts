@@ -1,0 +1,318 @@
+import * as record from '@okikio/collection/record';
+import { ExecutionError, placement } from '@okikio/workflow';
+import type { ComputeType, EngineAffinityType } from '@okikio/workflow';
+import { address, decode, encode, fingerprint } from '@okikio/workflow/execution';
+import type { ActivationType, Claim, HostType, IdentityType, JobType } from '@okikio/workflow';
+import * as tables from './schema/mod.ts';
+import type { AllocationType, StopType } from './store.ts';
+import { allocations, capacity, hosts, jobs, runs } from './statements/mod.ts';
+import { exec, iso, one, rows, RunSchema } from './queries.ts';
+import {
+	checkCapacity,
+	lockHost,
+	lockPlacement,
+	lockUnits,
+	MaximumUnits,
+	referenceOf,
+	syncUnits,
+} from './admission.ts';
+import { fairBatch, frontier, nextRun } from './claim.ts';
+import { lane } from './fairness.ts';
+import type { StoreSession } from './session.ts';
+
+/** Null keeps unrestricted hosts compatible. Malformed data must never expand a host’s eligibility. */
+function policyHashes(value: unknown): string[] | undefined {
+	if (value === null) return undefined;
+	if (!Array.isArray(value) || !value.every((hash) => typeof hash === 'string')) {
+		throw new ExecutionError('policy_binding', 'Invalid worker policy fingerprints.');
+	}
+	return value;
+}
+/**
+
+ * Publish one executor lifetime with its definitions and limits. Replacement gets a new generation
+
+ * so old claims cannot act as the new host.
+
+ */
+async function runRegister(
+	session: StoreSession,
+	id: string,
+	definitions: readonly IdentityType[],
+	engine: string,
+	capacity: { readonly activations: number; readonly activities: number },
+	leaseMs: number,
+	registration?: {
+		readonly compute?: ComputeType;
+		readonly affinity?: EngineAffinityType;
+		/** Match the full policy saved at admission. Omit for unrestricted hosts. An empty list accepts no work. */
+		readonly policyHashes?: readonly string[];
+	},
+): Promise<HostType> {
+	const hashes = registration?.policyHashes === undefined ? null : [...new Set(registration.policyHashes)];
+	const lineage = placement.path(registration?.compute);
+	for (const node of lineage) {
+		if (node.capacity !== undefined && node.capacity > MaximumUnits) {
+			throw new RangeError(`This store supports a compute capacity of at most ${MaximumUnits}.`);
+		}
+	}
+	const supplied = registration?.affinity ?? {};
+	record.assert(supplied, 'host affinity');
+	const affinity = Object.freeze({ ...supplied });
+	for (const value of Object.values(affinity)) {
+		if (
+			!['string', 'boolean', 'number'].includes(typeof value) ||
+			(typeof value === 'number' && !Number.isFinite(value))
+		) throw new TypeError('Invalid host affinity.');
+	}
+	return await session.transaction(async (tx) => {
+		// New registrations cannot cross the version check and an actual schema upgrade.
+		await exec(tx, tables.registrationLock);
+		if ((await one(tx, tables.stored))?.version !== tables.revision) {
+			throw new ExecutionError('schema_version');
+		}
+		await lockPlacement(session.scope, tx, lineage);
+		for (const node of lineage) {
+			const saved = await one(tx, hosts.node(session.namespace, node.id));
+			if (
+				saved &&
+				(saved.generation > node.generation ||
+					(saved.generation === node.generation && await fingerprint(saved.value) !== await fingerprint(node)))
+			) {
+				throw new ExecutionError('compute_conflict');
+			}
+			await exec(tx, hosts.saveNode(session.namespace, { id: node.id, generation: node.generation, value: node }));
+			// saveNode waited for every claim that holds a share lock on this node, so its units are not in use here.
+			await syncUnits(session.scope, tx, node, saved !== undefined && saved.generation !== node.generation);
+		}
+		const registered = await one(
+			tx,
+			hosts.register({
+				namespace: session.namespace,
+				id,
+				definitions: [...definitions],
+				policyHashes: hashes,
+				engine,
+				activations: capacity.activations,
+				activities: capacity.activities,
+				lease: leaseMs,
+				compute: [...lineage],
+				affinity,
+			}),
+		);
+		return Object.freeze({ id, generation: registered!.generation });
+	});
+}
+
+/**
+ * Extend a live host registration, using the database clock.
+ * The generation check rejects a replaced host. Expiry cannot be undone by renewal.
+ * Renew this registration before renewing the attempts that depend on it.
+ */
+async function runRenewHost(session: StoreSession, host: HostType, leaseMs: number): Promise<void> {
+	await session.transaction(async (tx) => {
+		await lockHost(session.scope, tx, host, 'update');
+		await exec(tx, hosts.renew(session.namespace, host, leaseMs));
+	});
+}
+
+/** Stop admission for this generation only; an older host cannot drain its replacement. */
+async function runLeave(session: StoreSession, host: HostType): Promise<void> {
+	await exec(session.database, hosts.drain(session.namespace, host));
+}
+
+/**
+ * Claim a ready workflow turn only when the current host has activation capacity. The transaction
+ * records permission before the worker rebuilds code.
+ */
+async function runActivate(
+	session: StoreSession,
+	host: HostType,
+	definitions: readonly IdentityType[],
+): Promise<ActivationType | undefined> {
+	return await session.transaction(async (tx) => {
+		await lockHost(session.scope, tx, host);
+		await checkCapacity(session.scope, tx, host);
+		const capacity = (await one(tx, runs.activations(session.namespace, host.id)))!;
+		if (capacity.active >= capacity.limit) return;
+		// The next run in fair order across scopes, not the oldest run of the namespace.
+		const found = await nextRun(tx, session.namespace, [...definitions], policyHashes(capacity.policyHashes));
+		if (!found) return;
+		const run = RunSchema.parse(found);
+		if (!definitions.some((entry) => address(entry) === address(referenceOf(session.scope, run).definition))) {
+			await exec(tx, runs.block(session.namespace, run.id, 'missing_version'));
+			return;
+		}
+		const generation = run.generation + 1;
+		await exec(
+			tx,
+			runs.advance(session.namespace, run.id, {
+				generation,
+				host: host.id,
+				hostGeneration: host.generation,
+				lease: run.policy.claims.leaseMs,
+			}),
+		);
+		return {
+			claim: session.claim(run, run.id, generation, 0, host),
+			ref: referenceOf(session.scope, run),
+			trace: run.trace,
+			...(run.location === undefined ? {} : { location: run.location }),
+			input: encode(decode(run.input as ReturnType<typeof encode>), run.policy.limits.inputBytes),
+			policy: run.policy,
+		};
+	});
+}
+
+/**
+ * Reserve one eligible activity and all required ancestor capacity in one transaction. Competing hosts
+ * must not each admit against the same free slot. This is `takeBatch()` with a limit of one.
+ */
+async function runTake(
+	session: StoreSession,
+	host: HostType,
+	definitions: readonly IdentityType[],
+	finalizer?: boolean,
+): Promise<JobType | undefined> {
+	return (await runTakeBatch(session, host, definitions, {
+		limit: 1,
+		...(finalizer === undefined ? {} : { finalizer }),
+	}))[
+		0
+	];
+}
+
+/**
+ * Reserve up to `limit` eligible activities in one transaction, so a host with many free slots fills them with
+ * one round trip of locks and checks instead of one per job.
+ *
+ * Locks, in this order: share locks on the host's compute ancestors and host row (lockHost), the host's
+ * slot check, the candidate runs (skipping runs another claim holds), then free capacity units of each ancestor
+ * that declares a capacity, root first (lockUnits). Units are separate rows, so hosts under one shared node lock
+ * different units and claim at the same time. The batch never takes more jobs than the host's free slots or the
+ * units it locked on any ancestor.
+ */
+async function runTakeBatch(
+	session: StoreSession,
+	host: HostType,
+	definitions: readonly IdentityType[],
+	options: { readonly limit: number; readonly finalizer?: boolean; readonly wait?: boolean },
+): Promise<readonly JobType[]> {
+	if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 64) {
+		throw new RangeError('A claim batch takes 1 to 64 jobs.');
+	}
+	const finalizer = options.finalizer;
+	return await session.transaction(async (tx) => {
+		const taken: JobType[] = [];
+		await lockHost(session.scope, tx, host);
+		await checkCapacity(session.scope, tx, host);
+		const registered = (await one(tx, jobs.slots(session.namespace, host.id)))!;
+		let room = Math.min(options.limit, registered.limit - registered.active);
+		if (room <= 0) return taken;
+		const lineage = registered.compute as placement.BoundaryType[];
+		const hashes = policyHashes(registered.policyHashes);
+		const filter = {
+			...(hashes === undefined ? {} : { policyHashes: hashes }),
+			wait: options.wait ?? true,
+			definitions: [...definitions],
+			lineage,
+			affinity: registered.affinity,
+			...(finalizer === undefined ? {} : { finalizer }),
+		};
+		// Leaves with ready work in this host's lanes, and the tree above them. Capacity is locked only for as many
+		// jobs as the leaves hold, so an idle namespace locks nothing.
+		const found = await frontier(tx, session.namespace, definitions.map(lane), finalizer, room, hashes);
+		if (found === undefined) return taken;
+		room = Math.min(room, found.tree.root.ready);
+		if (room <= 0) return taken;
+		const units = await lockUnits(session.scope, tx, lineage, room, options.wait === false);
+		for (const held of units.values()) room = Math.min(room, held.length);
+		if (room <= 0) return taken;
+		const picks = { count: session.picks };
+		taken.push(
+			...await fairBatch({
+				store: session.scope,
+				units,
+				tx,
+				lanes: definitions.map(lane),
+				filter,
+				room,
+				sweep: session.fairness,
+				picks,
+				take: (candidate) => session.takeOne(tx, host, candidate),
+			}, found),
+		);
+		session.picks = picks.count;
+		return taken;
+	});
+}
+
+/** A committed reservation must precede every external start, including a retry after a lost response. */
+async function runAllocate(session: StoreSession, claim: Claim, provider: string): Promise<string> {
+	if (!provider.trim() || provider.length > 128) {
+		throw new RangeError('Expected a provider name of 1 to 128 characters.');
+	}
+	return await session.transaction(async (tx) => {
+		await session.guard(tx, claim);
+		const saved = await one(tx, allocations.attempt(session.namespace, claim));
+		if (saved) {
+			if (saved.provider !== provider || saved.stopped !== null) throw new ExecutionError('allocation_conflict');
+			return saved.id;
+		}
+		const host = await one(
+			tx,
+			hosts.lineage(session.namespace, { id: claim.hostId, generation: claim.hostGeneration }),
+		);
+		const owners = (host!.compute as placement.BoundaryType[]).filter((node) => node.capacity !== undefined);
+		if (!owners.length) throw new ExecutionError('capacity_required');
+		const units = await rows(tx, allocations.units(session.namespace, claim));
+		if (
+			units.length !== owners.length ||
+			owners.some((owner) => !units.some((unit) => unit.owner === capacity.node(owner.id)))
+		) {
+			throw new ExecutionError('capacity_busy');
+		}
+		const id = crypto.randomUUID();
+		await exec(tx, allocations.record(session.namespace, id, provider, claim, owners));
+		await exec(tx, allocations.reserve(session.namespace, id, claim));
+		return id;
+	});
+}
+
+/** Unconfirmed launches remain visible after a run is pruned or the original worker disappears. */
+async function runAllocations(
+	session: StoreSession,
+	{ after, limit = 100 }: { after?: string; limit?: number } = {},
+): Promise<readonly AllocationType[]> {
+	session.assert();
+	if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Expected 1 to 100 allocations.');
+	const pending = await rows(session.database, allocations.pending(session.namespace, limit, after));
+	return pending.map((row) => ({ ...row, created: iso(row.created) }));
+}
+
+/** The controller can finish after the worker loses its claim, even from another store view. */
+async function runConfirmStopped(session: StoreSession, { id, provider, evidence }: StopType): Promise<void> {
+	if (!evidence.trim() || evidence.length > 512) {
+		throw new RangeError('Expected a stop receipt of 1 to 512 characters.');
+	}
+	await session.transaction(async (tx) => {
+		const saved = await one(tx, allocations.receipt(session.namespace, id));
+		if (!saved || saved.provider !== provider || (saved.evidence !== null && saved.evidence !== evidence)) {
+			throw new ExecutionError('allocation_conflict');
+		}
+		if (saved.evidence !== null) return;
+		await exec(tx, allocations.stop(session.namespace, id, evidence));
+		await exec(tx, allocations.release(session.namespace, id));
+	});
+}
+export {
+	runActivate,
+	runAllocate,
+	runAllocations,
+	runConfirmStopped,
+	runLeave,
+	runRegister,
+	runRenewHost,
+	runTake,
+	runTakeBatch,
+};
