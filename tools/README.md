@@ -232,7 +232,12 @@ The latter steps continue after a preceding failed check unless the job is cance
 fails the shared job. `Required checks` verifies the selected benchmark and example lanes against that one result;
 it never considers a skipped or failed combined job successful.
 
-Sharing setup may reduce billed seconds; it does not guarantee lower wall-clock time. Measure a successful hosted run
+Source checks fan out into two jobs after selection. The policy job checks formatting, lint, security and test registration.
+The packages job checks manifests, documentation and types. Both run with task-cache reuse disabled, retain per-task
+timings in their summaries, and must succeed for the shared source result to pass. Full planning starts with Node
+and selects all owners without restoring the workspace dependencies. Selective planning still uses pnpm's workspace graph.
+
+Sharing setup may reduce billed seconds. Measure a successful hosted run
 and check the repository's protected required check names before merging, because the individual
 `Benchmark correctness` and `Copyable examples` job names become one combined status.
 

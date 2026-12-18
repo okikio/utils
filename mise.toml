@@ -311,14 +311,15 @@ run = "node tools/testing/run.ts soak"
 [tasks."ci:source"]
 description = "Qualify source before runtime and artifact checks"
 hide = true
+depends = ["ci:source:policy", "ci:source:packages"]
+
+[tasks."ci:source:policy"]
+description = "Check source policy, workflow security and test registration"
+hide = true
 depends = [
   "check:format",
-  "check:docs",
   "check:lint",
   "check:security",
-  "check:types",
-  "check:portable",
-  "check:packages",
   "check:tests",
   "check:wasm",
   "check:contracts",
@@ -327,6 +328,11 @@ depends = [
   "check:lock",
   "check:secrets",
 ]
+
+[tasks."ci:source:packages"]
+description = "Check package declarations, public docs and runtime type compatibility"
+hide = true
+depends = ["check:packages", "check:docs", "check:types", "check:portable"]
 
 [tasks."bench:challengers"]
 description = "Record counterbalanced independent HTTP implementation measurements"
