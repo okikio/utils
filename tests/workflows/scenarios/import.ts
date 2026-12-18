@@ -26,6 +26,7 @@ export const RecordExit = activity.define({
 	placement: engine.require(ImportEngine),
 	resources: [Store, Gate],
 });
+/** Record the exit once and reuse its receipt after a retry. */
 export const RecordExitLive = activity.implement(RecordExit, {
 	async run(ctx) {
 		const store = await ctx.get(Store);
@@ -57,6 +58,7 @@ export const Resolve = activity.define({
 	placement: engine.require(ImportEngine),
 	resources: [Store, Gate],
 });
+/** Resolve one batch under the current claim and stop if the import was superseded. */
 export const ResolveLive = activity.implement(Resolve, {
 	async run(ctx) {
 		const store = await ctx.get(Store);
@@ -103,6 +105,7 @@ export const Resolution = workflow.define({
 	result: BatchResultSchema,
 	activities: [Resolve],
 });
+/** Advance the batch cursor until resolution completes or a newer import takes over. */
 export const ResolutionLive = workflow.implement(Resolution, function* (ctx) {
 	let after = 0;
 	for (let batch = 0; batch <= 1000; batch++) {
@@ -122,6 +125,7 @@ export const Verify = activity.define({
 	placement: engine.require(ImportEngine),
 	resources: [Database, Store],
 });
+/** Verify the import against stored data and reuse the receipt on a repeated call. */
 export const VerifyLive = activity.implement(Verify, {
 	async run(ctx) {
 		const { sql } = await ctx.get(Database);

@@ -1,6 +1,7 @@
 /** The `kysely` client. @module */
 import { type ClientType, urlOf } from '../types.ts';
 
+/** Configure the kysely client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'kysely',
 	about: "Kysely 0.29 on node-postgres through the package binding and Kysely's `sql` tag.",

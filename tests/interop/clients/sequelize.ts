@@ -4,6 +4,7 @@ import { type ClientType, port, urlOf } from './types.ts';
 
 type Rows = readonly Record<string, unknown>[];
 
+/** Configure the sequelize client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'sequelize',
 	about: 'Sequelize 6 through `query(text, { bind })`.',

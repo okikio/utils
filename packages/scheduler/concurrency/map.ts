@@ -33,6 +33,7 @@ export function map<Item, Value, Failure>(
 	) => Result<Value, Failure> | PromiseLike<Result<Value, Failure>>,
 	options: MapOptionsType & { readonly mode: 'settled' },
 ): AsyncIterable<Result<Value, Failure>>;
+/** Apply the mapper to the input under the configured concurrency limit. */
 export function map<Item, Value>(
 	source: Iterable<Item> | AsyncIterable<Item>,
 	transform: (item: Item, context: PooledOperationContext) => Value | PromiseLike<Value>,

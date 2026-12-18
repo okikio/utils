@@ -46,6 +46,7 @@ export type CreatedResponseBody<Definition extends ResponseDefinition> = Definit
 	? null
 	: Exclude<ResponseBody<Definition>, undefined>;
 
+/** Default query parameter names used for pagination links. */
 export const defaultParameters = Object.freeze(
 	{
 		cursor: 'cursor',

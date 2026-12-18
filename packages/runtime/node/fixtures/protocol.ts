@@ -33,6 +33,7 @@ const NumberSchema = schema.define((value: unknown): number => {
 	if (typeof value !== 'number') return schema.reject('Expected a number.');
 	return value;
 });
+/** Message contract shared by the fixture and its host. */
 export const Protocol = worker.protocol({
 	compatibility: {
 		contract: 'native.runtime.thread',

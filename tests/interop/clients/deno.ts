@@ -63,6 +63,7 @@ export async function open(
 	};
 }
 
+/** Enumerate the deno clients for the interoperability matrix. */
 export const clients: readonly ClientType[] = [
 	{
 		name: 'deno-postgres',

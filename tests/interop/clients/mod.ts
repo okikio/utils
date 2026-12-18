@@ -1,4 +1,4 @@
-/** Every client the suite runs, in report order. Each has its own module, so a change to one reruns only its cells. @module */
+/** Every client the suite runs, in report order. @module */
 import { clients as bun } from './bun.ts';
 import { clients as deno } from './deno.ts';
 import { client as drizzle } from './drizzle/mod.ts';
@@ -28,6 +28,7 @@ import type { ClientType } from './types.ts';
 
 export type { ClientType, OpenedType } from './types.ts';
 
+/** Enumerate the available clients for the interoperability matrix. */
 export const clients: readonly ClientType[] = [
 	postgresjs,
 	postgresjsUnprepared,

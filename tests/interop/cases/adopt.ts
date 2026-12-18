@@ -3,6 +3,7 @@ import { drift, generate, inspect } from '@okikio/sql/postgres/adopt';
 import { same } from './check.ts';
 import type { CaseType } from './types.ts';
 
+/** Cases that exercise adoption of existing database objects. */
 export const adopt: readonly CaseType[] = [
 	{
 		name: 'inspect, generate and drift agree with the definitions',

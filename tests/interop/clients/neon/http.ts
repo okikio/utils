@@ -4,6 +4,7 @@ import { neonDriver } from './mod.ts';
 
 type Rows = readonly Record<string, unknown>[];
 
+/** Configure the neon http client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'neon-http',
 	about: "Neon's serverless driver over HTTP: `neon(url).query(text, values)`, with the signal on the request. HTTP " +

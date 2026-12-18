@@ -5,7 +5,9 @@ import * as actors from '@okikio/workflow/actors';
 import type { Sql } from 'postgres';
 import { Counter } from './counter.ts';
 
+/** Effect observed when the counter records a note. */
 export const Note = effects.define({ id: 'actors.note.v1', value: schema.number() });
+/** Counter actor whose updates emit note effects. */
 export const NotedCounter = actors.define({
 	...Counter,
 	kind: 'noted-counter',
@@ -20,11 +22,13 @@ export const NotedCounter = actors.define({
 	},
 });
 
+/** Prepare the actor scenario before sending messages. */
 export async function prepare(database: Sql) {
 	await database`create table if not exists actor_effect_inbox (namespace text, key text, primary key (namespace, key))`;
 	await database`create table if not exists actor_effect_notes (namespace text, value integer)`;
 }
 
+/** Destination for effects emitted by the actor. */
 export function receiver(database: Sql, namespace: string, accepted?: () => Promise<void>) {
 	return effects.implement(Note, async (_context, occurrence) => {
 		await database.begin(async (tx) => {

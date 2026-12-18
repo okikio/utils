@@ -2,6 +2,7 @@
 import type { CompiledType, Executor } from '@okikio/sql/postgres';
 import { type ClientType, port, urlOf } from './types.ts';
 
+/** Configure the pg-promise client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'pg-promise',
 	about: 'pg-promise 12 through `any(text, values)`.',

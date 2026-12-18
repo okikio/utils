@@ -4,6 +4,7 @@ import { aborting, type ClientType, port, positional, urlOf } from './types.ts';
 
 type Rows = readonly Record<string, unknown>[];
 
+/** Configure the mikroorm client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'mikroorm',
 	about: 'MikroORM 7 through `em.execute(text, values, { signal })` with `?` placeholders.',

@@ -19,6 +19,7 @@ export function digest(name: AlgorithmType, input: InputType, encoding?: 'bytes'
 export function digest(name: AlgorithmType, input: InputType, encoding: 'hex' | 'base64url'): Promise<string>;
 /** Hash input with a runtime-selected output encoding. */
 export function digest(name: AlgorithmType, input: InputType, encoding: EncodingType): Promise<Uint8Array | string>;
+/** Compute the content identifier used by the workflow assertions. */
 export function digest(
 	name: AlgorithmType,
 	input: InputType,

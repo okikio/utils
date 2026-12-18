@@ -9,7 +9,9 @@ import * as resource from '@okikio/capability/resource';
 import * as workflow from '@okikio/workflow';
 import * as scheduler from '@okikio/scheduler';
 
+/** Engine identity shared by the fixture's workflow definitions. */
 export const Engine = engine.define({ id: 'nested.probe' });
+/** Validate receipt values at the fixture boundary. */
 export const ReceiptSchema = schema.object({
 	owner: schema.string(),
 	instance: schema.string(),
@@ -20,15 +22,18 @@ export const ReceiptSchema = schema.object({
 	finished: schema.number(),
 	checksum: schema.number(),
 });
+/** Validated receipt returned to the parent workflow. */
 export type ReceiptType = schema.Output<typeof ReceiptSchema>;
 /** Host collection owns the instance; each activity borrows it and joins its own release. */
 export const State = resource.define<{ readonly instance: string; count: number; finished: number }>()({
 	id: 'nested.state',
 	description: 'Retain a counter on its physical execution host.',
 });
+/** Assign each resource instance an identity and track started and finished calls. */
 export const StateLive = resource.implement(State, {
 	create: () => ({ instance: crypto.randomUUID(), count: 0, finished: 0 }),
 });
+/** Return a receipt for work using the host’s shared state. */
 export const Work = activity.define({
 	id: 'nested.work',
 	version: '1',
@@ -37,6 +42,7 @@ export const Work = activity.define({
 	resources: [State],
 	placement: engine.require(Engine),
 });
+/** Update shared counters and defer completion so the host can observe cleanup. */
 export const Live = activity.implement(Work, {
 	async run(ctx) {
 		const state = await ctx.get(State);
@@ -70,6 +76,7 @@ export const Live = activity.implement(Work, {
 		};
 	},
 });
+/** Nested workflow invoked by the parent in this scenario. */
 export const Child = workflow.define({
 	id: 'nested.child',
 	version: '1',
@@ -77,6 +84,7 @@ export const Child = workflow.define({
 	result: schema.array(ReceiptSchema),
 	activities: [Work],
 });
+/** Workflow that delegates part of its work to the child. */
 export const Parent = workflow.define({
 	id: 'nested.parent',
 	version: '1',
@@ -84,15 +92,18 @@ export const Parent = workflow.define({
 	result: schema.array(ReceiptSchema),
 	workflows: [Child],
 });
+/** Commit the first result before blocking the next attempt for recovery. */
 export const ChildLive = workflow.implement(Child, function* (ctx) {
 	// Preserve one committed result before blocking the next attempt for the crash.
 	const a = yield* activity.request(Work, ctx.input === 'slow' ? 'value' : ctx.input);
 	const b = yield* activity.request(Work, ctx.input);
 	return [a, b];
 });
+/** Start the child with the parent’s input and return its result. */
 export const ParentLive = workflow.implement(Parent, function* (ctx) {
 	return yield* workflow.child(Child, ctx.input);
 });
+/** Execution policy shared by the workflows in this scenario. */
 export const Policy = workflow.PolicySchema.parse({
 	id: 'nested.policy',
 	version: '1',

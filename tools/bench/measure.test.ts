@@ -29,8 +29,6 @@ describe('benchmark report ownership', () => {
 				'pnpm-workspace.yaml': 'packages: []\n',
 				'mise.lock': '',
 				'mise.toml': '',
-				'.mise/tasks/bench/run.sh': '',
-				'.mise/tasks/prepare/challengers.sh': '',
 				'packages/example/report.bench.ts': `
 import { writeFileSync } from 'node:fs';
 import process from 'node:process';

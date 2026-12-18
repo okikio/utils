@@ -1,0 +1,236 @@
+import type { EffectEncoded } from '@okikio/capability/effect';
+import postgresjs from 'postgres';
+import type { Options, Sql } from 'postgres';
+import { ExecutionError } from '@okikio/workflow';
+import { decode, encode, fingerprint, ReferenceSchema } from '@okikio/workflow/execution';
+import type { AdmissionType, Claim, IdentityType, OutcomeType, ReferenceType, SnapshotType } from '@okikio/workflow';
+import * as sql from '@okikio/sql/postgres';
+import { isClient } from '@okikio/sql/postgres/postgresjs';
+import * as tables from './schema/mod.ts';
+import { history, maintenance, runs } from './statements/mod.ts';
+import { exec, on, one, rows, terminal, type Tx } from './queries.ts';
+import { acceptQueued, checkBudget, readRun, referenceOf } from './admission.ts';
+import { recordOutcome } from './finish.ts';
+import type { StoreSession } from './session.ts';
+
+/** Close this view's notification connections without closing the borrowed query pool. */
+async function runDispose(session: StoreSession): Promise<void> {
+	session.closed = true;
+	await Promise.all([...session.subscriptions].map((close) => close()));
+}
+
+/** Own one notification connection for this subscription. Closing it also releases any reconnected session. */
+async function runSubscribe(session: StoreSession, notify: () => void): Promise<() => Promise<void>> {
+	session.assert();
+	if (!session.notifications || !isClient(session.database)) {
+		// Without LISTEN, new work waits for the worker's idle scan (pollIntervalMs). Say so once per subscription,
+		// so a steady one-second delay has a visible cause.
+		session.instrument.notice('workflow.notifications', {
+			state: 'off',
+			reason: session.notifications ? 'unsupported_client' : 'disabled',
+		}, 'warning');
+		return async () => {};
+	}
+	let active = true;
+	// Postgres.js itself clones these parsed options for LISTEN. Its public constructor
+	// type omits parsed host/port arrays, so keep this adaptation at the driver boundary.
+	const options = (session.database as Sql).options;
+	const listener = postgresjs({ ...options, max: 1, onclose() {} } as unknown as Options<Record<string, never>>);
+	/** Release this subscription once, including after LISTEN reconnects. */
+	const close = async () => {
+		if (!active) return;
+		active = false;
+		session.subscriptions.delete(close);
+		await listener.end({ timeout: 1 });
+	};
+	session.subscriptions.add(close);
+	try {
+		await listener.listen('utils_workflow', (namespace) => {
+			if (active && namespace === session.namespace) notify();
+		}, () => {
+			if (active) notify();
+		});
+		session.assert();
+		return close;
+	} catch (error) {
+		await close();
+		throw error;
+	}
+}
+
+/** Find runnable work and saved deadlines for the slots this worker can fill. */
+async function runNext(session: StoreSession, options?: {
+	readonly policyHashes?: readonly string[];
+	readonly workflows?: readonly IdentityType[];
+	readonly activities: readonly IdentityType[];
+	readonly finalizers: readonly IdentityType[];
+}): Promise<number | undefined> {
+	session.assert();
+	const found = (await one(session.database, maintenance.next(session.namespace, options)))!;
+	if (found.due === null) return undefined;
+	// Round up to whole milliseconds, never below zero, as the deadline's distance from database time.
+	const distance = Number(found.due.epochNanoseconds - found.now.epochNanoseconds) / 1_000_000;
+	return Math.max(0, Math.ceil(distance));
+}
+
+/**
+ * Read the installed revision and required schema features before declaring this store ready. No
+ * migration runs implicitly.
+ */
+async function runCheck(session: StoreSession, signal?: AbortSignal): Promise<void> {
+	session.assert();
+	signal?.throwIfAborted();
+	// Refuse a partially installed or incompatible schema before accepting worker readiness: the revision must match
+	// and every column this revision defines must exist with its type.
+	const tx = on(session.database);
+	const stored = await sql.one(tx, tables.stored, { signal }).catch((error) => {
+		signal?.throwIfAborted();
+		if ((error as { code?: unknown }).code === '42P01') return undefined;
+		throw error;
+	});
+	const found = new Set(
+		(await sql.rows(tx, tables.installed, { signal })).map((item) => `${item.table}.${item.column} ${item.type}`),
+	);
+	signal?.throwIfAborted();
+	if (stored?.version !== tables.revision || [...tables.expected].some((item) => !found.has(item))) {
+		throw new ExecutionError('schema_version');
+	}
+}
+
+/** Admit a root request or a guarded successor, optionally in the caller's own transaction. */
+async function runAccept(session: StoreSession, input: AdmissionType, native?: unknown): Promise<ReferenceType> {
+	session.assert();
+	const work = async (tx: Tx) => {
+		const parent = input.claim === undefined ? undefined : (await session.guard(tx, input.claim)).run;
+		if (
+			parent && (parent.scope !== input.scope || await fingerprint(parent.policy) !== await fingerprint(input.policy))
+		) throw new ExecutionError('successor_policy');
+		return await acceptQueued(session.scope, tx, input, parent, 'successor');
+	};
+	return native === undefined ? await session.transaction(work) : await work(session.native(native));
+}
+
+/**
+ * Read a saved run and bounded progress observations after checking its exact reference. Intended
+ * success can precede required finalization.
+ */
+async function runGet(
+	session: StoreSession,
+	ref: ReferenceType,
+	options: { readonly children?: boolean } = {},
+): Promise<SnapshotType> {
+	session.reference(ref);
+	const run = await readRun(session.scope, session.database, ref.id);
+	session.matches(run, ref);
+	const reports = await rows(session.database, history.reports(session.namespace, run, options.children ?? false));
+	return Object.freeze({
+		ref: referenceOf(session.scope, run),
+		state: run.state,
+		control: run.control,
+		...(run.continued_to === null ? {} : { continuedTo: referenceOf(session.scope, { ...run, id: run.continued_to }) }),
+		progressTruncated: reports.length > 1000,
+		progress: reports.slice(0, 1000).map((row) => {
+			const occurrence = decode(row.occurrence as ReturnType<typeof encode>) as EffectEncoded;
+			return {
+				job: row.job,
+				attempt: row.attempt,
+				revision: row.revision,
+				effect: occurrence,
+				progress: occurrence.value,
+				operation: row.path,
+				run: ReferenceSchema.parse({
+					id: row.run,
+					namespace: session.namespace,
+					scope: row.scope,
+					definition: { kind: row.kind, id: row.definition, version: row.version },
+				}),
+			};
+		}),
+		epoch: run.epoch,
+		...(run.outcome === null ? {} : { exit: run.outcome }),
+		...(run.reason === null ? {} : { reason: run.reason }),
+	});
+}
+
+/** Persist a bounded latest report under the same attempt check used for business writes. */
+async function runReport(session: StoreSession, claim: Claim, effect: EffectEncoded, sequence: number): Promise<void> {
+	if (!Number.isSafeInteger(sequence) || sequence < 1) throw new ExecutionError('progress_sequence');
+	await session.transaction(async (tx) => {
+		const { run } = await session.guard(tx, claim);
+		const occurrence = decode(encode(effect, run.policy.limits.resultBytes)) as EffectEncoded;
+		const old = await one(tx, history.report(session.namespace, run.id, claim.jobId, occurrence.id));
+		if (old && old.generation === claim.generation && old.sequence >= sequence) return;
+		const saved = encode(occurrence, run.policy.limits.resultBytes);
+		const bytes = new TextEncoder().encode(JSON.stringify(saved)).byteLength + occurrence.id.length * 3 + 128;
+		await checkBudget(session.scope, tx, run, bytes - (old?.bytes ?? 0));
+		await exec(
+			tx,
+			history.saveReport({
+				namespace: session.namespace,
+				run: run.id,
+				job: claim.jobId,
+				effect: occurrence.id,
+				generation: claim.generation,
+				sequence,
+				attempt: claim.sequence,
+				revision: crypto.randomUUID(),
+				occurrence: saved,
+				bytes,
+			}),
+		);
+	});
+}
+
+/** Retain early delivery. The run lock serializes delivery, wait installation, timeout, and cancellation. */
+async function runSend(
+	session: StoreSession,
+	ref: ReferenceType,
+	event: string,
+	key: string,
+	value: ReturnType<typeof encode>,
+): Promise<void> {
+	session.reference(ref);
+	if (!event.trim() || event.length > 256 || !key.trim() || key.length > 512) throw new ExecutionError('event_key');
+	await session.transaction(async (tx) => {
+		const run = await readRun(session.scope, tx, ref.id, true);
+		session.matches(run, ref);
+		if (run.kind !== 'workflow') throw new ExecutionError('event_binding');
+		const checked = encode(decode(value), run.policy.limits.inputBytes);
+		const hash = await fingerprint(checked);
+		const old = await one(tx, history.event(session.namespace, run.id, event, key));
+		if (old) {
+			if (old.fingerprint !== hash) throw new ExecutionError('event_conflict');
+			return;
+		}
+		if (
+			run.outcome !== null || run.continuation !== null || run.state === 'blocked' || terminal.includes(run.state)
+		) throw new ExecutionError('event_closed');
+		const wait = await one(tx, history.waiting(session.namespace, run.id, event, key));
+		if (wait && (wait.outcome !== null || wait.expired)) throw new ExecutionError('event_closed');
+		const bytes = new TextEncoder().encode(JSON.stringify(checked)).byteLength + event.length * 3 + key.length * 3 +
+			128;
+		await checkBudget(session.scope, tx, run, bytes);
+		await exec(
+			tx,
+			history.deliver({
+				namespace: session.namespace,
+				run: run.id,
+				event,
+				key,
+				value: checked,
+				fingerprint: hash,
+				bytes,
+			}),
+		);
+		if (wait) {
+			const outcome: OutcomeType = {
+				type: 'success',
+				value: encode({ type: 'received', value: decode(checked) }, run.policy.limits.resultBytes),
+			};
+			if (await recordOutcome(session.scope, tx, run, wait.path, outcome)) {
+				await exec(tx, runs.wake(session.namespace, run.id));
+			}
+		}
+	});
+}
+export { runAccept, runCheck, runDispose, runGet, runNext, runReport, runSend, runSubscribe };

@@ -14,6 +14,7 @@ import { Policy as Base, Work, WorkLive } from './execution.ts';
 /** Explicit test load, bounded to keep accidental local runs finite. */
 export const count = Number(process.env.UTILS_WORKFLOW_PRESSURE_RUNS ?? 128);
 if (!Number.isSafeInteger(count) || count < 33 || count > 2000) throw new RangeError('Pressure runs must be 33..2000.');
+/** Entry workflow driven by this scenario's test host. */
 export const Program = workflow.define({
 	id: 'pressure.approved-work',
 	version: '1',
@@ -21,10 +22,12 @@ export const Program = workflow.define({
 	result: schemaCore.number(),
 	activities: [Work],
 });
+/** Keep the workflow waiting for approval while other requests compete for admission. */
 export const ProgramLive = workflow.implement(Program, function* (ctx) {
 	yield* workflow.wait({ event: Approved, key: 'approval' });
 	return yield* activity.request(Work, { value: ctx.input });
 });
+/** Execution policy shared by the workflows in this scenario. */
 export const Policy = workflow.PolicySchema.parse({
 	...Base,
 	id: 'pressure.policy',

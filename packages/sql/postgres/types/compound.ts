@@ -75,9 +75,10 @@ export function array<T>(element: SqlType<T>): SqlType<readonly T[]> {
 	}) as SqlType<readonly T[]>;
 }
 
-/** The fields of a composite type: field name to type. */
-// deno-lint-ignore no-explicit-any -- `SqlType` is invariant in its value, so only `any` accepts every field type.
-export type FieldsType = Readonly<Record<string, SqlType<any>>>;
+/** Named fields of the compound SQL value. */
+export type FieldsType =
+	// deno-lint-ignore no-explicit-any -- `SqlType` is invariant in its value, so only `any` accepts every field type.
+	Readonly<Record<string, SqlType<any>>>;
 
 /** The JavaScript value of a composite type. */
 export type FieldValuesType<F extends FieldsType> = {

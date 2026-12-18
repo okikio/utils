@@ -2,6 +2,7 @@
 import { GenericContainer, type StartedNetwork, type StartedTestContainer, Wait } from 'testcontainers';
 import { ready, type StartedType, type TargetType } from './types.ts';
 
+/** Test credential used only for the isolated database fixtures. */
 export const password = 'interop';
 
 /** Start a container that follows the official image's conventions, optionally on a network under the alias `db`. */

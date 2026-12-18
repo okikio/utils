@@ -4,6 +4,7 @@ import { type ClientType, port, upper, urlOf } from './types.ts';
 
 type Rows = readonly Record<string, unknown>[];
 
+/** Configure the typeorm client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'typeorm',
 	about: 'TypeORM 1.1 through `DataSource.query(text, values)`.',

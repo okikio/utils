@@ -96,6 +96,7 @@ export function from(value: number, unit: Unit): Temporal.Duration;
  * ```
  */
 export function from(value: bigint, unit: ClockUnit): Temporal.Duration;
+/** Build a Temporal duration from an existing duration input or an amount and its unit. */
 export function from(value: DurationInput | number | bigint, unit?: Unit): Temporal.Duration {
 	if (typeof value !== 'number' && typeof value !== 'bigint') {
 		if (unit !== undefined) throw new TypeError('A duration count must be a number or bigint.');

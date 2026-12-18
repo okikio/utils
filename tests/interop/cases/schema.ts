@@ -93,8 +93,10 @@ export function tables(name: string, types: TypesType = postgresTypes) {
 	return { kinds, nodes, history, extras, typed, mood, pair, triggers, types };
 }
 
+/** Table definitions passed to each SQL case. */
 export type TablesType = ReturnType<typeof tables>;
 
+/** First table fixture shared across SQL cases. */
 export const t1 = temporal.Instant.from('2026-01-02T03:04:05.123456Z');
 const t0 = temporal.Instant.from('1969-12-31T23:59:59.999999Z');
 

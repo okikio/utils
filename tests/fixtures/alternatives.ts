@@ -37,38 +37,53 @@ export interface AlternativeCase {
 	readonly alternative: () => unknown | Promise<unknown>;
 }
 
+/** Validate port values at the fixture boundary. */
 export const PortSchema = z.coerce.number().int().min(1).max(65535).describe('TCP listener port.');
+/** Validate mode values at the fixture boundary. */
 export const ModeSchema = z.enum(['development', 'production']).describe('Application mode.');
+/** Validate owned port values at the fixture boundary. */
 export const OwnedPortSchema = schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 });
+/** Parsed environment settings shared by the comparison implementations. */
 export const Environment = defineEnvironment({
 	PORT: variable(OwnedPortSchema, { description: 'TCP listener port.' }),
 	MODE: variable(schema.oneOf(['development', 'production']), { description: 'Application mode.' }),
 });
+/** Validate environment values at the fixture boundary. */
 export const EnvironmentSchema = z.object({ PORT: PortSchema, MODE: ModeSchema });
+/** Unparsed input shared by environment decoders. */
 export const rawEnvironment = Object.freeze({ PORT: '8787', MODE: 'production' });
+/** Timestamp used to compare codec round trips. */
 export const timestamp = '2026-01-01T00:00:00.000Z';
+/** Convert between the timestamp wire representation and its runtime value. */
 export const TimestampCodec = DateSchema;
+/** Zod implementation of the same timestamp round trip. */
 export const ZodTimestampCodec = z.codec(z.iso.datetime(), z.date(), {
 	decode: (value) => new Date(value),
 	encode: (value) => value.toISOString(),
 });
+/** CSV input shared by all parser candidates. */
 export const csvSource = 'Company,Note,Value\r\n"Northstar, Inc.","line 1\nline 2",001\r\n雪,"a ""quote""",0\r\n';
+/** Rows expected from every CSV candidate. */
 export const csvExpected = Object.freeze([
 	Object.freeze(['Northstar, Inc.', 'line 1\nline 2', '001']),
 	Object.freeze(['雪', 'a "quote"', '0']),
 ]);
+/** XML input shared by sitemap readers. */
 export const sitemapSource = '<sm:urlset xmlns:sm="http://www.sitemaps.org/schemas/sitemap/0.9">' +
 	'<sm:url><sm:loc>https://example.com/?a=1&amp;b=2</sm:loc></sm:url>' +
 	'<sm:url><sm:loc><![CDATA[https://example.com/雪]]></sm:loc></sm:url></sm:urlset>';
+/** Input values shared by the mapping candidates. */
 export const mapValues = Object.freeze(Array.from({ length: 32 }, (_, index) => index));
 
 /** Collect only CSV data cells; source-header interpretation and metadata are excluded from the shared output. */
 export function csvUtility(source = csvSource): readonly (readonly string[])[] {
 	return parseCsvUtility(source, { headerRow: 1 }).rows.map((row) => row.values);
 }
+/** Parse the comparison input with the npm CSV implementation. */
 export function csvNpm(source = csvSource): string[][] {
 	return (parseNpmCsv(source, { cast: false, bom: true }) as string[][]).slice(1);
 }
+/** Parse the comparison input with the standard library CSV implementation. */
 export function csvStd(source = csvSource): string[][] {
 	return (parseCsv(source, { fieldsPerRecord: 3 }) as string[][]).slice(1);
 }
@@ -83,10 +98,12 @@ export async function mapUtility(values: readonly number[] = mapValues, maximum 
 		},
 	}));
 }
+/** Run the mapping workload using p-limit for admission. */
 export async function mapPLimit(values: readonly number[] = mapValues, maximum = 4): Promise<readonly number[]> {
 	const limit = pLimit(maximum);
 	return await Promise.all(values.map((value) => limit(() => value * 3 + 1)));
 }
+/** Run the mapping workload with standard library concurrency controls. */
 export async function mapStd(values: readonly number[] = mapValues, maximum = 4): Promise<readonly number[]> {
 	return await Array.fromAsync(pooledMap(maximum, values, (value) => Promise.resolve(value * 3 + 1)));
 }
@@ -117,6 +134,7 @@ export function sitemapSaxes(source = sitemapSource): readonly string[] {
 	parser.write(source).close();
 	return urls;
 }
+/** Read the comparison sitemap through Utils. */
 export function sitemapUtility(source = sitemapSource): readonly string[] {
 	return locations({
 		url: 'https://example.com/sitemap.xml',
@@ -141,12 +159,14 @@ honoApp.get('/accounts/:id', (ctx) => ctx.json({ id: ctx.req.param('id') }));
 export async function routeUtility(): Promise<unknown> {
 	return await (await fetchApp.fetch(new Request('https://example.com/accounts/42'))).json();
 }
+/** Resolve the comparison request with Hono. */
 export async function routeHono(): Promise<unknown> {
 	return await (await honoApp.fetch(new Request('https://example.com/accounts/42'))).json();
 }
 
 /** UTF-8 framing on finite known input, with both consumers holding only their resulting line array. */
 export const lineSource = 'snow:雪\r\nsecond\nlast';
+/** Read the same input through the Utils line reader. */
 export async function linesUtility(): Promise<readonly string[]> {
 	const bytes = new TextEncoder().encode(lineSource);
 	let position = 0;
@@ -161,6 +181,7 @@ export async function linesUtility(): Promise<readonly string[]> {
 	});
 	return await Array.fromAsync(lines(input));
 }
+/** Read the comparison input with native line handling. */
 export async function linesNative(): Promise<readonly string[]> {
 	const text = await new Response(lineSource).text();
 	return text.split(/\r?\n/u);

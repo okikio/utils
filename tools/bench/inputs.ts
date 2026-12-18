@@ -13,8 +13,6 @@ const Configuration = [
 	'pnpm-lock.yaml',
 	'pnpm-workspace.yaml',
 	'mise.toml',
-	'.mise/tasks/bench/run.sh',
-	'.mise/tasks/prepare/challengers.sh',
 	'mise.lock',
 ];
 

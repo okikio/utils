@@ -4,7 +4,9 @@ import type { MiddlewareHandler } from 'hono';
 import { compose, create, route } from '@okikio/server/http';
 import type { Handler, Middleware } from '@okikio/server/http';
 
+/** Implementation under comparison for the same benchmark workload. */
 export type Candidate = 'hono' | 'utils';
+/** Per-request state passed through the composition chain. */
 export interface Scope {
 	readonly request: Request;
 	readonly identity: object;
@@ -17,8 +19,11 @@ export interface Scope {
 	val: number;
 	terminalCalls: number;
 }
+/** Middleware that delegates to the next step in the fixture. */
 export type Layer = (scope: Scope, next: () => Response | Promise<Response>) => Response | Promise<Response>;
+/** Final handler reached after all middleware delegates. */
 export type Terminal = (scope: Scope) => Response | Promise<Response>;
+/** Inputs shared by the middleware composition candidates. */
 export interface Fixture {
 	fetch(request: Request): Promise<Response>;
 	scope(request: Request): Scope;

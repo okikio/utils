@@ -11,7 +11,9 @@ import * as context from '@okikio/context';
 import * as resource from '@okikio/capability/resource';
 import * as postgres from '@okikio/storage/workflow/postgres';
 
+/** Engine identity shared by the fixture's workflow definitions. */
 export const Engine = engine.define({ id: 'event-host' });
+/** Effect exposing workflow progress to the test observer. */
 export const Progress = effect.define({
 	id: 'import.progress',
 	value: schemaCore.object({
@@ -22,7 +24,9 @@ export const Progress = effect.define({
 		),
 	}),
 });
+/** Signal that releases the workflow's approval wait. */
 export const Approved = workflow.signal({ id: 'import.approved', value: schemaCore.string() });
+/** Workflow that suspends until the expected event arrives. */
 export const Wait = workflow.define({
 	id: 'import.wait',
 	version: '1',
@@ -32,6 +36,7 @@ export const Wait = workflow.define({
 		schemaCore.object({ type: schemaCore.literal('timeout') }),
 	]),
 });
+/** Wait for the approval event under the stable approval key. */
 export const WaitLive = workflow.implement(Wait, function* (ctx) {
 	return yield* workflow.wait({
 		event: Approved,
@@ -39,6 +44,7 @@ export const WaitLive = workflow.implement(Wait, function* (ctx) {
 		...(ctx.input.until === undefined ? {} : { until: ctx.input.until }),
 	});
 });
+/** Activity contract for reporting progress. */
 export const Report = activity.define({
 	id: 'import.rows',
 	version: '1',
@@ -47,6 +53,7 @@ export const Report = activity.define({
 	placement: engine.require(Engine),
 	effects: [Progress],
 });
+/** Emit different row counts on the first attempt and retries so observers can distinguish them. */
 export const ReportLive = activity.implement(Report, {
 	async run(ctx) {
 		const rows = ctx.attempt === 1 ? 200 : 400;
@@ -60,6 +67,7 @@ export const ReportLive = activity.implement(Report, {
 		return 400;
 	},
 });
+/** Execution policy shared by the workflows in this scenario. */
 export const Policy = workflow.PolicySchema.parse({
 	id: 'events.policy',
 	version: '1',

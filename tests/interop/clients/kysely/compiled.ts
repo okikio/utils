@@ -4,6 +4,7 @@ import { aborting, type ClientType, port, urlOf } from '../types.ts';
 
 type Rows = readonly Record<string, unknown>[];
 
+/** Configure the kysely compiled client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'kysely-compiled-query',
 	about: 'Kysely 0.29 by hand with `CompiledQuery.raw(text, values)`, passing the signal to `executeQuery`.',

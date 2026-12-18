@@ -5,26 +5,31 @@ import * as engine from '@okikio/activity/engine';
 import * as effect from '@okikio/capability/effect';
 import * as resilience from '@okikio/capability/resilience';
 
+/** Validate input values at the fixture boundary. */
 export const InputSchema = schema.object({
 	value: schema.string(),
 	stallFirst: schema.defaults(schema.boolean(), () => false),
 });
 
+/** Validate result values at the fixture boundary. */
 export const ResultSchema = schema.object({ stored: schema.string() });
 
 const CommitSchema = schema.object({ stored: schema.string(), attempt: schema.number({ integer: true, minimum: 1 }) });
 
+/** Engine identity shared by the fixture's workflow definitions. */
 export const Engine = engine.define({
 	id: 'scenario.restartable-worker',
 	description: 'Runs restartable distributed activity attempts.',
 });
 
+/** Effect marking a successful persistence step. */
 export const Committed = effect.define({
 	id: 'scenario.restartable-worker.committed',
 	description: 'Represents an externally visible idempotent commit.',
 	value: CommitSchema,
 });
 
+/** Activity that saves state across a worker restart. */
 export const Persist = activity.define({
 	id: 'scenario.restartable-worker.persist',
 	version: '1',
@@ -41,6 +46,7 @@ export const Persist = activity.define({
 	}),
 });
 
+/** Renew the claim before committing the effect that must survive a restart. */
 export const PersistLive = activity.implement(Persist, {
 	async run(ctx) {
 		// Renew before the commit. Once the effect emitter acknowledges, the test

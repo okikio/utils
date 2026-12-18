@@ -22,6 +22,7 @@ export interface LimitType {
 	readonly reason: string;
 }
 
+/** Expected compatibility limits for each client and server combination. */
 export const limits: readonly LimitType[] = [
 	{
 		clients: [

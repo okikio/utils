@@ -10,7 +10,9 @@ import * as context from '@okikio/context';
 import * as resource from '@okikio/capability/resource';
 import * as postgres from '@okikio/storage/workflow/postgres';
 
+/** Engine identity shared by the fixture's workflow definitions. */
 export const Engine = engine.define({ id: 'continuation.local' });
+/** Storage capability supplied by the scenario host. */
 export const Store = resource.define<postgres.Store>()({
 	id: 'continuation.store',
 	description: 'Borrow the owning store for guarded fixture publication.',
@@ -28,6 +30,7 @@ const InputSchema = schemaCore.object({
 	),
 	mode: schemaCore.oneOf(['basic', 'cleanup', 'cleanup-fail', 'nested']),
 });
+/** Activity contract for saving workflow output. */
 export const Write = activity.define({
 	id: 'continuation.write',
 	version: '1',
@@ -40,6 +43,7 @@ export const Write = activity.define({
 	placement: engine.require(Engine),
 	resources: [Store],
 });
+/** Entry workflow driven by this scenario's test host. */
 export const Program = workflow.define({
 	id: 'continuation.program',
 	version: '1',
@@ -47,6 +51,7 @@ export const Program = workflow.define({
 	result: schemaCore.refine(schemaCore.number(), Number.isSafeInteger, 'Expected a safe integer.'),
 	activities: [Write],
 });
+/** Workflow that delegates part of its work to the child. */
 export const Parent = workflow.define({
 	id: 'continuation.parent',
 	version: '1',
@@ -54,12 +59,14 @@ export const Parent = workflow.define({
 	result: schemaCore.refine(schemaCore.number(), Number.isSafeInteger, 'Expected a safe integer.'),
 	workflows: [Program],
 });
+/** Workflow that can finish without waiting for an external event. */
 export const Immediate = workflow.define({
 	id: 'continuation.immediate',
 	version: '1',
 	input: InputSchema,
 	result: schemaCore.refine(schemaCore.number(), Number.isSafeInteger, 'Expected a safe integer.'),
 });
+/** Child that exercises cleanup during continuation. */
 export const CleanupChild = workflow.define({
 	id: 'continuation.cleanup-child',
 	version: '1',
@@ -67,6 +74,7 @@ export const CleanupChild = workflow.define({
 	result: Write.result,
 	activities: [Write],
 });
+/** Child whose completion is deferred across the continuation. */
 export const DeferredChild = workflow.define({
 	id: 'continuation.deferred-child',
 	version: '1',
@@ -74,6 +82,7 @@ export const DeferredChild = workflow.define({
 	result: schemaCore.refine(schemaCore.number(), Number.isSafeInteger, 'Expected a safe integer.'),
 	workflows: [CleanupChild],
 });
+/** Activity used to verify cleanup across a continuation. */
 export const Finalizer = activity.define({
 	id: 'continuation.finalizer',
 	version: '1',
@@ -81,6 +90,7 @@ export const Finalizer = activity.define({
 	result: schemaCore.boolean(),
 	placement: engine.require(Engine),
 });
+/** Exercise continuation at the requested boundary, including inside parallel branches. */
 export const ProgramLive = workflow.implement(Program, function* (ctx) {
 	if (ctx.input.mode === 'nested') {
 		yield* workflow.parallel({ branch: workflow.continue({ ...ctx.input, mode: 'basic' }) });
@@ -96,21 +106,26 @@ export const ProgramLive = workflow.implement(Program, function* (ctx) {
 	if (ctx.input.cursor < ctx.input.until) yield* workflow.continue({ ...ctx.input, cursor: ctx.input.cursor + 1 });
 	return ctx.input.cursor;
 });
+/** Trigger the continuation program and return its eventual result. */
 export const ParentLive = workflow.implement(Parent, function* (ctx) {
 	return yield* ctx.trigger(Program, ctx.input);
 });
+/** Continue immediately until the requested cursor is reached. */
 export const ImmediateLive = workflow.implement(Immediate, function* (ctx) {
 	if (ctx.input.cursor < ctx.input.until) yield* workflow.continue({ ...ctx.input, cursor: ctx.input.cursor + 1 });
 	return ctx.input.cursor;
 });
+/** Trigger a write for the cursor passed to the cleanup child. */
 export const CleanupChildLive = workflow.implement(CleanupChild, function* (ctx) {
 	return yield* ctx.trigger(Write, ctx.input);
 });
+/** Defer the cleanup child so continuation must account for pending work. */
 export const DeferredChildLive = workflow.implement(DeferredChild, function* (ctx) {
 	yield* workflow.defer(ctx.trigger(CleanupChild, { cursor: ctx.input.cursor, label: 'cleanup', fail: true }));
 	if (ctx.input.cursor < ctx.input.until) yield* workflow.continue({ ...ctx.input, cursor: ctx.input.cursor + 1 });
 	return ctx.input.cursor;
 });
+/** Execution policy shared by the workflows in this scenario. */
 export const Policy = workflow.PolicySchema.parse({
 	id: 'continuation.policy',
 	version: '1',

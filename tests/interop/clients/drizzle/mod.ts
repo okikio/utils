@@ -1,6 +1,7 @@
 /** The `drizzle` client. @module */
 import { type ClientType, urlOf } from '../types.ts';
 
+/** Configure the drizzle client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'drizzle',
 	about: "Drizzle 0.45 on node-postgres through the package binding and Drizzle's `sql` tag.",

@@ -2,6 +2,7 @@
 import * as schema from '@okikio/schema';
 import * as actors from '@okikio/workflow/actors';
 
+/** Actor contract for serialized counter updates. */
 export const Counter = actors.define({
 	kind: 'counter',
 	version: '1',

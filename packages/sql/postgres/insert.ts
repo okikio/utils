@@ -171,6 +171,7 @@ export function insert<C extends Columns, K extends string, Q extends InsertSele
 	table: Table<C, K>,
 	rows: Q,
 ): Insert<C, K, Record<never, never>, FreeOf<Q>>;
+/** Construct an INSERT statement for the target table and input rows. */
 export function insert<C extends Columns>(
 	table: Table<C>,
 	rows: InsertRow<C> | readonly InsertRow<C>[] | InsertSelect<C>,

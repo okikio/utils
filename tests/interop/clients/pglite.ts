@@ -4,6 +4,7 @@ import { type ClientType, port } from './types.ts';
 
 type Rows = readonly Record<string, unknown>[];
 
+/** Configure the pglite client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'pglite',
 	about: 'PGlite 0.6 in this process through `query(text, values)`.',

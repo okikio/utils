@@ -17,6 +17,7 @@ import { statements } from './statements.ts';
 import type { CaseType } from './types.ts';
 import { values } from './values.ts';
 
+/** Assemble the cases applicable to a database variant. */
 export const cases: readonly CaseType[] = [
 	...setup,
 	...statements,
@@ -34,6 +35,7 @@ const flavors = {
 	postgres: () => Promise.resolve(postgres),
 	cockroach: async () => (await import('@okikio/sql/postgres/cockroach')).types,
 } as const;
+/** Database variant that determines which cases apply. */
 export type FlavorType = keyof typeof flavors;
 
 /** One case's result. */

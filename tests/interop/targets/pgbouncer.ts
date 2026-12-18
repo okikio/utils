@@ -8,7 +8,7 @@ import { ready, type StartedType, type TargetType } from './types.ts';
  * One client at a time: clients share the pooler's pool and its process ids, so side by side a 50-statement burst
  * exhausts the pool, and `pg_cancel_backend` with a pooler's pid can stop another client's statement.
  */
-export const concurrency = 1;
+const concurrency = 1;
 
 /**
  * PgBouncer 1.26 in front of PostgreSQL 18. Transaction mode tracks up to 200 protocol-level prepared statements, as
@@ -16,6 +16,7 @@ export const concurrency = 1;
  */
 function pgbouncer(mode: 'session' | 'transaction'): TargetType {
 	return {
+		concurrency,
 		name: `pgbouncer-${mode}`,
 		about: `PgBouncer 1.26 in ${mode} mode in front of PostgreSQL 18` +
 			(mode === 'transaction' ? ', tracking 200 prepared statements.' : '.'),
@@ -56,4 +57,5 @@ function pgbouncer(mode: 'session' | 'transaction'): TargetType {
 	};
 }
 
+/** Enumerate the pgbouncer targets for the interoperability matrix. */
 export const targets: readonly TargetType[] = [pgbouncer('session'), pgbouncer('transaction')];

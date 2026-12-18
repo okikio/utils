@@ -124,6 +124,7 @@ export function hasHeader(headers: response.ResponseHeaders, name: string): bool
 /** Private sentinel that distinguishes the body-limit rejection from arbitrary handler errors. */
 export const bodyTooLarge = Symbol('service-body-too-large');
 
+/** Report a request body that cannot satisfy the endpoint contract. */
 export const invalidBody = Symbol('service-invalid-body');
 
 /**

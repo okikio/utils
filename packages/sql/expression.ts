@@ -270,9 +270,10 @@ export class Column<T, O extends string = string> extends Expr<T, O> {
 	}
 }
 
-/** Any expression; used where only the SQL matters. */
-// deno-lint-ignore no-explicit-any
-export type AnyExpr = Expr<any, string>;
+/** SQL expression with its specific value and table scope erased. */
+export type AnyExpr =
+	// deno-lint-ignore no-explicit-any
+	Expr<any, string>;
 
 /** Whether a value is an expression. */
 export function isExpr(value: unknown): value is AnyExpr {

@@ -195,6 +195,7 @@ export function evaluate<Leaf>(
 	matches: (leaf: Leaf) => boolean,
 	limits?: QueryExpressionLimits,
 ): boolean;
+/** Resolve a boolean expression using the supplied interpretation of each leaf. */
 export function evaluate<Leaf>(
 	value: QueryExpression<Leaf>,
 	isLeaf: QueryExpressionLeafPredicate<Leaf>,
@@ -240,6 +241,7 @@ export function inspect<Leaf>(
 	onLeaf?: (visit: QueryExpressionLeafVisit<Leaf>) => void,
 	limits?: QueryExpressionLimits,
 ): QueryExpressionInspection;
+/** Visit the expression structure without requiring a concrete query backend. */
 export function inspect<Leaf>(
 	value: QueryExpression<Leaf>,
 	isLeaf: QueryExpressionLeafPredicate<Leaf>,

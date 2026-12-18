@@ -2,6 +2,7 @@
 import { neonDriver } from '../neon/mod.ts';
 import { type ClientType } from '../types.ts';
 
+/** Configure the drizzle neon-http client for the SQL interoperability cases. */
 export const client: ClientType = {
 	name: 'drizzle-neon-http',
 	about: 'Drizzle on Neon over HTTP through the package binding.',

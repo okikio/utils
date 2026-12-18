@@ -24,8 +24,6 @@ async function repository() {
 			'pnpm-lock.yaml',
 			'pnpm-workspace.yaml',
 			'mise.toml',
-			'.mise/tasks/bench/run.sh',
-			'.mise/tasks/prepare/challengers.sh',
 			'mise.lock',
 		]
 	) await file(path, 'fixture configuration\n');

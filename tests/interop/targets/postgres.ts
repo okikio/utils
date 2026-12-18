@@ -3,6 +3,7 @@ import { images } from './images.ts';
 import { plain } from './server.ts';
 import type { TargetType } from './types.ts';
 
+/** Enumerate the postgres targets for the interoperability matrix. */
 export const targets: readonly TargetType[] = [
 	plain(
 		'postgres-14',
