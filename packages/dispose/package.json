@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/dispose",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Give resource cleanup an explicit owner so work can unwind reliably after success or failure.",
 	"type": "module",
 	"engines": {

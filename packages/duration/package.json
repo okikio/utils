@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/duration",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Keep time settings readable and precise across timers, deadlines, and calendar-relative operations.",
 	"type": "module",
 	"engines": {

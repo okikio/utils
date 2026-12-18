@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/hash",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Fingerprint, authenticate, and identify data consistently across runtimes and cryptographic backends.",
 	"type": "module",
 	"engines": {
@@ -104,10 +104,10 @@
 	},
 	"dependencies": {
 		"@noble/hashes": "^2.4.0",
-		"@okikio/streams": "workspace:^0.1.0",
-		"@okikio/context": "workspace:^0.1.0",
-		"@okikio/schema": "workspace:^0.1.0",
-		"@okikio/worker": "workspace:^0.1.0",
+		"@okikio/streams": "workspace:^0.1.1",
+		"@okikio/context": "workspace:^0.1.1",
+		"@okikio/schema": "workspace:^0.1.1",
+		"@okikio/worker": "workspace:^0.1.1",
 		"@std/encoding": "npm:@jsr/std__encoding@^1.0.11",
 		"@std/uuid": "npm:@jsr/std__uuid@^1.1.2"
 	},

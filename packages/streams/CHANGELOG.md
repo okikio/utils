@@ -1,5 +1,12 @@
 # @okikio/streams
 
+## 0.1.1 — 2026-12-18
+
+### Patch changes
+
+- [2836c259](https://github.com/okikio/utils/commit/2836c259dcbbac6c8defb41157ee15e4e87004ff) Show a concise description on npm so readers can tell what this package does before opening its README.
+- Updated dependencies: @okikio/dispose (npm)@0.1.1, @okikio/schema (npm)@0.1.1
+
 ## 0.1.0 — 2026-12-18
 
 ### Minor changes
