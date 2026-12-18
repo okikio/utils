@@ -372,9 +372,14 @@ class Runtime<Value> {
 export type { CreateOptions, Event, Lease, Pool, Stats } from './types.ts';
 
 /**
- * Borrow and join lease disposal around one callback. Callback failure alone does not invalidate a resource;
- * call lease.invalidate(reason) when the provider state is unsafe. Standard async disposal preserves both
- * callback and release failures through SuppressedError.
+ * Borrow a resource for one callback and release it before the returned promise
+ * settles. For example, query a database with the connection in the callback
+ * and return the rows. Keep the connection inside the callback so other callers
+ * can use it after release.
+ *
+ * If the query fails, the connection can still be healthy. Call
+ * lease.invalidate(reason) when the connection itself is unusable. If both the
+ * callback and release fail, SuppressedError carries both errors.
  */
 export async function withLease<Value, Output>(
 	pool: Pool<Value>,

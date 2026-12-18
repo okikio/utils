@@ -25,9 +25,11 @@ export function isSnapshot(value: unknown): value is Snapshot {
 }
 
 /**
- * Observe a promise until cancellation. Reject with the exact signal reason.
- * This removes only our listener. It does not cancel or join the underlying work.
- * A later rejection remains consumed even when cancellation won the race.
+ * Let a caller stop waiting for a promise someone else owns. For example, a
+ * request can stop waiting for a shared cache refresh when the client leaves.
+ * The returned promise rejects with the exact abort reason. The refresh can
+ * continue. Its owner chooses how to stop it and how to wait for its cleanup.
+ * If the original promise rejects later, the observer handles that rejection.
  */
 export function observe<Value>(signal: AbortSignal, value: Promise<Value>): Promise<Value> {
 	return new Promise<Value>((resolve, reject) => {

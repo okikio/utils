@@ -132,12 +132,15 @@ function parseDecoded(source: DecodedCsvSource, options: ResolvedCsvOptions): Cs
 }
 
 /**
- * Parses decoded CSV text without coercing identifiers, dates, numbers, or formulas.
+ * Split CSV text into headers and rows. A cell such as 0012 stays the string
+ * "0012", so you can keep leading zeroes in account numbers and decide which
+ * columns your application should convert.
  *
  * @example
  * ```ts
- * const document = csv.parse('Company,Website\nNorthstar,https://northstar.example')
- * console.log(document.columns[1]?.normalizedName) // "website"
+ * import * as csv from '@okikio/format/csv';
+ * const document = csv.parse('id,amount\n0012,1250\n', { headerRow: 1 });
+ * console.log(document.rows[0]?.values); // ['0012', '1250']
  * ```
  */
 export function parse(text: string, opts: CsvParseOptions = {}): CsvDocument {

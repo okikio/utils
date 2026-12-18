@@ -97,12 +97,13 @@ export async function compilePage<Fields extends QueryFields>(
 }
 
 /**
- * Compile a QueryValue obtained from a trusted definition's parse() or create().
+ * Turn a checked query into SQL text and a separate list of values. For example,
+ * a user's status filter supplies a bound value such as "paid" while the endpoint
+ * definition supplies the database column. Pass the returned text and values to
+ * your PostgreSQL driver on a connection you own.
  *
- * Call definition.validateAdapter(capabilities) when binding an endpoint so that
- * unsupported resource-fieldset policies fail before accepting traffic.
- * This compiler performs no I/O and borrows no connection. Execute the returned
- * statement with a PostgreSQL driver's parameter binding on a caller-owned client.
+ * Validate the endpoint's adapter capabilities during setup, so it rejects
+ * unsupported field selections before it starts taking requests.
  * SQL comparisons retain PostgreSQL collation and NULL semantics; equality uses
  * IS [NOT] DISTINCT FROM, so equality with null is explicit and deterministic.
  * Canonical order uses NULLS LAST. Backward traversal physically reverses order

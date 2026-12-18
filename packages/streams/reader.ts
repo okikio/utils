@@ -34,12 +34,14 @@ export interface Reader<Value> extends Disposable {
 }
 
 /**
- * Acquire one reader after checking cancellation, without consuming a value.
+ * Lock a Web Stream so your code can read one value at a time. Opening the
+ * reader leaves the first value in the stream until you call read().
  *
- * close() releases the lock immediately even when a tee sibling keeps source
- * cancellation pending. Await cleanup only when the source owner needs to join
- * that work. The outcome remains available if cancellation later fails. Native
- * backpressure is unchanged; read() requests exactly one source value.
+ * If you stop after the first row of an import, call close() to release your
+ * reader's lock and request cancellation. A second branch of a split stream
+ * can keep that cancellation pending. The returned promise reports when the
+ * source finishes cleanup and carries any cleanup error as an outcome.
+ * Set preventCancel when you only own the reader and the stream must stay open.
  */
 export function open<Value>(source: ReadableStream<Value>, options: ReaderOptions = {}): Reader<Value> {
 	options.signal?.throwIfAborted();

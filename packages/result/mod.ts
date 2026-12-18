@@ -78,7 +78,17 @@ export function match<Value, Reason, SuccessResult, FailureResult>(
 	return value.ok ? cases.ok(value.value) : cases.failure(value.failure);
 }
 
-/** Return the success value or throw the supplied failure. */
+/**
+ * Return the value inside a successful result. For a failure, throw the stored
+ * reason as-is. A string or object stored as a reason stays a string or object.
+ * Use match() when you want to display a fallback or handle a missing result.
+ *
+ * @example
+ * ```ts
+ * import { ok, unwrap } from '@okikio/result';
+ * console.log(unwrap(ok('inv-42'))); // inv-42
+ * ```
+ */
 export function unwrap<Value, Reason>(value: Result<Value, Reason>): Value {
 	if (value.ok) return value.value;
 	throw value.failure;

@@ -241,19 +241,20 @@ function environmentFieldKeys<const Fields extends EnvironmentFields>(
 }
 
 /**
- * Create an import-safe definition from canonical environment fields.
+ * Describe the environment values a service needs before it starts. Choose
+ * the source when you parse. For example, give a test its own PORT string
+ * and use the same definition with the deployed environment.
  *
- * The definition describes and validates values; it does not decide where raw
- * strings come from. A host supplies `env.ambient`, `env.record(...)`, or
- * `env.merge(...)` when it starts.
- *
- * @example Standard Schema definition
+ * @example
  * ```ts
- * import * as env from '@okikio/env/standard';
+ * import * as env from '@okikio/env';
+ * import * as schema from '@okikio/schema';
  *
- * const ServiceEnvironment = env.define({
- *   PORT: env.variable(PortSchema, { description: 'HTTP listener port.' }),
+ * const Service = env.define({
+ * 	PORT: env.variable(schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 }), { description: 'TCP listener port.' }),
  * });
+ * const { PORT } = Service.parseSync(env.record({ PORT: '4321' }));
+ * console.log(PORT, typeof PORT); // 4321 number
  * ```
  */
 export function define<const Fields extends EnvironmentFields>(fields: Fields): EnvironmentDefinition<Fields> {

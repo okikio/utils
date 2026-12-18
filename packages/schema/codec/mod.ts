@@ -65,7 +65,11 @@ export function is(value: unknown): value is Codec {
 		schema.is((value as { readonly encode?: unknown }).encode);
 }
 
-/** Decode and validate an external value. */
+/**
+ * Read a value from a request, file, or another boundary. Run the codec's decode
+ * validator and return the value your application uses. A timestamp codec can
+ * take an ISO string and return a Date. Invalid input rejects the promise.
+ */
 export async function decode<DecodeInput_, Application, EncodeInput_, EncodedValue>(
 	definition: Codec<DecodeInput_, Application, EncodeInput_, EncodedValue>,
 	value: unknown,
@@ -74,7 +78,11 @@ export async function decode<DecodeInput_, Application, EncodeInput_, EncodedVal
 	return await schema.parse(definition.decode, value);
 }
 
-/** Encode and validate an application value. */
+/**
+ * Prepare an application value for the other side of a boundary. Run the codec's
+ * encode validator and return its output. A timestamp codec can take a Date and
+ * return an ISO string to put in a response. Invalid input rejects the promise.
+ */
 export async function encode<DecodeInput_, Application, EncodeInput_, EncodedValue>(
 	definition: Codec<DecodeInput_, Application, EncodeInput_, EncodedValue>,
 	value: unknown,
@@ -84,11 +92,25 @@ export async function encode<DecodeInput_, Application, EncodeInput_, EncodedVal
 }
 
 /**
- * Declare that a validator accepts its own output unchanged as a canonical wire value.
+ * Use the same validator to read and write a value that keeps the same form in your
+ * application and at its boundary. For example, an invoice ID stays a string when
+ * you read it from a request and when you send it back.
  *
- * The author owns that promise. Use define({decode, encode}) for transformations with
- * different representations. This explicit declaration is required for third-party
- * validators because Standard Schema does not describe reverse conversion.
+ * Choose this wrapper when giving the validator its own output returns that value
+ * unchanged. Each direction runs the validator, so invalid input still rejects.
+ * If reading a timestamp creates a Date, give the codec a separate encoder that
+ * turns the Date back into text.
+ *
+ * @example
+ * ```ts
+ * import * as schema from '@okikio/schema';
+ * import * as codec from '@okikio/schema/codec';
+ *
+ * const InvoiceId = codec.identity(schema.string({ minLength: 1 }));
+ * const id = await codec.decode(InvoiceId, 'inv-42');
+ * const outgoing = await codec.encode(InvoiceId, id);
+ * console.log(id === outgoing, outgoing); // true inv-42
+ * ```
  */
 export function identity<InputValue, OutputValue extends InputValue>(
 	definition: StandardSchemaV1<InputValue, OutputValue>,
@@ -113,7 +135,11 @@ export function identity<InputValue, OutputValue extends InputValue>(
 	return define({ decode: definition, encode: encoder });
 }
 
-/** Read the external representation through its declared validation or decode direction. */
+/**
+ * Read incoming data when the caller accepts either a schema or a codec.
+ * A schema returns its validated value. A codec returns the value produced by
+ * its decoder. Invalid data rejects the promise in either case.
+ */
 export async function read<Definition extends Contract>(
 	definition: Definition,
 	value: unknown,
@@ -123,8 +149,10 @@ export async function read<Definition extends Contract>(
 }
 
 /**
- * Write a canonical representation through an explicit encoder or an owned identity validator.
- * A generic Standard Schema or transform has no inferred inverse and rejects here.
+ * Prepare data to send or save when the caller accepts either a schema or a codec.
+ * A codec runs its encoder. A schema such as schema.string() can validate a value
+ * again when it declares that the output stays the same. A schema without that
+ * declaration rejects with TypeError. Use codec.define() if writing changes the form.
  */
 export async function write<Definition extends Contract>(
 	definition: Definition,

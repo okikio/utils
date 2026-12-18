@@ -15,3 +15,18 @@ identity for retried external effects and verify what the destination does with 
 Start with the [complete workflow walkthrough](https://github.com/okikio/utils/blob/main/docs/workflows/01-basics.md).
 Stop a worker after it takes the job, restart it, and inspect both the run result and the saved rows. Use the actual
 PostgreSQL adapter for database recovery assertions.
+
+## Prove that the same import resumes
+
+Submit an import for file `upload-42` using a stable key such as `invoice-import:upload-42`. Keep the run reference
+that admission returns after commit. Submit the same command again with the same key and compare the returned
+reference with the first one. A new key represents new work.
+
+Stop the worker after it claims the job. Start another worker against the same database and look up the original
+run reference. Check that the saved import result belongs to that run. If the worker can fail after a business
+write but before recording completion, assert against the business store too. For example, one invoice row should
+exist for the invoice's stable ID, even if the activity ran twice.
+
+If the import sends a notification, verify that a retry uses the same event key. A completion in workflow history
+and a delivery accepted by the destination are different events. Check delivery at the destination when you need
+a delivery guarantee.
