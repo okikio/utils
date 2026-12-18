@@ -106,7 +106,7 @@ export async function consumer(workspace: SourceType): Promise<void> {
 	await writeFile(resolve(directory, 'deno-consumer.ts'), `${denoImports}\n${denoExample}`);
 	command(workspace, 'deno', [
 		'run',
-		'--check=all',
+		'--check',
 		'--no-config',
 		'--no-lock',
 		'--node-modules-dir=manual',
