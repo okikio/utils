@@ -1,35 +1,9 @@
 /** Select work from ownership and dependency edges, rather than package-specific CI branches. @module */
-import { z } from 'zod';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { packages } from '../../packages/source.ts';
-
-/** A plan is data: CI validates it before choosing jobs or constructing commands. */
-export const PlanSchema = z.strictObject({
-	/** Serialization revision consumed by the workflow admission step. */
-	version: z.literal(1),
-	/** Paths below packages/, including nested owners; an empty list selects the complete graph. */
-	projects: z.array(z.string()),
-	/** Resource requirements are policy; pnpm separately owns package dependency reachability. */
-	lanes: z.strictObject({
-		source: z.boolean(),
-		runtimes: z.boolean(),
-		browser: z.boolean(),
-		packages: z.boolean(),
-		postgres: z.boolean(),
-		containers: z.boolean(),
-		interop: z.boolean(),
-		benchmark: z.boolean(),
-		docs: z.boolean(),
-		examples: z.boolean(),
-		/** Rust formatting, lints, tests and a reproducible WebAssembly rebuild. */
-		rust: z.boolean(),
-	}),
-});
-/** Validated lane decisions and source owners for one exact candidate. */
-export type PlanType = z.infer<typeof PlanSchema>;
+import type { PlanType } from './plan-schema.ts';
 
 /** Paths whose change can alter a Rust build: the hash WebAssembly modules, or the contract crates, their cases, the exported contracts and the outbox statements of crates/effect. */
 export const rustInputs = [
@@ -113,14 +87,15 @@ export function plan(
 }
 
 /** Ask pnpm for transitive consumers, including development, optional and peer dependencies. */
-export function affected(root: string, paths: readonly string[], full = false): PlanType {
+export async function affected(root: string, paths: readonly string[]): Promise<PlanType> {
+	const { packages } = await import('../../packages/source.ts');
 	const owners = packages(root).map((member) => member.directory.slice('packages/'.length));
 	if (owners.length === 0) throw new Error('CI requires the native public-package inventory.');
-	const initial = plan(paths, owners, full);
+	const initial = plan(paths, owners);
 	if (initial.projects.length === 0) return initial;
 	const consumers = packages(root, initial.projects.map((name) => `...{./packages/${name}}`))
 		.map((member) => member.directory.slice('packages/'.length));
-	return plan(paths, owners, full, consumers);
+	return plan(paths, owners, false, consumers);
 }
 
 if (import.meta.main) {
@@ -150,7 +125,8 @@ if (import.meta.main) {
 			if (result.status !== 0) throw new Error(result.stderr);
 			paths = result.stdout.split('\0').filter(Boolean);
 		}
-		const result = affected(root, paths, values.full);
+		// Full qualification includes every owner, so it can start without installing pnpm dependencies.
+		const result = values.full ? plan([], [], true) : await affected(root, paths);
 		console.log(JSON.stringify(result, null, 2));
 		if (process.env.GITHUB_OUTPUT) {
 			appendFileSync(

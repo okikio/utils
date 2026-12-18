@@ -161,9 +161,11 @@ describe('workspace import ownership', () => {
 	it('retains every statically observed package test consumer in the actual CI plan', async () => {
 		const packages = fileURLToPath(new URL('packages/', root));
 		const owners = sourcePackages(fileURLToPath(root)).map((member) => member.directory.slice('packages/'.length));
-		const selected = new Map(
-			owners.map((owner) => [owner, affected(fileURLToPath(root), [`packages/${owner}/mod.ts`]).projects]),
-		);
+		const selected = new Map<string, readonly string[]>();
+		for (const owner of owners) {
+			const { projects } = await affected(fileURLToPath(root), [`packages/${owner}/mod.ts`]);
+			selected.set(owner, projects);
+		}
 		for (const owner of owners) {
 			for await (const file of modules(resolve(packages, owner), true)) {
 				for (const specifier of specifiers(file, await readFile(file, 'utf8'), true)) {

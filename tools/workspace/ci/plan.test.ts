@@ -2,7 +2,8 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import { fileURLToPath } from 'node:url';
-import { affected, plan, PlanSchema } from './plan.ts';
+import { affected, plan } from './plan.ts';
+import { PlanSchema } from './plan-schema.ts';
 
 const projects = ['result', 'http', 'server', 'utils'];
 
@@ -28,9 +29,9 @@ describe('affected CI work', () => {
 		expect(plan(['tests/interop/expectations.ts'], projects).lanes.interop).toBe(true);
 		expect(plan(['packages/storage/mod.ts'], ['storage']).lanes.interop).toBe(false);
 	});
-	it('uses the installed native dependency graph, including development consumers', () => {
+	it('uses the installed native dependency graph, including development consumers', async () => {
 		const root = fileURLToPath(new URL('../../../', import.meta.url));
-		const result = affected(root, ['packages/duration/mod.ts']);
+		const result = await affected(root, ['packages/duration/mod.ts']);
 		expect(result.projects).toContain('server');
 		expect(result.projects).toContain('utils');
 		expect(result.lanes.postgres).toBe(true);

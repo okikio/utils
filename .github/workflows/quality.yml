@@ -19,6 +19,8 @@ permissions:
 env:
   MISE_DISABLE_TOOLS: rust
   MISE_TASK_CACHE: 'off'
+  MISE_SKILLS_FETCH: 'false'
+  QUALIFICATION_FULL: ${{ inputs.full || github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main' }}
 
 jobs:
   plan:
@@ -45,28 +47,31 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ env.QUALIFICATION_FULL == 'true' && '1' || '0' }}
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           version: 2026.12.8
+          install_args: ${{ env.QUALIFICATION_FULL == 'true' && 'node' || 'node pnpm' }}
           cache: true
       - name: Select the combined native stack candidate
         id: stack
-        if: ${{ !inputs.full && github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' }}
+        if: env.QUALIFICATION_FULL != 'true'
         uses: $/.github/actions/stack
       - uses: $/.github/actions/cache/dependency
+        if: env.QUALIFICATION_FULL != 'true'
         with:
           stores: pnpm deno
       - run: mise run prepare:node
+        if: env.QUALIFICATION_FULL != 'true'
       - id: plan
         env:
           BASE_SHA: ${{ steps.stack.outputs.base-sha || github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
-          FULL: ${{ inputs.full || github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main' }}
+          FULL: ${{ env.QUALIFICATION_FULL }}
         run: |
           if [[ "$FULL" == true || -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
-            mise run ci:plan -- --full
+            mise exec -- node tools/workspace/ci/plan.ts --full
           else
             mise run ci:plan -- --base "$BASE_SHA" --head "$HEAD_SHA"
           fi
@@ -74,9 +79,13 @@ jobs:
   source:
     needs: plan
     if: needs.plan.outputs.source == 'true'
-    name: Source and public contracts
+    name: Source and public contracts (${{ matrix.partition }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [policy, packages]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,22 +100,37 @@ jobs:
           stores: pnpm deno
       - run: mise run prepare:node
       - name: Restore native Deno compiler state
+        if: matrix.partition == 'packages'
         uses: $/.github/actions/cache/deno
         with:
           mode: restore
           cohort: utils-source
           bypass: ${{ inputs.fresh }}
-      - run: mise run ci:run -- --lane source
+      - name: Run source checks with task timings
+        run: >-
+          mise run --force --task-cache off --continue-on-error --output prefix
+          --report-file "$RUNNER_TEMP/source-checks.json" "ci:source:$PARTITION"
         env:
+          PARTITION: ${{ matrix.partition }}
           # zizmor and pinact use the job token for their online audits; it only reads public data.
           GH_TOKEN: ${{ github.token }}
+      - name: Report source task durations
+        if: '!cancelled()'
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/source-checks.json"
+          if [[ -f "$report" ]]; then
+            jq -r '.tasks[] | [.name, .status, .duration_ms] | @tsv' "$report" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Save native Deno compiler state
+        if: matrix.partition == 'packages'
         uses: $/.github/actions/cache/deno
         with:
           mode: save
           cohort: utils-source
           bypass: ${{ inputs.fresh }}
       - name: Save dependency downloads after successful checks
+        if: matrix.partition == 'packages'
         uses: $/.github/actions/cache/dependency
         with:
           mode: save
@@ -670,6 +694,6 @@ jobs:
           cache: true
       - name: Report selected checks
         env:
-          FULL: ${{ inputs.full || github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main' }}
+          FULL: ${{ env.QUALIFICATION_FULL }}
           RESULTS: ${{ toJSON(needs) }}
         run: node tools/workspace/ci/result.ts

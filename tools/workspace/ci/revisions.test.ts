@@ -2,8 +2,36 @@
 import { it } from 'node:test';
 import { expect } from '@std/expect';
 import { copyFile, mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+
+it('admits the complete plan in a checkout without installed packages', async () => {
+	// Outside the checkout, Node cannot resolve dependencies from workspace ancestors.
+	const root = await mkdtemp(join(tmpdir(), 'utils-ci-full-'));
+	await using _cleanup = { [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }) };
+	await writeFile(resolve(root, 'package.json'), '{"type":"module","private":true}\n');
+	await copyFile(new URL('./plan.ts', import.meta.url), resolve(root, 'plan.ts'));
+	const result = spawnSync('node', ['plan.ts', '--full'], { cwd: root, encoding: 'utf8' });
+	expect(result.status, result.stderr).toBe(0);
+	expect(JSON.parse(result.stdout)).toEqual({
+		version: 1,
+		projects: [],
+		lanes: {
+			source: true,
+			runtimes: true,
+			browser: true,
+			packages: true,
+			postgres: true,
+			containers: true,
+			interop: true,
+			benchmark: true,
+			docs: true,
+			examples: true,
+			rust: true,
+		},
+	});
+});
 
 it('retains both old and new package consumers when Git detects a rename', async () => {
 	const evidence = resolve('.tmp/tests');
