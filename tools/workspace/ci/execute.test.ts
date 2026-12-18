@@ -71,6 +71,7 @@ it('splits the container lane into shards and installs browsers only where a bro
 	await copyFile(new URL('../../packages/source.ts', import.meta.url), resolve(root, 'tools/packages/source.ts'));
 	await symlink(resolve('node_modules'), resolve(root, 'node_modules'), 'dir');
 	await copyFile(new URL('../../testing/discover.ts', import.meta.url), resolve(root, 'tools/testing/discover.ts'));
+	await copyFile(new URL('../../testing/family.ts', import.meta.url), resolve(root, 'tools/testing/family.ts'));
 	for (const name of ['containers', 'duplex/browser', 'duplex/proxy.containers', 'postgres/load.containers']) {
 		await mkdir(dirname(resolve(root, `tests/workflows/${name}.test.ts`)), { recursive: true });
 		await writeFile(
@@ -91,6 +92,9 @@ it('splits the container lane into shards and installs browsers only where a bro
 	expect(first.stderr).toBe('');
 	expect(first.stdout.trim().split('\n')).toEqual([
 		'run',
+		'--force',
+		'--task-cache',
+		'off',
 		'test:containers',
 		'--',
 		'tests/workflows/containers.test.ts',
@@ -100,6 +104,9 @@ it('splits the container lane into shards and installs browsers only where a bro
 	expect(second.stderr).toBe('');
 	expect(second.stdout.trim().split('\n')).toEqual([
 		'run',
+		'--force',
+		'--task-cache',
+		'off',
 		'prepare:browser',
 		'--',
 		'chromium',
@@ -107,6 +114,9 @@ it('splits the container lane into shards and installs browsers only where a bro
 		'webkit',
 		'--with-deps',
 		'run',
+		'--force',
+		'--task-cache',
+		'off',
 		'test:containers',
 		'--',
 		'tests/workflows/duplex/browser.test.ts',

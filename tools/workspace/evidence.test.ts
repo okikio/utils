@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { admit, baseline, runs } from './evidence.ts';
+import { admit, runs } from './evidence.ts';
 
 const repository = 'okikio/utils';
 const scope = { repository, branch: 'main' };
-const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40), d = 'd'.repeat(40);
+const a = 'a'.repeat(40), b = 'b'.repeat(40);
 
 /** A main-push run that passed, unless a test overrides a field. */
 const run = (id: number, sha: string, fields: Record<string, unknown> = {}) => ({
@@ -50,33 +50,6 @@ test('admit ignores runs that are not pushes to main from this repository', () =
 test('admit refuses a push run with a malformed id or commit', () => {
 	assert.throws(() => admit([run(0, a)], { ...scope, revision: a }), /valid id/);
 	assert.throws(() => admit([run(1, 'main')], { ...scope, revision: a }), /valid id/);
-});
-
-test('baseline picks the newest passing ancestor and skips commits outside the history', () => {
-	// c is on another line of history; b is the newest passing ancestor of d.
-	const ancestors = new Set([a, b]);
-	const found = baseline(
-		[run(1, a), run(2, b), run(3, c)],
-		{ ...scope, head: d, current: 9 },
-		(base) => ancestors.has(base),
-	);
-	assert.equal(found, b);
-});
-
-test('baseline skips failed runs, the current run and runs created after it', () => {
-	const list = [
-		run(1, a),
-		run(2, b, { conclusion: 'failure' }),
-		run(3, c, { created_at: '2026-11-01T00:10:00.000Z' }),
-		run(4, d),
-	];
-	// Run 4 is the current run; run 3 started after it, so only a remains.
-	assert.equal(baseline(list, { ...scope, head: d, current: 4 }, () => true), a);
-});
-
-test('baseline returns undefined when no passing ancestor exists, so the caller selects all work', () => {
-	assert.equal(baseline([run(1, a)], { ...scope, head: d, current: 9 }, () => false), undefined);
-	assert.equal(baseline([], { ...scope, head: d }, () => true), undefined);
 });
 
 test('runs sends the push and branch filters and rejects a page without runs', async () => {

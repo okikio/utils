@@ -9,3 +9,4 @@ Read these pages in order. They tell how this repository is tested, packaged and
 5. [Keep source separate from run evidence](05-artifacts.md)
 6. [Choose the scenario before claiming reliability](06-capabilities.md)
 7. [Test streaming and database recovery on a real host](07-recovery.md)
+8. [Trace the Mise migration and qualification requirements](08-mise-migration.md)

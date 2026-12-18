@@ -67,17 +67,12 @@ runs:
           ${{ steps.locate.outputs.prefix }}${{ hashFiles('deno.lock') }}-
           ${{ steps.locate.outputs.prefix }}
 
-    # Same trusted-ref rule as dependency-cache: forks never write, and a PR write stays in its merge-ref scope.
+    # PRs restore only. Save downloads on the trusted main branch.
     - name: Save compiler state
       if: >-
         inputs.bypass != 'true' && inputs.mode == 'save' &&
         github.event.repository.fork == false &&
-        (
-          (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref_protected == true)) ||
-          (github.event_name == 'pull_request' && startsWith(github.ref, 'refs/pull/') && endsWith(github.ref, '/merge') &&
-           github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.repo.fork == false) ||
-          (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/'))
-        )
+        github.event_name == 'push' && github.ref == 'refs/heads/main'
       continue-on-error: true
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

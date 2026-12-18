@@ -42,13 +42,10 @@
 			// Entire manages its settings and the Codex hooks it installs.
 			".codex/hooks.json",
 			".entire/settings.json",
-			// Copied guidance keeps its upstream formatting; local agent files retain this repository's rules.
-			".agents/START.md",
-			".agents/GUIDANCE.md",
-			".agents/guides/**",
-			".agents/references/**",
+			// Upstream guidance keeps its upstream formatting.
 			".agents/skills/**",
-			".agents/handbook/**",
+			// Mise verifies the exact bytes of its generated npm tool locks.
+			".mise/locks/**",
 			"pnpm-lock.yaml",
 			"**/*.md",
 			// Hidden project profiles follow the same authored Markdown wrapping rule.
@@ -69,14 +66,12 @@
 		"indentWidth": 2
 	},
 	"lint": {
+		"plugins": ["./lint/deno.mjs", "./node_modules/@okikio/engineering-lint/plugin.js"],
 		"exclude": [
 			".tmp/**",
 			"**/.example-*/**",
 			// Upstream owns these guidance examples; local agent programs remain subject to lint.
-			".agents/guides/**",
-			".agents/references/**",
-			".agents/skills/**",
-			".agents/handbook/**"
+			".agents/skills/**"
 		],
 		"rules": {
 			"tags": [

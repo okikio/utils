@@ -1,11 +1,4 @@
-/**
- * Read CI evidence from GitHub. Release needs a passing main-push CI run on the exact commit, and
- * a main push selects work from the last commit whose CI passed. Caches hold tools and downloads;
- * only a recorded run on GitHub proves that a commit passed.
- * @module
- */
-import { spawnSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+/** Verify the exact main push before publication, independently of the current qualification run. @module */
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 
@@ -68,25 +61,6 @@ export function admit(runs: readonly unknown[], scope: Scope & { readonly revisi
 	return latest.id;
 }
 
-/**
- * Return the newest commit whose main-push CI passed and that is an ancestor of `head`, or
- * `undefined` when there is none. The caller must then select all work. The current run never
- * counts, nor does a run created after it.
- */
-export function baseline(
-	runs: readonly unknown[],
-	scope: Scope & { readonly head: string; readonly current?: number },
-	ancestor: (base: string, head: string) => boolean,
-): string | undefined {
-	const passed = pushes(runs, scope).filter((run) => run.passed).sort((a, b) => b.created - a.created || b.id - a.id);
-	const cutoff = passed.find((run) => run.id === scope.current)?.created;
-	for (const run of passed) {
-		if (run.id === scope.current || (cutoff !== undefined && run.created > cutoff)) continue;
-		if (ancestor(run.sha, scope.head)) return run.sha;
-	}
-	return undefined;
-}
-
 /** Read one page of up to 100 runs for a workflow. Every filter is checked again by the caller. */
 export async function runs(
 	scope: Scope & { readonly workflow: string; readonly token: string },
@@ -110,14 +84,10 @@ export async function runs(
 	return page.workflow_runs;
 }
 
-/** Git confirms ancestry in the checkout; the plan job fetches full history. */
-const ancestor = (base: string, head: string) =>
-	spawnSync('git', ['merge-base', '--is-ancestor', base, head], { stdio: 'ignore', timeout: 10_000 }).status === 0;
-
 if (import.meta.main) {
 	const { positionals: [command], values } = parseArgs({
 		allowPositionals: true,
-		options: { sha: { type: 'string' }, head: { type: 'string' }, 'run-id': { type: 'string' } },
+		options: { sha: { type: 'string' } },
 	});
 	const repository = process.env.GITHUB_REPOSITORY ?? '';
 	const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? '';
@@ -130,22 +100,7 @@ if (import.meta.main) {
 		if (!Sha.test(revision)) throw new TypeError('Pass --sha with a full lowercase commit SHA.');
 		const id = admit(await runs(scope, { head_sha: revision }), { ...scope, revision });
 		console.log(`CI run ${id} passed on a push to main for ${revision}.`);
-	} else if (command === 'baseline') {
-		const head = values.head ?? '';
-		const current = Number(values['run-id']);
-		if (!Sha.test(head) || !Number.isSafeInteger(current) || current < 1) {
-			throw new TypeError('Pass --head with a full commit SHA and --run-id with the current run id.');
-		}
-		let base: string | undefined;
-		try {
-			base = baseline(await runs(scope, { status: 'success' }), { ...scope, head, current }, ancestor);
-		} catch (error) {
-			// A failed lookup is the same as no evidence: select all work rather than guess.
-			console.log(`::warning::No CI baseline: ${error instanceof Error ? error.message : String(error)}`);
-		}
-		console.log(base ? `Select work changed since ${base}, the last commit whose CI passed.` : 'Select all work.');
-		if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `base=${base ?? ''}\n`);
 	} else {
-		throw new TypeError('Usage: evidence.ts release --sha <sha> | baseline --head <sha> --run-id <id>');
+		throw new TypeError('Usage: evidence.ts release --sha <sha>');
 	}
 }

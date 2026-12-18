@@ -1,9 +1,7 @@
 # Use shared guidance in Utils
 
 Start with the [repository rules](../AGENTS.md), [programming model](../README.md) and
-[workflow owner](../tools/README.md). Use [START.md](START.md) to select a capability and
-[GUIDANCE.md](GUIDANCE.md) to understand the roles of skills, guides, references, the playbook and the handbook.
-This directory adopts the complete skills, guides and handbook collection, release 1.5.0 (26 November 2026).
+[workflow owner](../tools/README.md). Use [START.md](START.md) to open the upstream collection and select the applicable guidance.
 
 ## Bind the method to this repository
 
@@ -46,17 +44,15 @@ that member's source graph. `mise run check:types` separately checks the full wo
 Read test ownership before starting external services. Record actual results and
 missing prerequisites separately; source, installed-artifact and browser checks support different claims.
 
-## Keep the collection reproducible
+## Use the pinned upstream guidance
 
-[source.json](source.json) records the collection release, copied paths, sizes and SHA-256 values. It covers `START.md`,
-`GUIDANCE.md`, `LICENSE`, `guides/`, `references/`, `skills/` and `handbook/`. This local profile and provenance record
-belong to Utils. Change reusable guidance in its upstream owner, then refresh the connected collection and manifest
-from a verified release. Compare the old manifest before removing retired files and preserve other local agent work.
+The upstream project owns the shared skills, guides, references, and handbook. Follow the
+[tooling guide](../tools/README.md) to link the pinned bundles under `skills/`. Each bundle carries
+its own supporting documents. This profile and the [root repository rules](../AGENTS.md) describe
+how to apply the shared guidance when contributing to Utils.
 
-Check copied hashes and links, review the local
-profile, and exercise a fresh task through `AGENTS.md` and `START.md` after an update. Copied examples retain upstream
-formatting and validation ownership; local agent programs keep the repository's checks.
+## Guidance for projects that use Utils
 
-The guidance is development material outside package build and publication inputs. Inspect the actual npm archives
-and JSR dry-run output when those inputs change. Keep project observations and temporary evidence in their existing
-owners, separate from the copied reusable methods.
+Install the [Utils-owned consumer skills](../skills/README.md) in projects that run or use Utils.
+Use the relevant package README and public API as the source for that guidance. The shared
+engineering collection above supports contributors working in this repository.

@@ -10,6 +10,9 @@ Format package. The examples below use the code in this checkout; `0.0.0` does n
 
 ## Choose by what you need to do
 
+For agent-assisted integration, install the [Utils consumer skills](skills/README.md). They include guides for choosing
+packages, using public imports, and running background work with durable storage.
+
 If you have no package in mind yet, try the [first runnable example](#run-a-complete-example-from-this-checkout).
 If you have a job in mind, use the table to find a package. The [docs home](docs/README.md) also points to tutorials
 that combine packages and guides that explain what happens when something fails.

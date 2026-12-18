@@ -4,7 +4,7 @@ import { expect } from '@std/expect';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classify, discover, select, shard, supports, usesBrowser } from '#tools/testing/discover.ts';
+import { classify, denoTargets, discover, select, shard, supports, usesBrowser } from '#tools/testing/discover.ts';
 
 describe('test discovery', () => {
 	it('automatically admits a new package test without executing fixtures or following dependency links', async () => {
@@ -112,4 +112,21 @@ describe('test discovery', () => {
 			expect(() => shard([], index!, total!)).toThrow(RangeError);
 		}
 	});
+});
+
+it('delegates whole packages to Deno without widening mixed suites or file selections', () => {
+	const paths = [
+		'packages/example/mod.test.ts',
+		'packages/example/types.test.ts',
+		'packages/runtime/deno/proxy.network.test.ts',
+		'tests/docs.test.ts',
+	];
+	const files = paths.map(classify);
+	const ordinary = [paths[0]!, paths[3]!];
+	const [ignore, ...targets] = denoTargets(files, ordinary, []);
+	expect(targets).toEqual(['packages', paths[3]]);
+	expect(ignore).toContain(paths[1]!);
+	expect(ignore).toContain(paths[2]!);
+	expect(ignore).toContain('**/fixtures/**');
+	expect(denoTargets(files, ordinary, [paths[0]!])).toEqual(ordinary);
 });

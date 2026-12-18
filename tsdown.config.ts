@@ -29,6 +29,7 @@ export function projection(stage: string, entry: Record<string, string>, _root: 
 }
 
 // Package staging owns the dynamic manifest inventory; invoking the CLI directly is deliberately unsupported.
+/** Configure the npm build for the selected workspace package. */
 export default defineConfig(() => {
 	throw new Error(
 		'Use mise run build or mise run test:packages so canonical exports are staged before tsdown builds them.',

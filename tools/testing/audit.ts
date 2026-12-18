@@ -1,10 +1,10 @@
-/** Inspect test registrations and runtime dependencies without executing test bodies. @module */
+/** Inspect test registrations without executing test bodies. @module */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import ts from 'typescript';
 import type { TestFile } from '#tools/testing/discover.ts';
 
-/** Reject unregistered tests and accidental Deno-only fixture code in the portable test family. */
+/** Reject missing registrations and behavior hidden in compiler fixtures. */
 export async function audit(root: string, files: readonly TestFile[]): Promise<void> {
 	const problems: string[] = [];
 	const counts: Record<string, number> = {};
@@ -47,13 +47,8 @@ export async function audit(root: string, files: readonly TestFile[]): Promise<v
 			return ['only', 'skip', 'todo'].includes(node.name.text) && registration(node.expression);
 		};
 		let runner = false;
-		let deno = false;
 		const inspect = (node: ts.Node): void => {
 			if (ts.isCallExpression(node) && registration(node.expression)) runner = true;
-			if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'Deno') {
-				deno = true;
-			}
-			// Ambient host type annotations do not execute, so they cannot make a portable test runtime-specific.
 			if (!ts.isTypeNode(node)) ts.forEachChild(node, inspect);
 		};
 		inspect(source);
@@ -61,10 +56,6 @@ export async function audit(root: string, files: readonly TestFile[]): Promise<v
 			problems.push(`${file.path}: runtime tests must not hide in a type-only fixture.`);
 		}
 		if (file.family !== 'types' && !runner) problems.push(`${file.path}: no native test registration call found.`);
-		// This test deliberately runs child hosts with missing globals and guards its Deno.execPath branch.
-		if (file.family === 'portable' && deno && file.path !== 'tests/compatibility.test.ts') {
-			problems.push(`${file.path}: portable tests cannot require an unclassified Deno host API.`);
-		}
 	}
 	if (problems.length) {
 		throw new AggregateError(problems.map((problem) => new Error(problem)), 'Test ownership is incomplete.');
