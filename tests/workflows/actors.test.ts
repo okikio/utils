@@ -8,6 +8,7 @@ import { expect } from '@std/expect';
 import postgresjs from 'postgres';
 import * as schema from '@okikio/schema';
 import * as actors from '@okikio/workflow/actors';
+import * as placement from '@okikio/workflow/actors/placement';
 import * as postgres from '@okikio/storage/actors/postgres';
 import type { BeginOptions, Executor } from '@okikio/sql/postgres';
 import { toDatabase } from '@okikio/sql/postgres/postgresjs';
@@ -48,8 +49,14 @@ async function crash(
 	boundary: 'claimed' | 'committed',
 	kind = Counter.kind,
 	whileHeld?: () => Promise<void>,
+	revision?: number,
 ) {
-	const child = fork(fileURLToPath(new URL('./scenarios/actors/child.ts', import.meta.url)), [scope, boundary, kind], {
+	const child = fork(fileURLToPath(new URL('./scenarios/actors/child.ts', import.meta.url)), [
+		scope,
+		boundary,
+		kind,
+		...(revision === undefined ? [] : [String(revision)]),
+	], {
 		stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
 		env: { ...process.env, UTILS_ACTOR_TEST_DATABASE_URL: url },
 	});
@@ -72,6 +79,76 @@ async function crash(
 }
 
 describe('durable actors on PostgreSQL', () => {
+	it('gives a quiet tenant a turn under continuous load and replaces a worker holding a routed claim', async () => {
+		const scope = 'actor-route-' + crypto.randomUUID();
+		const hotScope = scope + '-hot';
+		const quietScope = scope + '-quiet';
+		for (const scope of [hotScope, quietScope]) {
+			await postgres.changeRoute({ database }, { scope, previous: 0, revision: 1, active: true });
+		}
+		const old = (scope: string) => postgres.open({ database, route: { scope, revision: 1 } });
+		const a = actors.open(Counter, { scope: hotScope, id: 'a', store: old(hotScope) });
+		const b = actors.open(Counter, { scope: quietScope, id: 'a', store: old(quietScope) });
+		const hot = await a.submit({ by: 1 }, { key: 'first' });
+		const quiet = await b.submit({ by: 40 }, { key: 'first' });
+		for (let n = 0; n < 8; n++) await a.submit({ by: 1 }, { key: 'backlog-' + n });
+		await crash(hotScope, 'claimed', Counter.kind, async () => {
+			expect(await old(hotScope).take({ scope: hotScope, kind: Counter.kind, version: Counter.version }, 100))
+				.toBeUndefined();
+		}, 1);
+		await postgres.changeRoute({ database }, { scope: hotScope, previous: 1, revision: 2, active: true });
+		await expect(a.status(hot)).rejects.toBeInstanceOf(postgres.StaleRouteError);
+		await expect(a.submit({ by: 1 }, { key: 'stale' })).rejects.toBeInstanceOf(postgres.StaleRouteError);
+		await expire(hotScope, 'a');
+
+		const current = postgres.open({ database: other, route: { scope: hotScope, revision: 2 } });
+		const sender = actors.open(Counter, { scope: hotScope, id: 'a', store: current });
+		const worker = placement.create(Counter, {
+			lanes: [
+				{ scope: hotScope, tenant: ['acme', 'budget', 'imports'], resolve: () => current },
+				{ scope: quietScope, tenant: ['acme', 'support'], resolve: old },
+			],
+			policies: [{ tenant: ['acme', 'budget'], policy: { weight: 2000 } }],
+		});
+		const picked = [];
+		for (let n = 0; n < 8; n++) {
+			await sender.submit({ by: 1 }, { key: 'traffic-' + n });
+			picked.push(await worker.step());
+		}
+		expect(picked).toContainEqual({ scope: hotScope, turn: { type: 'committed', ticket: hot } });
+		expect(picked.slice(0, 4)).toContainEqual({ scope: quietScope, turn: { type: 'committed', ticket: quiet } });
+		expect(await b.status(quiet)).toEqual({ type: 'committed', reply: 40 });
+		expect(await sender.status(hot)).toEqual({ type: 'committed', reply: 1 });
+		const [head] =
+			await database`select generation::integer as generation from utils_actors.actors where scope = ${hotScope}`;
+		expect(head?.generation).toBeGreaterThan(1);
+	});
+
+	it('rejects stale admissions, live claims, and attempts to bypass the fence', async () => {
+		const { scope } = fixture();
+		const first = { scope, revision: 1 };
+		await postgres.changeRoute({ database }, { ...first, previous: 0, active: true });
+		const store = postgres.open({ database, route: first });
+		const actor = actors.open(Counter, { store, scope, id: 'a' });
+		const ticket = await actor.submit({ by: 3 }, { key: 'same' });
+		const selection = { scope, kind: Counter.kind, version: Counter.version };
+		const claim = await store.take(selection, 30_000);
+		if (!claim) throw new Error('Expected the current route to claim its head.');
+		await postgres.changeRoute({ database: other }, { scope, previous: 1, revision: 2, active: false });
+		await expect(store.finish(claim, { state: 3, reply: 3 })).rejects.toBeInstanceOf(postgres.StaleRouteError);
+		await expect(store.block(claim)).rejects.toBeInstanceOf(postgres.StaleRouteError);
+		await expect(peer.take(selection, 100)).rejects.toBeInstanceOf(postgres.StaleRouteError);
+		await expect(postgres.changeRoute({ database }, { scope, previous: 1, revision: 3, active: true }))
+			.rejects.toBeInstanceOf(postgres.StaleRouteError);
+		await postgres.changeRoute({ database }, { scope, previous: 2, revision: 3, active: true });
+		const current = postgres.open({ database, route: { scope, revision: 3 } });
+		await expect(current.finish(claim, { state: 3, reply: 3 })).rejects.toBeInstanceOf(postgres.StaleRouteError);
+		expect(await current.status(ticket)).toEqual({ type: 'pending' });
+		await expire(scope, 'a');
+		expect(await actors.step(Counter, { store: current, scope })).toEqual({ type: 'committed', ticket });
+		expect(await current.status(ticket)).toEqual({ type: 'committed', reply: 3 });
+	});
+
 	it('admits a turn before a worker exists and replays the exact committed outcome', async () => {
 		const { scope, a } = fixture();
 		const replacement = actors.open(Counter, { scope, id: 'a', store: peer });

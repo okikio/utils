@@ -96,3 +96,11 @@ while the head is locked. Claim the actor head as a unit and test that an expire
 [PostgreSQL recovery tests](../../../tests/workflows/actors.test.ts) as a reference for adapter verification.
 
 [Follow a command from the work queue to its receipt](../../../docs/workflows/24-actor-work.md). The guide also shows scheduled work, SQLite and PostgreSQL selection, and how a workflow uses a ticket.
+
+## Run several tenant queues
+
+Use `@okikio/workflow/actors/placement` (or `@okikio/utils/workflow/actors/placement`) to pick queues by
+tenant path and resolve a storage home before each turn. Give a busy tenant and a quiet tenant separate
+paths so the quiet tenant can run even when the busy tenant keeps adding commands. Pass the admitted
+ticket between workflow activities and let a worker run the queue independently. The ticket's scope
+stays stable when a replacement worker or a new database home takes over.

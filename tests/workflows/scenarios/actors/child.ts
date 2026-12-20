@@ -5,14 +5,17 @@ import * as actors from '@okikio/workflow/actors';
 import * as postgres from '@okikio/storage/actors/postgres';
 import { AlarmCounter, Counter } from './counter.ts';
 
-const [, , scope, boundary, kind] = process.argv;
+const [, , scope, boundary, kind, revision] = process.argv;
 const url = process.env.UTILS_ACTOR_TEST_DATABASE_URL;
 if (!scope || !url || (boundary !== 'claimed' && boundary !== 'committed') || !process.send) {
 	throw new Error('The actor recovery fixture needs an owned database, scope, and IPC boundary.');
 }
 
 const database = postgresjs(url);
-const backing = postgres.open({ database });
+const backing = postgres.open({
+	database,
+	...(revision === undefined ? {} : { route: { scope, revision: Number(revision) } }),
+});
 const send = process.send.bind(process);
 
 /** Keep IPC open until the scenario kills this process. No timer decides the crash point. */

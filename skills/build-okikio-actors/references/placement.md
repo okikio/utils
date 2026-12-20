@@ -24,58 +24,49 @@ flowchart LR
 
 ## Share a worker pool within one process
 
-Use `@okikio/scheduler/capacity/fair` to limit who can start work. Keep a path
-such as `shop/import/eu` in the scheduler's scope so its prefixes also receive
-capacity charges. The actor store's scope identifies the queue and is an input
-to its authority check. An application maps between the two explicitly.
+Use `@okikio/workflow/actors/placement` to offer one queue per scope to a worker.
+Set the tenant path independently of its storage scope. For example, place
+`['shop', 'import', 'eu']` and `['shop', 'import', 'us']` under the same branch
+so the import team's aggregate weight competes with the billing team's weight.
+Each call to `step()` picks at most one queue and resolves its home just before
+claiming work. The resolver may return a SQLite or PostgreSQL store.
 
-This example reserves one worker slot under a tenant path. Replace the example
-callback with `actors.step(Definition, { store, scope: actorScope })`. Acquire the
-slot before claiming a turn. If the worker has no capacity, work stays in the
-database and no claim expires while the worker is waiting to start.
+A pick consumes one share even when the queue is empty. Back off when repeated
+picks find no work. A single worker runs one pick at a time, and a replacement
+starts a fresh fairness window. For fleet-wide quotas or fair sharing across
+regions, the application needs a shared admission authority.
 
-```ts runnable
-import * as fair from '@okikio/scheduler/capacity/fair';
+## Replace a worker
 
-const pool = fair.create({ turns: 1 });
-fair.configure(pool, 'shop/import', { maxActive: 1 });
+To change compute regions while keeping storage fixed, start a replacement
+with the same routes and stop the old worker. After a lost worker's lease
+expires, the replacement claims the same ticket under a new generation.
+PostgreSQL rejects a commit using the old generation. From a workflow, read
+the receipt via the ticket you already saved.
 
-async function oneTurn(scope: string, receive: () => string) {
-  const permit = await fair.acquire(pool, { scope, demand: { turns: 1 } });
-  try {
-    return receive();
-  } finally {
-    permit.release();
-  }
-}
+## Change the PostgreSQL home
 
-console.log(await oneTurn('shop/import/eu', () => 'slot returned after the turn'));
-```
+The application owns the directory and its permissions. For a scope using
+shard routing, run `migrate()` before serving traffic and install an active
+row on its home with `changeRoute()`. Open each store with
+`route: { scope, revision }`. Start at a positive revision and advance
+it for every authority change. A PostgreSQL transaction checks the revision
+before claiming or writing to the actor. Managed receipt reads check it too.
 
-```text output
-slot returned after the turn
-```
+For an offline move, pause admission, stop or drain the source outbox relay,
+and revoke the source route. Once revocation returns, copy the state, work
+queue, retained receipts, schedules, repair history, and undelivered effects.
+Activate the destination with a higher revision than the old active one and
+publish that revision in the directory. Preserve the inactive row on the
+source. Switch every pre-fencing worker to the new code before using
+revocation, since older code does not check the route.
 
-The scheduler's permit covers compute and the database lease covers a write.
-A local capacity pool cannot enforce a rate across multiple processes. For
-that contract, coordinate shared capacity with a transaction-backed owner and
-measure accepted starts for each tenant branch as workers change.
+Treat `StaleRouteError` as a signal to resolve the scope again and use the
+same ticket or admission key. A route change cannot tell you whether a
+previous response was lost after commit. SQLite lanes support the same
+placement worker. A SQLite file move requires an application-owned
+exclusive handoff of the file and its writer.
 
-## Replace compute before moving storage
-
-A replacement worker can take over a queue in the same storage home after the
-previous claim expires. Record the route, actor ID, ticket, and claim generation.
-On the stand-in worker, verify that the generation advanced and the stale worker
-cannot commit. Then add a quiet tenant beside a hot tenant and record each
-tenant's time waiting for a slot and age of the oldest accepted command.
-
-Moving storage has a different acceptance test. Prevent the old route from
-acknowledging writes, transfer state, work, receipts, scheduled commands and
-pending effects, then activate the new route. Retry an old ticket against the
-new route and verify the same receipt. A successful snapshot restore proves the
-data can be opened. It leaves writer fencing and data placement to the
-application's transfer protocol.
-
-Use the [workflow example](workflow.md) to see the ticket go from one activity
-to the next. Use the [queue guide](queue.md) to choose SQLite for a local storage
-home or PostgreSQL for networked workers and an atomic outbox.
+Run the [workflow example](workflow.md) to submit a reservation, let a
+placement worker commit it, and replay the workflow without submitting again.
+Use the [queue guide](queue.md) to choose a storage home.

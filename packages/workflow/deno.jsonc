@@ -11,6 +11,7 @@
 	"exports": {
 		".": "./mod.ts",
 		"./actors": "./actors/mod.ts",
+		"./actors/placement": "./actors/placement.ts",
 		"./actors/store": "./actors/store.ts",
 		"./dispatch": "./dispatch.ts",
 		"./history": "./history.ts",
