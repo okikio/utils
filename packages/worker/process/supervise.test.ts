@@ -21,7 +21,7 @@ it(
 			arguments: [evaluate, 'import process from "node:process"; process.exit(23);'],
 		}, { maximumRestarts: 1, backoff: 0 });
 		const ready: number[] = [];
-		using observed = child.events.subscribe((event) => {
+		using _observed = child.events.subscribe((event) => {
 			if (event.status === 'ready') ready.push(event.generation);
 		});
 		await child.ready;
