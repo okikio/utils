@@ -127,6 +127,8 @@ export interface Admission {
 
 /** Permission to finish one head while its generation and database-clock lease remain current. */
 export interface Claim {
+	/** Storage routing revision held at claim time, where the store uses route fencing. */
+	readonly routeRevision?: number;
 	/** Exact head ticket selected by the store. */
 	readonly ticket: Ticket;
 	/** Generations advance even when a previous owner never finishes. */

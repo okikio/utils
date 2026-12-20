@@ -451,3 +451,9 @@ progress effects and `client.watch()`.
 
 For bounded host sharing and inherited required locations, read [Placement](../../docs/workflows/17-placement.md). It
 connects registration, ancestor capacity, durable claims, replacement fences, and cooperative host turns.
+
+## Schedule tenant actor queues
+
+`@okikio/workflow/actors/placement` picks a tenant queue before claiming an actor turn. Use it to share
+worker time across tenants and resolve a storage home for each turn. See the
+[actor guide](actors/README.md) for the ticket and worker lifecycle.

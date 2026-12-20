@@ -47,3 +47,19 @@ The optional `outbox` setting joins effects to actor settlement on the same data
 the relay with the same namespace and bounds. See [Actor effects and operations](../../../../docs/workflows/21-actor-effects.md).
 
 The [typed statements](./statements.ts) and [rendered SQL](./statements.sql) show the lock order and predicates.
+
+
+## Fence a routed scope
+
+Run `migrate()` on each home, then use `changeRoute()` to activate a revision for
+a scope. Open an application or worker store with that same `{ scope, revision }`.
+The transaction holds a shared route lock through actor admission, claim, or
+settlement. Revocation takes the exclusive lock and waits for those transactions.
+The inactive row keeps a stale source from accepting new writes after revocation. Receipt
+lookups check the route and the saved result in one database snapshot.
+
+Use the same ticket or command key after refreshing the route. A route-bound store
+throws `StaleRouteError` for an inactive, missing, or changed route. Unrouted stores
+can still inspect local receipts, but cannot write to a managed scope. Update
+previous store versions before activating a fence. Outbox relay ownership and
+moving data between homes belong to the application.

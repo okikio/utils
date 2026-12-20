@@ -21,11 +21,14 @@ import {
 import type { Address, Admission, Claim, JsonValue } from '@okikio/workflow/actors/store';
 import * as tables from './schema.ts';
 import * as statements from './statements.ts';
+import * as routes from './routes.ts';
 import * as outbox from '../../outbox/postgres.ts';
 
 import { maximumSequence } from '../limits.ts';
 import type { ActorStore } from '../types.ts';
 
+export { changeRoute, StaleRouteError } from './routes.ts';
+export type { Route } from './routes.ts';
 export type { ActorStore, Blocked, Decision, Repair } from '../types.ts';
 export type {
 	Address,
@@ -47,6 +50,8 @@ export type {
 export interface Options {
 	/** The caller migrates and closes this pool. */
 	readonly database: Pool | Database;
+	/** Borrow authority for one routed scope. A changed revision invalidates this store. */
+	readonly route?: routes.Route;
 	/** Transaction-local timeout in whole milliseconds. @default 5000 */
 	readonly statementTimeoutMs?: number;
 	/** Outbox namespace and bounds for this database home. The relay uses the same settings. */
@@ -82,9 +87,10 @@ export async function migrate(options: Options): Promise<void> {
 				throw new TypeError('The PostgreSQL actor repair audit is missing.');
 			}
 			if (found !== tables.revision) await tables.widen(tx);
-			return;
+		} else {
+			for (const statement of tables.install) await sql.execute(tx, statement);
 		}
-		for (const statement of tables.install) await sql.execute(tx, statement);
+		if (!(await sql.one(tx, routes.installed))?.present) await sql.execute(tx, routes.install);
 	}, { isolation: 'read committed' });
 }
 
@@ -170,9 +176,11 @@ export function open(options: Options): ActorStore {
 	const database = postgres.toDatabase(options.database);
 	const box = options.outbox === undefined ? undefined : outbox.open({ ...options.outbox, database });
 	const timeout = TimeoutSchema.parse(options.statementTimeoutMs ?? 5000);
-	const transaction = <Value>(work: (tx: sql.Executor) => Promise<Value>): Promise<Value> =>
+	const route = options.route && routes.validate(options.route);
+	const transaction = <Value>(scope: string, work: (tx: sql.Executor) => Promise<Value>): Promise<Value> =>
 		database.begin(async (tx) => {
 			await sql.one(tx, statements.timeout(timeout));
+			await routes.guard(tx, scope, route);
 			return await work(tx);
 		}, { isolation: 'read committed' });
 
@@ -182,7 +190,7 @@ export function open(options: Options): ActorStore {
 		async submit(input) {
 			const accepted = admission(input);
 			const { address, version, key } = accepted;
-			const result = await transaction(async (tx) => {
+			const result = await transaction(address.scope, async (tx) => {
 				// Avoid an insert and its conflict check on the ordinary existing-actor path.
 				let row = await sql.one(tx, statements.lock(address));
 				if (row === undefined) {
@@ -222,7 +230,9 @@ export function open(options: Options): ActorStore {
 		async status(input) {
 			const ticket = TicketSchema.parse(input);
 			if (ticket.sequence > maximumSequence) return { type: 'missing' };
-			const row = await sql.one(database, statements.status(ticket));
+			const row = route
+				? await routes.receipt(database, ticket, route)
+				: await sql.one(database, statements.status(ticket));
 			if (row === undefined) return { type: 'missing' };
 			if (row.skipped) return { type: 'skipped' };
 			if (row.expired) return { type: 'expired' };
@@ -230,7 +240,7 @@ export function open(options: Options): ActorStore {
 		},
 		async blocked(input) {
 			const address = AddressSchema.parse(input);
-			return await transaction(async (tx) => {
+			return await transaction(address.scope, async (tx) => {
 				const row = await sql.one(tx, statements.lock(address));
 				if (!row?.blocked) return undefined;
 				const command = await sql.one(tx, statements.head(address, row.head));
@@ -246,7 +256,7 @@ export function open(options: Options): ActorStore {
 			const generation = GenerationSchema.parse(input.generation);
 			const action = ActionSchema.parse(input.action);
 			const operator = NameSchema.parse(input.operator), reason = NameSchema.parse(input.reason);
-			return await transaction(async (tx) => {
+			return await transaction(ticket.address.scope, async (tx) => {
 				const row = await sql.one(tx, statements.lock(ticket.address));
 				if (
 					!row?.blocked || row.version !== ticket.version || row.head !== ticket.sequence ||
@@ -271,13 +281,14 @@ export function open(options: Options): ActorStore {
 			const after = CursorSchema.parse(options.after ?? 0);
 			const limit = MaintenanceLimit.parse(options.limit ?? 100);
 			if (ticket.sequence > maximumSequence) return [];
-			return await sql.rows(database, statements.history(ticket, after, limit));
+			const read = (tx: sql.Executor) => sql.rows(tx, statements.history(ticket, after, limit));
+			return route ? await transaction(ticket.address.scope, read) : await read(database);
 		},
 		async compact(options) {
 			const ticket = TicketSchema.parse(options.ticket);
 			const limit = MaintenanceLimit.parse(options.limit ?? 100);
 			if (ticket.sequence > maximumSequence) return 0;
-			return await transaction(async (tx) => {
+			return await transaction(ticket.address.scope, async (tx) => {
 				const row = await sql.one(tx, statements.lock(ticket.address));
 				if (
 					!row || row.version !== ticket.version || ticket.sequence >= row.head ||
@@ -296,7 +307,7 @@ export function open(options: Options): ActorStore {
 		async take(input, leaseMs) {
 			const selection = SelectionSchema.parse(input);
 			const duration = LeaseSchema.parse(leaseMs);
-			return await transaction(async (tx) => {
+			return await transaction(selection.scope, async (tx) => {
 				const due = await sql.one(tx, statements.due(selection));
 				if (due?.alarm_at != null) {
 					const { scope, kind, id } = due;
@@ -313,6 +324,7 @@ export function open(options: Options): ActorStore {
 				return {
 					ticket: { address, version: row.version, key: command.key, sequence: row.head },
 					generation,
+					...(route ? { routeRevision: route.revision } : {}),
 					state: row.state,
 					message: command.input,
 				};
@@ -321,6 +333,7 @@ export function open(options: Options): ActorStore {
 		async finish(input, value) {
 			const ticket = TicketSchema.parse(input.ticket);
 			const claim = { ...input, ticket, generation: GenerationSchema.parse(input.generation) };
+			if (claim.routeRevision !== route?.revision) throw new routes.StaleRouteError(ticket.address.scope);
 			const state = json(value.state), reply = json(value.reply);
 			const alarm = value.alarm == null ? value.alarm : AlarmSchema.parse(value.alarm);
 			const effects = value.effects ?? [];
@@ -331,7 +344,7 @@ export function open(options: Options): ActorStore {
 				key: outbox.NameSchema.parse(key),
 				value: json(value),
 			}));
-			return await transaction(async (tx) => {
+			return await transaction(ticket.address.scope, async (tx) => {
 				const authorization = await guard(tx, claim);
 				if (authorization === undefined) return false;
 				if (alarm && authorization.row.next > maximumSequence) {
@@ -354,7 +367,8 @@ export function open(options: Options): ActorStore {
 		async block(input) {
 			const ticket = TicketSchema.parse(input.ticket);
 			const claim = { ...input, ticket, generation: GenerationSchema.parse(input.generation) };
-			return await transaction(async (tx) => {
+			if (claim.routeRevision !== route?.revision) throw new routes.StaleRouteError(ticket.address.scope);
+			return await transaction(ticket.address.scope, async (tx) => {
 				if (await guard(tx, claim) === undefined) return false;
 				if (await sql.one(tx, statements.block(ticket)) === undefined) return false;
 				await sql.execute(tx, statements.pause(ticket.address));
