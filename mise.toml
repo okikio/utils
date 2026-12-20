@@ -36,6 +36,12 @@ source = "path:skills/develop-okikio-utils"
 [skills.report-measured-usage]
 source = "path:packages/capability/skills/report-measured-usage"
 
+[skills.build-okikio-actors]
+source = "path:skills/build-okikio-actors"
+
+[skills.compose-okikio-utils]
+source = "path:skills/compose-okikio-utils"
+
 [tools]
 bun = "1.4.5"
 deno = "2.9.8"

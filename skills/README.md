@@ -9,6 +9,8 @@ dependencies with your project's package manager.
 | [build-okikio-workflows](build-okikio-workflows/SKILL.md) | Designing jobs and durable workflows that recover after a worker restart. |
 | [report-measured-usage](../packages/capability/skills/report-measured-usage/SKILL.md) | Recording usage, preserving incomplete data, or explaining a report. |
 | [develop-okikio-utils](develop-okikio-utils/SKILL.md) | Changing an API, documenting a package, or verifying a cross-runtime port. |
+| [build-okikio-actors](build-okikio-actors/SKILL.md) | Queuing work, recovering a lost reply, or coordinating actor partitions. |
+| [compose-okikio-utils](compose-okikio-utils/SKILL.md) | Choosing packages and submodules that together own an application operation. |
 
 Declare the skills you want in the `mise.toml` of the project that uses Utils. For contributors working on Utils
 itself, the [contributor setup](../tools/README.md#install-the-contributor-skills-and-lint-rules) links the local copies.
