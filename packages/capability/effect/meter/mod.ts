@@ -58,6 +58,7 @@ export function define<const Uses extends AttributeUses>(
 ): MeterDefinition<Uses>;
 /** Define a meter using the default numeric and scalar attribute contract. */
 export function define(input: MeterOptions): MeterDefinition;
+/** Use the declared value kind and attribute rules to construct one reusable meter. */
 export function define(input: MeterOptions): MeterDefinition {
 	const { attributes: options, ...definition } = input;
 	const uses = declared.uses(options) ? declarations(options) : undefined;
