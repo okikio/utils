@@ -64,3 +64,5 @@ repeat.
 
 - [Deploy workflows through different runtimes](22-hosting-plan.md)
 - [Compare warm hosts and design bounded supervision](23-worker-supervision-plan.md)
+
+- [Follow actor work queues, scheduling, and partitions](24-actor-work.md)

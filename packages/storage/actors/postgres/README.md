@@ -30,14 +30,14 @@ The settlement transaction checks the exact head, generation and database-clock 
 commits. There is no idle session or notification connection to close.
 
 This schema accepts ordinary commands while fewer than 256 turns are pending. A due alarm has a reserved place and can
-raise that total to 257. Each actor keeps up to 4,096 admissions, including receipts. An armed alarm reserves one of
-those entries. Duplicate lookups still work at either limit. If no entry remains when a turn tries to arm an alarm, the
-turn blocks before writing its state or reply. For a trial, keep each actor below 4,096 lifetime admissions.
-Compaction reduces receipt payload storage while preserving admission keys, so it cannot reopen admission on a full actor.
+raise that total to 257. The store keeps each command key even after its reply is
+compacted. Retrying an old key returns the same ticket and an expired reply instead of reapplying the command.
+Command positions increase for the life of the actor. The database's integer range bounds the positions, while
+the pending limit controls backpressure during normal operation.
 
-Revision three adds receipt compaction and the repair audit. It upgrades both earlier revisions without rewriting
-existing addresses, state, receipts, or pending turns. Drain older workers before switching revisions and run `migrate`
-before starting new clients and workers.
+Revision four removes the former 4,096 admission cutoff. The migration retains actor IDs, command keys, current
+leases, and receipts. Stop workers on the old version, run `migrate`, then start workers on the new version.
+If an old worker already blocked a turn at the former cutoff, inspect the blocked head and retry it after migration.
 
 The default lease is 30 seconds. Workers can choose a finite lease from 1 ms to 60 seconds. The adapter's independent
 `statementTimeoutMs` bounds individual PostgreSQL statements inside write transactions and defaults to 5 seconds.

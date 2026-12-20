@@ -320,6 +320,7 @@
 		"./sql/types": "./sql/types.ts",
 		"./storage": "./storage.ts",
 		"./storage/actors/postgres": "./storage/actors/postgres.ts",
+		"./storage/actors/sqlite": "./storage/actors/sqlite.ts",
 		"./storage/outbox/effect": "./storage/outbox/effect.ts",
 		"./storage/outbox/postgres": "./storage/outbox/postgres.ts",
 		"./storage/queue": "./storage/queue.ts",

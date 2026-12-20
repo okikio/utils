@@ -91,6 +91,7 @@ export type {
 	Alarm,
 	Claim,
 	EffectIntent,
+	Schedule,
 	Selection,
 	Settlement,
 	Status,
