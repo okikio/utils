@@ -39,3 +39,5 @@ export type {
 
 export { OutputLimitError, ProcessStopTimeoutError, UnsupportedTreeModeError } from './errors.ts';
 export { exec, start } from './core.ts';
+export { supervise } from './supervise.ts';
+export type { Command, CommandOutput, Supervised } from './supervise.ts';
