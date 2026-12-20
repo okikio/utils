@@ -1,3 +1,4 @@
+import * as truth from '@okikio/query/expression';
 import { expect } from '@std/expect';
 import { describe, it } from 'node:test';
 
@@ -78,13 +79,11 @@ describe('query Boolean expressions', () => {
 	});
 });
 
-it('preserves unknown in the independently reusable expression evaluator', async () => {
-	const expression = await import('./expression.ts');
+it('preserves unknown in the independently reusable expression evaluator', () => {
 	const leaf = (value: unknown): value is string => typeof value === 'string';
-	const compare = (value: string): import('./expression.ts').QueryTruth =>
-		value === 'unknown' ? 'unknown' : value === 'true';
-	expect(expression.evaluateTruth(expression.and('true', 'unknown'), leaf, compare)).toBe('unknown');
-	expect(expression.evaluateTruth(expression.and('false', 'unknown'), leaf, compare)).toBe(false);
-	expect(expression.evaluateTruth(expression.or('true', 'unknown'), leaf, compare)).toBe(true);
-	expect(expression.evaluateTruth(expression.not('unknown'), leaf, compare)).toBe('unknown');
+	const compare = (value: string): truth.QueryTruth => value === 'unknown' ? 'unknown' : value === 'true';
+	expect(truth.evaluateTruth(truth.and('true', 'unknown'), leaf, compare)).toBe('unknown');
+	expect(truth.evaluateTruth(truth.and('false', 'unknown'), leaf, compare)).toBe(false);
+	expect(truth.evaluateTruth(truth.or('true', 'unknown'), leaf, compare)).toBe(true);
+	expect(truth.evaluateTruth(truth.not('unknown'), leaf, compare)).toBe('unknown');
 });
