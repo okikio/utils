@@ -236,6 +236,7 @@
 		"./result/fault/types": "./result/fault/types.ts",
 		"./result/types": "./result/types.ts",
 		"./runtime": "./runtime.ts",
+		"./runtime/browser/shared-worker": "./runtime/browser/shared-worker.ts",
 		"./runtime/browser/worker": "./runtime/browser/worker.ts",
 		"./runtime/bun/worker": "./runtime/bun/worker.ts",
 		"./runtime/deno": "./runtime/deno.ts",

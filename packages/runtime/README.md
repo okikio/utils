@@ -241,3 +241,22 @@ modes. Normal failures remove only an owned temporary entry; process death can l
 process-kill tests demonstrate complete old/new visibility at instrumented boundaries, not power-loss durability.
 Filesystem, operating-system and hardware guarantees remain external. No Node-specific file adapter is inferred from
 this Deno-owned implementation.
+
+
+## Share one browser worker across clients
+
+Can two tabs use the same index without running two copies of it? Open the
+same SharedWorker URL and name from each tab. A matching worker can serve both
+connections while keeping one index in memory. Give each connection its own
+typed request protocol server so one tab can close without closing the other.
+
+Import `@okikio/runtime/browser/shared-worker`. In the page, call
+`shared.open(context, { module, name, protocol })`. In the worker, use the
+`connect` event's port with `shared.serve(port, { protocol, run })`. Keep
+worker-wide resources outside any one port's cleanup callback. A caller can
+supply `connect` to control how the browser connection is made, or choose
+`type: 'classic'` if its worker script uses classic loading.
+
+This coordinates compute inside one browser origin. Use the actor store
+when the result must survive the worker or browser. A live connection and a
+committed actor ticket have different lifetimes.
