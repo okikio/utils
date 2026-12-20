@@ -372,6 +372,7 @@
 		"./worker/types": "./worker/types.ts",
 		"./workflow": "./workflow.ts",
 		"./workflow/actors": "./workflow/actors.ts",
+		"./workflow/actors/placement": "./workflow/actors/placement.ts",
 		"./workflow/actors/store": "./workflow/actors/store.ts",
 		"./workflow/dispatch": "./workflow/dispatch.ts",
 		"./workflow/execution": "./workflow/execution.ts",

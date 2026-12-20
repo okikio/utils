@@ -18,6 +18,7 @@ import * as schema from '@okikio/schema';
 import * as sqlite from '@okikio/storage/actors/sqlite';
 import * as workflow from '@okikio/workflow';
 import * as actors from '@okikio/workflow/actors';
+import * as placement from '@okikio/workflow/actors/placement';
 import { TicketSchema } from '@okikio/workflow/actors/store';
 import * as dispatch from '@okikio/workflow/dispatch';
 import * as history from '@okikio/workflow/history';
@@ -40,6 +41,9 @@ using database = new DatabaseSync(':memory:');
 sqlite.migrate({ database });
 const store = sqlite.open({ database });
 const inventory = actors.open(Stock, { store, scope, id: 'sku-9' });
+const worker = placement.create(Stock, {
+  lanes: [{ scope, tenant: ['retail', 'inventory'], resolve: () => store }],
+});
 const Local = engine.define({ id: 'local' });
 
 const Request = schema.object({ order: schema.string(), quantity: schema.number({ integer: true, minimum: 1 }) });
@@ -68,7 +72,7 @@ const submit = activity.implement(Submit, {
 const read = activity.implement(Read, {
   async run(ctx) {
     // A production actor worker runs this step independently.
-    await actors.step(Stock, { store, scope });
+    await worker.step();
     const result = await inventory.status(ctx.input);
     if (result.type !== 'committed') throw new Error(`Reservation receipt is ${result.type}.`);
     return result.reply;
@@ -120,3 +124,8 @@ If a production workflow restarts before saving the first activity's result, it 
 the same order ID and quantity. The actor store returns the already admitted ticket. If the actor worker has not
 committed yet, let the workflow retry reading or wait for a durable event. Charging the order belongs to another
 activity with its own stable key.
+
+In a sharded deployment, resolve the store in each activity using the ticket's scope or the request's tenant.
+Resolve it again before observing a receipt when the directory changes. The workflow keeps the ticket and the
+original command key across retries. The placement worker selects a tenant before it claims a turn, then keeps
+the same store through commit. See the [placement guide](placement.md) for who owns the directory and routing fence.
