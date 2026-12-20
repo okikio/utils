@@ -24,6 +24,9 @@ source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/*"
 ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
 
+[skills.read-text-with-okikio-format]
+source = "path:packages/format/skills/read-text-with-okikio-format"
+
 [tools]
 bun = "1.4.5"
 deno = "2.9.8"
@@ -49,7 +52,7 @@ depends = ["prepare:node"]
 [tasks."prepare:skills"]
 description = "Fetch and link the locked contributor skills for Codex and Claude"
 env = { MISE_SKILLS_FETCH = "true" }
-run = ["mise install --locked", "mise skills sync"]
+run = ["mise install --locked", "mise skills sync", "node tools/workspace/guidance.ts"]
 
 [tasks."check"]
 description = "Check source contracts, package owners and repository workflows"
