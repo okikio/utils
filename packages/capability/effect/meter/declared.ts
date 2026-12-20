@@ -12,7 +12,7 @@ const IssueSchema = schema.object({
 	message: schema.string({ minLength: 1, maxLength: 128 }),
 });
 
-// The effect and archive apply the same structural limits when receiving a reading.
+/** Bound stored metadata consistently on effect and archive reads. */
 export const attributesSchema = schema.optional(schema.define(bounded));
 
 /** Diagnostics retained at the point of recording. Reading an archive never reruns the checks. */
