@@ -216,3 +216,14 @@ for await (const value of parse(upload)) console.log(value);
 { id: "inv-42" }
 { id: "inv-43" }
 ```
+
+## Read configuration and binary payloads
+
+- `@okikio/format/toml` reads and writes TOML settings. For example, `toml.parse('port = 8080')`
+  returns an object with a numeric port.
+- `@okikio/format/front-matter` separates a document's leading metadata from its body.
+  Use `extractYaml(text).attrs` for the metadata and `extractYaml(text).body` for the text.
+- `@okikio/format/msgpack` encodes and decodes MessagePack bytes.
+  Send the `Uint8Array` returned by `encode(value)` to a consumer that expects MessagePack.
+
+Each subpath exposes the corresponding Deno Standard Library API directly.
