@@ -11,6 +11,7 @@ import * as actors from '@okikio/workflow/actors';
 import * as postgres from '@okikio/storage/actors/postgres';
 import type { BeginOptions, Executor } from '@okikio/sql/postgres';
 import { toDatabase } from '@okikio/sql/postgres/postgresjs';
+import { checkQueue, checkRetention } from '../../packages/storage/actors/fixtures/contract.ts';
 import { AlarmCounter, Counter } from './scenarios/actors/counter.ts';
 
 const url = process.env.UTILS_TEST_DATABASE_URL;
@@ -313,21 +314,10 @@ describe('ordered PostgreSQL actor alarms', () => {
 		expect(await actor.status(alarm.ticket)).toEqual({ type: 'committed', reply: 1003 });
 	});
 
-	it('reserves the final retained position for an armed alarm', async () => {
-		const scope = crypto.randomUUID();
-		const actor = actors.open(AlarmCounter, { scope, id: 'a', store });
-		await actor.submit({ by: 5 }, { key: 'seed' });
-		await actors.step(AlarmCounter, { scope, store });
-		// Represent an actor near its retained limit without creating thousands of unrelated receipts.
-		await database`update utils_actors.actors set head = 4095, next = 4095 where scope = ${scope}`;
-		await actor.submit({ by: 0, at: Number.MAX_SAFE_INTEGER }, { key: 'arm' });
-		expect((await actors.step(AlarmCounter, { scope, store })).type).toBe('committed');
-		await expect(actor.submit({ by: 1 }, { key: 'too-late' })).rejects.toMatchObject({ code: 'retention' });
-		await database`update utils_actors.actors set alarm_at = 0 where scope = ${scope}`;
-		const alarm = await actors.step(AlarmCounter, { scope, store });
-		expect(alarm).toMatchObject({ type: 'committed', ticket: { sequence: 4096 } });
-		if (alarm.type !== 'committed') throw new Error('The reserved alarm did not execute.');
-		expect(await actor.status(alarm.ticket)).toEqual({ type: 'committed', reply: 1005 });
+	it('commits scheduled work beyond the former PostgreSQL retention ceiling', async () => {
+		await checkRetention(store, async ({ scope }) => {
+			await database`update utils_actors.actors set head = 4096, next = 4096 where scope = ${scope}`;
+		});
 	});
 });
 
@@ -389,4 +379,8 @@ describe('PostgreSQL actor maintenance', () => {
 		expect(await a.status(ticket)).toEqual({ type: 'skipped' });
 		expect(await store.history(ticket, { after: first.generation, limit: 1 })).toMatchObject([{ action: 'skip' }]);
 	});
+});
+
+it('matches the shared work-queue model on PostgreSQL', async () => {
+	await checkQueue(store);
 });

@@ -42,8 +42,24 @@ a busy error by retrying admission with the original key or by looking up the or
 [SQLite WAL](https://sqlite.org/wal.html) · [SQLite isolation](https://sqlite.org/isolation.html)
 
 Each actor allows 256 ordinary pending commands, with one additional place available for a due scheduled command.
-Its 4,096 retained admissions include compacted receipts so a long-delayed retry still finds the original position.
+Compaction drops old reply payloads and keeps their command keys. Retrying the same key still finds the original
+ticket. Its status is `expired` after its reply is compacted.
 An operator can inspect and repair blocked work. Effect staging currently requires the PostgreSQL actor store and outbox.
 For a workflow calling a SQLite actor, keep the external work on the workflow side and use its saved ticket to recover.
+
+## Keep the same ticket after replacing a browser Worker
+
+Can a browser reload or replace its Worker without losing the command? Keep the
+SQLite database on native OPFS, open it in a dedicated Worker, and hand the
+connection to `sqlite.fromWasm` before calling `migrate` and `open`. The SQLite
+transaction saves the state and receipt together. After reopening the file, the
+same actor ID and command key recover the original ticket.
+
+The app owns the SQLite Wasm dependency and its VFS policy. SQLite's `opfs` VFS
+requires cross-origin isolation. Check VFS availability before opening the
+store, and keep the connection inside its Worker. The `@okikio/opfs` package can
+manage snapshot and transfer files alongside this database. Its SQLite driver
+stores files **in** a database, while the SQLite VFS puts the **database itself**
+on browser storage. [SQLite VFS options](https://www.sqlite.org/wasm/doc/trunk/persistence.md)
 
 See [work queues, workflow handoffs and sharding](../../../../docs/workflows/24-actor-work.md).

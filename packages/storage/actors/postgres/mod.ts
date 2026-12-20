@@ -23,6 +23,7 @@ import * as tables from './schema.ts';
 import * as statements from './statements.ts';
 import * as outbox from '../../outbox/postgres.ts';
 
+import { maximumSequence } from '../limits.ts';
 import type { ActorStore } from '../types.ts';
 
 export type { ActorStore, Blocked, Decision, Repair } from '../types.ts';
@@ -68,17 +69,19 @@ export async function migrate(options: Options): Promise<void> {
 		if ((await sql.one(tx, tables.installed))?.present) {
 			const found = (await sql.one(tx, tables.stored))?.revision;
 			if (
-				(found !== 1 && found !== 2 && found !== tables.revision) ||
+				(found !== 1 && found !== 2 && found !== 3 && found !== tables.revision) ||
 				!(await sql.one(tx, tables.complete))?.present
 			) {
 				throw new TypeError('The PostgreSQL actor schema revision is unknown or incomplete.');
 			}
 			if (found === 1) { for (const statement of tables.upgrade) await sql.execute(tx, statement); }
-			if (found !== tables.revision) {
+			if (found === 1 || found === 2) {
 				for (const statement of tables.maintenance) await sql.execute(tx, statement);
-			} else if (!(await sql.one(tx, tables.auditable))?.present) {
+			}
+			if (!(await sql.one(tx, tables.auditable))?.present) {
 				throw new TypeError('The PostgreSQL actor repair audit is missing.');
 			}
+			if (found !== tables.revision) await tables.widen(tx);
 			return;
 		}
 		for (const statement of tables.install) await sql.execute(tx, statement);
@@ -133,7 +136,7 @@ async function promote(
 	incoming?: string,
 ): Promise<{ next: number; ready: number | null }> {
 	const generation = row.alarm_generation;
-	if (generation === null || row.next > tables.MaximumRetained) {
+	if (generation === null || row.next > maximumSequence) {
 		throw new TypeError('A due actor alarm has no generation or reserved admission.');
 	}
 	const prefix = `alarm:${generation}`;
@@ -160,8 +163,8 @@ async function promote(
 /**
  * Bind to an existing actor schema. A message, its ordinal, and the ready head are admitted
  * together. A committed reply, replacement state, and head advance also share one transaction.
- * The adapter retains at most 4096 admissions per actor. Ordinary submissions stop at
- * 256 pending turns, with one additional position reserved for a due alarm.
+ * The adapter keeps command keys after receipt compaction. Ordinary submissions stop at
+ * 256 pending turns, with one additional position reserved for a due scheduled command.
  */
 export function open(options: Options): ActorStore {
 	const database = postgres.toDatabase(options.database);
@@ -206,8 +209,8 @@ export function open(options: Options): ActorStore {
 				// The alarm must stay admitted even if this command cannot follow it.
 				if (next - row.head >= tables.MaximumPending) return new ActorError('backlog', 'The actor mailbox is full.');
 				const reserved = !due && row.alarm_at !== null ? 1 : 0;
-				if (next + reserved > tables.MaximumRetained) {
-					return new ActorError('retention', 'The actor has reached its retained admission limit.');
+				if (next + reserved > maximumSequence) {
+					return new ActorError('retention', 'The actor has exhausted its queue positions.');
 				}
 				await sql.execute(tx, statements.append(accepted, next));
 				await sql.execute(tx, statements.admit(address, next + 1, row.head === next ? time ?? await now(tx) : ready));
@@ -218,7 +221,7 @@ export function open(options: Options): ActorStore {
 		},
 		async status(input) {
 			const ticket = TicketSchema.parse(input);
-			if (ticket.sequence > tables.MaximumRetained) return { type: 'missing' };
+			if (ticket.sequence > maximumSequence) return { type: 'missing' };
 			const row = await sql.one(database, statements.status(ticket));
 			if (row === undefined) return { type: 'missing' };
 			if (row.skipped) return { type: 'skipped' };
@@ -267,13 +270,13 @@ export function open(options: Options): ActorStore {
 			const ticket = TicketSchema.parse(input);
 			const after = CursorSchema.parse(options.after ?? 0);
 			const limit = MaintenanceLimit.parse(options.limit ?? 100);
-			if (ticket.sequence > tables.MaximumRetained) return [];
+			if (ticket.sequence > maximumSequence) return [];
 			return await sql.rows(database, statements.history(ticket, after, limit));
 		},
 		async compact(options) {
 			const ticket = TicketSchema.parse(options.ticket);
 			const limit = MaintenanceLimit.parse(options.limit ?? 100);
-			if (ticket.sequence > tables.MaximumRetained) return 0;
+			if (ticket.sequence > maximumSequence) return 0;
 			return await transaction(async (tx) => {
 				const row = await sql.one(tx, statements.lock(ticket.address));
 				if (
@@ -331,8 +334,8 @@ export function open(options: Options): ActorStore {
 			return await transaction(async (tx) => {
 				const authorization = await guard(tx, claim);
 				if (authorization === undefined) return false;
-				if (alarm && authorization.row.next > tables.MaximumRetained) {
-					throw new ActorError('retention', 'The actor has no retained admission for an alarm.');
+				if (alarm && authorization.row.next > maximumSequence) {
+					throw new ActorError('retention', 'The actor has no queue position for the scheduled command.');
 				}
 				const saved = await sql.one(tx, statements.reply(ticket, reply));
 				if (saved === undefined) return false;

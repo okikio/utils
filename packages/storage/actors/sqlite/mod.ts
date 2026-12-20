@@ -16,10 +16,12 @@ import {
 } from '@okikio/workflow/actors/store';
 import type { Address, Admission, Claim, JsonValue, Ticket } from '@okikio/workflow/actors/store';
 import type { ActorStore, Decision } from '../types.ts';
-import { install, maximumPending, maximumRetained, revision } from './schema.ts';
+import { maximumSequence } from '../limits.ts';
+import { install, maximumPending, revision, upgrade } from './schema.ts';
 
 export type { ActorStore, Blocked, Decision, Repair } from '../types.ts';
 export type { Address, JsonValue, Schedule, Store, Ticket } from '@okikio/workflow/actors/store';
+export { fromWasm, type WasmDatabase } from './wasm.ts';
 
 /** Values passed to SQLite statements. Actor JSON travels as text. */
 export type Parameter = string | number | null;
@@ -117,12 +119,18 @@ export function migrate({ database }: Options): void {
 		const existing = Number(tables.count) === names.length
 			? database.prepare('SELECT revision FROM utils_actor_version WHERE id = 1').get() as { revision: number } | null
 			: undefined;
+		if (existing?.revision === 1) {
+			database.exec(upgrade);
+			return;
+		}
 		if (existing?.revision !== revision) throw new TypeError('SQLite actor schema revision is unknown or incomplete.');
 	});
 }
 
 /**
- * Borrow a migrated connection. A local file can serve several workers and many actor IDs.
+ * Borrow a migrated connection. The application picks the SQLite driver and owns the connection.
+ * A local file can serve many actor IDs. In a browser Worker, adapt an open SQLite Wasm
+ * connection with {@link fromWasm}. The store itself does not open any files.
  *
  * @example
  * ```ts
@@ -149,7 +157,10 @@ export function open({ database }: Options): ActorStore {
 
 	/** Read SQLite's clock inside the acquired write transaction before comparing expiry. */
 	const now = (): number =>
-		(database.prepare("SELECT CAST(unixepoch('subsec') * 1000 AS INTEGER) AS time").get() as { time: number }).time;
+		(database.prepare(`
+			SELECT CAST(strftime('%s', 'now') AS INTEGER) * 1000
+			     + CAST(substr(strftime('%f', 'now'), 4, 3) AS INTEGER) AS time
+		`).get() as { time: number }).time;
 
 	/** Store raw JSON text through parameters so numeric and null values round-trip unchanged. */
 	const append = (address: Address, sequence: number, key: string, identity: string, message: string): void => {
@@ -161,7 +172,7 @@ export function open({ database }: Options): ActorStore {
 
 	/** A due command gets a position before new work, even when the ordinary queue is full. */
 	const promote = (current: ActorRow, time: number, incoming?: string): ActorRow => {
-		if (current.scheduled === null || current.schedule_sequence === null || current.next > maximumRetained) {
+		if (current.scheduled === null || current.schedule_sequence === null || current.next > maximumSequence) {
 			throw new TypeError('A due actor command needs a payload and reserved queue position.');
 		}
 		const prefix = `alarm:${current.schedule_sequence}`;
@@ -225,8 +236,8 @@ export function open({ database }: Options): ActorStore {
 				if (current.next - current.head >= maximumPending) {
 					return new ActorError('backlog', 'The actor work queue is full.');
 				}
-				if (current.next + Number(current.due !== null) > maximumRetained) {
-					return new ActorError('retention', 'The actor has reached its retained admission limit.');
+				if (current.next + Number(current.due !== null) > maximumSequence) {
+					return new ActorError('retention', 'The actor has exhausted its queue positions.');
 				}
 				append(address, current.next, key, identity, message);
 				database.prepare(`UPDATE utils_actor_states SET next = ?, ready = ? WHERE ${position}`)
@@ -282,8 +293,8 @@ export function open({ database }: Options): ActorStore {
 			return write(database, () => {
 				const time = now(), current = held(claim, time);
 				if (!current) return false;
-				if (alarm && current.next > maximumRetained) {
-					throw new ActorError('retention', 'No retained queue position can be reserved.');
+				if (alarm && current.next > maximumSequence) {
+					throw new ActorError('retention', 'No queue position can be reserved for the scheduled command.');
 				}
 				const fields = addressOf(ticket.address);
 				database.prepare(
