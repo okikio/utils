@@ -4,7 +4,7 @@ import * as schema from '@okikio/schema';
 import * as actors from '@okikio/workflow/actors';
 import type { Address, Status, Ticket } from '@okikio/workflow/actors/store';
 import * as fc from 'fast-check';
-import type { ActorStore } from '../types.ts';
+import type { ActorStore } from '@okikio/storage/actors/sqlite';
 
 const Counter = actors.define({
 	kind: 'contract-counter',

@@ -62,4 +62,11 @@ manage snapshot and transfer files alongside this database. Its SQLite driver
 stores files **in** a database, while the SQLite VFS puts the **database itself**
 on browser storage. [SQLite VFS options](https://www.sqlite.org/wasm/doc/trunk/persistence.md)
 
+Can another Worker open a copy of its saved state? Export a consistent snapshot
+through the SQLite Wasm API and save those bytes with `openFileSystem` from
+`@okikio/opfs`. To recover a copy, use that filesystem's `readFile` and SQLite
+Wasm's import operation before opening the destination. This preserves actor
+IDs, command keys, and receipts in one file. It gives you a restore artifact.
+Keep one writer for the live work queue until the application can fence its old route.
+
 See [work queues, workflow handoffs and sharding](../../../../docs/workflows/24-actor-work.md).
