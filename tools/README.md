@@ -148,26 +148,32 @@ and Collection imports Schema in a browser fixture. Both dependencies belong in 
 
 ## Install the contributor skills and lint rules
 
-From the Utils root, use Mise 2026.12.8 or newer to install the contributor skills.
+From the Utils root, use Mise 2026.12.8 or newer. Review `mise.toml` before trusting the checkout.
 
 ```sh
+mise trust
 mise run prepare:skills
 ```
 
-The task fetches the catalog pinned in `mise.lock`, then links it into `.agents/skills` and `.claude/skills`.
+The task installs the required tools and fetches the shared catalog pinned in `mise.lock`. It then links the shared
+catalog and the [Utils-owned skills](../skills/README.md) into `.agents/skills` and `.claude/skills`.
+The Utils-owned links follow the files in the current checkout.
 The pinned [generated install tree](https://github.com/okikio/skills/tree/5b3957f43ea8092d09ecfe3047b8f88677716e66/plugins/okikio-guidance/skills)
 contains 29 self-contained skill directories. The [Skills source tree](https://github.com/okikio/skills/tree/main/skills)
-keeps authored skills under `skills/`. Its publication workflow bundles their shared documents into the generated tree.
-After installation, open the [Utils entrypoint](../.agents/START.md) and follow its links to the shared guides and handbook.
+keeps authored skills under `skills/`. Its publication workflow builds the `plugins/` layout on the `install` branch.
+After setup, open a new agent session and use the [Utils entrypoint](../.agents/START.md) to reach the guides and handbook.
 
 Deno and Oxlint load their plugin from the locked npm archive. For linting, run `mise run prepare`, then `mise run check:lint`.
 Use `mise run check:lint -- packages/streams` for a focused check. See the [lint policy](../lint/README.md)
-for diagnostics. Restore missing lint dependencies with `mise run prepare`. For guidance problems,
-inspect `mise skills ls`. Resolve any unmanaged directory collision before retrying. Do not overwrite
-local work or edit the shared Mise store.
+for diagnostics. Restore missing lint dependencies with `mise run prepare`.
+
+For guidance problems, use `mise skills ls` to see the fetched catalog and its revision. If a skill is listed but its
+link is missing, inspect the sync output for a collision. Mise preserves directories and links it did not create.
+Move a conflicting local copy to a location you own, then rerun setup. A plain `mise skills sync` links the cached
+catalog. Use `mise run prepare:skills` when its files are missing.
 
 For an upgrade, review the new guidance distribution’s `source.json` and bundled documents. Set `skills.engineering.ref` in `mise.toml` to the full distribution
-commit. Run `MISE_LOCKED=false mise lock` once, review member names, commits and checksums, and run
+commit. Run `MISE_SKILLS_FETCH=true MISE_LOCKED=false mise lock`, review member names, commits and checksums, and run
 `mise lock --check`. Repeat the setup above. Keep both Mise files together when committing or rolling back.
 
 ## Rust toolchain

@@ -24,6 +24,18 @@ source = "git::https://github.com/okikio/skills.git"
 path = "plugins/okikio-guidance/skills/*"
 ref = "5b3957f43ea8092d09ecfe3047b8f88677716e66"
 
+[skills.use-okikio-utils]
+source = "path:skills/use-okikio-utils"
+
+[skills.build-okikio-workflows]
+source = "path:skills/build-okikio-workflows"
+
+[skills.develop-okikio-utils]
+source = "path:skills/develop-okikio-utils"
+
+[skills.report-measured-usage]
+source = "path:packages/capability/skills/report-measured-usage"
+
 [tools]
 bun = "1.4.5"
 deno = "2.9.8"
@@ -47,7 +59,7 @@ description = "Install the declared workspace dependencies"
 depends = ["prepare:node"]
 
 [tasks."prepare:skills"]
-description = "Fetch and link the locked contributor skills for Codex and Claude"
+description = "Install the shared and Utils-owned skills for Codex and Claude"
 env = { MISE_SKILLS_FETCH = "true" }
 run = ["mise install --locked", "mise skills sync"]
 

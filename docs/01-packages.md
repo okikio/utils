@@ -1,5 +1,7 @@
 # Find a package and its public submodules
 
+See [Develop Utils](../skills/develop-okikio-utils/SKILL.md) for API changes and cross-runtime package tests.
+
 Choose the task you want to finish, then follow one complete example. You can adopt one utility without learning the
 whole workspace:
 
