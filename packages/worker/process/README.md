@@ -186,3 +186,38 @@ and composition.
 Activity providers built on this process transport can select one child inside
 a pool. The provider owns portable identity and retirement; process and channel
 lifetimes still own native close. See [Physical hosts](../../../docs/workflows/19-hosts.md).
+
+
+## Keep a worker command running
+
+Use `supervise` when a child owns a polling loop and you want the host to
+restart the command after exit. Borrow the appropriate runtime adapter.
+For example, a Node host can start an actor worker with
+`@okikio/runtime/node/process`.
+
+```ts
+import * as context from '@okikio/context';
+import * as node from '@okikio/runtime/node/process';
+import * as processes from '@okikio/worker/process';
+
+await using app = context.create({ id: 'actor-host' });
+await using worker = processes.supervise(app, node.create(), {
+  command: '/opt/app/actor-worker',
+  stderr: { type: 'inherit' },
+}, { maximumRestarts: 3, backoff: 250 });
+await worker.ready;
+const outcome = await worker.closed;
+console.log(outcome.status, outcome.attempts);
+```
+
+`ready` tells the host that the child started. Use the application's own
+readiness check if it must first reach the database. Every exit, including a
+successful exit, consumes a replacement attempt when the command is still
+under supervision. Calling `stop()` or disposing the supervisor joins
+shutdown and prevents replacement.
+
+For Durable Actors, leave accepted commands in the store. When a child
+disappears after claiming a command, the next child can claim it after the
+lease expires. The store decides whether a turn committed. The supervisor
+restarts one native child and leaves coordinated restart order, supervision
+trees, and lightweight in-process actors to other layers.
