@@ -79,6 +79,30 @@ async function crash(
 }
 
 describe('durable actors on PostgreSQL', () => {
+	it('shares starts between parent tenants regardless of their number of queues', async () => {
+		const prefix = 'actor-share-' + crypto.randomUUID();
+		const lanes = [
+			{ scope: prefix + '-a', tenant: ['acme', 'a'] },
+			{ scope: prefix + '-b', tenant: ['acme', 'b'] },
+			{ scope: prefix + '-c', tenant: ['acme', 'c'] },
+			{ scope: prefix + '-d', tenant: ['zenith', 'd'] },
+		];
+		const worker = placement.create(Counter, {
+			lanes: lanes.map((lane) => ({ ...lane, resolve: () => store })),
+		});
+		const picks = new Map<string, number>();
+		for (let index = 0; index < 48; index++) {
+			const result = await worker.step();
+			if (!result) throw new Error('Expected a pick from a runnable lane.');
+			picks.set(result.scope, (picks.get(result.scope) ?? 0) + 1);
+		}
+		const zenith = picks.get(prefix + '-d') ?? 0;
+		expect(picks.size).toBe(4);
+		// Both parent tenants get half the starts, even though Acme has three queues.
+		expect(zenith).toBeGreaterThanOrEqual(22);
+		expect(zenith).toBeLessThanOrEqual(26);
+	});
+
 	it('gives a quiet tenant a turn under continuous load and replaces a worker holding a routed claim', async () => {
 		const scope = 'actor-route-' + crypto.randomUUID();
 		const hotScope = scope + '-hot';
@@ -108,7 +132,7 @@ describe('durable actors on PostgreSQL', () => {
 				{ scope: hotScope, tenant: ['acme', 'budget', 'imports'], resolve: () => current },
 				{ scope: quietScope, tenant: ['acme', 'support'], resolve: old },
 			],
-			policies: [{ tenant: ['acme', 'budget'], policy: { weight: 2000 } }],
+			policies: [{ tenant: ['acme', 'budget'], weight: 2000 }],
 		});
 		const picked = [];
 		for (let n = 0; n < 8; n++) {

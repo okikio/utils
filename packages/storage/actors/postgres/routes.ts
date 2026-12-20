@@ -9,6 +9,7 @@ import { timeout } from './statements.ts';
 
 /** The authority configured on a store for one scope and one routing revision. */
 export interface Route {
+	/** Actor scope this database can serve at the given revision. */
 	readonly scope: string;
 	/** Increases every time the operator changes this scope's authority. */
 	readonly revision: number;
@@ -16,8 +17,10 @@ export interface Route {
 
 /** Refresh the route and reconcile the same ticket or admission key before retrying. */
 export class StaleRouteError extends Error {
+	/** Scope to resolve again before retrying the same command or receipt lookup. */
 	readonly scope: string;
 
+	/** Report the scope whose route this store could not authorize. */
 	constructor(scope: string) {
 		super('The PostgreSQL actor store does not hold the current route for this scope.');
 		this.name = 'StaleRouteError';
@@ -37,13 +40,16 @@ const hash = sql.declare('hashtextextended', [types.text(), types.bigint], types
 const exclusive = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
 const shared = sql.declare('pg_advisory_xact_lock_shared', [types.bigint], types.empty);
 
+/** Detect the route table during upgrades from an existing actor schema. */
 export const installed = sql.select({ present: sql.fn.tableExists('utils_actors', 'routes') });
+/** Create the route table while holding the actor migration lock. */
 export const install = sql.createTable(routes);
 
 function current(tx: sql.Executor, scope: string) {
 	return sql.one(tx, sql.select({ revision: c.revision, active: c.active }).from(routes).where(c.scope.eq(scope)));
 }
 
+/** Capture a route and require its revision to be positive before opening a store. */
 export function validate(route: Route): Route {
 	const revision = Revision.parse(route.revision);
 	if (revision === 0) throw new RangeError('A store route revision must be positive.');
