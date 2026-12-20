@@ -230,8 +230,9 @@ export function open(options: Options): ActorStore {
 		async status(input) {
 			const ticket = TicketSchema.parse(input);
 			if (ticket.sequence > maximumSequence) return { type: 'missing' };
-			const read = (tx: sql.Executor) => sql.one(tx, statements.status(ticket));
-			const row = route ? await transaction(ticket.address.scope, read) : await read(database);
+			const row = route
+				? await routes.receipt(database, ticket, route)
+				: await sql.one(database, statements.status(ticket));
 			if (row === undefined) return { type: 'missing' };
 			if (row.skipped) return { type: 'skipped' };
 			if (row.expired) return { type: 'expired' };

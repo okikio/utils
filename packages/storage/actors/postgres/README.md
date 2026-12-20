@@ -55,7 +55,8 @@ Run `migrate()` on each home, then use `changeRoute()` to activate a revision fo
 a scope. Open an application or worker store with that same `{ scope, revision }`.
 The transaction holds a shared route lock through actor admission, claim, or
 settlement. Revocation takes the exclusive lock and waits for those transactions.
-The inactive row keeps a stale source from accepting new writes after revocation.
+The inactive row keeps a stale source from accepting new writes after revocation. Receipt
+lookups check the route and the saved result in one database snapshot.
 
 Use the same ticket or command key after refreshing the route. A route-bound store
 throws `StaleRouteError` for an inactive, missing, or changed route. Unrouted stores
