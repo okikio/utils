@@ -94,3 +94,5 @@ to set up the relay, start a workflow from it, or repair a blocked turn.
 An adapter owns atomic admission, head selection, lease fencing and settlement. A plain queue can expose a later message
 while the head is locked. Claim the actor head as a unit and test that an expired worker cannot settle it. Use the
 [PostgreSQL recovery tests](../../../tests/workflows/actors.test.ts) as a reference for adapter verification.
+
+[Follow a command from the work queue to its receipt](../../../docs/workflows/24-actor-work.md). The guide also shows scheduled work, SQLite and PostgreSQL selection, and how a workflow uses a ticket.
