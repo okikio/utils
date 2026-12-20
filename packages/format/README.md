@@ -178,3 +178,5 @@ deno task --cwd=packages/format bench
 These commands use package-owned fixtures and development dependencies. The
 [benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
+
+See the [native Format plan](../../docs/format/native-plan.md) for CSS transforms, HTML and XML, and the proposed Rust, Wasm, Node-API and FFI distributions.
