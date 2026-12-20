@@ -18,11 +18,14 @@ import {
 	SelectionSchema,
 	TicketSchema,
 } from '@okikio/workflow/actors/store';
-import type { Address, Admission, Claim, JsonValue, Store, Ticket } from '@okikio/workflow/actors/store';
+import type { Address, Admission, Claim, JsonValue } from '@okikio/workflow/actors/store';
 import * as tables from './schema.ts';
 import * as statements from './statements.ts';
 import * as outbox from '../../outbox/postgres.ts';
 
+import type { ActorStore } from '../types.ts';
+
+export type { ActorStore, Blocked, Decision, Repair } from '../types.ts';
 export type {
 	Address,
 	Admission,
@@ -30,6 +33,7 @@ export type {
 	Claim,
 	EffectIntent,
 	JsonValue,
+	Schedule,
 	Selection,
 	Settlement,
 	Status,
@@ -46,42 +50,6 @@ export interface Options {
 	readonly statementTimeoutMs?: number;
 	/** Outbox namespace and bounds for this database home. The relay uses the same settings. */
 	readonly outbox?: Omit<outbox.Options, 'database'>;
-}
-
-/** The exact blocked turn observed by an operator. */
-export interface Blocked {
-	/** Full mailbox identity of the failed turn. */
-	readonly ticket: Ticket;
-	/** Claim generation that blocked this head. */
-	readonly generation: number;
-}
-
-/** An authenticated operator's decision about one observed failure. */
-export interface Repair extends Blocked {
-	/** Retry the same position or advance without a state transition. */
-	readonly action: 'retry' | 'skip';
-	/** Application-assigned operator identity. */
-	readonly operator: string;
-	/** Short explanation suitable for the operations audit. */
-	readonly reason: string;
-}
-
-/** A stored operator decision with database time. */
-export interface Decision extends Omit<Repair, 'ticket'> {
-	/** Unix epoch milliseconds at which the decision took effect. */
-	readonly at: number;
-}
-
-/** Actor operations and maintenance on an application-authorized database home. */
-export interface ActorStore extends Store {
-	/** Inspect the current blocked head before attempting repair. */
-	blocked(address: Address): Promise<Blocked | undefined>;
-	/** Retry or skip the observed generation atomically with its audit entry. */
-	repair(decision: Repair): Promise<boolean>;
-	/** Page the audit of one exact turn by increasing generation. */
-	history(ticket: Ticket, options?: { readonly after?: number; readonly limit?: number }): Promise<readonly Decision[]>;
-	/** Remove finished bodies through a chosen ticket while preserving keys and dispositions. */
-	compact(options: { readonly ticket: Ticket; readonly limit?: number }): Promise<number>;
 }
 
 const TimeoutSchema = schema.number({ integer: true, minimum: 1, maximum: 60_000 });

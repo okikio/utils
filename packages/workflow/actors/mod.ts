@@ -31,6 +31,7 @@ export type {
 	Claim,
 	Definition,
 	EffectIntent,
+	Schedule,
 	Selection,
 	Settlement,
 	Status,
@@ -90,6 +91,15 @@ const PollSchema = schema.number({ integer: true, minimum: 1, maximum: 60_000 })
  *
  * Opening a handle validates the address and prepares the initial value in
  * memory. Start workers separately to run accepted messages.
+ *
+ * @example Add two items and recover the reply
+ * ```ts
+ * const cart = actors.open(Cart, { store, scope: 'shop', id: 'cart-42' });
+ * const ticket = await cart.submit({ quantity: 2 }, { key: 'checkout:add:1' });
+ * await actors.step(Cart, { store, scope: 'shop' });
+ * const outcome = await cart.status(ticket);
+ * if (outcome.type === 'committed') console.log(outcome.reply);
+ * ```
  */
 export function open<State extends JsonValue, Message extends JsonValue, Reply extends JsonValue>(
 	definition: Definition<State, Message, Reply>,
@@ -140,6 +150,12 @@ export function open<State extends JsonValue, Message extends JsonValue, Reply e
  * Run at most one turn. The handler calculates checked JSON outside any database transaction.
  * A store error while finishing can leave an unknown outcome. Let it propagate so the
  * caller reconciles through the ticket instead of treating the turn as a handler failure.
+ *
+ * @example Run a bounded turn in a worker that serves carts
+ * ```ts
+ * const turn = await actors.step(Cart, { store, scope: 'shop', leaseMs: 30_000 });
+ * if (turn.type === 'blocked') console.error(turn.ticket, turn.cause);
+ * ```
  */
 export async function step<State extends JsonValue, Message extends JsonValue, Reply extends JsonValue>(
 	definition: Definition<State, Message, Reply>,
@@ -163,13 +179,17 @@ export async function step<State extends JsonValue, Message extends JsonValue, R
 			)
 		).parse(undefined);
 		value = { state: json(definition.state.parse(turn.state)), reply: json(definition.reply.parse(turn.reply)) };
-		if (turn.alarm !== undefined) {
-			if (!options.store.alarms) throw new TypeError('This actor store does not support alarms.');
+		if (turn.schedule !== undefined && turn.alarm !== undefined) {
+			throw new TypeError('Set one scheduled command using schedule.');
+		}
+		const schedule = turn.schedule === undefined ? turn.alarm : turn.schedule;
+		if (schedule !== undefined) {
+			if (!options.store.alarms) throw new TypeError('This actor store does not support scheduled commands.');
 			value = {
 				...value,
-				alarm: turn.alarm === null ? null : AlarmSchema.parse({
-					at: turn.alarm.at,
-					message: definition.message.parse(turn.alarm.message),
+				alarm: schedule === null ? null : AlarmSchema.parse({
+					at: schedule.at,
+					message: definition.message.parse(schedule.message),
 				}),
 			};
 		}
