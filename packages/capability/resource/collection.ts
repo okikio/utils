@@ -131,8 +131,8 @@ export class LiveCollection implements ResourceCollection {
 		// Reapply them for every public use so one actor cannot inherit another
 		// actor's authority merely because the concrete resource already exists.
 		if (definition.requirements.length > 0) {
-			const governed = requirement.attachViews(ctx, definition.requirements);
-			await requirement.enforce(governed, definition.requirements);
+			const governed = requirement.attach(ctx, definition.requirements);
+			await requirement.check(governed, definition.requirements);
 		}
 		return await context.observe(ctx.signal, this.#resolve(definition, [])) as ResourceValue<Resource>;
 	}
@@ -241,8 +241,8 @@ export class LiveCollection implements ResourceCollection {
 		try {
 			const createCtx = implementation.requirements.length === 0
 				? resourceCtx
-				: requirement.attachViews(resourceCtx, implementation.requirements);
-			if (implementation.requirements.length > 0) await requirement.enforce(createCtx, implementation.requirements);
+				: requirement.attach(resourceCtx, implementation.requirements);
+			if (implementation.requirements.length > 0) await requirement.check(createCtx, implementation.requirements);
 			const args = Object.freeze(
 				{
 					definition,

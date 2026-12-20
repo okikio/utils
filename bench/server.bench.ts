@@ -28,7 +28,7 @@ for (const size of [1024, 1048576]) {
 		maximumResponseBytes: size + 1024,
 	};
 	const caller = client.create(Route, options), payload = { text: 'x'.repeat(size) };
-	const oracle = await caller.send(Route.operations[0], { json: payload });
+	const oracle = await caller.invoke(Route.operations[0], { json: payload });
 	if (oracle.kind !== 'success' || oracle.value.text !== payload.text) {
 		throw new Error('Client loopback oracle failed.');
 	}
@@ -53,7 +53,7 @@ for (const size of [1024, 1048576]) {
 		bench('client construction without IO', () => do_not_optimize(client.create(Route, options)));
 		bench(
 			'typed client bounded call',
-			async () => do_not_optimize(await caller.send(Route.operations[0], { json: payload })),
+			async () => do_not_optimize(await caller.invoke(Route.operations[0], { json: payload })),
 		);
 		bench('manual fetch same validators and body bound', async () => do_not_optimize(await manual()));
 		bench('existing compiled document identity read', () => do_not_optimize(service.document(compiled)));

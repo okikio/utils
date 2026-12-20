@@ -373,7 +373,7 @@ class Handle<Request, Response, Notice, CallRequest, CallResponse> {
 
 	async #callRead(requestId: string, entry: Pending<Response>, message: Record<string, unknown>): Promise<void> {
 		const contract = this.#options.protocol.call;
-		const handler = this.#options.onParentRequest ?? this.#options.call;
+		const handler = this.#options.respond ?? this.#options.onParentRequest ?? this.#options.call;
 		if (contract === undefined || handler === undefined) {
 			this.#invalidate(
 				new WorkerProtocolError('Worker requested a reverse call that this parent does not provide.', message),

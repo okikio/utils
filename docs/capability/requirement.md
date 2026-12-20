@@ -43,7 +43,7 @@ const ctx = requirement.scope(owner, {
 });
 
 // Applying the requirement invokes the interpreter. A declaration alone does not check the upload.
-await requirement.enforce(ctx, [NeedsSmallUpload]);
+await requirement.check(ctx, [NeedsSmallUpload]);
 console.log(`Upload admitted: ${bytes.byteLength} bytes`);
 ```
 

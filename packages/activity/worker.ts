@@ -303,12 +303,12 @@ export async function create(options: WorkerProviderOptions): Promise<WorkerProv
 					const current = active.get(requestId);
 					if (current !== undefined) await options.observe?.(notice.value, current.attempt);
 				},
-				async onParentRequest(parentRequest, requestCtx, requestId) {
+				async respond(parentRequest, requestCtx, requestId) {
 					const current = active.get(requestId);
 					if (current === undefined) {
 						throw new TypeError(`Worker reverse call used inactive request ${JSON.stringify(requestId)}.`);
 					}
-					return await transport.answer(requestCtx, current.activity, current.control, options, parentRequest);
+					return await transport.respond(requestCtx, current.activity, current.control, options, parentRequest);
 				},
 			}));
 			contexts.check(acquireCtx);
@@ -381,7 +381,7 @@ export function serve(options: WorkerServeOptions): WorkerServer {
 					fault: remote.fault(new activity.InvalidEngineError(attempt.activityId, attempt.engineId)),
 				});
 			}
-			const requestParent = (request: transport.HostCallType) => control.askParent(request);
+			const requestParent = (request: transport.HostCallType) => control.request(request);
 			try {
 				const value = await activity.run({
 					implementation,

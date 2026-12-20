@@ -21,14 +21,14 @@ describe('checked local activity calls', () => {
 				return ctx.input.toUpperCase();
 			},
 		});
-		const result: string = await activity.runLocal(live, 'hello');
+		const result: string = await activity.invoke(live, 'hello');
 
 		expect(result).toBe('HELLO');
-		expect(activity.call).toBe(activity.runLocal);
-		await expect(activity.runLocal(live, 1 as unknown as string)).rejects.toThrow();
+		expect(activity.call).toBe(activity.invoke);
+		await expect(activity.invoke(live, 1 as unknown as string)).rejects.toThrow();
 		expect(calls).toBe(1);
 		const broken = activity.implement(Upper, { run: () => 1 as unknown as string });
-		await expect(activity.runLocal(broken, 'hello')).rejects.toThrow();
+		await expect(activity.invoke(broken, 'hello')).rejects.toThrow();
 	});
 
 	it('closes acquired bindings and attempt cleanup before resolving without closing the caller', async () => {
@@ -58,7 +58,7 @@ describe('checked local activity calls', () => {
 			},
 		});
 		await using caller = context.create({ id: 'caller' });
-		expect(await activity.runLocal(live, '', { ctx: caller, resources: liveStore })).toBe('saved');
+		expect(await activity.invoke(live, '', { ctx: caller, resources: liveStore })).toBe('saved');
 		expect(events).toEqual(['attempt closed', 'resource closed']);
 		expect(caller.signal.aborted).toBe(false);
 	});
@@ -80,13 +80,13 @@ describe('checked local activity calls', () => {
 			},
 		});
 		await using stores = await resource.open([]);
-		await expect(activity.runLocal(live, 'hello', { resources: stores.collection })).rejects.toThrow(
+		await expect(activity.invoke(live, 'hello', { resources: stores.collection })).rejects.toThrow(
 			activity.InvalidEngineError,
 		);
 		expect(calls).toBe(0);
-		expect(await activity.runLocal(live, 'hello', { engine: Remote, resources: stores.collection })).toBe('hello');
+		expect(await activity.invoke(live, 'hello', { engine: Remote, resources: stores.collection })).toBe('hello');
 		// The borrowed collection can still be used by a second call.
-		expect(await activity.runLocal(live, 'again', { engine: Remote, resources: stores.collection })).toBe('again');
+		expect(await activity.invoke(live, 'again', { engine: Remote, resources: stores.collection })).toBe('again');
 	});
 
 	it('keeps permission authority explicit even on the convenient local path', async () => {
@@ -104,6 +104,6 @@ describe('checked local activity calls', () => {
 				return ctx.input;
 			},
 		});
-		await expect(activity.runLocal(live, 'private')).rejects.toBeInstanceOf(permission.MissingPermissionCheckerError);
+		await expect(activity.invoke(live, 'private')).rejects.toBeInstanceOf(permission.MissingPermissionCheckerError);
 	});
 });

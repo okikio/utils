@@ -123,8 +123,10 @@ export interface WorkerOpenOptions<Request, Response, Notice = never, CallReques
 	/** Optional observation contract or callback for this worker open. */
 	readonly notice?: WorkerNoticeSink<Notice>;
 	/** Make one correlated reverse request while this worker open remains active. */
+	readonly respond?: WorkerCallRun<CallRequest, CallResponse>;
+	/** @deprecated Use respond to answer child requests. */
 	readonly onParentRequest?: WorkerCallRun<CallRequest, CallResponse>;
-	/** @deprecated Use onParentRequest to answer child requests. */
+	/** @deprecated Use respond to answer child requests. */
 	readonly call?: WorkerCallRun<CallRequest, CallResponse>;
 }
 
@@ -187,8 +189,10 @@ export interface WorkerRequestControl<Notice = never, CallRequest = never, CallR
 	/** Emit optional progress or lifecycle information to the parent. */
 	notify(notice: Notice, options?: WorkerMessageOptions): Promise<void>;
 	/** Ask the parent for one authoritative request/result service. */
+	request(request: CallRequest, options?: WorkerMessageOptions): Promise<CallResponse>;
+	/** @deprecated Use request() for a correlated request to the parent. */
 	askParent(request: CallRequest, options?: WorkerMessageOptions): Promise<CallResponse>;
-	/** @deprecated Use askParent() for a correlated request to the parent. */
+	/** @deprecated Use request() for a correlated request to the parent. */
 	call(request: CallRequest, options?: WorkerMessageOptions): Promise<CallResponse>;
 }
 

@@ -260,8 +260,9 @@ class Server<Request, Response, Notice, CallRequest, CallResponse> {
 					contextCore.check(ctx);
 					await this.#send({ type: 'notice', id, notice: value });
 				},
-				askParent,
+				request: askParent,
 				call: askParent,
+				askParent: askParent,
 			} satisfies ProcessRequestControl<Notice, CallRequest, CallResponse>,
 		);
 

@@ -351,7 +351,7 @@ class Channel<Request, Response, Notice, CallRequest, CallResponse> {
 
 	async #callRead(id: string, entry: Pending<Response>, message: Record<string, unknown>): Promise<void> {
 		const contract = this.#options.protocol.call;
-		const handler = this.#options.onParentRequest ?? this.#options.call;
+		const handler = this.#options.respond ?? this.#options.onParentRequest ?? this.#options.call;
 		if (contract === undefined || handler === undefined) {
 			throw new ChannelProtocolError('Child requested a reverse call that the parent does not provide.', message);
 		}

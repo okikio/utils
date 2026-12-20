@@ -135,7 +135,7 @@ export async function heartbeat(
  * this exact activity. A heartbeat resolves only after the Scheduler renews the
  * current queue claim.
  */
-export async function answer(
+export async function respond(
 	ctx: Context,
 	activity: ActivityDefinition,
 	control: ActivityAttemptControl,

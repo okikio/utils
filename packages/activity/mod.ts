@@ -162,7 +162,7 @@ export function request<Activity extends ActivityDefinition>(
  * supplied explicitly and must be allowed by the definition; this function
  * never dispatches to a remote provider or grants a lease or permission.
  */
-export async function runLocal<Activity extends ActivityDefinition>(
+export async function invoke<Activity extends ActivityDefinition>(
 	implementation: ActivityImplementation<Activity>,
 	input: codec.ContractInput<Activity['input']>,
 	options: ActivityCallOptions = {},
@@ -256,7 +256,7 @@ export async function run<Activity extends ActivityDefinition>(
 
 	// Attach declarations to this attempt's lifetime before checking admission or running application code.
 	const requirementCtx = requirementScope(owned, options);
-	const governedCtx = requirementCore.attachViews(requirementCtx, reachableRequirements(definition));
+	const governedCtx = requirementCore.attach(requirementCtx, reachableRequirements(definition));
 	const capabilities = capability.scope(governedCtx, {
 		resources: { collection: options.resources, allowed: definition.resources },
 		effects: {
@@ -282,7 +282,7 @@ export async function run<Activity extends ActivityDefinition>(
 		heartbeat: options.heartbeat ?? (() => {}),
 	}) as ActivityContext<Activity>;
 
-	if (options.admitted !== true) await requirementCore.enforce(ctx, definition.requirements);
+	if (options.admitted !== true) await requirementCore.check(ctx, definition.requirements);
 	try {
 		await ctx.checkpoint();
 		const value = await options.implementation.run(ctx);
@@ -396,6 +396,13 @@ export { InvalidEngineError, UndeclaredFailureError } from './errors.ts';
 /**
  * Run one Activity attempt in this process and return its validated result.
  *
- * @deprecated Use {@link runLocal} for the same operation.
+ * @deprecated Use {@link invoke} for the same operation.
  */
-export const call: typeof runLocal = runLocal;
+export const call: typeof invoke = invoke;
+
+/**
+ * Run one checked Activity in the current process.
+ *
+ * @deprecated Use {@link invoke}.
+ */
+export const runLocal: typeof invoke = invoke;
