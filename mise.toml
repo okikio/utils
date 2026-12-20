@@ -52,7 +52,7 @@ depends = ["prepare:node"]
 [tasks."prepare:skills"]
 description = "Fetch and link the locked contributor skills for Codex and Claude"
 env = { MISE_SKILLS_FETCH = "true" }
-run = ["mise install --locked", "mise skills sync"]
+run = ["mise install --locked", "mise skills sync", "node tools/workspace/guidance.ts"]
 
 [tasks."check"]
 description = "Check source contracts, package owners and repository workflows"
