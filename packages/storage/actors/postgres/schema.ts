@@ -4,13 +4,10 @@ import { types } from '@okikio/sql/postgres';
 import { json } from '@okikio/workflow/actors/store';
 
 const space = sql.schema('utils_actors');
-
-/** Bounds that preserve receipt keys instead of silently applying old retries again. */
-export const MaximumRetained = 4096;
 /** Upper bound on pending messages admitted for one actor. */
 export const MaximumPending = 256;
 /** Schema revision expected by this implementation. */
-export const revision = 3;
+export const revision = 4;
 
 const version = space.table('version', {
 	id: sql.column(types.boolean).default(true),
@@ -40,7 +37,6 @@ export const actors = space.table('actors', {
 	checks: [
 		c.head.gte(1),
 		c.head.lte(c.next),
-		c.next.lte(MaximumRetained + 1),
 		c.generation.gte(0),
 		c.ready.isNotNull().eq(sql.and(c.head.lt(c.next), c.blocked.eq(false))),
 	],
@@ -71,7 +67,7 @@ export const messages = space.table('messages', {
 		to: [actors.c.scope, actors.c.kind, actors.c.id],
 	}],
 	checks: [
-		c.sequence.between(1, MaximumRetained),
+		c.sequence.gte(1),
 		c.status.in(statuses),
 		// JSON null is a valid committed reply, so the status owns presence.
 		sql.or(c.status.eq('committed'), c.reply.isNull()),
@@ -146,5 +142,13 @@ export const maintenance: readonly (sql.Ddl | sql.Statement<unknown>)[] = [
 	sql.addColumn(messages, 'expired'),
 	sql.addColumn(messages, 'skipped'),
 	...sql.tableStatements(repairs),
-	sql.update(version, { revision }).where(version.c.id),
 ];
+
+/** Replace only the two former lifetime bounds. Existing keys, leases and repair rows remain in place. */
+export async function widen(tx: sql.Executor): Promise<void> {
+	// These names came from the original PostgreSQL DDL. A missing constraint indicates an unexpected schema.
+	const execute = (strings: TemplateStringsArray) => tx.run({ text: strings[0]!, strings, values: [] });
+	await execute`ALTER TABLE utils_actors.actors DROP CONSTRAINT actors_next_check`;
+	await execute`ALTER TABLE utils_actors.messages DROP CONSTRAINT messages_sequence_check, ADD CHECK (sequence >= 1)`;
+	await sql.execute(tx, sql.update(version, { revision }).where(version.c.id));
+}

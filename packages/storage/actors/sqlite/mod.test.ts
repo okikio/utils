@@ -3,6 +3,8 @@ import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as schema from '@okikio/schema';
 import * as actors from '@okikio/workflow/actors';
+import { checkQueue, checkRetention } from '../fixtures/contract.ts';
+import { install } from './schema.ts';
 import * as sqlite from './mod.ts';
 
 const Counter = actors.define({
@@ -112,4 +114,26 @@ describe('SQLite durable actor work', () => {
 		expect(database.prepare("SELECT count(*) AS count FROM sqlite_schema WHERE name = 'utils_actor_states'").get())
 			.toMatchObject({ count: 0 });
 	});
+});
+
+it('matches the shared work-queue model on SQLite', async () => {
+	using database = new DatabaseSync(':memory:');
+	sqlite.migrate({ database });
+	await checkQueue(sqlite.open({ database }));
+});
+
+it('upgrades the original SQLite schema and preserves old tickets beyond 4096 commands', async () => {
+	using database = new DatabaseSync(':memory:');
+	database.exec('PRAGMA foreign_keys = ON');
+	const old = install.replaceAll('2147483647', '4097').replaceAll('2147483646', '4096')
+		.replace('VALUES (1, 2)', 'VALUES (1, 1)');
+	database.exec(old);
+	const store = sqlite.open({ database });
+	// The fixture commits an old receipt before migration and checks it after compaction and upgrade.
+	await checkRetention(store, ({ scope }) => {
+		sqlite.migrate({ database });
+		sqlite.migrate({ database });
+		database.prepare('UPDATE utils_actor_states SET head = 4096, next = 4096 WHERE scope = ?').run(scope);
+	});
+	expect(database.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
 });
