@@ -1,3 +1,4 @@
+import type { AttributeUses } from '../../attribute/types.ts';
 import type {
 	Catalog,
 	CatalogEntryIdentity,
@@ -27,7 +28,7 @@ export interface MeterOptions {
 	/** Largest count of fraction digits of a `decimal` meter, from 0 to 38. Required for `decimal` only. */
 	readonly scale?: number;
 	/** Declared reading attributes. Omit it to keep a free record of scalar attributes. */
-	readonly attributes?: AttributeSchemaType;
+	readonly attributes?: AttributeSchemaType | AttributeUses;
 }
 
 /** Scalar value of one reading attribute. */
@@ -57,7 +58,7 @@ export type AttributeSchemaType = Readonly<Record<string, AttributeDeclarationTy
 export type MeterAggregationType = 'sum' | 'max' | 'min' | 'last' | 'histogram' | (string & Record<never, never>);
 
 /** Immutable meter contract and its declared effect definition. */
-export interface MeterDefinition extends CatalogEntryIdentity {
+export interface MeterDefinition<Uses extends AttributeUses = AttributeUses> extends CatalogEntryIdentity {
 	/** Stable discriminant for this meter value. */
 	readonly kind: 'meter';
 	/** Human-readable meter purpose used by documentation and diagnostics. */
@@ -74,6 +75,8 @@ export interface MeterDefinition extends CatalogEntryIdentity {
 	readonly scale?: number;
 	/** Declared reading attributes, when the meter declares them. */
 	readonly attributes?: AttributeSchemaType;
+	/** Reusable schema-backed attributes chosen by this meter. */
+	readonly attributeUses?: Uses;
 	/** Effect declared for runtimes that record one measurement. */
 	readonly effect: EffectDefinition;
 }
@@ -85,7 +88,7 @@ export interface MeterRecordOptions {
 	/** Original measurement interval, independent of the recording clock. */
 	readonly measurement?: MeterValueReadingType['measurement'];
 	/** Additional bounded dimensions attached to the recorded meter fact. */
-	readonly attributes?: Readonly<Record<string, AttributeValueType>>;
+	readonly attributes?: Readonly<Record<string, unknown>>;
 }
 
 /** Named meter catalog. */

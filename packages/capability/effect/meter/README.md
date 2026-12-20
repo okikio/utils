@@ -157,3 +157,5 @@ The [package choice map](../../README.md#choose-an-entry-point) lists the other 
 
 The [numbered guide](https://github.com/okikio/utils/blob/main/docs/capability/effect/meter.md) explains the model, manual
 alternatives, and composition.
+
+For a historical report, [archive the definition with the reading](archive/README.md). The reader can explain a missing browser using what the writer knew at the time.

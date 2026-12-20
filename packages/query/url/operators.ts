@@ -10,6 +10,7 @@ export function wireOperator(operator: QueryOperatorName): string {
 	if (operator === 'endsWith') return 'endswith';
 	if (operator === 'isNull') return 'is_null';
 	if (operator === 'isNotNull') return 'is_not_null';
+	if (operator === 'isMissing') return 'is_missing';
 	return operator;
 }
 
@@ -25,17 +26,7 @@ export function implicitOperator(value: unknown): QueryOperatorName {
 }
 
 /**
- * Flatten operand containers without comma splitting; undefined means no supplied operand.
- *
- * @internal
- */
-export function scalarValues(value: unknown): unknown[] {
-	if (Array.isArray(value)) return value.flatMap(scalarValues);
-	return value === undefined ? [] : [value];
-}
-
-/**
- * Read legacy comma lists with trimming and blank omission; typed lists use scalarValues to preserve literal text.
+ * Read legacy comma lists with trimming and blank omission; typed lists retain their own array slots to preserve literal text.
  *
  * @internal
  */

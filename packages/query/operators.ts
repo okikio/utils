@@ -1,4 +1,36 @@
-import type { QueryOperator, QueryOperatorName } from './types.ts';
+/** Built-in filter operator names. */
+export type QueryOperatorName =
+	| 'eq'
+	| 'ne'
+	| 'gt'
+	| 'gte'
+	| 'lt'
+	| 'lte'
+	| 'between'
+	| 'in'
+	| 'nin'
+	| 'contains'
+	| 'icontains'
+	| 'startsWith'
+	| 'endsWith'
+	| 'isNull'
+	| 'isNotNull'
+	| 'exists'
+	| 'isMissing';
+
+/** Immutable query operator definition. */
+export interface QueryOperator<Name extends QueryOperatorName = QueryOperatorName> {
+	/** Stable discriminant used to recognize this query value. */
+	readonly kind: 'query-operator';
+	/** Stable identity of this operator definition. */
+	readonly id: `query:${Name}`;
+	/** Public field or operator name used in the URL grammar. */
+	readonly name: Name;
+	/** Validated operand or typed operand list; nullary operators omit it. */
+	readonly value: 'none' | 'one' | 'many' | 'pair';
+	/** Caller-authored explanation used by query documentation. */
+	readonly description: string;
+}
 
 /**
  * Declare operator identity and operand count; actual comparison semantics belong to the storage adapter.
@@ -51,6 +83,15 @@ export const endsWith: QueryOperator<'endsWith'> = operator('endsWith', 'one', '
 export const isNull: QueryOperator<'isNull'> = operator('isNull', 'none', 'Has a null value.');
 /** Non-null check. */
 export const isNotNull: QueryOperator<'isNotNull'> = operator('isNotNull', 'none', 'Has a non-null value.');
+
+/** Own-property presence, including an explicitly null or undefined value. */
+export const exists: QueryOperator<'exists'> = operator('exists', 'none', 'Has an own field at its declared path.');
+/** Own-property absence; false, zero, empty text and null remain present. */
+export const isMissing: QueryOperator<'isMissing'> = operator(
+	'isMissing',
+	'none',
+	'Has no own field at its declared path.',
+);
 
 /** Alias using the handbook spelling. */
 export { inArray as in };

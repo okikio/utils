@@ -3,22 +3,110 @@ import * as schemaCore from '@okikio/schema';
 import * as codec from '@okikio/schema/codec';
 import type { Codec } from '@okikio/schema/codec';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type {
-	QueryField,
-	QueryFieldOptions,
-	QueryFields,
-	QueryFieldSelection,
-	QueryFieldsetDefinition,
-	QueryFieldsets,
-	QueryFilters,
-	QueryIssue,
-	QueryOperator,
-	QueryOperatorName,
-	QueryPolicy,
-} from './types.ts';
+import type { QueryFilters, QueryIssue, QueryOperator, QueryOperatorName, QueryPolicy } from './types.ts';
 
 import { listValues, uniqueStrings } from './url/operators.ts';
 import { issue } from './validation.ts';
+
+import type { Input as SchemaInput, Output as SchemaOutput } from '@okikio/schema';
+
+/** Query field schema and public documentation metadata. */
+export interface QueryField<Schema extends StandardSchemaV1 = StandardSchemaV1> {
+	/** Stable discriminant used to recognize this query value. */
+	readonly kind: 'query-field';
+	/** Standard Schema that validates and converts this field before provider work. */
+	readonly schema: Schema;
+	/** Explicit own-property path. Omit it to use the literal public field name. */
+	readonly path?: readonly (string | number)[];
+	/** Caller-authored explanation used by query documentation. */
+	readonly description?: string;
+	/** Whether clients may request this field in a sparse projection. */
+	readonly selectable: boolean;
+	/** Whether clients may place this field in the ordered sort list. */
+	readonly sortable: boolean;
+	/**
+	 * Inline JSON Schema for HTTP documentation when inference cannot describe this field.
+	 *
+	 * wireSchema() copies it into independent parameter schemas and rejects resource
+	 * IDs, anchors and references. This metadata does not replace field validation.
+	 */
+	readonly jsonSchema?: unknown;
+	/** Explicit JSON Schema for parsed field output; never inferred from a differently typed wire input override. */
+	readonly outputJsonSchema?: unknown;
+	/** Optional synchronous inverse from validated output to a wire-compatible field input. */
+	encode?(value: SchemaOutput<Schema>): SchemaInput<Schema>;
+}
+
+/** Input accepted by {@link field}. */
+export interface QueryFieldOptions<Schema extends StandardSchemaV1 = StandardSchemaV1> {
+	/** Explicit own-property path. Omit it to use the literal public field name. */
+	readonly path?: readonly (string | number)[];
+	/** Caller-authored explanation used by query documentation. */
+	readonly description?: string;
+	/** Whether clients may request this field in a sparse projection. */
+	readonly selectable?: boolean;
+	/** Whether clients may place this field in the ordered sort list. */
+	readonly sortable?: boolean;
+	/**
+	 * Inline JSON Schema for HTTP documentation when inference cannot describe this field.
+	 *
+	 * wireSchema() copies it into independent parameter schemas and rejects resource
+	 * IDs, anchors and references. This metadata does not replace field validation.
+	 */
+	readonly jsonSchema?: unknown;
+	/** Explicit JSON Schema for parsed field output; never inferred from a differently typed wire input override. */
+	readonly outputJsonSchema?: unknown;
+	/**
+	 * Convert a validated operand back to schema input before URL encoding.
+	 * Required for reversible links when a transform cannot read its own output.
+	 * Return supported portable data synchronously; list operators apply this per item.
+	 */
+	encode?(value: SchemaOutput<Schema>): SchemaInput<Schema>;
+}
+
+/** Named public field collection. */
+export type QueryFields = Readonly<Record<string, QueryField>>;
+
+/** Value type emitted by one query field. */
+export type QueryFieldValue<Field extends QueryField> = SchemaOutput<Field['schema']>;
+
+/** Authoring value before a field schema transforms it into its output value. */
+export type QueryFieldInput<Field extends QueryField> = SchemaInput<Field['schema']>;
+
+/** One allowed JSON:API sparse-fieldset resource. */
+export interface QueryFieldsetDefinition {
+	/** Public field declarations or sparse projection; hidden fields remain unavailable to clients. */
+	readonly fields: readonly string[];
+	/** Caller-authored explanation used by query documentation. */
+	readonly description?: string;
+}
+
+/** Authoring value accepted for a resource fieldset. */
+export type QueryFieldsetInput = readonly string[] | QueryFieldsetDefinition;
+
+/** Named sparse-fieldset resource collection. */
+export type QueryFieldsets = Readonly<Record<string, QueryFieldsetDefinition>>;
+
+/** Simple sparse-field selection for the endpoint's primary resource. */
+export interface SimpleFieldSelection<Field extends string = string> {
+	/** Stable discriminant used to recognize this query value. */
+	readonly kind: 'simple';
+	/** Public field declarations or sparse projection; hidden fields remain unavailable to clients. */
+	readonly fields: readonly Field[];
+}
+
+/** JSON:API-style sparse fieldsets keyed by resource type. */
+export interface ResourceFieldSelection {
+	/** Stable discriminant used to recognize this query value. */
+	readonly kind: 'resource';
+	/** Sparse field names grouped by their declared resource type. */
+	readonly resources: Readonly<Record<string, readonly string[]>>;
+}
+
+/** Normalized sparse-field selection. */
+export type QueryFieldSelection<Field extends string = string> =
+	| SimpleFieldSelection<Field>
+	| ResourceFieldSelection;
 
 /** Recognize resource-keyed projection parameters without interpreting their field values. */
 const fieldsetPattern = /^fields\[([^\]]+)]$/;
@@ -45,11 +133,19 @@ export function field<const Definition extends Codec>(
 	definition: Definition,
 	options?: Omit<QueryFieldOptions<Definition['decode']>, 'encode'>,
 ): QueryField<Definition['decode']>;
-/** Describe a field and the operations a query can apply to it. */
+/** Select the owned schema and one synchronous URL encoder; a codec cannot accept a competing inverse. */
 export function field(
 	contract: StandardSchemaV1 | Codec,
 	options: QueryFieldOptions = {},
 ): QueryField {
+	if (
+		options.path !== undefined && (options.path.length === 0 || options.path.length > 32 ||
+			options.path.some((part) =>
+				typeof part !== 'string' && !(typeof part === 'number' && Number.isSafeInteger(part) && part >= 0)
+			))
+	) {
+		throw new TypeError('A query field path requires one to 32 string or nonnegative index segments.');
+	}
 	const bidirectional = codec.is(contract);
 	const schema = bidirectional ? codec.input(contract) : contract;
 	assertSchema(schema);
@@ -74,6 +170,7 @@ export function field(
 		: options.encode;
 	return Object.freeze({
 		kind: 'query-field',
+		...(options.path === undefined ? {} : { path: Object.freeze([...options.path]) }),
 		schema,
 		...(options.description !== undefined ? { description: options.description } : {}),
 		selectable: options.selectable ?? true,
@@ -91,7 +188,6 @@ export function field(
  */
 export function freezeFields<Fields extends QueryFields>(fields: Fields): Fields {
 	const entries = recordCore.entries(fields, 'query fields');
-	if (entries.length === 0) throw new TypeError('A query definition must expose at least one field.');
 	for (const [name, value] of entries) {
 		assertFieldName(name);
 		if (!recordCore.is(value) || value.kind !== 'query-field') {

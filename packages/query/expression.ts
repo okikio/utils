@@ -13,6 +13,9 @@
  * @module
  */
 
+/** Boolean composition supported by a definition or provider adapter. */
+export type QueryExpressionKind = 'all' | 'any' | 'not';
+
 /**
  * One Boolean group whose children can be leaves or other groups.
  * Nest groups to express parentheses: an AND with an OR child is different
@@ -195,7 +198,7 @@ export function evaluate<Leaf>(
 	matches: (leaf: Leaf) => boolean,
 	limits?: QueryExpressionLimits,
 ): boolean;
-/** Resolve a boolean expression using the supplied interpretation of each leaf. */
+/** Validate every branch before short-circuit evaluation, so an unvisited branch cannot hide an invalid expression. */
 export function evaluate<Leaf>(
 	value: QueryExpression<Leaf>,
 	isLeaf: QueryExpressionLeafPredicate<Leaf>,
@@ -221,6 +224,48 @@ export function evaluate<Leaf>(
 	}
 }
 
+/** Three-valued truth keeps unavailable evidence distinct from a false comparison. */
+export type QueryTruth = boolean | 'unknown';
+
+/**
+ * Evaluate a Boolean expression while preserving unknown evidence.
+ * The same full-tree preflight and authored short-circuit order as evaluate()
+ * apply. AND with false is false; OR with true is true; negating unknown remains
+ * unknown. A leaf callback must explicitly return true, false or 'unknown'.
+ */
+export function evaluateTruth<Leaf>(
+	value: QueryExpression<Leaf>,
+	isLeaf: QueryExpressionLeafPredicate<Leaf>,
+	matches: (leaf: Leaf) => QueryTruth,
+	limits: QueryExpressionLimits = {},
+): QueryTruth {
+	inspect(value, isLeaf, undefined, limits);
+	return visit(value);
+	/** Compose only admitted truth values after the entire tree passes inspection. */
+	function visit(entry: QueryExpression<Leaf>): QueryTruth {
+		if (isLeaf(entry)) {
+			const result = matches(entry);
+			if (result !== true && result !== false && result !== 'unknown') {
+				throw new TypeError('An expression comparison must return true, false or unknown.');
+			}
+			return result;
+		}
+		const node = entry as QueryBooleanExpression<Leaf>;
+		if (node.kind === 'not') {
+			const result = visit(node.filter);
+			return result === 'unknown' ? result : !result;
+		}
+		const every = node.kind === 'all';
+		let unknown = false;
+		for (const child of node.filters) {
+			const result = visit(child);
+			if (result === 'unknown') unknown = true;
+			else if (result !== every) return !every;
+		}
+		return unknown ? 'unknown' : every;
+	}
+}
+
 /**
  * Inspect one Boolean expression and optionally visit each leaf.
  *
@@ -241,7 +286,7 @@ export function inspect<Leaf>(
 	onLeaf?: (visit: QueryExpressionLeafVisit<Leaf>) => void,
 	limits?: QueryExpressionLimits,
 ): QueryExpressionInspection;
-/** Visit the expression structure without requiring a concrete query backend. */
+/** Check positive structural limits, walk the complete expression and report the observed tree dimensions. */
 export function inspect<Leaf>(
 	value: QueryExpression<Leaf>,
 	isLeaf: QueryExpressionLeafPredicate<Leaf>,

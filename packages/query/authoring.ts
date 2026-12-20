@@ -4,6 +4,33 @@ import { safeParse } from './parse.ts';
 import { failure, issue } from './validation.ts';
 import type { QueryFields, QueryIssue, QueryParseResult, QueryPolicy, QueryValue } from './types.ts';
 
+import type { QueryFilters, QueryInputFilter } from './filters.ts';
+import type { QueryExpression } from './expression.ts';
+import type { QuerySortDirection } from './sort.ts';
+import type { QueryFieldSelection } from './fields.ts';
+
+/** A programmatically authored page, independent of HTTP parameter names. */
+export type QueryPageInput =
+	| Readonly<{ kind: 'cursor'; cursor?: string; limit?: number }>
+	| Readonly<{ kind: 'offset'; offset?: number; limit?: number }>
+	| Readonly<{ kind: 'page'; page?: number; limit?: number }>;
+
+/**
+ * Typed semantic input to create(). Omitted fields, order, and pagination use
+ * the definition's defaults. Field operands use schema input types; the result
+ * uses schema output types. create() validates this value before adapter use.
+ */
+export interface QueryInput<Fields extends QueryFields, Filters extends QueryFilters<Fields> = QueryFilters<Fields>> {
+	/** One condition or a Boolean tree built with all(), any(), and not(). */
+	readonly filter?: QueryExpression<QueryInputFilter<Fields, Filters>>;
+	/** Client sort priority. Stable cursor tiebreakers still come from the definition. */
+	readonly order?: readonly Readonly<{ field: keyof Fields & string; direction: QuerySortDirection }>[];
+	/** A concise primary field list or an explicit simple/resource projection. */
+	readonly fields?: readonly (keyof Fields & string)[] | QueryFieldSelection<keyof Fields & string>;
+	/** Page mode and counts, checked against the configured policies. */
+	readonly pagination?: QueryPageInput;
+}
+
 /**
  * Validate typed semantic input through the same field and policy checks as URL
  * input. This translation changes syntax only: values are passed directly to
@@ -116,7 +143,9 @@ export function safeCreate<Fields extends QueryFields>(
 				);
 				return undefined;
 			}
-			const nullary = value.operator === 'isNull' || value.operator === 'isNotNull';
+			const nullary = definition.filters[value.field]!.find((operator) =>
+				operator.name === value.operator
+			)!.value === 'none';
 			if (Object.hasOwn(value, 'value') === nullary) {
 				issues.push(
 					issue(

@@ -526,6 +526,9 @@ importers:
       '@okikio/observables':
         specifier: ^1.4.0
         version: 1.4.0
+      '@okikio/query':
+        specifier: workspace:^0.1.3
+        version: link:../query
       '@okikio/runtime':
         specifier: workspace:^0.1.3
         version: link:../runtime

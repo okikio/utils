@@ -2,10 +2,55 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { QueryExpression } from './expression.ts';
 import { inspect } from './expression.ts';
 import { isFilter } from './normalize.ts';
-import type { QueryFields, QueryFilter, QueryIssue, QueryOperator, QueryOperatorName, QueryPolicy } from './types.ts';
-import { implicitOperator, listValues, scalarValues } from './url/operators.ts';
-import { decodeValue, isTagged } from './url/value.ts';
+import type { QueryFields, QueryIssue, QueryOperator, QueryOperatorName, QueryPolicy } from './types.ts';
+import { implicitOperator, listValues } from './url/operators.ts';
+import { copyValue, decodeValue, isTagged, ownedOperand } from './url/value.ts';
 import { issue } from './validation.ts';
+
+import type { QueryFieldInput, QueryFieldValue } from './fields.ts';
+
+/** Allowed filter operators by public field. */
+export type QueryFilters<Fields extends QueryFields> = Readonly<
+	Partial<Record<keyof Fields & string, readonly QueryOperator[]>>
+>;
+
+/** A field condition whose operator determines whether it has zero, one, two, or many operands. */
+export type QueryCondition<Field extends string, Value, Operator extends QueryOperatorName = QueryOperatorName> = {
+	readonly [Name in Operator]: Readonly<
+		& { readonly field: Field; readonly operator: Name }
+		& (Name extends 'isNull' | 'isNotNull' | 'exists' | 'isMissing' ? { readonly value?: never }
+			: Name extends 'between' ? { readonly value: readonly [Value, Value] }
+			: Name extends 'in' | 'nin' ? { readonly value: readonly [Value, ...Value[]] }
+			: { readonly value: Value })
+	>;
+}[Operator];
+
+/** Validated filter operands retain each field schema's output type and operator arity. */
+export type QueryFilter<Fields extends QueryFields> = {
+	readonly [Key in keyof Fields & string]: QueryCondition<Key, QueryFieldValue<Fields[Key]>>;
+}[keyof Fields & string];
+
+/** Operators actually enabled for a field in a concrete query definition. */
+export type QueryAllowedOperator<Filters, Field extends PropertyKey> = Field extends keyof Filters
+	? Extract<NonNullable<Filters[Field]>, readonly QueryOperator[]>[number]['name']
+	: never;
+
+/** Arguments for a condition helper, keeping null checks operand-free and ranges exactly two-valued. */
+export type QueryOperandArguments<Value, Operator extends QueryOperatorName> = Operator extends
+	'isNull' | 'isNotNull' | 'exists' | 'isMissing' ? []
+	: Operator extends 'between' ? [value: readonly [Value, Value]]
+	: Operator extends 'in' | 'nin' ? [value: readonly [Value, ...Value[]]]
+	: [value: Value];
+
+/** Typed field conditions before validation, limited to the definition's declared operators. */
+export type QueryInputFilter<Fields extends QueryFields, Filters extends QueryFilters<Fields> = QueryFilters<Fields>> =
+	{
+		readonly [Key in keyof Fields & string]: QueryCondition<
+			Key,
+			QueryFieldInput<Fields[Key]>,
+			QueryAllowedOperator<Filters, Key>
+		>;
+	}[keyof Fields & string];
 
 /** Accepted wire spellings map to one canonical operator name before permission checks. */
 const operatorAliases: Readonly<Record<string, QueryOperatorName>> = Object.freeze({
@@ -28,6 +73,9 @@ const operatorAliases: Readonly<Record<string, QueryOperatorName>> = Object.free
 	isnull: 'isNull',
 	is_not_null: 'isNotNull',
 	isnotnull: 'isNotNull',
+	exists: 'exists',
+	ismissing: 'isMissing',
+	is_missing: 'isMissing',
 });
 
 /** A bounded bracket-token node; values are terminal raw operands, children are grammar tokens. */
@@ -218,7 +266,8 @@ export async function parseFilters<Fields extends QueryFields>(
 				decoded = decodeValue(
 					raw,
 					definition.maximumValueLength,
-					operator.value === 'many' ? definition.maximumValuesPerFilter : operator.value === 'pair' ? 2 : 1,
+					definition.maximumValueNodes,
+					definition,
 				);
 			} catch {
 				issues.push(issue('invalid-value', 'Malformed or oversized typed filter value.', path));
@@ -238,11 +287,12 @@ export async function parseFilters<Fields extends QueryFields>(
 			);
 			if (parsed.accepted) {
 				result.push(
-					Object.freeze({
-						field: fieldName,
-						operator: operator.name,
-						...(parsed.hasValue ? { value: parsed.value } : {}),
-					}) as QueryFilter<Fields>,
+					Object.freeze(
+						Object.defineProperties(
+							{ field: fieldName, operator: operator.name },
+							parsed.hasValue ? { value: ownedOperand(parsed.value, definition) } : {},
+						),
+					) as QueryFilter<Fields>,
 				);
 			}
 		}
@@ -273,7 +323,19 @@ export async function parseOperatorValue<Fields extends QueryFields>(
 		}
 		return { accepted: true, hasValue: false };
 	}
-	const values = operator.value === 'one' || typed ? scalarValues(raw) : listValues(raw);
+	if (Array.isArray(raw)) {
+		try {
+			raw = copyValue(raw, definition);
+		} catch {
+			issues.push(issue('invalid-value', 'Operands require bounded own data values.', path));
+			return { accepted: false, hasValue: true };
+		}
+	}
+	const values = operator.value === 'one'
+		? raw === undefined ? [] : [raw]
+		: typed
+		? Array.isArray(raw) ? raw : [raw]
+		: listValues(raw);
 	if (values.length > definition.maximumValuesPerFilter) {
 		issues.push(issue(
 			'too-many-filter-values',
@@ -304,7 +366,14 @@ export async function parseOperatorValue<Fields extends QueryFields>(
 			));
 			continue;
 		}
-		const validation = await schema['~standard'].validate(value);
+		let copied: unknown;
+		try {
+			copied = copyValue(value, definition);
+		} catch {
+			issues.push(issue('invalid-value', 'Operands require bounded portable data before field validation.', path));
+			continue;
+		}
+		const validation = await schema['~standard'].validate(copied);
 		if (validation.issues) {
 			for (const schemaIssue of validation.issues) {
 				const issuePath = (schemaIssue.path ?? []).map((segment) =>
@@ -312,12 +381,25 @@ export async function parseOperatorValue<Fields extends QueryFields>(
 				);
 				issues.push(issue('invalid-value', schemaIssue.message, [...path, ...issuePath]));
 			}
-		} else parsed.push(validation.value);
+		} else {
+			try {
+				parsed.push(copyValue(validation.value, definition));
+			} catch {
+				issues.push(issue('invalid-value', 'The validated operand is not bounded portable query data.', path));
+			}
+		}
 	}
 	if (parsed.length !== values.length) return { accepted: false, hasValue: true };
+	let value: unknown;
+	try {
+		value = operator.value === 'one' ? parsed[0] : copyValue(parsed, definition);
+	} catch {
+		issues.push(issue('invalid-value', 'The complete operand list exceeds its value limits.', path));
+		return { accepted: false, hasValue: true };
+	}
 	return {
 		accepted: true,
 		hasValue: true,
-		value: operator.value === 'one' ? parsed[0] : Object.freeze(parsed),
+		value,
 	};
 }

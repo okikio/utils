@@ -1,16 +1,33 @@
-import type {
-	QueryFields,
-	QueryIssue,
-	QueryOrder,
-	QueryPaginationDefinition,
-	QueryPolicy,
-	QuerySort,
-	QuerySortDirection,
-} from './types.ts';
+import type { QueryFields, QueryIssue, QueryPaginationDefinition, QueryPolicy } from './types.ts';
 import { assertFieldName } from './fields.ts';
 import { enabledPaginationModes } from './pagination/definition.ts';
 import { listValues } from './url/operators.ts';
 import { issue } from './validation.ts';
+
+/** Sort direction. */
+export type QuerySortDirection = 'asc' | 'desc';
+
+/** Static default sort entry. */
+export interface QueryOrder<Field extends string = string> {
+	/** Stable discriminant used to recognize this query value. */
+	readonly kind: 'query-order';
+	/** Public schema field selected by this condition or sort. */
+	readonly field: Field;
+	/** Ascending or descending order; sort entry order remains significant. */
+	readonly direction: QuerySortDirection;
+	/** Whether this sort makes cursor traversal stable when earlier sort values tie. */
+	readonly tiebreaker: boolean;
+}
+
+/** One normalized client-selected sort. */
+export interface QuerySort<Field extends string = string> {
+	/** Public schema field selected by this condition or sort. */
+	readonly field: Field;
+	/** Ascending or descending order; sort entry order remains significant. */
+	readonly direction: QuerySortDirection;
+	/** Whether this sort makes cursor traversal stable when earlier sort values tie. */
+	readonly tiebreaker: boolean;
+}
 
 const fieldNamePattern = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
 

@@ -9,6 +9,8 @@
 	"sideEffects": false,
 	"license": "MIT",
 	"exports": {
+		"./selection": "./selection/mod.ts",
+		"./value": "./value.ts",
 		".": "./mod.ts",
 		"./definition": "./definition.ts",
 		"./operators": "./operators.ts",

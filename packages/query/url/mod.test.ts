@@ -34,7 +34,7 @@ const scalar = schema<Scalar>((input) => {
 const fields = {
 	id: query.field(string, { sortable: true, jsonSchema: { type: 'string' } }),
 	value: query.field(scalar, { jsonSchema: { type: ['string', 'number', 'boolean', 'null'] } }),
-	name: query.field(string, { jsonSchema: { type: 'string' } }),
+	name: query.field(string, { jsonSchema: { type: 'string' }, outputJsonSchema: { type: 'string' } }),
 };
 const definition = query.define({
 	fields,
@@ -166,6 +166,7 @@ describe('collection Boolean URLs', () => {
 		expect(capability.valid).toBe(false);
 		if (!capability.valid) {
 			expect(capability.issues.map((issue) => issue.code)).toEqual([
+				'unsupported-structured-values',
 				'unsupported-expression',
 				'unsupported-expression',
 			]);
@@ -173,6 +174,7 @@ describe('collection Boolean URLs', () => {
 		expect(
 			definition.validateAdapter({
 				operators: 'all',
+				structuredValues: true,
 				expressions: ['all', 'any', 'not'],
 				pagination: ['offset'],
 				fieldSelection: ['simple'],
