@@ -168,6 +168,7 @@ describe('durable actors on PostgreSQL', () => {
 		const current = postgres.open({ database, route: { scope, revision: 3 } });
 		await expect(current.finish(claim, { state: 3, reply: 3 })).rejects.toBeInstanceOf(postgres.StaleRouteError);
 		expect(await current.status(ticket)).toEqual({ type: 'pending' });
+		expect(await current.status({ ...ticket, key: 'unknown' })).toEqual({ type: 'missing' });
 		await expire(scope, 'a');
 		expect(await actors.step(Counter, { store: current, scope })).toEqual({ type: 'committed', ticket });
 		expect(await current.status(ticket)).toEqual({ type: 'committed', reply: 3 });

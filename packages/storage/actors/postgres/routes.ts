@@ -5,7 +5,8 @@ import { types } from '@okikio/sql/postgres';
 import { toDatabase } from '@okikio/sql/postgres/postgresjs';
 import { NameSchema } from '@okikio/workflow/actors/store';
 import type { Options } from './mod.ts';
-import { timeout } from './statements.ts';
+import type { Ticket } from '@okikio/workflow/actors/store';
+import { status, timeout } from './statements.ts';
 
 /** The authority configured on a store for one scope and one routing revision. */
 export interface Route {
@@ -54,6 +55,30 @@ export function validate(route: Route): Route {
 	const revision = Revision.parse(route.revision);
 	if (revision === 0) throw new RangeError('A store route revision must be positive.');
 	return { scope: NameSchema.parse(route.scope), revision };
+}
+
+/**
+ * Read a routed ticket in one snapshot. A route change before this statement starts
+ * leaves no route row. A matching route without a receipt still returns a row with
+ * null receipt fields. No new write authority is granted.
+ */
+export async function receipt(tx: sql.Executor, ticket: Ticket, route: Route) {
+	if (route.scope !== ticket.address.scope) throw new StaleRouteError(ticket.address.scope);
+	const recorded = sql.cte('receipt', status(ticket));
+	const r = recorded.c;
+	const row = await sql.one(
+		tx,
+		sql.select({
+			status: r.status.cast(types.nullable(r.status.type)),
+			reply: r.reply,
+			expired: r.expired.cast(types.nullable(r.expired.type)),
+			skipped: r.skipped.cast(types.nullable(r.skipped.type)),
+		})
+			.with(recorded).from(routes).leftJoin(recorded, c.scope.eq(route.scope))
+			.where(c.scope.eq(route.scope), c.revision.eq(route.revision), c.active),
+	);
+	if (row === undefined) throw new StaleRouteError(ticket.address.scope);
+	return row.status === null ? undefined : { ...row, status: row.status };
 }
 
 /** Hold route authority until the transaction has finished publishing actor changes. */
