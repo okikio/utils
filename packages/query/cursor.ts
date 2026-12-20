@@ -4,7 +4,15 @@ import * as codec from '@okikio/schema/codec';
 import type { Contract, ContractOutput } from '@okikio/schema/codec';
 import { base64url, unbase64url } from '@okikio/hash/encoding';
 import { decodeValue, encodeValue } from './url/value.ts';
-import type { CursorCodec, QuerySort } from './types.ts';
+import type { QuerySort } from './types.ts';
+
+/** Portable opaque cursor codec contract implemented by a resource adapter. */
+export interface CursorCodec<Payload = Readonly<Record<string, unknown>>> {
+	/** Encode a trusted payload into an opaque token. */
+	encode(payload: Payload): string | Promise<string>;
+	/** Decode and authenticate an opaque token; malformed or forged tokens must fail. */
+	decode(cursor: string): Payload | Promise<Payload>;
+}
 
 /** Borrowed signing capability. Use Hash HMAC or an application-owned signer; no keys are created or cached globally. */
 export interface Signer {
@@ -59,9 +67,9 @@ export class CursorError extends Error {
 
 /** Asynchronous signed codec, assignable to the ordinary pagination CursorCodec contract. */
 export interface Cursor<Value> extends CursorCodec<Value> {
-	/** Encode for this cursor. */
+	/** Encode checked keys and sign their query binding within the configured token budget. */
 	encode(value: Value): Promise<string>;
-	/** Decode for this cursor. */
+	/** Authenticate the token and check its query binding and expiry before decoding the keys. */
 	decode(token: string): Promise<Value>;
 }
 
@@ -150,6 +158,7 @@ export function create<Values extends Contract>(
 				throw new RangeError('Cursor expiry exceeds safe milliseconds.');
 			}
 			const encoded = await codec.write(values, value);
+			assertKeys(encoded);
 			if ((Array.isArray(encoded) ? encoded.length : 1) !== order.length) {
 				throw new TypeError('Cursor key count must match ordering.');
 			}
@@ -169,7 +178,12 @@ export function create<Values extends Contract>(
 				semantics,
 				context,
 				expiresAt,
-				keys: encodeValue(encoded),
+				keys: encodeValue(encoded, {
+					maximumValueLength: maximumTokenBytes,
+					maximumValueBytes: maximumTokenBytes,
+					maximumValueNodes: order.length + 1,
+					maximumValueDepth: 2,
+				}),
 			};
 			const body = base64url(encoder.encode(JSON.stringify(envelope)));
 			const prefix = `v1.${activeKey}.${body}`;
@@ -212,7 +226,12 @@ export function create<Values extends Contract>(
 			) throw new CursorError();
 			let decoded: unknown;
 			try {
-				decoded = decodeValue(envelope.keys, maximumTokenBytes, maximumTokenBytes);
+				decoded = decodeValue(envelope.keys, maximumTokenBytes, maximumTokenBytes, {
+					maximumValueBytes: maximumTokenBytes,
+					maximumValueNodes: order.length + 1,
+					maximumValueDepth: 2,
+				});
+				assertKeys(decoded);
 			} catch {
 				throw new CursorError();
 			}
@@ -220,4 +239,23 @@ export function create<Values extends Contract>(
 			return await codec.read(values, decoded);
 		},
 	});
+}
+
+/** Cursor keys remain scalar even though query operands can now be structured. */
+function assertKeys(value: unknown): void {
+	const entries = Array.isArray(value) ? value : [value];
+	for (let index = 0; index < entries.length; index++) {
+		const descriptor = Object.getOwnPropertyDescriptor(entries, String(index));
+		if (descriptor === undefined || !('value' in descriptor)) {
+			throw new TypeError('Cursor keys require own data slots.');
+		}
+		const entry = descriptor.value;
+		if (
+			entry !== null && typeof entry !== 'string' && typeof entry !== 'boolean' && typeof entry !== 'bigint' &&
+			!(typeof entry === 'number' && Number.isFinite(entry)) &&
+			!(entry instanceof Date && Number.isFinite(Date.prototype.getTime.call(entry)))
+		) {
+			throw new TypeError('Cursor keys must be a scalar or flat scalar list.');
+		}
+	}
 }

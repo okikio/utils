@@ -1,5 +1,7 @@
 # Record how many bytes a download used
 
+[Record usage when its attributes are incomplete](observations.md).
+
 A download accepts 2,048 bytes. To keep a useful record, your code needs to say what it measured, when it measured it,
 and which download it belongs to. A **meter** names the quantity and its unit. Your code supplies a recipient that
 accepts each reading and decides how to keep or combine it.

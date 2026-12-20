@@ -29,13 +29,22 @@ export function encode<Fields extends QueryFields>(
 			? filter.filters
 			: undefined;
 		const encoded = flat?.map((leaf) => {
+			const nullary = definition.filters[leaf.field]?.find((operator) =>
+				operator.name === leaf.operator
+			)?.value === 'none';
 			const implicit = leaf.operator === 'eq' || leaf.operator === 'isNull' || leaf.operator === 'isNotNull';
 			const name = `filter[${leaf.field}]${implicit ? '' : `[${wireOperator(leaf.operator)}]`}`;
 			const raw = leaf.operator === 'isNull'
 				? 'null'
 				: leaf.operator === 'isNotNull'
 				? 'not_null'
-				: encodeLegacyValue(operand(leaf));
+				: nullary
+				? ''
+				: encodeLegacyValue(
+					operand(leaf),
+					definition,
+					leaf.operator === 'in' || leaf.operator === 'nin' || leaf.operator === 'between',
+				);
 			return [name, raw] as const;
 		});
 		if (flat !== undefined && encoded !== undefined && preservesOrder(flat, encoded)) {
@@ -47,7 +56,9 @@ export function encode<Fields extends QueryFields>(
 		if (isFilter(node)) {
 			parameters.append(
 				`${name}[${node.field}][${wireOperator(node.operator)}]`,
-				node.operator === 'isNull' || node.operator === 'isNotNull' ? '' : encodeValue(operand(node)),
+				definition.filters[node.field]?.find((operator) => operator.name === node.operator)?.value === 'none'
+					? ''
+					: encodeValue(operand(node), definition),
 			);
 		} else if (node.kind === 'not') appendExpression(node.filter, `${name}[$not]`);
 		else node.filters.forEach((child, index) => appendExpression(child, `${name}[$${node.kind}][${index}]`));
@@ -137,5 +148,5 @@ export function stringify<Fields extends QueryFields>(
 	definition: QueryPolicy<Fields>,
 	value: QueryValue<Fields>,
 ): string {
-	return encode(definition, normalize(value), true).toString();
+	return encode(definition, normalize(value, definition), true).toString();
 }

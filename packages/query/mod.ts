@@ -30,7 +30,7 @@ export { define, is } from './definition.ts';
 export { field } from './fields.ts';
 export { asc, desc } from './sort.ts';
 export { cursor, offset, pagination, paginationParameters } from './pagination/definition.ts';
-export { document, requirements, validateAdapter } from './description.ts';
+export { document, requirements, validateAdapter } from './description/mod.ts';
 export { QueryValidationError } from './validation.ts';
 export { conjunction, inspect, normalize } from './normalize.ts';
 export { stringify } from './url/encode.ts';
@@ -40,11 +40,13 @@ export {
 	contains,
 	endsWith,
 	eq,
+	exists,
 	gt,
 	gte,
 	icontains,
 	inArray,
 	inArray as in,
+	isMissing,
 	isNotNull,
 	isNull,
 	lt,
@@ -116,3 +118,27 @@ export type {
 	ResourceFieldSelection,
 	SimpleFieldSelection,
 } from './types.ts';
+
+export { define as selection, evaluate, get } from './selection/mod.ts';
+export { copyValue, valueKey } from './value.ts';
+export type { QueryValueLimits } from './value.ts';
+export type {
+	CollectionOperator,
+	CollectionPath,
+	CollectionSelection,
+	QueryFieldResult,
+	QueryTruth,
+	SelectionAdapterResult,
+	SelectionCapabilities,
+	SelectionCollection,
+	SelectionCollectionInput,
+	SelectionCollections,
+	SelectionDefinition,
+	SelectionExpression,
+	SelectionInput,
+	SelectionInputFilter,
+	SelectionOptions,
+	SelectionRequirements,
+	SelectionSource,
+	SelectionValue,
+} from './selection/mod.ts';

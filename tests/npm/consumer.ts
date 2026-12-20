@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import { lstat, readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 
+// Focused additions must resolve through the same installed code as the umbrella.
+{
+	const names = [
+		['capability/attribute', 'define'],
+		['capability/aggregation', 'evaluate'],
+		['capability/effect/meter/archive', 'create'],
+		['query/selection', 'define'],
+		['workflow/actors', 'open'],
+		['storage/actors/postgres', 'open'],
+	] as const;
+	for (const [name, operation] of names) {
+		const [direct, umbrella] = await Promise.all([import(`@okikio/${name}`), import(`@okikio/utils/${name}`)]);
+		assert.equal(typeof direct[operation], 'function');
+		assert.equal(umbrella[operation], direct[operation]);
+	}
+}
+
 // Installed clients must preserve plain fields and select the declared representation.
 {
 	const client = await import('@okikio/server/client');
@@ -27,7 +44,7 @@ import { execFileSync } from 'node:child_process';
 			maximumDeclarations: 10,
 			maximumRequestBytes: 4096,
 			maximumResponseBytes: 4096,
-		}).send(Route.operations[0], {});
+		}).invoke(Route.operations[0], {});
 		assert.equal(result.kind, 'success');
 		assert.equal(result.definition, declaration);
 		// Object schemas return a record without Object.prototype; transport must preserve its fields.
@@ -43,7 +60,7 @@ import { execFileSync } from 'node:child_process';
 			maximumDeclarations: 10,
 			maximumRequestBytes: 4096,
 			maximumResponseBytes: 4096,
-		}).send(Route.operations[0], {}),
+		}).invoke(Route.operations[0], {}),
 		(error) => error instanceof client.ProtocolError && error.status === 200 && error.cause instanceof Error,
 	);
 }
@@ -94,7 +111,7 @@ console.log('Packed Server preserves plain fields, selects media and retains val
 				...bounds,
 				baseUrl: 'https://packed.invalid',
 				fetch: () => incoming,
-			}).send(Route.operations[0], {});
+			}).invoke(Route.operations[0], {});
 			assert.equal(result.kind, 'success');
 			assert.equal(result.definition, Saved);
 			assert.deepEqual(JSON.parse(JSON.stringify(result.value)), expected);
@@ -106,7 +123,7 @@ console.log('Packed Server preserves plain fields, selects media and retains val
 				...bounds,
 				baseUrl: 'https://packed.invalid',
 				fetch: () => Response.json({ meta: { source: 'handler' } }),
-			}).send(Route.operations[0], {}),
+			}).invoke(Route.operations[0], {}),
 			(error) => error instanceof client.ProtocolError && error.status === 200,
 		);
 	}

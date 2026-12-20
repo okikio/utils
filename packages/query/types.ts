@@ -1,437 +1,75 @@
-import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { QueryExpression, QueryExpressionInspection } from './expression.ts';
-import {
-	type QueryExpressionKind,
-	type QueryFieldInput,
-	type QueryFields,
-	type QueryFieldsetDefinition,
-	type QueryFieldsets,
-	type QueryFieldValue,
-	type QueryFilters,
-	type QueryOperator,
-	type QueryOperatorName,
-	type QueryOrder,
-	type QueryPaginationDefinition,
-	type QuerySortDirection,
-} from './parameters.ts';
-
-/** Pagination parameter names exposed to server/response adapters. */
-export interface QueryPaginationParameters {
-	/** Public URL parameter name for the opaque cursor. */
-	readonly cursor?: string;
-	/** Public URL parameter name for page size. */
-	readonly limit: string;
-	/** Public URL parameter name for the zero-based offset. */
-	readonly offset?: string;
-	/** Public URL parameter name for the one-based page. */
-	readonly page?: string;
-	/** Public URL parameter name for page size in page syntax. */
-	readonly perPage?: string;
-}
-
-/** A field condition whose operator determines whether it has zero, one, two, or many operands. */
-export type QueryCondition<Field extends string, Value, Operator extends QueryOperatorName = QueryOperatorName> = {
-	readonly [Name in Operator]: Readonly<
-		& { readonly field: Field; readonly operator: Name }
-		& (Name extends 'isNull' | 'isNotNull' ? { readonly value?: never }
-			: Name extends 'between' ? { readonly value: readonly [Value, Value] }
-			: Name extends 'in' | 'nin' ? { readonly value: readonly [Value, ...Value[]] }
-			: { readonly value: Value })
-	>;
-}[Operator];
-
-/** Validated filter operands retain each field schema's output type and operator arity. */
-export type QueryFilter<Fields extends QueryFields> = {
-	readonly [Key in keyof Fields & string]: QueryCondition<Key, QueryFieldValue<Fields[Key]>>;
-}[keyof Fields & string];
-
-/** Operators actually enabled for a field in a concrete query definition. */
-export type QueryAllowedOperator<Filters, Field extends PropertyKey> = Field extends keyof Filters
-	? Extract<NonNullable<Filters[Field]>, readonly QueryOperator[]>[number]['name']
-	: never;
-
-/** Arguments for a condition helper, keeping null checks operand-free and ranges exactly two-valued. */
-export type QueryOperandArguments<Value, Operator extends QueryOperatorName> = Operator extends 'isNull' | 'isNotNull'
-	? []
-	: Operator extends 'between' ? [value: readonly [Value, Value]]
-	: Operator extends 'in' | 'nin' ? [value: readonly [Value, ...Value[]]]
-	: [value: Value];
-
-/** Typed field conditions before validation, limited to the definition's declared operators. */
-export type QueryInputFilter<Fields extends QueryFields, Filters extends QueryFilters<Fields> = QueryFilters<Fields>> =
-	{
-		readonly [Key in keyof Fields & string]: QueryCondition<
-			Key,
-			QueryFieldInput<Fields[Key]>,
-			QueryAllowedOperator<Filters, Key>
-		>;
-	}[keyof Fields & string];
-
-/** A programmatically authored page, independent of HTTP parameter names. */
-export type QueryPageInput =
-	| Readonly<{ kind: 'cursor'; cursor?: string; limit?: number }>
-	| Readonly<{ kind: 'offset'; offset?: number; limit?: number }>
-	| Readonly<{ kind: 'page'; page?: number; limit?: number }>;
-
-/**
- * Typed semantic input to create(). Omitted fields, order, and pagination use
- * the definition's defaults. Field operands use schema input types; the result
- * uses schema output types. create() validates this value before adapter use.
- */
-export interface QueryInput<Fields extends QueryFields, Filters extends QueryFilters<Fields> = QueryFilters<Fields>> {
-	/** One condition or a Boolean tree built with all(), any(), and not(). */
-	readonly filter?: QueryExpression<QueryInputFilter<Fields, Filters>>;
-	/** Client sort priority. Stable cursor tiebreakers still come from the definition. */
-	readonly order?: readonly Readonly<{ field: keyof Fields & string; direction: QuerySortDirection }>[];
-	/** A concise primary field list or an explicit simple/resource projection. */
-	readonly fields?: readonly (keyof Fields & string)[] | QueryFieldSelection<keyof Fields & string>;
-	/** Page mode and counts, checked against the configured policies. */
-	readonly pagination?: QueryPageInput;
-}
-
-/** One normalized client-selected sort. */
-export interface QuerySort<Field extends string = string> {
-	/** Public schema field selected by this condition or sort. */
-	readonly field: Field;
-	/** Ascending or descending order; sort entry order remains significant. */
-	readonly direction: QuerySortDirection;
-	/** Whether this sort makes cursor traversal stable when earlier sort values tie. */
-	readonly tiebreaker: boolean;
-}
-
-/** Simple sparse-field selection for the endpoint's primary resource. */
-export interface SimpleFieldSelection<Field extends string = string> {
-	/** Stable discriminant used to recognize this query value. */
-	readonly kind: 'simple';
-	/** Public field declarations or sparse projection; hidden fields remain unavailable to clients. */
-	readonly fields: readonly Field[];
-}
-
-/** JSON:API-style sparse fieldsets keyed by resource type. */
-export interface ResourceFieldSelection {
-	/** Stable discriminant used to recognize this query value. */
-	readonly kind: 'resource';
-	/** Sparse field names grouped by their declared resource type. */
-	readonly resources: Readonly<Record<string, readonly string[]>>;
-}
-
-/** Normalized sparse-field selection. */
-export type QueryFieldSelection<Field extends string = string> =
-	| SimpleFieldSelection<Field>
-	| ResourceFieldSelection;
-
-/** Normalized cursor pagination request. */
-export interface CursorPagination {
-	/** Stable discriminant used to recognize this query value. */
-	readonly kind: 'cursor';
-	/** Maximum requested items in this page, validated against the definition bounds. */
-	readonly limit: number;
-	/** Opaque cursor token; only its codec interprets or authenticates the payload. */
-	readonly cursor?: string;
-}
-
-/** Normalized offset or page-number pagination request. */
-export interface OffsetPagination {
-	/** Stable discriminant used to recognize this query value. */
-	readonly kind: 'offset';
-	/** Maximum requested items in this page, validated against the definition bounds. */
-	readonly limit: number;
-	/** Zero-based start of the requested result window. */
-	readonly offset: number;
-	/** Authored offset or page spelling, retained for non-canonical encoding. */
-	readonly source: 'offset' | 'page';
-	/** One-based page number retained when the caller used page syntax. */
-	readonly page?: number;
-}
-
-/** Complete normalized collection query. */
-export interface QueryValue<Fields extends QueryFields = QueryFields> {
-	/** Authored Boolean tree. Omission means that no filter conditions were supplied. */
-	readonly filter?: QueryExpression<QueryFilter<Fields>>;
-	/** Sort entries in priority order; canonical normalization does not reorder their priority. */
-	readonly order: readonly QuerySort<keyof Fields & string>[];
-	/** Public field declarations or sparse projection; hidden fields remain unavailable to clients. */
-	readonly fields: QueryFieldSelection<keyof Fields & string>;
-	/** Enabled static modes or one validated request window; mixed client modes are rejected. */
-	readonly pagination: CursorPagination | OffsetPagination;
-}
-
-/** Validation issue emitted while parsing a collection query. */
-export interface QueryIssue extends StandardSchemaV1.Issue {
-	/** Stable machine-readable reason for a rejected query or provider capability. */
-	readonly code:
-		| 'unknown-field'
-		| 'unknown-fieldset'
-		| 'unknown-operator'
-		| 'invalid-value'
-		| 'invalid-sort'
-		| 'duplicate-sort'
-		| 'invalid-limit'
-		| 'invalid-offset'
-		| 'invalid-page'
-		| 'invalid-cursor'
-		| 'pagination-conflict'
-		| 'unsupported-pagination'
-		| 'field-selection-conflict'
-		| 'too-many-parameters'
-		| 'too-many-filter-values'
-		| 'too-many-selected-fields'
-		| 'value-too-long'
-		| 'too-many-filters'
-		| 'too-many-sorts'
-		| 'sorting-disabled'
-		| 'selection-disabled'
-		| 'invalid-expression'
-		| 'unsupported-expression'
-		| 'expression-too-deep'
-		| 'too-many-siblings'
-		| 'invalid-input';
-}
-
-/** Non-throwing query parse result. */
-export type QueryParseResult<Value> =
-	| Readonly<{ readonly success: true; readonly value: Value }>
-	| Readonly<{ readonly success: false; readonly issues: readonly QueryIssue[] }>;
-
-/** Query semantics required by a provider adapter. */
-export interface QueryRequirements {
-	/** Filter operations that this definition requires or the provider can honor. */
-	readonly operators: readonly QueryOperatorName[];
-	/** Enabled Boolean composition; omission at a provider boundary means conjunction only. */
-	readonly expressions: readonly QueryExpressionKind[];
-	/** Enabled static modes or one validated request window; mixed client modes are rejected. */
-	readonly pagination: readonly ('cursor' | 'offset')[];
-	/** Supported simple and resource-keyed sparse projection forms. */
-	readonly fieldSelection: readonly ('simple' | 'resource')[];
-	/** Maximum complete order length, including an appended stable cursor tiebreaker. */
-	readonly maximumSorts: number;
-	/** Public field that makes cursor traversal deterministic for equal earlier sorts. */
-	readonly stableTiebreaker?: string;
-}
-
-/** Capabilities truthfully supported by one provider adapter. */
-export interface QueryAdapterCapabilities {
-	/** Filter operations that this definition requires or the provider can honor. */
-	readonly operators: 'all' | readonly QueryOperatorName[];
-	/** Omission means conjunction only for existing flat-filter adapters. */
-	readonly expressions?: readonly QueryExpressionKind[];
-	/** Enabled static modes or one validated request window; mixed client modes are rejected. */
-	readonly pagination: readonly ('cursor' | 'offset')[];
-	/** Supported simple and resource-keyed sparse projection forms. */
-	readonly fieldSelection: readonly ('simple' | 'resource')[];
-	/** Maximum complete order length the adapter can execute, including a stable cursor tiebreaker. */
-	readonly maximumSorts?: number;
-}
-
-/** One provider capability mismatch. */
-export interface QueryAdapterIssue {
-	/** Stable machine-readable reason for a rejected query or provider capability. */
-	readonly code:
-		| 'unsupported-operator'
-		| 'unsupported-expression'
-		| 'unsupported-pagination'
-		| 'unsupported-field-selection'
-		| 'sort-limit';
-	/** Explanation for a capability mismatch; callers should branch on the stable code. */
-	readonly message: string;
-}
-
-/** Provider capability validation result. */
-export type QueryAdapterValidationResult =
-	| Readonly<{ readonly valid: true; readonly requirements: QueryRequirements }>
-	| Readonly<
-		{ readonly valid: false; readonly requirements: QueryRequirements; readonly issues: readonly QueryAdapterIssue[] }
-	>;
-
-/** Portable opaque cursor codec contract implemented by a resource adapter. */
-export interface CursorCodec<Payload = Readonly<Record<string, unknown>>> {
-	/** Encode a trusted payload into an opaque token. */
-	encode(payload: Payload): string | Promise<string>;
-	/** Decode and authenticate an opaque token; malformed or forged tokens must fail. */
-	decode(cursor: string): Payload | Promise<Payload>;
-}
-
-/** Runtime and documentation contract exposed by one query definition. */
-export interface QueryDefinition<
-	Fields extends QueryFields = QueryFields,
-	Filters extends QueryFilters<Fields> = QueryFilters<Fields>,
-> extends StandardSchemaV1<unknown, QueryValue<Fields>>, StandardJSONSchemaV1<unknown, QueryValue<Fields>> {
-	/**
-	 * Validation consumes all supported wire containers. JSON output conversion
-	 * describes the parsed structural type; input conversion throws because JSON
-	 * Schema cannot express tagged operand decoding plus field validation.
-	 */
-	readonly '~standard':
-		& StandardSchemaV1.Props<unknown, QueryValue<Fields>>
-		& StandardJSONSchemaV1.Props<unknown, QueryValue<Fields>>;
-	/** Stable discriminant used to recognize this query value. */
-	readonly kind: 'query-definition';
-	/** Public field declarations or sparse projection; hidden fields remain unavailable to clients. */
-	readonly fields: Fields;
-	/** Declared operators by field; runtime queries retain their authored Boolean expression. */
-	readonly filters: Filters;
-	/** Enabled Boolean composition; providers that omit this capability support conjunction only. */
-	readonly expressions: readonly QueryExpressionKind[];
-	/** Sort entries in priority order; canonical normalization does not reorder their priority. */
-	readonly order: readonly QueryOrder<keyof Fields & string>[];
-	/** Enabled static modes or one validated request window; mixed client modes are rejected. */
-	readonly pagination: QueryPaginationDefinition;
-	/** Allowed sparse field names grouped under explicit resource keys. */
-	readonly fieldsets: QueryFieldsets;
-	/** Maximum filter leaves accepted before a request reaches field validators. */
-	readonly maximumFilters: number;
-	/** Maximum client-selected sorts; a stable cursor tiebreaker remains required. */
-	readonly maximumSorts: number;
-	/** Maximum selected fields across the requested projection. */
-	readonly maximumSelectedFields: number;
-	/** Maximum operands in one list filter, including tagged values. */
-	readonly maximumValuesPerFilter: number;
-	/** Maximum string or bigint text length accepted after decoding. */
-	readonly maximumValueLength: number;
-	/** Maximum URL parameters, counting repeated keys separately. */
-	readonly maximumParameters: number;
-	/** Maximum expression depth, including leaf conditions. */
-	readonly maximumDepth: number;
-	/** Maximum immediate children in one Boolean group. */
-	readonly maximumSiblings: number;
-	/** Public projection used when the request does not select fields explicitly. */
-	readonly defaultFields: readonly (keyof Fields & string)[];
-	/** Caller-authored explanation used by query documentation. */
-	readonly description?: string;
-	/**
-	 * Document URL parameter names, examples and parser budgets for HTTP tools.
-	 * This document does not replace parsing or validate decoded tagged operands.
-	 *
-	 * Field schemas containing resource IDs, anchors or references reject because
-	 * each HTTP parameter is documented independently. Supply inline jsonSchema
-	 * metadata when a field validator projects a referenced resource.
-	 */
-	wireSchema(): Readonly<Record<string, unknown>>;
-	/** Validate URLSearchParams or plain query data; throw QueryValidationError on rejected input. */
-	parse(input: unknown): Promise<QueryValue<Fields>>;
-	/** Validate the same input while returning structured issues instead of throwing. */
-	safeParse(input: unknown): Promise<QueryParseResult<QueryValue<Fields>>>;
-	/** Author a typed condition. Validation occurs when create() consumes the complete request. */
-	condition<Field extends keyof Fields & string, Operator extends QueryAllowedOperator<Filters, Field>>(
-		field: Field,
-		operator: Operator,
-		...values: QueryOperandArguments<QueryFieldInput<Fields[Field]>, Operator>
-	): QueryCondition<Field, QueryFieldInput<Fields[Field]>, Operator>;
-	/** Validate semantic input, apply defaults, and return the same QueryValue used by URL parsing. */
-	create(input?: QueryInput<Fields, Filters>): Promise<QueryValue<Fields>>;
-	/** Validate semantic input while returning structured issues instead of QueryValidationError. */
-	safeCreate(input?: QueryInput<Fields, Filters>): Promise<QueryParseResult<QueryValue<Fields>>>;
-	/** Encode a validated query while preserving authored ordering and pagination spelling. */
-	encode(value: QueryValue<Fields>): URLSearchParams;
-	/** Return a separate canonical query, preserving scalar types and sort priority. */
-	normalize(value: QueryValue<Fields>): QueryValue<Fields>;
-	/** Encode canonical query identity as an ordinary URL string; this is not a cryptographic digest. */
-	stringify(value: QueryValue<Fields>): string;
-	/** Return the authored tree, its measured bounds and a separate normalized projection. */
-	inspect(value: QueryValue<Fields>): QueryInspection<Fields>;
-	/** Describe public fields, wire forms, capabilities and budgets without contacting a provider. */
-	document(): QueryDocument;
-	/** List semantics that a provider must honor for this definition. */
-	requirements(): QueryRequirements;
-	/** Compare declared provider capabilities and reject any semantic downgrade. */
-	validateAdapter(capabilities: QueryAdapterCapabilities): QueryAdapterValidationResult;
-}
-
-/**
- * Read-only query policy consumed by parsers, URL codecs, and adapter inspection.
- * It derives from the definition's single contract and omits authoring methods,
- * so a parser does not need to depend on a particular author's generic helpers.
- */
-export type QueryPolicy<Fields extends QueryFields = QueryFields> = Pick<
-	QueryDefinition<Fields>,
-	| 'fields'
-	| 'filters'
-	| 'expressions'
-	| 'order'
-	| 'pagination'
-	| 'fieldsets'
-	| 'maximumFilters'
-	| 'maximumSorts'
-	| 'maximumSelectedFields'
-	| 'maximumValuesPerFilter'
-	| 'maximumValueLength'
-	| 'maximumParameters'
-	| 'maximumDepth'
-	| 'maximumSiblings'
-	| 'defaultFields'
-	| 'description'
->;
-
-/** JSON-safe query documentation. */
-export interface QueryDocument {
-	/** Caller-authored explanation used by query documentation. */
-	readonly description?: string;
-	/** Public field declarations or sparse projection; hidden fields remain unavailable to clients. */
-	readonly fields: readonly Readonly<{
-		/** Public field or operator name used in the URL grammar. */
-		readonly name: string;
-		/** Caller-authored explanation used by query documentation. */
-		readonly description?: string;
-		/** Whether clients may request this field in a sparse projection. */
-		readonly selectable: boolean;
-		/** Whether clients may place this field in the ordered sort list. */
-		readonly sortable: boolean;
-		/** Filter operations that this definition requires or the provider can honor. */
-		readonly operators: readonly QueryOperatorName[];
-	}>[];
-	/** Allowed sparse field names grouped under explicit resource keys. */
-	readonly fieldsets: Readonly<Record<string, QueryFieldsetDefinition>>;
-	/** Authored default sorts in priority order, including the cursor tiebreaker. */
-	readonly defaultOrder: readonly QueryOrder[];
-	/** Enabled static modes or one validated request window; mixed client modes are rejected. */
-	readonly pagination: QueryPaginationDefinition;
-	/** Maximum filter leaves accepted before a request reaches field validators. */
-	readonly maximumFilters: number;
-	/** Maximum client-selected sorts; a stable cursor tiebreaker remains required. */
-	readonly maximumSorts: number;
-	/** Maximum selected fields across the requested projection. */
-	readonly maximumSelectedFields: number;
-	/** Maximum operands in one list filter, including tagged values. */
-	readonly maximumValuesPerFilter: number;
-	/** Maximum string or bigint text length accepted after decoding. */
-	readonly maximumValueLength: number;
-	/** Maximum URL parameters, counting repeated keys separately. */
-	readonly maximumParameters: number;
-	/** Maximum expression depth, including leaf conditions. */
-	readonly maximumDepth: number;
-	/** Maximum immediate children in one Boolean group. */
-	readonly maximumSiblings: number;
-	/** Enabled Boolean composition; omission at a provider boundary means conjunction only. */
-	readonly expressions: readonly QueryExpressionKind[];
-	/** Public projection used when the request does not select fields explicitly. */
-	readonly defaultFields: readonly string[];
-	/** Documented public URL grammar; runtime parsing enforces its full structural bounds. */
-	readonly wire: Readonly<{
-		/** Authored Boolean tree; leaf conditions carry field-schema-validated operands. */
-		readonly filter: 'filter[field]=value / filter[field][operator]=value';
-		/** Tree grammar or measured structural information for the authored expression. */
-		readonly expression:
-			'filter[$all][index][field][operator]=value / filter[$any][index][field][operator]=value / filter[$not][field][operator]=value';
-		/** Validated operand or typed operand list; nullary operators omit it. */
-		readonly value: 'raw scalar or comma list / ~json: typed scalar or list';
-		/** Documented colon-delimited sort grammar. */
-		readonly sort: 'sort=field:direction,field:direction';
-		/** Public field declarations or sparse projection; hidden fields remain unavailable to clients. */
-		readonly fields: 'fields=a,b / fields[resource]=a,b';
-		/** Enabled static modes or one validated request window; mixed client modes are rejected. */
-		readonly pagination: readonly string[];
-	}>;
-}
-
-/** Authored tree plus a separate canonical projection for editors and identity. */
-export interface QueryInspection<Fields extends QueryFields = QueryFields> {
-	/** Authored Boolean tree; leaf conditions carry field-schema-validated operands. */
-	readonly filter?: QueryExpression<QueryFilter<Fields>>;
-	/** Separate canonical value used for identity while leaving the authored tree intact. */
-	readonly normalized: QueryValue<Fields>;
-	/** Tree grammar or measured structural information for the authored expression. */
-	readonly expression: QueryExpressionInspection;
-}
+/** Public type facade; each declaration lives beside the operation that owns its semantics. @module */
+export type {
+	QueryField,
+	QueryFieldInput,
+	QueryFieldOptions,
+	QueryFields,
+	QueryFieldSelection,
+	QueryFieldsetDefinition,
+	QueryFieldsetInput,
+	QueryFieldsets,
+	QueryFieldValue,
+	ResourceFieldSelection,
+	SimpleFieldSelection,
+} from './fields.ts';
+export type { QueryOperator, QueryOperatorName } from './operators.ts';
+export type {
+	QueryAllowedOperator,
+	QueryCondition,
+	QueryFilter,
+	QueryFilters,
+	QueryInputFilter,
+	QueryOperandArguments,
+} from './filters.ts';
+export type { QueryExpressionKind, QueryTruth } from './expression.ts';
+export type {
+	CollectionOperator,
+	CollectionPath,
+	CollectionSelection,
+	QueryFieldResult,
+	SelectionAdapterResult,
+	SelectionCapabilities,
+	SelectionCollection,
+	SelectionCollectionInput,
+	SelectionCollections,
+	SelectionDefinition,
+	SelectionExpression,
+	SelectionInput,
+	SelectionInputFilter,
+	SelectionOptions,
+	SelectionRequirements,
+	SelectionSource,
+	SelectionValue,
+} from './selection/types.ts';
+export type { QueryValueLimits } from './url/value.ts';
+export type { QueryOrder, QuerySort, QuerySortDirection } from './sort.ts';
+export type {
+	CursorPagination,
+	CursorPaginationDefinition,
+	CursorPaginationOptions,
+	CursorPaginationParameters,
+	OffsetPagination,
+	OffsetPaginationDefinition,
+	OffsetPaginationOptions,
+	OffsetPaginationParameters,
+	PaginationModesDefinition,
+	PaginationModesOptions,
+	QueryPaginationDefinition,
+	QueryPaginationParameters,
+} from './pagination/types.ts';
+export type { FilterPolicy, QueryDefinition, QueryDefinitionInput, QueryPolicy } from './definition.ts';
+export type { QueryInput, QueryPageInput } from './authoring.ts';
+export type { QueryValue } from './parse.ts';
+export type { QueryIssue, QueryParseResult } from './validation.ts';
+export type {
+	QueryAdapterCapabilities,
+	QueryAdapterIssue,
+	QueryAdapterValidationResult,
+	QueryRequirements,
+} from './description/adapter.ts';
+export type { CursorCodec } from './cursor.ts';
+export type { QueryDocument } from './description/mod.ts';
+export type { QueryInspection } from './normalize.ts';
 export type { Codec } from '@okikio/schema/codec/types';
 export type { Output } from '@okikio/schema/types';
 export type { Input } from '@okikio/schema/types';
@@ -439,29 +77,3 @@ export type { DurationInput } from '@okikio/duration/types';
 export type { Contract } from '@okikio/schema/codec/types';
 export type { ContractOutput } from '@okikio/schema/codec/types';
 export type { Decoded } from '@okikio/schema/codec/types';
-export {
-	type CursorPaginationDefinition,
-	type CursorPaginationOptions,
-	type CursorPaginationParameters,
-	type OffsetPaginationDefinition,
-	type OffsetPaginationOptions,
-	type OffsetPaginationParameters,
-	type PaginationModesDefinition,
-	type PaginationModesOptions,
-	type QueryDefinitionInput,
-	type QueryExpressionKind,
-	type QueryField,
-	type QueryFieldInput,
-	type QueryFieldOptions,
-	type QueryFields,
-	type QueryFieldsetDefinition,
-	type QueryFieldsetInput,
-	type QueryFieldsets,
-	type QueryFieldValue,
-	type QueryFilters,
-	type QueryOperator,
-	type QueryOperatorName,
-	type QueryOrder,
-	type QueryPaginationDefinition,
-	type QuerySortDirection,
-} from './parameters.ts';

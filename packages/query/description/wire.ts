@@ -1,110 +1,8 @@
-import type {
-	QueryAdapterCapabilities,
-	QueryAdapterIssue,
-	QueryAdapterValidationResult,
-	QueryDocument,
-	QueryFields,
-	QueryPolicy,
-} from './types.ts';
-import { paginationDefinitions, paginationWireExamples } from './pagination/definition.ts';
-import { wireOperator } from './url/operators.ts';
-import { fieldProjection, requirements, schemaResources } from './projection.ts';
-
-/** Create JSON-safe documentation for a query definition. */
-export function document<Fields extends QueryFields>(definition: QueryPolicy<Fields>): QueryDocument {
-	return Object.freeze({
-		...(definition.description !== undefined ? { description: definition.description } : {}),
-		fields: Object.freeze(
-			Object.entries(definition.fields).map(([name, value]) =>
-				Object.freeze({
-					name,
-					...(value.description !== undefined ? { description: value.description } : {}),
-					selectable: value.selectable,
-					sortable: value.sortable,
-					operators: Object.freeze((definition.filters[name] ?? []).map((operator) => operator.name)),
-				})
-			),
-		),
-		fieldsets: definition.fieldsets,
-		defaultOrder: definition.order,
-		pagination: definition.pagination,
-		maximumFilters: definition.maximumFilters,
-		maximumSorts: definition.maximumSorts,
-		maximumSelectedFields: definition.maximumSelectedFields,
-		maximumValuesPerFilter: definition.maximumValuesPerFilter,
-		maximumValueLength: definition.maximumValueLength,
-		maximumParameters: definition.maximumParameters,
-		maximumDepth: definition.maximumDepth,
-		maximumSiblings: definition.maximumSiblings,
-		expressions: definition.expressions,
-		defaultFields: definition.defaultFields,
-		wire: Object.freeze({
-			filter: 'filter[field]=value / filter[field][operator]=value',
-			expression:
-				'filter[$all][index][field][operator]=value / filter[$any][index][field][operator]=value / filter[$not][field][operator]=value',
-			value: 'raw scalar or comma list / ~json: typed scalar or list',
-			sort: 'sort=field:direction,field:direction',
-			fields: 'fields=a,b / fields[resource]=a,b',
-			pagination: Object.freeze(paginationWireExamples(definition.pagination)),
-		}),
-	});
-}
-
-/** Fail clearly when a provider adapter cannot honor a query definition. */
-export function validateAdapter<Fields extends QueryFields>(
-	definition: QueryPolicy<Fields>,
-	capabilities: QueryAdapterCapabilities,
-): QueryAdapterValidationResult {
-	const required = requirements(definition);
-	const issues: QueryAdapterIssue[] = [];
-	const supportedExpressions = new Set(capabilities.expressions ?? ['all']);
-	for (const kind of required.expressions) {
-		if (!supportedExpressions.has(kind)) {
-			issues.push(
-				Object.freeze({ code: 'unsupported-expression', message: `Adapter does not support ${kind} expressions.` }),
-			);
-		}
-	}
-	if (capabilities.operators !== 'all') {
-		const supported = new Set(capabilities.operators);
-		for (const operator of required.operators) {
-			if (!supported.has(operator)) {
-				issues.push(Object.freeze({
-					code: 'unsupported-operator',
-					message: `Adapter does not support query operator ${operator}.`,
-				}));
-			}
-		}
-	}
-	const paginationModes = new Set(capabilities.pagination);
-	for (const mode of required.pagination) {
-		if (!paginationModes.has(mode)) {
-			issues.push(Object.freeze({
-				code: 'unsupported-pagination',
-				message: `Adapter does not support ${mode} pagination.`,
-			}));
-		}
-	}
-	const selections = new Set(capabilities.fieldSelection);
-	for (const mode of required.fieldSelection) {
-		if (!selections.has(mode)) {
-			issues.push(Object.freeze({
-				code: 'unsupported-field-selection',
-				message: `Adapter does not support ${mode} field selection.`,
-			}));
-		}
-	}
-	if (capabilities.maximumSorts !== undefined && capabilities.maximumSorts < required.maximumSorts) {
-		issues.push(Object.freeze({
-			code: 'sort-limit',
-			message:
-				`Adapter supports at most ${capabilities.maximumSorts} sorts but the query permits ${required.maximumSorts}.`,
-		}));
-	}
-	return issues.length === 0
-		? Object.freeze({ valid: true, requirements: required })
-		: Object.freeze({ valid: false, requirements: required, issues: Object.freeze(issues) });
-}
+/** Document HTTP parameter vocabulary while refusing an unfaithful executable input projection. @module */
+import type { QueryFields, QueryPolicy } from '../types.ts';
+import { paginationDefinitions } from '../pagination/definition.ts';
+import { wireOperator } from '../url/operators.ts';
+import { fieldProjection, schemaResources } from './field.ts';
 
 /**
  * Describe the HTTP parameter vocabulary for documentation tools.
@@ -299,4 +197,3 @@ export function integerParameter(
 function escapePattern(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
-export { outputSchema, requirements } from './projection.ts';

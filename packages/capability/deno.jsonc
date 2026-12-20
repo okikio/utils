@@ -9,11 +9,16 @@
 		]
 	},
 	"exports": {
+		"./aggregation": "./aggregation/mod.ts",
+		"./aggregation/types": "./aggregation/types.ts",
+		"./attribute": "./attribute/mod.ts",
+		"./attribute/types": "./attribute/types.ts",
 		"./effect": "./effect/mod.ts",
 		"./effect/types": "./effect/types.ts",
 		"./effect/observe": "./effect/observe.ts",
 		"./effect/export": "./effect/export.ts",
 		"./effect/meter": "./effect/meter/mod.ts",
+		"./effect/meter/archive": "./effect/meter/archive/mod.ts",
 		"./effect/meter/types": "./effect/meter/types.ts",
 		"./effect/meter/schema": "./effect/meter/schema.ts",
 		"./requirement": "./requirement/mod.ts",

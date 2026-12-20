@@ -28,6 +28,10 @@
  *
  * @module
  */
+import { declarations } from '../../attribute/definition.ts';
+import { prepare, read } from '../../attribute/prepare.ts';
+import type { AttributeIssue, AttributeUses, PreparedAttributes } from '../../attribute/types.ts';
+import * as declared from './declared.ts';
 import * as catalogCore from '@okikio/collection/catalog';
 import type { DefinitionInput as CatalogDefinitionInput } from '@okikio/collection/catalog';
 import type { EffectContext, EffectOccurrence } from '../mod.ts';
@@ -35,7 +39,7 @@ import * as effects from '../mod.ts';
 import { assertScale, MeterReadingSchema, readingSchema } from './schema.ts';
 import type { MeterValueReadingType } from './schema.ts';
 import { encodeValue, value as exact } from './value.ts';
-import * as attributes from './attributes.ts';
+import * as legacyAttributes from './attributes.ts';
 import type {
 	AttributeDeclarationType,
 	AttributeSchemaType,
@@ -49,7 +53,15 @@ import type {
 } from './types.ts';
 
 /** Define one immutable meter contract without starting a measurement sink. */
+export function define<const Uses extends AttributeUses>(
+	input: MeterOptions & { readonly attributes: Uses },
+): MeterDefinition<Uses>;
+/** Define a meter using the default numeric and scalar attribute contract. */
+export function define(input: MeterOptions): MeterDefinition;
 export function define(input: MeterOptions): MeterDefinition {
+	const { attributes: options, ...definition } = input;
+	const uses = declared.uses(options) ? declarations(options) : undefined;
+	const legacy = declared.uses(options) ? undefined : options;
 	assertIdentifier(input.id);
 	const kind = input.value ?? 'number';
 	if (kind !== 'number' && kind !== 'integer' && kind !== 'decimal') {
@@ -61,17 +73,18 @@ export function define(input: MeterOptions): MeterDefinition {
 	} else if (input.scale !== undefined) {
 		throw new TypeError('Only a decimal meter accepts a scale.');
 	}
-	if (input.attributes !== undefined) attributes.assertSchema(input.attributes);
+	if (legacy !== undefined) legacyAttributes.assertSchema(legacy);
 	const effect = effects.define({
 		id: `meter:${input.id}`,
 		description: input.description === undefined ? `Records ${input.id}.` : `Records ${input.description}`,
-		value: readingSchema(kind, input.scale),
+		value: uses === undefined ? readingSchema(kind, input.scale) : declared.shape(readingSchema(kind, input.scale)),
 	});
 	return Object.freeze({
 		kind: 'meter',
-		...input,
+		...definition,
 		value: kind,
-		...(input.attributes === undefined ? {} : { attributes: freezeSchema(input.attributes) }),
+		...(legacy === undefined ? {} : { attributes: freezeSchema(legacy) }),
+		...(uses === undefined ? {} : { attributeUses: uses }),
 		effect,
 	});
 }
@@ -122,28 +135,66 @@ export async function record(
 	options: MeterRecordOptions,
 ): Promise<EffectOccurrence> {
 	assertDefinition(definition);
-	const reading = build(ctx, definition, value, options);
-	return await effects.emit(ctx, definition.effect, reading, { key: options.key });
+	const reading = await build(ctx, definition, value, options);
+	const occurrence = await effects.emit(ctx, definition.effect, reading, { key: options.key });
+	warn(ctx, definition, occurrence);
+	return occurrence;
 }
 
 /** Build one wire reading with checked attributes. Text values mark the reading as revision 2. */
-function build(
+async function build(
 	ctx: EffectContext,
 	definition: MeterDefinition,
 	input: MeterInputValueType,
 	options: MeterRecordOptions,
-): MeterValueReadingType {
+) {
 	const wire = encodeValue(definition, input);
 	const now = ctx.clock.now();
-	const issues = attributes.check(ctx, definition, options.attributes, now.epochMilliseconds);
+	const metadata = await prepareReading(ctx, definition, options.attributes, now.epochMilliseconds);
 	return {
 		value: wire,
 		at: now.toString(),
-		...(options.attributes === undefined ? {} : { attributes: { ...options.attributes } }),
-		...(issues === undefined ? {} : { issues }),
+		...metadata,
 		...(options.measurement === undefined ? {} : { measurement: options.measurement }),
 		...(typeof wire === 'string' ? { revision: 2 as const } : {}),
 	};
+}
+
+/** Snapshot schema-backed metadata before delivery. Older meters keep their scalar storage contract. */
+async function prepareReading(
+	ctx: EffectContext,
+	definition: MeterDefinition,
+	input: MeterRecordOptions['attributes'],
+	now: number,
+) {
+	if (definition.attributeUses !== undefined) {
+		const prepared = await prepare(definition.attributeUses, input);
+		return {
+			...(input === undefined ? {} : { attributes: prepared.raw }),
+			...(prepared.issues.length ? { attributeIssues: prepared.issues } : {}),
+		};
+	}
+	const scalar = input as Readonly<Record<string, AttributeValueType>> | undefined;
+	const issues = legacyAttributes.check(ctx, definition, scalar, now);
+	return {
+		...(scalar === undefined ? {} : { attributes: { ...scalar } }),
+		...(issues === undefined ? {} : { issues }),
+	};
+}
+
+/** Read the usable metadata on a saved observation. This does not re-encode its original values. */
+export function attributes<const Uses extends AttributeUses>(
+	definition: MeterDefinition<Uses>,
+	raw?: unknown,
+): Promise<PreparedAttributes<Uses>> {
+	return read(definition.attributeUses ?? [] as unknown as Uses, raw);
+}
+
+/** Deliver observability only after the recipient accepted this observation. */
+function warn(ctx: EffectContext, definition: MeterDefinition, occurrence: EffectOccurrence): void {
+	if (definition.attributeUses === undefined) return;
+	const reading = occurrence.value as { readonly attributeIssues?: readonly AttributeIssue[] };
+	declared.warn(ctx, definition.id, occurrence.key, reading.attributeIssues);
 }
 
 /** One authored reading; unit must match the selected meter, including an absent unit. */
@@ -197,7 +248,7 @@ export async function recordBatch(
 		}
 		const occurrence = await effects.create(
 			definition.effect,
-			build(ctx, definition, reading.value, reading),
+			await build(ctx, definition, reading.value, reading),
 			{ key: reading.key },
 		);
 		bytes += encoder.encode(JSON.stringify(await effects.encode(occurrence))).byteLength;
@@ -207,7 +258,9 @@ export async function recordBatch(
 	const accepted: EffectOccurrence[] = [];
 	for (const [index, occurrence] of occurrences.entries()) {
 		try {
-			accepted.push(await effects.emit(ctx, occurrence));
+			const delivered = await effects.emit(ctx, occurrence);
+			accepted.push(delivered);
+			warn(ctx, definition, delivered);
 		} catch (error) {
 			return Object.freeze({ status: 'partial', accepted: Object.freeze(accepted), rejectedIndex: index, error });
 		}
@@ -294,6 +347,6 @@ export function observation(definition: MeterDefinition, occurrence: EffectOccur
 		revision: reading.revision ?? 1,
 		measurement: reading.measurement,
 		issues: reading.issues,
-		groups: Object.freeze(attributes.group(definition, reading.attributes, reading.issues)),
+		groups: Object.freeze(legacyAttributes.group(definition, reading.attributes, reading.issues)),
 	});
 }

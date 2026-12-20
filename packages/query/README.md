@@ -35,6 +35,128 @@ subpaths let you reuse a single part independently; they are not extra setup ste
 SQL should implement the allowed operations. Add signed cursors only when clients need continuation tokens that must
 resist changes: a signature checks the token, while the application still checks who may read the resulting rows.
 
+## Select records without a page
+
+A calculation over observations needs every matching record. Use `query.selection()` when the caller needs filters
+without sorting, projection or pagination. It reuses the same fields, schemas, operators and Boolean builders as
+`query.define()`.
+
+A field can be absent, explicitly null, false or zero. `exists` checks own-property presence, including null and
+undefined. `isMissing` checks absence. The ordinary value operators still use the field's schema. A missing or invalid
+comparison produces `'unknown'`; only `true` includes a record.
+
+```ts runnable
+import * as query from '@okikio/query';
+import * as schema from '@okikio/schema';
+
+const Requests = query.selection({
+	fields: { success: query.field(schema.boolean()) },
+	filters: { success: [query.eq, query.exists, query.isMissing] },
+});
+
+const pending = await Requests.create({
+	filter: Requests.condition('success', 'isMissing'),
+});
+console.log(await query.evaluate(Requests, pending, {}));
+console.log(await Requests.evaluate(pending, { success: false }));
+
+const unsuccessful = await Requests.create({
+	filter: query.not(Requests.condition('success', 'eq', true)),
+});
+console.log(await Requests.evaluate(unsuccessful, {}));
+```
+
+```text output
+true
+false
+unknown
+```
+
+A selection owns its checked values. Use its `create()` or `parse()` before evaluation, and use `encode()` to save a
+typed URL. Evaluation reads one record; the application owns iteration, storage, cancellation and authorization.
+A selection enables ALL, ANY and NOT by default. A complete paginated query retains its conjunction-only default.
+
+### Compare one whole value
+
+`eq` compares a whole array or object. `in` tests whether that whole value equals one of the supplied candidates.
+Array order matters; object insertion order does not. Number, bigint, string, Date and negative zero retain their types.
+
+```ts runnable
+import * as query from '@okikio/query';
+import * as schema from '@okikio/schema';
+
+const Tags = query.selection({
+	fields: { tags: query.field(schema.array(schema.string())) },
+	filters: { tags: [query.eq, query.in] },
+});
+const exact = await Tags.create({
+	filter: Tags.condition('tags', 'eq', ['software', 'canada']),
+});
+const candidates = await Tags.create({
+	filter: Tags.condition('tags', 'in', [['software', 'canada'], ['hardware']]),
+});
+console.log(await Tags.evaluate(exact, { tags: ['software', 'canada'] }));
+console.log(await Tags.evaluate(candidates, { tags: ['hardware'] }));
+console.log(await Tags.evaluate(exact, { tags: ['canada', 'software'] }));
+```
+
+```text output
+true
+true
+false
+```
+
+The same structured operands work in complete query parameters. The `~json:` codec uses tagged plain objects, arrays,
+Dates, bigint and negative zero. It never calls ordinary getters or custom `toJSON` functions. Cycles, sparse arrays,
+functions and unsupported class instances reject. Literal objects with keys such as `$date` remain literal data.
+
+Use `copyValue(value, limits?)` for an owned data copy and `valueKey(value, limits?)` for a deterministic typed key.
+Copied records and arrays are frozen. Dates are independent copies but still have Date setters. Checked query operands
+retain their own private snapshots; reading an object-valued operand returns a copy so changing a Date cannot alter
+the retained query.
+
+To retain a filter before running its schemas, use `Selection.snapshot(authoredFilter)` or `snapshot(Selection,
+authoredFilter)` from `@okikio/query/selection`. This copies authored expression data with a separate complete-expression
+budget. Pass the copy to `Selection.create({ filter })` when it is time to validate and admit the request.
+
+### Keep related conditions on the same item
+
+Declare an element selection under `collections`, then call the parent selection's `some`, `every` or `none`.
+Each child expression is checked against the element's fields. Conditions inside it describe the same item.
+An empty collection satisfies `every` and `none`, and does not satisfy `some`. Missing or invalid collections remain
+unknown. The existing root `query.none(a, b)` continues to mean Boolean NOR.
+
+A parent that only queries child collections can use `fields: {}`. Declare the fields on the child selection where
+its conditions apply; the parent still validates collection names and preserves each child's scope.
+
+```ts runnable
+import * as query from '@okikio/query';
+import * as schema from '@okikio/schema';
+
+const Item = query.selection({
+	fields: { quantity: query.field(schema.number()) },
+	filters: { quantity: [query.gte] },
+});
+const Orders = query.selection({ fields: {}, collections: { items: Item } });
+const selected = await Orders.create({ filter: Orders.some('items', Item.condition('quantity', 'gte', 2)) });
+console.log(await Orders.evaluate(selected, { items: [{ quantity: 3 }] }));
+console.log(await Orders.evaluate(selected, { items: [] }));
+console.log(await Orders.evaluate(selected, {}));
+```
+
+```text output
+true
+false
+unknown
+```
+
+Use `query.field(schema, { path: ['context', 'browser'] })` for an explicit nested path. Without a path, a name such as
+`'context.browser'` is one literal key. Collection paths can be declared as
+`collections: { items: { selection: Item, path: ['order', 'items'] } }`.
+`Selection.get(record, field)` exposes the same own-property lookup as a present, missing or invalid result; it borrows
+the present value and does not run its schema. See the [correlated selection example](../../docs/packages/query.md#keep-item-conditions-together).
+
+
 ## Read an allowed search
 
 Allow only name equality and bounded offset pages. Parse the caller's URL, apply that exact operation to local people,
@@ -178,7 +300,7 @@ true
 ```
 
 A scalar operator requires one value, `between` requires a pair, `in`/`nin` require a nonempty list, and
-`isNull`/`isNotNull` take no operand. These rules apply to types and runtime validation. A condition helper constructs
+`isNull`, `isNotNull`, `exists` and `isMissing` take no operand. These rules apply to types and runtime validation. A condition helper constructs
 authoring data; the complete request becomes checked data only after `create()` succeeds.
 
 ## Choose the Boolean question your filter asks
@@ -261,7 +383,7 @@ console.log(statement.text, statement.values);
 ```
 
 The compiler supports bounded offset and cursor pages, simple field selection,
-all declared operators, and ALL/ANY/NOT groups. Resource fieldsets still require
+the original 15 scalar operators, and ALL/ANY/NOT groups. Presence operators, structured operands and explicit paths require a different adapter. Resource fieldsets still require
 an application projection. Identifiers come from your mapping and are quoted; operands use
 numbered placeholders. Text contains/prefix/suffix comparisons treat `%`, `_`,
 and backslash literally. Case conversion and collation follow PostgreSQL.
@@ -486,6 +608,8 @@ changing what the parent page counts.
 | Import                     | Consumer job                                                                                                                        |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `@okikio/query`            | Define a collection search and use typed or HTTP input through one facade.                                                          |
+| `@okikio/query/selection` | Define and evaluate independent record selection with presence, paths and correlated collection predicates. |
+| `@okikio/query/value` | Copy bounded portable values and construct deterministic typed grouping or comparison keys. |
 | `@okikio/query/definition` | Declare fields, sort defaults, page policies, and the complete search contract.                                                     |
 | `@okikio/query/operators`  | Reuse the named operator declarations without importing a complete definition.                                                      |
 | `@okikio/query/expression` | Build AND/OR/NOT, NOR/NAND and binary XOR/XNOR rules, inspect them, or evaluate domain-owned leaves. No schema or data source is required. |
@@ -520,7 +644,8 @@ Boolean input defaults to ALL; enable ANY and NOT when the provider supports the
 policy defaults to 50 results and permits at most 200.
 
 Query input defaults to 20 filter leaves, 5 client sorts, 100 selected fields, 100 values per filter, 4096 characters
-per string/bigint, 200 URL parameters, depth 8, and 100 siblings. These limits bound work before provider execution.
+per string/bigint, 200 URL parameters, expression depth 8, and 100 siblings. Structured values have separate limits
+of depth 8, 1,024 value/key nodes and 65,536 encoded UTF-8 bytes. These limits bound work before provider execution.
 Unknown unrelated outer URL parameters are ignored so search can coexist with other endpoint controls. Unknown filter
 fields, unsupported operators, and invalid requested values are errors.
 
@@ -533,8 +658,8 @@ data-source adapter must authenticate it, check expiry, and implement stable tra
 A Standard Schema describes validation and transformation in one direction. Query accepts those validators directly,
 including `@okikio/schema` readers. If a transform cannot accept its own output, use an owned `@okikio/schema/codec`
 directly in `field()` or provide a typed synchronous `encode` inverse. A codec's encode direction must be synchronous
-for URL encoding. Returned wire values still pass through Query's scalar codec; arbitrary objects are not serialized
-implicitly.
+for URL encoding. Returned wire values pass through Query's bounded typed codec. Plain records and dense arrays are
+admitted only when the field schema accepts them; custom serialization is never called.
 
 Query's Standard Schema validator consumes wire input and returns `QueryValue`. Field `jsonSchema` metadata documents
 the field's accepted input, while `outputJsonSchema` describes its JSON output when a transform cannot supply that
@@ -701,3 +826,8 @@ deno task --cwd=packages/query bench
 These commands use package-owned fixtures and development dependencies. The
 [benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
+
+### Focused imports for reports
+
+- `@okikio/query/selection` declares filters and selected fields for reports that scan every matching record.
+- `@okikio/query/value` copies a typed query value or compares its canonical key outside a paginated query.

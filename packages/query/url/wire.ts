@@ -1,6 +1,7 @@
 import * as recordCore from '@okikio/collection/record';
 import type { QueryIssue } from '../types.ts';
-import { encodeValue, isTagged } from './value.ts';
+import type { QueryValueLimits } from './value.ts';
+import { copyValue, encodeValue, isTagged } from './value.ts';
 import { issue } from '../validation.ts';
 
 /**
@@ -15,6 +16,7 @@ export function normalizeInput(
 	issues: QueryIssue[],
 	maximumParameters = 200,
 	maximumDepth = 8,
+	valueLimits: QueryValueLimits = {},
 ): ReadonlyMap<string, readonly unknown[]> {
 	if (input instanceof URL) input = input.searchParams;
 	const result = new Map<string, unknown[]>();
@@ -94,16 +96,19 @@ export function normalizeInput(
 					continue;
 				}
 				for (const [operator, raw] of operators) {
-					const copied = Array.isArray(raw) ? array(raw, [...nextPath, operator]) : raw;
-					if (Array.isArray(raw) && copied === undefined) continue;
-					add(`${next}[${operator}]`, isTagged(copied) ? encodeValue(copied) : copied);
+					try {
+						const copied = raw === undefined ? undefined : copyValue(raw, valueLimits);
+						add(`${next}[${operator}]`, isTagged(copied) ? encodeValue(copied, valueLimits) : copied);
+					} catch {
+						issues.push(issue('invalid-value', 'Filter operands must be bounded plain data.', [...nextPath, operator]));
+					}
 				}
 			} else if (typeof nested === 'object' && nested !== null && !Array.isArray(nested)) {
 				issues.push(issue('invalid-input', `filter ${name} must use plain data properties.`, nextPath));
 			} else {
 				const copied = Array.isArray(nested) ? array(nested, nextPath) : nested;
 				if (Array.isArray(nested) && copied === undefined) continue;
-				add(next, isTagged(copied) ? encodeValue(copied) : copied);
+				add(next, isTagged(copied) ? encodeValue(copied, valueLimits) : copied);
 			}
 			if (count > maximumParameters) break;
 		}

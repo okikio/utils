@@ -18,3 +18,7 @@ export { scope } from './execution.ts';
 export type { ExecutionContext, Scope, ScopeOptions } from './execution.ts';
 export { attempt } from './resilience/attempt.ts';
 export type { Attempt, AttemptOptions, RetryNotice } from './resilience/attempt.ts';
+
+export * as attribute from './attribute/mod.ts';
+
+export * as aggregation from './aggregation/mod.ts';

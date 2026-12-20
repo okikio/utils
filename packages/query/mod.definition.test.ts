@@ -201,7 +201,7 @@ describe('query definitions', () => {
 			filter: 'filter[field]=value / filter[field][operator]=value',
 			expression:
 				'filter[$all][index][field][operator]=value / filter[$any][index][field][operator]=value / filter[$not][field][operator]=value',
-			value: 'raw scalar or comma list / ~json: typed scalar or list',
+			value: 'raw scalar or comma list / ~json: typed scalar, array or object',
 			sort: 'sort=field:direction,field:direction',
 			fields: 'fields=a,b / fields[resource]=a,b',
 			pagination: ['cursor=opaque&limit=50', 'offset=40&limit=20', 'page=3&per_page=20'],

@@ -2,23 +2,199 @@ import type {
 	QueryAdapterCapabilities,
 	QueryAllowedOperator,
 	QueryCondition,
-	QueryDefinition,
-	QueryDefinitionInput,
 	QueryFieldInput,
 	QueryFields,
 	QueryFilters,
 	QueryOperandArguments,
 	QueryValue,
 } from './types.ts';
-import { freezeFields, freezeFieldsets, freezeFilters, validateSelectedFields } from './fields.ts';
-import { validateOrder } from './sort.ts';
+import { create } from './definition/create.ts';
 
-import { document, inputSchema, outputSchema, requirements, validateAdapter, wireSchema } from './description.ts';
-import { assertPositiveInteger, QueryValidationError } from './validation.ts';
-import { safeParse } from './parse.ts';
-import { encode, stringify } from './url/encode.ts';
-import { inspect, normalize } from './normalize.ts';
-import { safeCreate } from './authoring.ts';
+import type { QueryExpressionKind } from './expression.ts';
+import type { QueryOrder } from './sort.ts';
+import type { QueryPaginationDefinition } from './pagination/types.ts';
+import type { QueryFieldsetInput, QueryFieldsets } from './fields.ts';
+import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
+import type { QueryParseResult } from './validation.ts';
+import type { QueryInput } from './authoring.ts';
+import type { QueryInspection } from './normalize.ts';
+import type { QueryDocument } from './description/mod.ts';
+import type { QueryAdapterValidationResult, QueryRequirements } from './description/adapter.ts';
+
+/** Complete storage-neutral query definition input. */
+export interface QueryDefinitionInput<
+	Fields extends QueryFields,
+	Filters extends QueryFilters<Fields> = QueryFilters<Fields>,
+> {
+	/** Public field declarations or sparse projection; hidden fields remain unavailable to clients. */
+	readonly fields: Fields;
+	/** Declared operators by field; runtime queries retain their authored Boolean expression. */
+	readonly filters?: Filters;
+	/** Defaults to conjunction only for deployed flat-filter consumers. */
+	readonly expressions?: readonly QueryExpressionKind[];
+	/** Sort entries in priority order; canonical normalization does not reorder their priority. */
+	readonly order?: readonly QueryOrder<keyof Fields & string>[];
+	/** Enabled static modes or one validated request window; mixed client modes are rejected. */
+	readonly pagination: QueryPaginationDefinition;
+	/** Allowed sparse field names grouped under explicit resource keys. */
+	readonly fieldsets?: Readonly<Record<string, QueryFieldsetInput>>;
+	/** Maximum filter leaves accepted before a request reaches field validators. */
+	readonly maximumFilters?: number;
+	/** Maximum client-selected sorts; a stable cursor tiebreaker remains required. */
+	readonly maximumSorts?: number;
+	/** Maximum selected fields across the requested projection. */
+	readonly maximumSelectedFields?: number;
+	/** Maximum operands in one list filter, including tagged values. */
+	readonly maximumValuesPerFilter?: number;
+	/** Maximum string or bigint text length accepted after decoding. */
+	readonly maximumValueLength?: number;
+	/** Maximum nested value depth, independent of Boolean expression depth. @default 8 */
+	readonly maximumValueDepth?: number;
+	/** Maximum nodes and object keys in one structured operand. @default 1024 */
+	readonly maximumValueNodes?: number;
+	/** Maximum UTF-8 bytes in one tagged operand. @default 65536 */
+	readonly maximumValueBytes?: number;
+	/** Maximum URL parameters, counting repeated keys separately. */
+	readonly maximumParameters?: number;
+	/** Maximum expression depth, including leaf conditions. */
+	readonly maximumDepth?: number;
+	/** Maximum immediate children in one Boolean group. */
+	readonly maximumSiblings?: number;
+	/** Public projection used when the request does not select fields explicitly. */
+	readonly defaultFields?: readonly (keyof Fields & string)[];
+	/** Caller-authored explanation used by query documentation. */
+	readonly description?: string;
+}
+
+/** Filtering fields and resource limits shared by selections and paginated queries. */
+export interface FilterPolicy<
+	Fields extends QueryFields = QueryFields,
+	Filters extends QueryFilters<Fields> = QueryFilters<Fields>,
+> {
+	/** Public field declarations or sparse projection; hidden fields remain unavailable to clients. */
+	readonly fields: Fields;
+	/** Declared operators by field; runtime queries retain their authored Boolean expression. */
+	readonly filters: Filters;
+	/** Enabled Boolean composition; providers that omit this capability support conjunction only. */
+	readonly expressions: readonly QueryExpressionKind[];
+	/** Maximum filter leaves accepted before a request reaches field validators. */
+	readonly maximumFilters: number;
+	/** Maximum expression depth, including leaf conditions. */
+	readonly maximumDepth: number;
+	/** Maximum immediate children in one Boolean group. */
+	readonly maximumSiblings: number;
+	/** Maximum URL parameters, counting repeated keys separately. */
+	readonly maximumParameters: number;
+	/** Maximum operands in one list filter, including tagged values. */
+	readonly maximumValuesPerFilter: number;
+	/** Maximum string or bigint text length accepted after decoding. */
+	readonly maximumValueLength: number;
+	/** Maximum nested value depth, independent of Boolean expression depth. @default 8 */
+	readonly maximumValueDepth: number;
+	/** Maximum nodes and object keys in one structured operand. @default 1024 */
+	readonly maximumValueNodes: number;
+	/** Maximum UTF-8 bytes in one tagged operand. @default 65536 */
+	readonly maximumValueBytes: number;
+}
+
+/** Runtime and documentation contract exposed by one query definition. */
+export interface QueryDefinition<
+	Fields extends QueryFields = QueryFields,
+	Filters extends QueryFilters<Fields> = QueryFilters<Fields>,
+> extends
+	FilterPolicy<Fields, Filters>,
+	StandardSchemaV1<unknown, QueryValue<Fields>>,
+	StandardJSONSchemaV1<unknown, QueryValue<Fields>> {
+	/**
+	 * Validation consumes all supported wire containers. JSON output conversion
+	 * describes the parsed structural type; input conversion throws because JSON
+	 * Schema cannot express tagged operand decoding plus field validation.
+	 */
+	readonly '~standard':
+		& StandardSchemaV1.Props<unknown, QueryValue<Fields>>
+		& StandardJSONSchemaV1.Props<unknown, QueryValue<Fields>>;
+	/** Stable discriminant used to recognize this query value. */
+	readonly kind: 'query-definition';
+	/** Sort entries in priority order; canonical normalization does not reorder their priority. */
+	readonly order: readonly QueryOrder<keyof Fields & string>[];
+	/** Enabled static modes or one validated request window; mixed client modes are rejected. */
+	readonly pagination: QueryPaginationDefinition;
+	/** Allowed sparse field names grouped under explicit resource keys. */
+	readonly fieldsets: QueryFieldsets;
+	/** Maximum client-selected sorts; a stable cursor tiebreaker remains required. */
+	readonly maximumSorts: number;
+	/** Maximum selected fields across the requested projection. */
+	readonly maximumSelectedFields: number;
+	/** Public projection used when the request does not select fields explicitly. */
+	readonly defaultFields: readonly (keyof Fields & string)[];
+	/** Caller-authored explanation used by query documentation. */
+	readonly description?: string;
+	/**
+	 * Document URL parameter names, examples and parser budgets for HTTP tools.
+	 * This document does not replace parsing or validate decoded tagged operands.
+	 *
+	 * Field schemas containing resource IDs, anchors or references reject because
+	 * each HTTP parameter is documented independently. Supply inline jsonSchema
+	 * metadata when a field validator projects a referenced resource.
+	 */
+	wireSchema(): Readonly<Record<string, unknown>>;
+	/** Validate URLSearchParams or plain query data; throw QueryValidationError on rejected input. */
+	parse(input: unknown): Promise<QueryValue<Fields>>;
+	/** Validate the same input while returning structured issues instead of throwing. */
+	safeParse(input: unknown): Promise<QueryParseResult<QueryValue<Fields>>>;
+	/** Author a typed condition. Validation occurs when create() consumes the complete request. */
+	condition<Field extends keyof Fields & string, Operator extends QueryAllowedOperator<Filters, Field>>(
+		field: Field,
+		operator: Operator,
+		...values: QueryOperandArguments<QueryFieldInput<Fields[Field]>, Operator>
+	): QueryCondition<Field, QueryFieldInput<Fields[Field]>, Operator>;
+	/** Validate semantic input, apply defaults, and return the same QueryValue used by URL parsing. */
+	create(input?: QueryInput<Fields, Filters>): Promise<QueryValue<Fields>>;
+	/** Validate semantic input while returning structured issues instead of QueryValidationError. */
+	safeCreate(input?: QueryInput<Fields, Filters>): Promise<QueryParseResult<QueryValue<Fields>>>;
+	/** Encode a validated query while preserving authored ordering and pagination spelling. */
+	encode(value: QueryValue<Fields>): URLSearchParams;
+	/** Return a separate canonical query, preserving scalar types and sort priority. */
+	normalize(value: QueryValue<Fields>): QueryValue<Fields>;
+	/** Encode canonical query identity as an ordinary URL string; this is not a cryptographic digest. */
+	stringify(value: QueryValue<Fields>): string;
+	/** Return the authored tree, its measured bounds and a separate normalized projection. */
+	inspect(value: QueryValue<Fields>): QueryInspection<Fields>;
+	/** Describe public fields, wire forms, capabilities and budgets without contacting a provider. */
+	document(): QueryDocument;
+	/** List semantics that a provider must honor for this definition. */
+	requirements(): QueryRequirements;
+	/** Compare declared provider capabilities and reject any semantic downgrade. */
+	validateAdapter(capabilities: QueryAdapterCapabilities): QueryAdapterValidationResult;
+}
+
+/**
+ * Read-only query policy consumed by parsers, URL codecs, and adapter inspection.
+ * It derives from the definition's single contract and omits authoring methods,
+ * so a parser does not need to depend on a particular author's generic helpers.
+ */
+export type QueryPolicy<Fields extends QueryFields = QueryFields> = Pick<
+	QueryDefinition<Fields>,
+	| 'fields'
+	| 'filters'
+	| 'expressions'
+	| 'order'
+	| 'pagination'
+	| 'fieldsets'
+	| 'maximumFilters'
+	| 'maximumSorts'
+	| 'maximumSelectedFields'
+	| 'maximumValuesPerFilter'
+	| 'maximumValueLength'
+	| 'maximumValueDepth'
+	| 'maximumValueNodes'
+	| 'maximumValueBytes'
+	| 'maximumParameters'
+	| 'maximumDepth'
+	| 'maximumSiblings'
+	| 'defaultFields'
+	| 'description'
+>;
 
 /**
  * Declare allowed fields, comparisons, sorts, page modes, and input budgets.
@@ -46,115 +222,7 @@ export function define<
 >(
 	input: QueryDefinitionInput<Fields, Filters>,
 ): QueryDefinition<Fields, Filters> {
-	const fields = freezeFields(input.fields);
-	const filters = freezeFilters((input.filters ?? {}) as QueryFilters<Fields>, fields);
-	const defaultOrder = Object.freeze([...(input.order ?? [])]);
-	validateOrder(defaultOrder, fields, input.pagination);
-	const defaultFields = Object.freeze(
-		input.defaultFields ? [...input.defaultFields] : Object.keys(fields).filter((key) => fields[key]!.selectable),
-	) as readonly (keyof Fields & string)[];
-	validateSelectedFields(defaultFields, fields);
-	const fieldsets = freezeFieldsets(input.fieldsets ?? {});
-	const maximumFilters = input.maximumFilters ?? 20;
-	const maximumSorts = input.maximumSorts ?? 5;
-	const maximumSelectedFields = input.maximumSelectedFields ?? 100;
-	const maximumValuesPerFilter = input.maximumValuesPerFilter ?? 100;
-	const maximumValueLength = input.maximumValueLength ?? 4_096;
-	const maximumParameters = input.maximumParameters ?? 200;
-	const maximumDepth = input.maximumDepth ?? 8;
-	const maximumSiblings = input.maximumSiblings ?? 100;
-	const expressions = Object.freeze([...new Set(input.expressions ?? ['all'] as const)]);
-	if (!expressions.includes('all') || expressions.some((kind) => kind !== 'all' && kind !== 'any' && kind !== 'not')) {
-		throw new TypeError('Query expressions must include all and may only include all, any, and not.');
-	}
-	for (
-		const [name, value] of Object.entries({
-			maximumFilters,
-			maximumSorts,
-			maximumSelectedFields,
-			maximumValuesPerFilter,
-			maximumValueLength,
-			maximumParameters,
-			maximumDepth,
-			maximumSiblings,
-		})
-	) assertPositiveInteger(value, name);
-
-	const definition: QueryDefinition<Fields, Filters> = {
-		kind: 'query-definition',
-		fields,
-		filters: filters as Filters,
-		expressions,
-		order: defaultOrder,
-		pagination: input.pagination,
-		fieldsets,
-		maximumFilters,
-		maximumSorts,
-		maximumSelectedFields,
-		maximumValuesPerFilter,
-		maximumValueLength,
-		maximumParameters,
-		maximumDepth,
-		maximumSiblings,
-		defaultFields,
-		...(input.description !== undefined ? { description: input.description } : {}),
-		'~standard': {
-			version: 1,
-			vendor: 'utils-query',
-			jsonSchema: {
-				input: (options) => {
-					assertTarget(options.target);
-					return inputSchema(definition);
-				},
-				output: (options) => {
-					assertTarget(options.target);
-					return outputSchema(definition, options.target);
-				},
-			},
-			validate: async (value: unknown) => {
-				const result = await safeParse(definition, value);
-				return result.success ? { value: result.value } : { issues: result.issues };
-			},
-		},
-		wireSchema: () => wireSchema(definition),
-		parse: async (value: unknown) => {
-			const result = await safeParse(definition, value);
-			if (result.success) return result.value;
-			throw new QueryValidationError(result.issues);
-		},
-		safeParse: (value: unknown) => safeParse(definition, value),
-		condition<Field extends keyof Fields & string, Operator extends QueryAllowedOperator<Filters, Field>>(
-			field: Field,
-			operator: Operator,
-			...values: QueryOperandArguments<QueryFieldInput<Fields[Field]>, Operator>
-		): QueryCondition<Field, QueryFieldInput<Fields[Field]>, Operator> {
-			const allowed = filters[field]?.find((candidate) => candidate.name === operator);
-			if (allowed === undefined) throw new TypeError('The condition field or operator is not enabled by this query.');
-			const count = allowed.value === 'none' ? 0 : 1;
-			if (values.length !== count) throw new TypeError(`The ${operator} condition expects ${count} operand argument.`);
-			// The generic conditional return is selected by the same operator that
-			// controls the arguments. Runtime field validation belongs to create().
-			return { field, operator, ...(values.length === 0 ? {} : { value: values[0] }) } as QueryCondition<
-				Field,
-				QueryFieldInput<Fields[Field]>,
-				Operator
-			>;
-		},
-		create: async (value = {}) => {
-			const result = await safeCreate(definition, value);
-			if (result.success) return result.value;
-			throw new QueryValidationError(result.issues);
-		},
-		safeCreate: (value = {}) => safeCreate(definition, value),
-		encode: (value: QueryValue<Fields>) => encode(definition, value),
-		normalize: (value: QueryValue<Fields>) => normalize(value),
-		stringify: (value: QueryValue<Fields>) => stringify(definition, value),
-		inspect: (value: QueryValue<Fields>) => inspect(value),
-		document: () => document(definition),
-		requirements: () => requirements(definition),
-		validateAdapter: (capabilities: QueryAdapterCapabilities) => validateAdapter(definition, capabilities),
-	};
-	return Object.freeze(definition);
+	return create(input);
 }
 
 /** Return whether a value is a collection-query definition. */
@@ -167,12 +235,5 @@ export function is(value: unknown): value is QueryDefinition<QueryFields> {
 export { field } from './fields.ts';
 export { asc, desc } from './sort.ts';
 export { cursor, offset, pagination, paginationParameters } from './pagination/definition.ts';
-export { document, requirements, validateAdapter } from './description.ts';
+export { document, requirements, validateAdapter } from './description/mod.ts';
 export { QueryValidationError } from './validation.ts';
-
-/** Reject unsupported projection targets instead of returning another draft silently. */
-function assertTarget(target: string): asserts target is 'draft-2020-12' | 'draft-07' {
-	if (target !== 'draft-2020-12' && target !== 'draft-07') {
-		throw new TypeError(`Unsupported query JSON Schema target ${JSON.stringify(target)}.`);
-	}
-}

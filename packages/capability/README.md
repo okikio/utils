@@ -72,7 +72,7 @@ const ctx = capability.scope(owner, {
 });
 
 // Check permission before changing the store. Declaring a requirement alone does not enforce it.
-await capability.requirement.enforce(ctx, [CanSave]);
+await capability.requirement.check(ctx, [CanSave]);
 
 // First use creates the lazy Map; the collection retains ownership.
 const store = await ctx.get(Store);
@@ -315,3 +315,16 @@ comparisons, raw report collection and the limits of local measurements.
 ## Borrow a stateful resource across activities
 
 Use [`@okikio/capability/resource/session`](./resource/session/mod.ts) for bounded owner-local resources referenced across activities. The [session guide](../../docs/workflows/18-sessions.md) gives a complete example, exclusive/shared borrowing rules, durable PostgreSQL authority, expiry and explicit replacement. Values remain on their physical owner; saved references do not preserve a dead resource.
+
+## Collect and report measured usage
+
+| Import | Operation |
+| --- | --- |
+| `@okikio/capability/attribute` | [Define and check reusable metadata](attribute/README.md), such as the browser used for a download. |
+| `@okikio/capability/attribute/types` | Read the checked values and diagnostics in a typed recipient. |
+| `@okikio/capability/aggregation` | [Calculate totals and grouped reports](aggregation/README.md) over selected observations. |
+| `@okikio/capability/aggregation/types` | Give a report renderer typed groups, coverage counts, and calculation results. |
+
+The [Report Measured Usage skill](skills/report-measured-usage/SKILL.md) walks through receipt ownership and incomplete attributes.
+
+Use `@okikio/capability/effect/meter/archive` to [save the definition beside a reading](effect/meter/archive/README.md) before the application changes its metadata policy.

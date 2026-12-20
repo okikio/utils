@@ -1,7 +1,20 @@
 import * as expression from './expression.ts';
 import type { QueryBooleanExpression, QueryExpression } from './expression.ts';
-import type { QueryFields, QueryFilter, QueryInspection, QueryValue } from './types.ts';
-import { encodeValue } from './url/value.ts';
+import type { QueryFields, QueryFilter, QueryValue } from './types.ts';
+import type { QueryValueLimits } from './url/value.ts';
+import { encodeValue, ownedOperand } from './url/value.ts';
+
+import type { QueryExpressionInspection } from './expression.ts';
+
+/** Authored tree plus a separate canonical projection for editors and identity. */
+export interface QueryInspection<Fields extends QueryFields = QueryFields> {
+	/** Authored Boolean tree; leaf conditions carry field-schema-validated operands. */
+	readonly filter?: QueryExpression<QueryFilter<Fields>>;
+	/** Separate canonical value used for identity while leaving the authored tree intact. */
+	readonly normalized: QueryValue<Fields>;
+	/** Tree grammar or measured structural information for the authored expression. */
+	readonly expression: QueryExpressionInspection;
+}
 
 /** Distinguish a validated field condition from a Boolean node by its field discriminant. */
 export function isFilter<Fields extends QueryFields>(
@@ -52,9 +65,12 @@ export function withFilter<Fields extends QueryFields>(
 }
 
 /** Canonical semantics; the input's authored expression and field order stay intact. */
-export function normalize<Fields extends QueryFields>(value: QueryValue<Fields>): QueryValue<Fields> {
+export function normalize<Fields extends QueryFields>(
+	value: QueryValue<Fields>,
+	limits: QueryValueLimits = {},
+): QueryValue<Fields> {
 	const authored = authoredFilter(value);
-	const filter = authored === undefined ? undefined : normalizeFilter(authored);
+	const filter = authored === undefined ? undefined : normalizeFilter(authored, limits);
 	const fields = value.fields.kind === 'simple'
 		? Object.freeze({ kind: 'simple' as const, fields: Object.freeze([...new Set(value.fields.fields)].sort(compare)) })
 		: Object.freeze({
@@ -84,11 +100,14 @@ export function normalize<Fields extends QueryFields>(value: QueryValue<Fields>)
 }
 
 /** Inspect authored order and a separate normalized projection. */
-export function inspect<Fields extends QueryFields>(value: QueryValue<Fields>): QueryInspection<Fields> {
+export function inspect<Fields extends QueryFields>(
+	value: QueryValue<Fields>,
+	limits: QueryValueLimits = {},
+): QueryInspection<Fields> {
 	const filter = authoredFilter(value);
 	return Object.freeze({
 		...(filter === undefined ? {} : { filter }),
-		normalized: normalize(value),
+		normalized: normalize(value, limits),
 		expression: filter === undefined
 			? Object.freeze({ maximumDepth: 0, leafCount: 0, maximumSiblings: 0 })
 			: expression.inspect(filter, isFilter<Fields>),
@@ -98,38 +117,52 @@ export function inspect<Fields extends QueryFields>(value: QueryValue<Fields>): 
 /** Canonicalize commutative groups and membership values while retaining NOT and typed scalar identity. */
 function normalizeFilter<Fields extends QueryFields>(
 	value: QueryExpression<QueryFilter<Fields>>,
+	limits: QueryValueLimits,
 ): QueryExpression<QueryFilter<Fields>> {
 	if (isFilter(value)) {
-		if (value.operator !== 'in' && value.operator !== 'nin') return Object.freeze({ ...value }) as QueryFilter<Fields>;
+		if (value.operator !== 'in' && value.operator !== 'nin') {
+			return Object.freeze(
+				Object.defineProperties(
+					{ field: value.field, operator: value.operator },
+					Object.hasOwn(value, 'value') ? { value: ownedOperand(value.value, limits) } : {},
+				),
+			) as QueryFilter<Fields>;
+		}
 		const values = value.value as readonly unknown[];
-		const unique = new Map(values.map((entry) => [encodeValue(entry), entry]));
-		return Object.freeze({
-			...value,
-			value: Object.freeze([...unique].sort(([a], [b]) => compare(a, b)).map(([, entry]) => entry)),
-		}) as QueryFilter<Fields>;
+		const unique = new Map(values.map((entry) => [encodeValue(entry, limits), entry]));
+		return Object.freeze(Object.defineProperties({ field: value.field, operator: value.operator }, {
+			value: ownedOperand([...unique].sort(([a], [b]) => compare(a, b)).map(([, entry]) => entry), limits),
+		})) as QueryFilter<Fields>;
 	}
 	if (value.kind === 'not') {
-		const child = normalizeFilter(value.filter);
+		const child = normalizeFilter(value.filter, limits);
 		return !isFilter(child) && child.kind === 'not' ? child.filter : Object.freeze({ kind: 'not', filter: child });
 	}
 	const children = value.filters.flatMap((child) => {
-		const result = normalizeFilter(child);
+		const result = normalizeFilter(child, limits);
 		return !isFilter(result) && result.kind === value.kind ? result.filters : [result];
 	});
-	const unique = new Map(children.map((child) => [expressionKey(child), child]));
+	const unique = new Map(children.map((child) => [expressionKey(child, limits), child]));
 	const filters = Object.freeze([...unique].sort(([a], [b]) => compare(a, b)).map(([, child]) => child));
 	return filters.length === 1 ? filters[0]! : Object.freeze({ kind: value.kind, filters });
 }
 
 /** Encode unambiguous typed identity for deduplication; author order remains in the original tree. */
-function expressionKey<Fields extends QueryFields>(value: QueryExpression<QueryFilter<Fields>>): string {
+function expressionKey<Fields extends QueryFields>(
+	value: QueryExpression<QueryFilter<Fields>>,
+	limits: QueryValueLimits,
+): string {
 	if (isFilter(value)) {
-		return JSON.stringify([value.field, value.operator, value.value === undefined ? '' : encodeValue(value.value)]);
+		return JSON.stringify([
+			value.field,
+			value.operator,
+			value.value === undefined ? '' : encodeValue(value.value, limits),
+		]);
 	}
 	const node: QueryBooleanExpression<QueryFilter<Fields>> = value;
 	return node.kind === 'not'
-		? JSON.stringify(['not', expressionKey(node.filter)])
-		: JSON.stringify([node.kind, node.filters.map(expressionKey)]);
+		? JSON.stringify(['not', expressionKey(node.filter, limits)])
+		: JSON.stringify([node.kind, node.filters.map((child) => expressionKey(child, limits))]);
 }
 
 /** Compare canonical text by code units, independent of machine locale. */

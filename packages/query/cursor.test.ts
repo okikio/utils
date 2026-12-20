@@ -133,3 +133,17 @@ describe('authenticated continuation contract', () => {
 		).rejects.toThrow(RangeError);
 	});
 });
+
+it('keeps cursor values scalar when the shared query codec admits structured operands', async () => {
+	const signer = await hmac.create('sha256', secret);
+	const cursor = create({ ...definition, values: codec.identity(schema.define((value) => value)) }, {
+		keys: [{ id: 'k', signer }],
+		activeKey: 'k',
+		maximumKeys: 1,
+		maximumTokenBytes: 4096,
+		expiresIn: null,
+		now: () => 0,
+	});
+	await expect(cursor.encode({ nested: true })).rejects.toThrow('scalar');
+	await expect(cursor.encode([[1]])).rejects.toThrow('scalar');
+});
