@@ -182,16 +182,16 @@ comparisons, raw report collection and the limits of local measurements.
 
 ## Read a format without importing the umbrella
 
-| Input or task | Import from `@okikio/format` | What you get |
+| Input or task | Import | What you get |
 | --- | --- | --- |
-| CSV with Utils record checks and cancellation | `/csv` | The existing Utils CSV API |
-| CSV with Deno Standard Library options | `/csv/std` | The upstream parser and writer |
-| One JSON document, or JSON transforms | `/json` | The upstream JSON stream and canonical text API |
-| Configuration with comments | `/jsonc` | The upstream parser for comments and trailing commas |
-| Multiple JSON records in an upload | `/jsonl` | Line splitting and parsing across arbitrary text chunks |
-| A YAML document | `/yaml` | The upstream parser, serializer and schemas |
-| General XML | `/xml` | The upstream XML API |
-| Web Streams that carry format data | `/stream` | The upstream Web Streams helpers |
+| CSV with Utils record checks and cancellation | `@okikio/format/csv` | The existing Utils CSV API |
+| CSV with Deno Standard Library options | `@okikio/format/csv/std` | The upstream parser and writer |
+| One JSON document, or JSON transforms | `@okikio/format/json` | The upstream JSON stream and canonical text API |
+| Configuration with comments | `@okikio/format/jsonc` | The upstream parser for comments and trailing commas |
+| Multiple JSON records in an upload | `@okikio/format/jsonl` | Line splitting and parsing across arbitrary text chunks |
+| A YAML document | `@okikio/format/yaml` | The upstream parser, serializer and schemas |
+| General XML | `@okikio/format/xml` | The upstream XML API |
+| Web Streams that carry format data | `@okikio/format/stream` | The upstream Web Streams helpers |
 
 How can an importer start reading records before the whole upload arrives? Decode
 the data as text, split it at line boundaries, and parse the values as each line
@@ -202,7 +202,13 @@ parsed value against your application schema before applying it.
 ```ts runnable
 import { parse } from '@okikio/format/jsonl';
 
-const upload = ReadableStream.from(['{"id":"inv-', '42"}\n', '{"id":"inv-43"}']);
+const upload = new ReadableStream<string>({
+  start(controller) {
+    controller.enqueue('{"id":"inv-');
+    controller.enqueue('42"}\n{"id":"inv-43"}');
+    controller.close();
+  },
+});
 for await (const value of parse(upload)) console.log(value);
 ```
 
