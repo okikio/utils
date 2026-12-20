@@ -17,7 +17,9 @@
 		"./thread/types": "./thread/types.ts",
 		".": "./mod.ts",
 		"./protocol": "./protocol.ts",
+		"./local": "./local.ts",
 		"./supervisor": "./supervisor.ts",
+		"./supervisor/tree": "./supervisor/tree.ts",
 		"./stream": "./stream/mod.ts",
 		"./stream/types": "./stream/types.ts",
 		"./types": "./types.ts"

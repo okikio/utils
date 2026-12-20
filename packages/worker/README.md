@@ -339,3 +339,11 @@ producer's `stop()`/`closed` continue to await actual source cleanup. The Worker
 host and await its termination separately. There is no automatic request replay, process-channel integration,
 multiplexing, reconnection or application authorization. Remote fault details remain local to the producer; the receiver
 gets a typed protocol error.
+
+## Restart a group of workers
+
+Use `@okikio/worker/supervisor/tree` to start children in dependency order and replace the affected children after an
+exit. Use `@okikio/worker/local` for lightweight cooperative work in the current event loop. A tree can also own a
+thread, a supervised subprocess, or another tree. See the [runnable restart example](supervisor/README.md).
+
+For the proposed API that would choose a thread or process at the call site, see the [isolation design](../../docs/worker/isolation-design.md).
