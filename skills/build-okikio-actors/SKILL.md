@@ -12,4 +12,6 @@ description: Design or use a durable actor work queue, add a scheduled command, 
 5. Keep the order of a queue with its storage authority. Partition a logical service when independent lanes can progress independently. Write down where a workflow records each cross-partition receipt.
 6. Test retries with the same key, lease expiry, worker replacement, and missing replies. Run the test against the engine you plan to run in production.
 
+Use the [tenant and placement guide](references/placement.md) to separate worker capacity from the queue's write authority.
+
 Run the [reservation and replay example](references/workflow.md) to see an actor ticket carried across two activities.
