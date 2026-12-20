@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 		['query/selection', 'define'],
 		['workflow/actors', 'open'],
 		['storage/actors/postgres', 'open'],
+		['storage/actors/sqlite', 'open'],
 	] as const;
 	for (const [name, operation] of names) {
 		const [direct, umbrella] = await Promise.all([import(`@okikio/${name}`), import(`@okikio/utils/${name}`)]);
