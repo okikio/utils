@@ -66,9 +66,10 @@ policy and requires a separate deployment test. [Wasm shared memory](https://dev
 A disposable Rust probe with Lightning CSS 1.0.0-alpha.72 and default features disabled transformed a 136-byte
 stylesheet to 74 bytes. It retained its stylesheet import and image URL, merged equivalent rules, and reparsed the
 output. This proves a native parse-transform-print path on one fixture. The same minimal Cargo configuration
-failed to build for `wasm32-unknown-unknown` because Lightning CSS pulled in a randomness dependency without a
-browser backend. A browser Wasm candidate needs that dependency configuration and a runtime test before we adopt
-it. [Lightweight feature probe API](https://docs.rs/lightningcss/latest/lightningcss/stylesheet/struct.StyleSheet.html)
+failed to build for `wasm32-unknown-unknown` until the probe enabled the documented Web Crypto backend. The
+release Wasm was 6.34 MB raw and 1.20 MB gzip before binding generation or postprocessing. The size and the
+remaining browser runtime test make this an engine candidate for full transforms. Measure a smaller engine for
+inspection-only imports. [Stylesheet API](https://docs.rs/lightningcss/latest/lightningcss/stylesheet/struct.StyleSheet.html) · [Wasm backend](https://docs.rs/getrandom/0.3.4/getrandom/#webassembly-support)
 
 ## Deliver in reviewable changes
 
