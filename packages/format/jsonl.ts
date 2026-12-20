@@ -14,7 +14,13 @@ export type { JsonValue, StringifyStreamOptions } from '@std/json';
  * ```ts
  * import { parse } from '@okikio/format/jsonl';
  *
- * const chunks = ReadableStream.from(['{"id":', '1}\n{"id":2}', '\n']);
+ * const chunks = new ReadableStream<string>({
+ *   start(controller) {
+ *     controller.enqueue('{"id":');
+ *     controller.enqueue('1}\n{"id":2}');
+ *     controller.close();
+ *   },
+ * });
  * console.log(await Array.fromAsync(parse(chunks))); // [{ id: 1 }, { id: 2 }]
  * ```
  */

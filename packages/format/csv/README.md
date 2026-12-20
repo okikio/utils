@@ -150,3 +150,5 @@ The [package choice map](../README.md#choose-an-entry-point) lists the other pub
 
 The [numbered guide](https://github.com/okikio/utils/blob/main/docs/format/csv.md) explains the model, manual alternatives, and
 composition.
+
+Use `@okikio/format/csv/std` when you want the Deno Standard Library API and its options directly.

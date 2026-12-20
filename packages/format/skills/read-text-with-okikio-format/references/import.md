@@ -9,7 +9,13 @@ import { parse } from '@okikio/format/jsonl';
 import * as schema from '@okikio/schema';
 
 const Invoice = schema.object({ id: schema.string({ minLength: 1 }) });
-const text = ReadableStream.from(['{"id":"inv-', '42"}\n']);
+const text = new ReadableStream<string>({
+  start(controller) {
+    controller.enqueue('{"id":"inv-');
+    controller.enqueue('42"}\n');
+    controller.close();
+  },
+});
 for await (const value of parse(text)) {
   console.log(Invoice.parse(value).id);
 }
