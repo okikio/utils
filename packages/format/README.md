@@ -178,3 +178,35 @@ deno task --cwd=packages/format bench
 These commands use package-owned fixtures and development dependencies. The
 [benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
+
+
+## Read a format without importing the umbrella
+
+| Input or task | Import from `@okikio/format` | What you get |
+| --- | --- | --- |
+| CSV with Utils record checks and cancellation | `/csv` | The existing Utils CSV API |
+| CSV with Deno Standard Library options | `/csv/std` | The upstream parser and writer |
+| One JSON document, or JSON transforms | `/json` | The upstream JSON stream and canonical text API |
+| Configuration with comments | `/jsonc` | The upstream parser for comments and trailing commas |
+| Multiple JSON records in an upload | `/jsonl` | Line splitting and parsing across arbitrary text chunks |
+| A YAML document | `/yaml` | The upstream parser, serializer and schemas |
+| General XML | `/xml` | The upstream XML API |
+| Web Streams that carry format data | `/stream` | The upstream Web Streams helpers |
+
+How can an importer start reading records before the whole upload arrives? Decode
+the data as text, split it at line boundaries, and parse the values as each line
+arrives. The JSONL entry composes both transformations so a transport chunk can
+end in the middle of a record. A bad line rejects the stream. Validate each
+parsed value against your application schema before applying it.
+
+```ts runnable
+import { parse } from '@okikio/format/jsonl';
+
+const upload = ReadableStream.from(['{"id":"inv-', '42"}\n', '{"id":"inv-43"}']);
+for await (const value of parse(upload)) console.log(value);
+```
+
+```text output
+{ id: "inv-42" }
+{ id: "inv-43" }
+```

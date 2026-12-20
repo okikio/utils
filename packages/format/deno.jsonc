@@ -10,6 +10,13 @@
 	},
 	"exports": {
 		"./css": "./css/mod.ts",
+		"./csv/std": "./csv/std.ts",
+		"./json": "./json.ts",
+		"./jsonc": "./jsonc.ts",
+		"./jsonl": "./jsonl.ts",
+		"./stream": "./stream.ts",
+		"./xml": "./xml.ts",
+		"./yaml": "./yaml.ts",
 		"./csv": "./csv/mod.ts",
 		"./csv/dialect": "./csv/dialect.ts",
 		"./csv/encoding": "./csv/encoding.ts",
@@ -27,6 +34,10 @@
 		"./types": "./types.ts"
 	},
 	"imports": {
+		"@std/json": "jsr:@std/json@1.1.0",
+		"@std/jsonc": "jsr:@std/jsonc@1.0.3",
+		"@std/streams": "jsr:@std/streams@1.2.0",
+		"@std/yaml": "jsr:@std/yaml@1.3.0",
 		"@std/csv": "jsr:@std/csv@^1.0.6",
 		"#/": "./",
 		"@std/xml": "jsr:@std/xml@^0.2.0"
