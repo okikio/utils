@@ -1,6 +1,5 @@
 /** Give each tenant branch opportunities to run actor work across storage homes. @module */
 import * as fair from '@okikio/scheduler/fair';
-import type { NodePolicyType } from '@okikio/scheduler/fair';
 import { step } from './mod.ts';
 import type { Definition, JsonValue, Store, Turn } from './mod.ts';
 import { LeaseSchema, NameSchema } from './store.ts';
@@ -17,18 +16,29 @@ export interface Lane {
 
 /** Weight, pause, or limit a tenant and its descendants on this worker. */
 export interface Policy {
+	/** Apply the rule to this tenant path and its descendants. */
 	readonly tenant: readonly string[];
-	readonly policy: NodePolicyType;
+	/** Weight among siblings. A value of 2000 gets twice the share of one at 1000. */
+	readonly weight?: number;
+	/** Maximum simultaneous picks below this tenant. Set 0 to hold the queue. */
+	readonly maxActive?: number;
+	/** Local start rate and how many starts an idle tenant can use immediately. */
+	readonly rate?: { readonly perSecond: number; readonly burst: number };
+	/** Stop starting turns below this tenant path. */
+	readonly paused?: boolean;
 }
 
 /** The selected scope and its turn. Undefined means the scheduler currently permits no pick. */
 export interface Pick {
+	/** Store scope selected for this pick. */
 	readonly scope: string;
+	/** What the worker found or committed in that scope. */
 	readonly turn: Turn;
 }
 
 /** Resolve one store, then run at most one actor turn. Call again to sweep the other lanes. */
 export interface Worker {
+	/** Pick and run a turn, or return undefined when this worker cannot start a pick. */
 	step(): Promise<Pick | undefined>;
 }
 
@@ -53,7 +63,7 @@ function path(tenant: readonly string[]): readonly string[] {
  *     { scope: 'bills', tenant: ['acme', 'billing'], resolve },
  *     { scope: 'notices', tenant: ['acme', 'notices'], resolve },
  *   ],
- *   policies: [{ tenant: ['acme', 'billing'], policy: { weight: 2000 } }],
+ *   policies: [{ tenant: ['acme', 'billing'], weight: 2000 }],
  * });
  * const picked = await worker.step();
  * ```
@@ -64,7 +74,7 @@ export function create<State extends JsonValue, Message extends JsonValue, Reply
 ): Worker {
 	const leaseMs = LeaseSchema.parse(options.leaseMs ?? 30_000);
 	const scheduler = fair.create<Lane>({ capacity: { slot: 1 } });
-	for (const entry of options.policies ?? []) scheduler.configure(path(entry.tenant).join('/'), entry.policy);
+	for (const { tenant, ...policy } of options.policies ?? []) scheduler.configure(path(tenant).join('/'), policy);
 	for (const lane of options.lanes) {
 		const scope = NameSchema.parse(lane.scope);
 		scheduler.add({
