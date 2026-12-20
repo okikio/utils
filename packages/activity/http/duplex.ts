@@ -165,7 +165,7 @@ export function create(options: DuplexClientOptions): EngineProvider {
 						let reply: transport.HostReplyType | undefined;
 						let failed = false;
 						try {
-							reply = await transport.answer(ctx, definition, control, {}, parentRequest);
+							reply = await transport.respond(ctx, definition, control, {}, parentRequest);
 						} catch {
 							failed = true;
 						}

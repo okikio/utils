@@ -23,7 +23,7 @@ describe('native module Worker adapter', { skip: !isDeno && !isBun }, () => {
 			notice: (value) => {
 				notices.push(value);
 			},
-			onParentRequest: (value) => value * 2,
+			respond: (value) => value * 2,
 		});
 		expect(await thread.request(ctx, { mode: 'echo', value: 4 })).toBe(8);
 		expect(notices).toEqual([4]);

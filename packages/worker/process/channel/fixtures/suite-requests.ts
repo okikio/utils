@@ -40,10 +40,10 @@ export function registerCases() {
 				async run(request, _ctx, control) {
 					expect(request).toBeInstanceOf(Date);
 					await control.notify(request);
-					if (control.call !== control.askParent) {
+					if (control.call !== control.request) {
 						throw new Error('The deprecated parent request method must share its implementation.');
 					}
-					const response = await control.askParent(request);
+					const response = await control.request(request);
 					expect(response).toBeInstanceOf(Date);
 					return response;
 				},
@@ -53,7 +53,7 @@ export function registerCases() {
 				notice(value) {
 					notices.push(value);
 				},
-				onParentRequest(value) {
+				respond(value) {
 					expect(value).toBeInstanceOf(Date);
 					return value;
 				},
@@ -215,7 +215,7 @@ export function registerCases() {
 				callId: () => 'permission-1',
 				async run(request, _ctx, control) {
 					await control.notify({ phase: 'checking' });
-					const decision = await control.askParent({ permission: 'media.read' });
+					const decision = await control.request({ permission: 'media.read' });
 					return { upper: decision.allowed ? request.value.toUpperCase() : 'DENIED' };
 				},
 			});
@@ -227,7 +227,7 @@ export function registerCases() {
 				notice(value) {
 					notices.push(value.phase);
 				},
-				onParentRequest(request) {
+				respond(request) {
 					expect(request.permission).toBe('media.read');
 					return { allowed: true };
 				},
@@ -257,7 +257,7 @@ export function registerCases() {
 					protocol,
 					async run(request, _ctx, control) {
 						try {
-							await control.askParent({ permission: 'media.read' });
+							await control.request({ permission: 'media.read' });
 						} catch (reason) {
 							rejectCall(reason);
 							throw reason;
@@ -267,7 +267,7 @@ export function registerCases() {
 				});
 				await using client = channel.open(owner, transport.process, {
 					protocol,
-					async onParentRequest() {
+					async respond() {
 						entered();
 						// The adapter intentionally cannot reply until the child observes cancellation.
 						await childRejected;

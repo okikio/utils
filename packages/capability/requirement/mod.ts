@@ -81,9 +81,9 @@ export function scope<Base extends import('@okikio/context').Context>(
  *
  * Prepare family-specific views for later checks. For example, a permission
  * interpreter can put its checker on the context before a report runs.
- * Use enforce() when the report reaches the operation that requires permission.
+ * Use check() when the report reaches the operation that requires permission.
  */
-export function attachViews<Base extends import('@okikio/context').Context>(ctx: Base, input: RequirementInput): Base {
+export function attach<Base extends import('@okikio/context').Context>(ctx: Base, input: RequirementInput): Base {
 	let current: import('@okikio/context').Context = ctx;
 	const state = runtime(ctx);
 	const groups = group(compose(input));
@@ -101,7 +101,7 @@ export function attachViews<Base extends import('@okikio/context').Context>(ctx:
  * Families are grouped once, then each configured interpreter receives its
  * authored order. An unknown family follows the scope's explicit policy.
  */
-export async function enforce(ctx: import('@okikio/context').Context, input: RequirementInput): Promise<void> {
+export async function check(ctx: import('@okikio/context').Context, input: RequirementInput): Promise<void> {
 	context.check(ctx);
 	const entries = compose(input);
 	if (entries.length === 0) return;
@@ -256,13 +256,27 @@ export type {
 /**
  * Add the views supplied by the registered requirement families to a context.
  *
- * @deprecated Use {@link attachViews} for the same operation.
+ * @deprecated Use {@link attach} for the same operation.
  */
-export const bind: typeof attachViews = attachViews;
+export const bind: typeof attach = attach;
 
 /**
  * Check requirements and reject before the caller starts protected work if a check fails.
  *
- * @deprecated Use {@link enforce} for the same operation.
+ * @deprecated Use {@link check} for the same operation.
  */
-export const apply: typeof enforce = enforce;
+export const apply: typeof check = check;
+
+/**
+ * Attach the requirement families’ views to the supplied context.
+ *
+ * @deprecated Use {@link attach}.
+ */
+export const attachViews: typeof attach = attach;
+
+/**
+ * Wait for the active requirement families to accept the work.
+ *
+ * @deprecated Use {@link check}.
+ */
+export const enforce: typeof check = check;

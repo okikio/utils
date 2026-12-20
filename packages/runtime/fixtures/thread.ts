@@ -21,7 +21,7 @@ const server = workers.serve({
 		}
 		if (request.mode === 'transfer') return workers.reply(request.bytes!, [request.bytes!]);
 		await control.notify(request.value);
-		return await control.askParent(request.value);
+		return await control.request(request.value);
 	},
 });
 await server.closed;

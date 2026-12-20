@@ -249,7 +249,7 @@ async function clientPolicy(): Promise<string> {
 		},
 	});
 	assert(calls === 0, 'Client construction started I/O.');
-	const result = await api.send(Route.operations[0], {});
+	const result = await api.invoke(Route.operations[0], {});
 	assert(result.kind === 'success' && result.value === 'native' && calls === 1, 'Browser client round trip failed.');
 	return 'typed client native browser credentials, redirect and bounded body contract';
 }

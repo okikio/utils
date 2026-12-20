@@ -29,7 +29,7 @@ for (const count of [1, 100]) {
 		let sum = 0;
 		for (let index = 0; index < count; index++) {
 			const result = mode === 'call'
-				? await activity.runLocal(live, index, { ctx: parent, engine: Local, resources })
+				? await activity.invoke(live, index, { ctx: parent, engine: Local, resources })
 				: mode === 'attempt'
 				? await activity.run({
 					implementation: live,

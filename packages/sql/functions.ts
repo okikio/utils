@@ -26,7 +26,7 @@ import { nullable, type SqlType } from './type.ts';
  * A call of a function with a fixed name, for a dialect catalog: `name(arg, …)` typed as `result`. Only call it with
  * constant names from this package.
  */
-export function functionExpression<R>(
+export function invocation<R>(
 	name: string,
 	args: readonly Expr<unknown, string>[],
 	result: SqlType<R>,
@@ -47,7 +47,7 @@ export function coalesce<X extends AnyExpr, const R extends readonly Input<NonNu
 ): Expr<NonNullable<ValueOf<X>>, OwnersOf<X> | OwnersOfAll<R>> {
 	const type = first.type as SqlType<unknown>;
 	const items = [first, ...rest.map((item) => lift(item as Input<unknown>, type))];
-	return functionExpression('coalesce', items, type) as never;
+	return invocation('coalesce', items, type) as never;
 }
 
 /**
@@ -90,12 +90,12 @@ export function multiply<L extends Expr<number, string>, X extends Input<number>
 
 /** The largest value, or NULL for no rows. */
 export function max<X extends AnyExpr>(input: X): Expr<ValueOf<X> | null, OwnersOf<X>> {
-	return functionExpression('max', [input], nullable(input.type)) as never;
+	return invocation('max', [input], nullable(input.type)) as never;
 }
 
 /** The smallest value, or NULL for no rows. */
 export function min<X extends AnyExpr>(input: X): Expr<ValueOf<X> | null, OwnersOf<X>> {
-	return functionExpression('min', [input], nullable(input.type)) as never;
+	return invocation('min', [input], nullable(input.type)) as never;
 }
 
 /** The sum of the values, ignoring NULL, or NULL when there are none, cast back to the input's type. */

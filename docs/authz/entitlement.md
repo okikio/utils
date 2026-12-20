@@ -44,7 +44,7 @@ const ctx = requirement.scope(owner, {
 });
 
 // Do not produce the export until the account policy accepts the feature.
-await requirement.enforce(ctx, [entitlement.require(Export)]);
+await requirement.check(ctx, [entitlement.require(Export)]);
 console.log('Export feature accepted');
 
 // A second account policy refuses the same declared feature.
@@ -59,7 +59,7 @@ const denied = requirement.scope(owner, {
 	},
 });
 try {
-	await requirement.enforce(denied, [entitlement.require(Export)]);
+	await requirement.check(denied, [entitlement.require(Export)]);
 } catch (error) {
 	if (!(error instanceof entitlement.EntitlementDeniedError)) throw error;
 	console.log('Plan does not include CSV export');
@@ -71,7 +71,7 @@ Export feature accepted
 Plan does not include CSV export
 ```
 
-The first interpreter supplies one allow decision per feature. The second supplies deny. `requirement.enforce()` awaits
+The first interpreter supplies one allow decision per feature. The second supplies deny. `requirement.check()` awaits
 the chosen interpreter before export work can begin. A provider fault is a fault, not a plan denial. Both requirement
 views borrow the same owner's cancellation/cleanup lifetime. Production creates the checker from trusted account data.
 

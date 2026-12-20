@@ -265,7 +265,7 @@ export function listen<Value extends FileValue, Event>(
 			control,
 			'change',
 			(event) =>
-				callback.invoke(
+				callback.notify(
 					() => selected({ files: from(control.files, options), event: event as Event }),
 					undefined,
 					options.onError,
@@ -380,7 +380,7 @@ export function drop<Target extends ListenerTarget>(
 	const owner = ownership.create(options.signal);
 	let depth = 0;
 	const hover = (active: boolean) => {
-		if (options.hover) callback.invoke(options.hover, active, options.onError);
+		if (options.hover) callback.notify(options.hover, active, options.onError);
 	};
 	const clear = () => {
 		if (depth > 0) {
@@ -417,7 +417,7 @@ export function drop<Target extends ListenerTarget>(
 			clear();
 			if (!input || !isFiles(event)) return;
 			claim(event);
-			callback.invoke(
+			callback.notify(
 				() =>
 					selected({ files: from((input.files ?? null) as ArrayLike<Value> | null, options), event: event as Event }),
 				undefined,

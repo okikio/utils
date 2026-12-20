@@ -25,7 +25,7 @@ import {
 	type ValueOf,
 } from '../expression.ts';
 import { type Fragment, identifier, join, keyword } from '../fragment.ts';
-import { coalesce, functionExpression, max, min, sum } from '../functions.ts';
+import { coalesce, invocation, max, min, sum } from '../functions.ts';
 import { nullable, type SqlType } from '../type.ts';
 import { textOf } from './types/textual.ts';
 import * as types from './types/mod.ts';
@@ -99,13 +99,13 @@ export const time = {
 export const numbers = {
 	/** The smallest integer not less than the value. */
 	ceil: <X extends Expr<number, string>>(input: X): Expr<number, OwnersOf<X>> =>
-		functionExpression('ceil', [input], input.type) as never,
+		invocation('ceil', [input], input.type) as never,
 	/** The largest of the inputs. */
 	greatest: <X extends AnyExpr, const R extends readonly Input<ValueOf<X>>[]>(
 		first: X,
 		...rest: R
 	): Expr<ValueOf<X>, OwnersOf<X> | OwnersOfAll<R>> =>
-		functionExpression(
+		invocation(
 			'greatest',
 			[first, ...rest.map((item) => lift(item as Input<unknown>, first.type))],
 			first.type,
@@ -115,7 +115,7 @@ export const numbers = {
 		first: X,
 		...rest: R
 	): Expr<ValueOf<X>, OwnersOf<X> | OwnersOfAll<R>> =>
-		functionExpression(
+		invocation(
 			'least',
 			[first, ...rest.map((item) => lift(item as Input<unknown>, first.type))],
 			first.type,
@@ -130,13 +130,13 @@ export const text = {
 		input: I,
 		prefix: X,
 	): Expr<boolean, OwnersOf<I> | OwnersOf<X>> =>
-		functionExpression('starts_with', [input, lift(prefix as Input<string>, types.text())], types.boolean) as never,
+		invocation('starts_with', [input, lift(prefix as Input<string>, types.text())], types.boolean) as never,
 	/** Text values joined in order. A NULL input counts as empty text, so the result is never NULL. */
 	concat: <const L extends readonly Input<string | null>[]>(...items: L): Expr<string, OwnersOfAll<L>> =>
-		functionExpression('concat', items.map((item) => lift(item as Input<string>, types.text())), types.text()) as never,
+		invocation('concat', items.map((item) => lift(item as Input<string>, types.text())), types.text()) as never,
 	/** The number of characters in a text value. */
 	charLength: <I extends Expr<string | null, string>>(input: I): Expr<number | null, OwnersOf<I>> =>
-		functionExpression('char_length', [input], nullable(types.integer)) as never,
+		invocation('char_length', [input], nullable(types.integer)) as never,
 };
 
 /** Session, catalog and identity functions. */

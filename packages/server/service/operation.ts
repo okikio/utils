@@ -362,13 +362,13 @@ async function serveOperation<Host extends object, Values extends ServiceRequest
 					executionContext = context.view(executionContext, {
 						service: freezeState(mutableState),
 					}) as typeof executionContext;
-					executionContext = requirements.attachViews(executionContext, operation.reachableRequirements);
+					executionContext = requirements.attach(executionContext, operation.reachableRequirements);
 					executionContext = options.requirementContext?.(
 						executionContext,
 						freezeState(mutableState),
 						operation.reachableRequirements,
 					) ?? executionContext;
-					await requirements.enforce(executionContext, operation.requirements);
+					await requirements.check(executionContext, operation.requirements);
 					mutableState = { ...mutableState, ctx: executionContext };
 
 					/** Each retry reenters only around-operation middleware and the exact endpoint handler. */

@@ -98,15 +98,21 @@ the earlier names as deprecated aliases.
 
 | Where | Earlier name | Operation |
 | --- | --- | --- |
-| `@okikio/activity` | `call` | `runLocal(implementation, input)` validates the input, runs one attempt in this process, and returns its checked result. |
-| `@okikio/capability/requirement` | `apply` | `enforce(ctx, requirements)` waits for policy checks. A denial rejects before you start the protected work. |
-| `@okikio/capability/requirement` | `bind` | `attachViews(ctx, requirements)` makes requirement-specific views available in the context. |
-| `@okikio/server/client` | `client.call` | `client.send(operation, input)` sends a declared HTTP operation and decodes the response. |
-| `@okikio/worker/thread` and `@okikio/worker/process/channel` | `control.call` | `control.askParent(request)` sends the parent a correlated request while the original job is active. |
-| The worker and process open options | `call` | `onParentRequest(request)` answers a request from the child. It takes precedence when both options are present. |
+| `@okikio/activity` | `call`, `runLocal` | `invoke(implementation, input)` validates the input, runs one attempt in this process, and returns its checked result. |
+| `@okikio/capability/requirement` | `apply`, `enforce` | `check(ctx, requirements)` waits for policy checks. A denial rejects before you start the protected work. |
+| `@okikio/capability/requirement` | `bind`, `attachViews` | `attach(ctx, requirements)` makes requirement-specific views available in the context. |
+| `@okikio/server/client` | `client.call`, `client.send` | `client.invoke(operation, input)` sends a declared HTTP operation and decodes the response. |
+| `@okikio/worker/thread` and `@okikio/worker/process/channel` | `control.call` | `control.request(request)` sends the parent a correlated request while the original job is active. |
+| The worker and process open options | `call` | `respond(request)` answers a request from the child. It takes precedence when both options are present. |
 
-For example, if your local Activity turns text into uppercase, `await activity.runLocal(upper, 'hello')`
+For example, if your local Activity turns text into uppercase, `await activity.invoke(upper, 'hello')`
 returns `'HELLO'`. If a worker needs permission to read an image, it can use
-`await control.askParent({ permission: 'media.read' })` with a protocol that accepts that request.
-The parent's `onParentRequest` can reply with `{ allowed: true }`. The worker still owns finishing the
+`await control.request({ permission: 'media.read' })` with a protocol that accepts that request.
+The parent's `respond` can reply with `{ allowed: true }`. The worker still owns finishing the
 original job. Existing workers use the same `call` protocol frames and schema keys.
+
+`requirement.check` is the call that can stop the enclosing operation. Resource borrowing calls it before resolving an
+already cached resource. The Activity runner calls it before the first attempt unless the owning host already admitted
+the attempt. The workflow runner calls it before scheduling activity work, so a denied request uses no provider capacity.
+`requirement.attach` prepares views for those calls. A later permission check can still need a concrete target supplied
+by application code.

@@ -160,8 +160,8 @@ export function scheduler(input: SchedulerOptions = {}): Scheduler {
 							// unauthorized request from consuming engine capacity. Target-bearing
 							// permissions remain declarations only until activity code checks a target.
 							const admission = requirement.scope(ctx, options.requirements);
-							const active = requirement.attachViews(admission, instruction.activity.requirements);
-							await requirement.enforce(active, instruction.activity.requirements);
+							const active = requirement.attach(admission, instruction.activity.requirements);
+							await requirement.check(active, instruction.activity.requirements);
 							return activityCompletion(await jobs.run(ctx, instruction, path, identity.fingerprint));
 						}
 						if (instruction.type === 'effect') {

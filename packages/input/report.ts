@@ -16,7 +16,7 @@ export function report(error: unknown, reporter?: ErrorReporter): void {
 }
 
 /** Invoke now; a returned Promise remains caller-owned but its rejection is observed. */
-export function invoke<Value>(callback: (value: Value) => unknown, value: Value, reporter?: ErrorReporter): void {
+export function notify<Value>(callback: (value: Value) => unknown, value: Value, reporter?: ErrorReporter): void {
 	try {
 		const result = callback(value);
 		if (result !== null && (typeof result === 'object' || typeof result === 'function') && 'then' in result) {

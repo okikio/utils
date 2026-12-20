@@ -63,13 +63,15 @@ export type OutcomeType<Operation extends EndpointOperation, Endpoint extends En
 /** One endpoint's exact operation identity is required, avoiding string lookup drift. */
 export interface Client<Definition extends EndpointDefinition> {
 	/** Validate each request location once locally, then send its original wire representation. Server validation is independent. */
-	send<Operation extends Definition['operations'][number]>(
+	invoke<Operation extends Definition['operations'][number]>(
 		operation: Operation,
 		input: InferEndpointWireInputs<MergeEndpointInputs<Definition['inputs'], Operation['inputs']>>,
 		options?: CallOptions,
 	): Promise<OutcomeType<Operation, Definition>>;
-	/** @deprecated Use send() to issue the endpoint's HTTP request. */
-	call: Client<Definition>['send'];
+	/** @deprecated Use invoke() to issue the endpoint's HTTP request. */
+	call: Client<Definition>['invoke'];
+	/** @deprecated Use invoke() for the same endpoint request. */
+	send: Client<Definition>['invoke'];
 }
 /** Call-scoped transport settings. Credentials are omitted unless deliberately selected. */
 export interface CallOptions {
@@ -167,7 +169,7 @@ export function create<const Definition extends EndpointDefinition>(
 		}
 		plans.set(operation, { inputs: Object.freeze({ ...definition.inputs, ...operation.inputs }), successes, problems });
 	}
-	const send: Client<Definition>['send'] = async (operation, input, requestOptions = {}) => {
+	const send: Client<Definition>['invoke'] = async (operation, input, requestOptions = {}) => {
 		requestOptions.signal?.throwIfAborted();
 		const plan = plans.get(operation);
 		if (!plan) throw new TypeError('Client operation does not belong to this endpoint.');
@@ -392,7 +394,7 @@ export function create<const Definition extends EndpointDefinition>(
 			Definition
 		>;
 	};
-	return Object.freeze({ send, call: send });
+	return Object.freeze({ invoke: send, call: send, send });
 }
 
 /** Flatten exact wire records without silently coercing objects, numbers or missing values. */

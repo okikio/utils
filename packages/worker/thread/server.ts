@@ -277,8 +277,9 @@ class Server<Request, Response, Notice, CallRequest, CallResponse> {
 					contextCore.check(requestCtx);
 					this.#post(Object.freeze({ type: 'notice', id: requestId, notice: validated }), messageOptions.transfer);
 				},
-				askParent,
+				request: askParent,
 				call: askParent,
+				askParent: askParent,
 			} satisfies WorkerRequestControl<Notice, CallRequest, CallResponse>,
 		);
 

@@ -7,7 +7,7 @@ import * as context from '@okikio/context';
 import * as resource from '@okikio/capability/resource';
 import * as schema from '@okikio/schema';
 import * as placement from './placement.ts';
-import { attachEngine } from './engines.ts';
+import { adapt } from './engines.ts';
 import type { InvocationType } from './execution.ts';
 import type { ActivityAttemptResultType } from './types.ts';
 
@@ -28,7 +28,7 @@ describe('durable provider dispatch', () => {
 		const result = Promise.withResolvers<ActivityAttemptResultType>();
 		const seen: string[] = [];
 		const location = placement.host({ id: 'executor', generation: 1 }, { pool: 'provider', id: 'host' });
-		const binding = attachEngine({
+		const binding = adapt({
 			engine: Engine,
 			capacity: 2,
 			reserved: 1,
@@ -76,7 +76,7 @@ describe('durable provider dispatch', () => {
 		expect(await Promise.all([ordinary, cleanup])).toEqual(['done', 'done']);
 		expect(seen).toEqual(['2:/branch/0:', '2:/branch/0:']);
 		for (const code of ['busy', 'lost'] as const) {
-			const unavailable = attachEngine({
+			const unavailable = adapt({
 				engine: Engine,
 				capacity: 1,
 				provider: {
@@ -97,8 +97,8 @@ describe('durable provider dispatch', () => {
 				throw new Error('Must not run.');
 			},
 		};
-		expect(() => attachEngine({ engine: Engine, provider, capacity: 2, reserved: 2 })).toThrow(RangeError);
-		expect(() => attachEngine({ engine: Engine, provider, capacity: 0 })).toThrow(RangeError);
+		expect(() => adapt({ engine: Engine, provider, capacity: 2, reserved: 2 })).toThrow(RangeError);
+		expect(() => adapt({ engine: Engine, provider, capacity: 0 })).toThrow(RangeError);
 	});
 	it('snapshots the validated capacity and provider instead of retaining mutable assembly options', () => {
 		const provider = {
@@ -108,7 +108,7 @@ describe('durable provider dispatch', () => {
 			},
 		};
 		const options = { engine: Engine, provider, capacity: 2, reserved: 1 };
-		const binding = attachEngine(options);
+		const binding = adapt(options);
 		options.capacity = 500;
 		options.reserved = 0;
 		options.provider = { ...provider };

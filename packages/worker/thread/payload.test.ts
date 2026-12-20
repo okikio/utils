@@ -36,7 +36,7 @@ describe('worker payload contracts', () => {
 			async run(request, _ctx, control) {
 				expect(request).toBeInstanceOf(Date);
 				await control.notify(request);
-				const reply = await control.askParent(request);
+				const reply = await control.request(request);
 				expect(reply).toBeInstanceOf(Date);
 				return reply;
 			},
