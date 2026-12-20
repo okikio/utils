@@ -11,3 +11,5 @@ description: Design or use a durable actor work queue, add a scheduled command, 
 4. Use `schedule` to set one delayed command in the same queue. Use a scheduler or workflow for a collection of named deadlines, calendar rules or cross-system steps.
 5. Keep the order of a queue with its storage authority. Partition a logical service when independent lanes can progress independently. Write down where a workflow records each cross-partition receipt.
 6. Test retries with the same key, lease expiry, worker replacement, and missing replies. Run the test against the engine you plan to run in production.
+
+Run the [reservation and replay example](references/workflow.md) to see an actor ticket carried across two activities.
