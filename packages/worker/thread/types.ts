@@ -30,8 +30,8 @@ export interface WorkerErrorEvent {
 
 /** Construction choices supplied by the shared protocol; runtime-specific options stay in their adapter. */
 export interface WorkerFactoryOptions {
-	/** The shared protocol always creates an ECMAScript module Worker. */
-	readonly type: 'module';
+	/** Script loading mode for hosts that distinguish classic and module workers. */
+	readonly type: 'classic' | 'module';
 	/** Optional host-visible name for diagnostics. */
 	readonly name?: string;
 }
@@ -104,8 +104,10 @@ export interface WorkerOpenOptions<Request, Response, Notice = never, CallReques
 	readonly maximumRequests?: number;
 	/** Opt-in logical payload limits. Unsupported host objects must be encoded into the documented inert/binary wire model. */
 	readonly budget?: protocol.PayloadBudgetType;
-	/** Module URL loaded by the owned Worker. */
+	/** Script URL loaded by the owned Worker. */
 	readonly module: URL;
+	/** Select a classic script when the host accepts one. Defaults to a module. */
+	readonly type?: WorkerFactoryOptions['type'];
 	/** Optional Worker name forwarded to the platform for diagnostics. */
 	readonly name?: string;
 	/** Exact request/response/failure/notice/reverse-call schemas for this Worker. */

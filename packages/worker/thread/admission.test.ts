@@ -12,6 +12,25 @@ import {
 } from './fixtures/protocol.ts';
 
 describe('Worker admission', () => {
+	it('passes classic script selection to the injected factory and defaults to a module', async () => {
+		await using ctx = context.create({ id: 'worker-mode' });
+		const modes: ('module' | 'classic')[] = [];
+		const request = admission();
+		for (const type of [undefined, 'classic'] as const) {
+			await using handle = worker.open(ctx, {
+				module: new URL('file:///worker.js'),
+				...(type === undefined ? {} : { type }),
+				protocol: worker.protocol({ request: request.contract, response: ResponseSchema }),
+				shutdownMs: 0,
+				create(_url, options) {
+					modes.push(options.type);
+					return new FakeWorker();
+				},
+			});
+		}
+		expect(modes).toEqual(['module', 'classic']);
+	});
+
 	it('reserves a parent ID while its request schema is waiting', async () => {
 		await using ctx = context.create({ id: 'worker-admission' });
 		const gate = admission();

@@ -25,6 +25,7 @@
 		"./node/worker": "./node/worker.ts",
 		"./bun/worker": "./bun/worker.ts",
 		"./browser/worker": "./browser/worker.ts",
+		"./browser/shared-worker": "./browser/shared-worker.ts",
 		"./inspect": "./inspect.ts",
 		"./deno/inspect": "./deno/inspect.ts",
 		"./types": "./types.ts",

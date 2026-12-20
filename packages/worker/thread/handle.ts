@@ -84,7 +84,7 @@ class Handle<Request, Response, Notice, CallRequest, CallResponse> {
 		}
 		const createRaw = options.create ?? createWorker;
 		this.#raw = createRaw(options.module, {
-			type: 'module',
+			type: options.type ?? 'module',
 			...(options.name === undefined ? {} : { name: options.name }),
 		});
 		this.#createRequestId = options.requestId ?? (() => crypto.randomUUID());
