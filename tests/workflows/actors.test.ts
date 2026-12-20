@@ -11,7 +11,7 @@ import * as actors from '@okikio/workflow/actors';
 import * as postgres from '@okikio/storage/actors/postgres';
 import type { BeginOptions, Executor } from '@okikio/sql/postgres';
 import { toDatabase } from '@okikio/sql/postgres/postgresjs';
-import { checkQueue, checkRetention } from '../../packages/storage/actors/fixtures/contract.ts';
+import { checkQueue, checkRetention } from '#fixtures/actors/contract.ts';
 import { AlarmCounter, Counter } from './scenarios/actors/counter.ts';
 
 const url = process.env.UTILS_TEST_DATABASE_URL;

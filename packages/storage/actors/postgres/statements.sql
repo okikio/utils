@@ -103,9 +103,6 @@ alter table "utils_actors"."messages" add column if not exists "skipped" boolean
 -- migration.maintenance.2
 create table if not exists "utils_actors"."repairs" ("scope" text not null, "kind" text not null, "id" text not null, "sequence" int4 not null, "generation" bigint not null, "action" text not null, "operator" text not null, "reason" text not null, "at" bigint not null, primary key ("scope", "kind", "id", "sequence", "generation"), foreign key ("scope", "kind", "id", "sequence") references "utils_actors"."messages" ("scope", "kind", "id", "sequence"));
 
--- migration.maintenance.3
-update "utils_actors"."version" set "revision" = ($1::text)::int4 where "utils_actors"."version"."id";
-
 -- migration.stored
 select ("utils_actors"."version"."revision")::int4 as "revision" from "utils_actors"."version" where "utils_actors"."version"."id";
 
