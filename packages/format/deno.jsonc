@@ -11,6 +11,9 @@
 	"exports": {
 		"./css": "./css/mod.ts",
 		"./csv/std": "./csv/std.ts",
+		"./front-matter": "./front-matter.ts",
+		"./msgpack": "./msgpack.ts",
+		"./toml": "./toml.ts",
 		"./json": "./json.ts",
 		"./jsonc": "./jsonc.ts",
 		"./jsonl": "./jsonl.ts",
@@ -34,6 +37,9 @@
 		"./types": "./types.ts"
 	},
 	"imports": {
+		"@std/front-matter": "jsr:@std/front-matter@1.0.9",
+		"@std/msgpack": "jsr:@std/msgpack@1.0.3",
+		"@std/toml": "jsr:@std/toml@1.0.11",
 		"@std/json": "jsr:@std/json@1.1.0",
 		"@std/jsonc": "jsr:@std/jsonc@1.0.3",
 		"@std/streams": "jsr:@std/streams@1.2.0",

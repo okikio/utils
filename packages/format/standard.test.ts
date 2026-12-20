@@ -1,6 +1,9 @@
 import { it } from 'node:test';
 import { expect } from '@std/expect';
 import * as csv from '@okikio/format/csv/std';
+import * as frontmatter from '@okikio/format/front-matter';
+import * as msgpack from '@okikio/format/msgpack';
+import * as toml from '@okikio/format/toml';
 import * as json from '@okikio/format/json';
 import * as jsonc from '@okikio/format/jsonc';
 import * as jsonl from '@okikio/format/jsonl';
@@ -30,4 +33,14 @@ it('parses split JSON lines and writes one newline after each value', async () =
 	const lines = records.pipeThrough(new jsonl.JsonStringifyStream());
 	expect(await stream.toText(lines)).toBe('{"id":1}\n{"id":2}\n');
 	await expect(Array.fromAsync(jsonl.parse(chunks('{"id":1}\n{invalid')))).rejects.toThrow();
+});
+
+it('reads TOML config, separates document metadata, and round-trips MessagePack bytes', () => {
+	const config = { http: { port: 8080 } };
+	expect(toml.parse(toml.stringify(config))).toEqual(config);
+	const document = frontmatter.extractYaml('---\ntitle: Release\n---\nHello world');
+	expect(document.attrs).toEqual({ title: 'Release' });
+	expect(document.body).toBe('Hello world');
+	const payload = { name: 'archive', bytes: Uint8Array.of(0, 255), count: 2 };
+	expect(msgpack.decode(msgpack.encode(payload))).toEqual(payload);
 });
