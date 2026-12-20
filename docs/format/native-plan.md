@@ -54,12 +54,21 @@ Keep text contiguous and record token ranges as offsets before choosing a tree l
 UTF-8, scanning bytes, allocating parsed nodes, transforming, and printing. Separate parsing from binding copies.
 Use scalar output as the oracle for SIMD. A SIMD experiment should remove a measured cost in scanning or validation.
 Use Rust target features and artifacts with their own execution tests. Measure whole-document throughput and small
-input latency separately. [Rust target features](https://doc.rust-lang.org/rustc/target-tier-policy.html)
+input latency separately. [Rust target features](https://doc.rust-lang.org/beta/rustc/platform-support/wasm32-unknown-unknown.html)
 
 Use 1 KiB, 64 KiB, and multi-megabyte inputs, plus malformed real files and repeated imports. Compare cold loading,
 warm parsing, memory high-water marks, compressed archive size, and installed-package weight. Test one worker and
 several independent files before attempting shared-memory parsing. Browser Wasm threading depends on its hosting
 policy and requires a separate deployment test. [Wasm shared memory](https://developer.mozilla.org/en-US/docs/WebAssembly/Guides/Understanding_the_text_format)
+
+## First native check
+
+A disposable Rust probe with Lightning CSS 1.0.0-alpha.72 and default features disabled transformed a 136-byte
+stylesheet to 74 bytes. It retained its stylesheet import and image URL, merged equivalent rules, and reparsed the
+output. This proves a native parse-transform-print path on one fixture. The same minimal Cargo configuration
+failed to build for `wasm32-unknown-unknown` because Lightning CSS pulled in a randomness dependency without a
+browser backend. A browser Wasm candidate needs that dependency configuration and a runtime test before we adopt
+it. [Lightweight feature probe API](https://docs.rs/lightningcss/latest/lightningcss/stylesheet/struct.StyleSheet.html)
 
 ## Deliver in reviewable changes
 
