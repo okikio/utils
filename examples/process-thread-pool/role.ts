@@ -19,13 +19,27 @@ import { Local, Plan, Policy, program, Reserve, Stock } from './order.ts';
 import { planner } from './protocol.ts';
 import { boxes } from './packing.ts';
 import { ipfs } from './artifacts.ts';
+import * as remote from './remote.ts';
 
 const [role, requestedPlacement = 'pool', barrier = ''] = process.argv.slice(2);
 const placement = requestedPlacement || 'pool';
 const url = process.env.UTILS_TEST_DATABASE_URL;
 const namespace = process.env.PACKING_NAMESPACE;
 if (!url || !namespace) throw new Error('Set a disposable database URL and a PACKING_NAMESPACE.');
-const database = postgresjs(url, { max: 5, onnotice() {}, connect_timeout: 2 });
+const database = postgresjs(url, {
+	max: 5,
+	onnotice() {},
+	connect_timeout: 2,
+	debug: process.env.PACKING_TRACE_SQL === '1'
+		? (_connection, sql) => {
+			// Report the statement family only. Values and raw SQL stay on the database client.
+			const shape = sql.replaceAll('"', '').toLowerCase().trim();
+			const operation = shape.match(/^\w+/u)?.[0] ?? 'other';
+			const table = shape.match(/\butils_(?:workflow|actors)\.(\w+)/u)?.[1];
+			process.send?.({ event: 'sql', query: table === undefined ? operation : `${operation} ${table}` });
+		}
+		: false,
+});
 await using cleanup = new AsyncDisposableStack();
 cleanup.defer(() => database.end({ timeout: 2 }));
 if (!['pool', 'process', 'thread', 'thread-exit', 'thread-handoff', 'pool-exit'].includes(placement)) {
@@ -103,7 +117,8 @@ if (role === 'prepare') {
 	await using store = storage.open({ database, namespace, notifications: false });
 	const inventory = actors.open(Stock, { store: actorStore.open({ database }), scope: namespace, id: 'sku-9' });
 	// A healthy worker keeps one warmed subprocess and its thread across Activity attempts.
-	await using packing = role === 'worker' && placement === 'pool'
+	const packingEndpoint = process.env.PACKING_ENDPOINT;
+	await using packing = role === 'worker' && placement === 'pool' && packingEndpoint === undefined
 		? await pools.create({
 			ctx: owner,
 			minimum: 1,
@@ -123,6 +138,10 @@ if (role === 'prepare') {
 			},
 		})
 		: undefined;
+	if (packingEndpoint !== undefined) {
+		const warm = await remote.request(packingEndpoint, { quantity: 1 }, AbortSignal.timeout(5000));
+		await report('packing-warm', warm);
+	}
 	const reserve = activity.implement(Reserve, {
 		async run(ctx) {
 			const ticket = await inventory.submit(ctx.input.quantity, { key: `${ctx.input.id}:reserve` });
@@ -201,6 +220,11 @@ if (role === 'prepare') {
 				if (exit.signal !== 'SIGKILL' || !error) throw new Error('Expected packing subprocess to be lost.');
 				await report('pool-lost', { pid: child.handle.pid }, ctx.signal);
 				throw error;
+			}
+			if (packingEndpoint !== undefined) {
+				const result = await remote.request(packingEndpoint, input, ctx.signal);
+				await report('packing-computed', { ...result, ...observedInputs }, ctx.signal);
+				return result.boxes;
 			}
 			if (!packing) throw new Error('A packing worker needs a subprocess pool.');
 			await using lease = await packing.acquire(ctx);
