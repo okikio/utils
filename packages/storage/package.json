@@ -33,6 +33,8 @@
 		"@okikio/result": "workspace:^0.1.3",
 		"@okikio/scheduler": "workspace:^0.1.3",
 		"@okikio/schema": "workspace:^0.1.3",
+		"@okikio/server": "workspace:^0.1.3",
+		"@okikio/http": "workspace:^0.1.3",
 		"@okikio/sql": "workspace:^0.1.2",
 		"@okikio/telemetry": "workspace:^0.1.3",
 		"@okikio/workflow": "workspace:^0.1.3",
