@@ -2,7 +2,7 @@
 import '@okikio/dispose/polyfill';
 import { equal, rejects } from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +16,7 @@ import * as workflow from '@okikio/workflow';
 import * as actors from '@okikio/workflow/actors';
 import { drill } from './drill.ts';
 import { Packing, Policy, Stock } from './order.ts';
+import { route } from './partition.ts';
 
 const pg = process.env.PACKING_POSTGRES_BIN ?? '';
 if (!pg) throw new Error('Set PACKING_POSTGRES_BIN to the PostgreSQL 18 bin directory.');
@@ -147,7 +148,13 @@ console.log(
 
 // Capture one consistent copy of both stores before damaging a business row.
 const archive = join(directory, 'packing.dump');
-await command(join(pg, 'pg_dump'), ['--format=custom', '--file', archive, '--dbname', url], { timeout: 20_000 });
+const backupRoute = cleanup.use(await route(new URL(url), 0));
+const backupStart = performance.now();
+await command(join(pg, 'pg_dump'), ['--format=custom', '--file', archive, '--dbname', backupRoute.url], {
+	timeout: 20_000,
+});
+const backupMs = performance.now() - backupStart;
+const archiveBytes = (await stat(archive)).size;
 const damaged = performance.now();
 await database`update utils_actors.actors set state='{"invalid":true}'::jsonb where scope=${completed.namespace}`;
 const actorDatabase = actorStore.open({ database });
@@ -159,8 +166,13 @@ equal((await inventory.status(later)).type, 'blocked');
 await database`create database packing_restore`;
 const restoredUrl = new URL(url);
 restoredUrl.pathname = '/packing_restore';
-await command(join(pg, 'pg_restore'), ['--exit-on-error', '--dbname', restoredUrl.href, archive], { timeout: 20_000 });
-const restored = postgresjs(restoredUrl.href, { max: 2, onnotice() {} });
+const restoreRoute = cleanup.use(await route(restoredUrl, 0));
+const restoreStart = performance.now();
+await command(join(pg, 'pg_restore'), ['--exit-on-error', '--dbname', restoreRoute.url, archive], { timeout: 20_000 });
+const restoreMs = performance.now() - restoreStart;
+const restoreCycles = restoreRoute.queryCycles();
+const validationStart = performance.now();
+const restored = postgresjs(restoreRoute.url, { max: 2, onnotice() {} });
 cleanup.defer(() => restored.end({ timeout: 2 }));
 await using history = storage.open({ database: restored, namespace: completed.namespace, notifications: false });
 const client = workflow.client({ store: history, policy: Policy });
@@ -183,5 +195,15 @@ console.log(
 		scenario: 'restore',
 		stage: 'invalid actor state blocked; restored order and one reservation from backup',
 		elapsedMs: Math.round(performance.now() - damaged),
+		backupMs,
+		restoreMs,
+		validationMs: performance.now() - validationStart,
+		archiveBytes,
+		cycles: {
+			backup: backupRoute.queryCycles(),
+			restore: restoreCycles,
+			validation: restoreRoute.queryCycles() - restoreCycles,
+		},
+		reservations: commands.length,
 	}),
 );

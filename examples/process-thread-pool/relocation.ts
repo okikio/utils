@@ -35,6 +35,7 @@ export async function stageOrder(
 	standby: ReturnType<typeof postgresjs>,
 	artifactEndpoint?: string,
 	linkDelayMs = 12,
+	planned = false,
 ) {
 	await actorStorage.migrate({ database: primary });
 	const namespace = `region-packing-${crypto.randomUUID()}`;
@@ -66,25 +67,30 @@ export async function stageOrder(
 	const admission = performance.now();
 	const ref = await client.submit(Packing, request, { scope: namespace, key: request.id });
 	const acceptedMs = performance.now() - admission;
+	const cyclesBeforeRecovery = firstRoute.queryCycles();
 	equal((await roles[2].event('reservation-read')).sequence, 1);
 	const reservedMs = performance.now() - admission;
 	const saved = await primary`select key,status,reply from utils_actors.messages where scope=${namespace}`;
 	deepStrictEqual([...saved], [{ key: 'regional-order:reserve', status: 'committed', reply: 7 }]);
 	await rejects(standby`update utils_actors.actors set state='99' where scope=${namespace}`, { code: '25006' });
 	const fault = performance.now();
-	firstRoute.partition();
 	const staleActor = actors.open(Stock, {
 		scope: namespace,
 		id: 'sku-9',
 		store: actorStorage.open({ database: stale }),
 	});
-	const delayed = staleActor.submit(1, { key: 'stale-route' }).then(() => 'accepted', () => 'failed');
-	equal(await Promise.race([delayed, pause(100, 'silent')]), 'silent');
-	equal((await primary`select 1 as ready`)[0]?.ready, 1);
-	const silentMs = performance.now() - fault;
-	// The origin still owns the writer. Do not promote while both database servers could accept writes.
-	firstRoute.retire();
-	equal(await delayed, 'failed');
+	let silentMs: number | undefined;
+	if (planned) firstRoute.retire();
+	else {
+		firstRoute.partition();
+		const delayed = staleActor.submit(1, { key: 'stale-route' }).then(() => 'accepted', () => 'failed');
+		equal(await Promise.race([delayed, pause(100, 'silent')]), 'silent');
+		equal((await primary`select 1 as ready`)[0]?.ready, 1);
+		silentMs = performance.now() - fault;
+		// The primary can still write. The parent test must stop it before promotion.
+		firstRoute.retire();
+		equal(await delayed, 'failed');
+	}
 	const retiredMs = performance.now() - fault;
 	await Promise.all(roles.map((role) => role.kill()));
 	return {
@@ -113,6 +119,9 @@ export async function stageOrder(
 			equal((await replacement[2].event('reservation-read')).sequence, 1);
 			const reservationRecoveredMs = performance.now() - fault;
 			const packing = await replacement[2].event('packing-computed');
+			const warm = await replacement[2].event('packing-warm');
+			equal(packing.pid, warm.pid);
+			equal(packing.thread, warm.thread);
 			const packingComputedMs = performance.now() - fault;
 			deepStrictEqual(packing.quote, quote);
 			if (artifact !== undefined) ok(packing.artifactReadMs !== undefined);
@@ -121,6 +130,10 @@ export async function stageOrder(
 			ok(packing.thread && packing.thread > 0);
 			const result = await recovered.wait(Packing, ref, { signal: AbortSignal.timeout(18_000) });
 			const completedMs = performance.now() - fault;
+			const cycles = {
+				sourceAfterAdmission: firstRoute.queryCycles() - cyclesBeforeRecovery,
+				replacementThroughCompletion: replacementRoute.queryCycles(),
+			};
 			deepStrictEqual({ ...result }, { remaining: 7, boxes: 2 });
 			const reservations = await standby`select key,status,reply from utils_actors.messages where scope=${namespace}`;
 			deepStrictEqual([...reservations], [...saved]);
@@ -146,6 +159,8 @@ export async function stageOrder(
 				packingComputedMs,
 				completedMs,
 				linkDelayMs,
+				planned,
+				cycles,
 				before,
 				across,
 			};
@@ -177,6 +192,7 @@ if (import.meta.main) {
 		standby,
 		process.env.PACKING_IPFS_RPC,
 		Number(process.env.PACKING_ROUTE_DELAY_MS ?? 12),
+		process.env.PACKING_PLANNED_CUTOVER === '1',
 	);
 	process.send({ type: 'partitioned' });
 	await promoted.promise;

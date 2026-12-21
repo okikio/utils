@@ -16,18 +16,28 @@ export async function recover(url: string, scenario: 'orchestrator' | 'move') {
 	console.log(stdout.trimEnd());
 }
 
+/** Execute one warm-worker handoff with no infrastructure beyond the provided test database. */
+export async function handoff(url: string, mode: 'planned' | 'crash') {
+	const { stdout } = await run(process.execPath, [fileURLToPath(new URL('handoff.ts', example))], {
+		env: { UTILS_TEST_DATABASE_URL: url, PACKING_HANDOFF: mode },
+		timeout: 30_000,
+	});
+	console.log(stdout.trimEnd());
+}
+
 /** Hold the regional drill at the database cutover until the owning test has promoted its standby. */
 export async function stagePacking(
 	owner: AsyncDisposableStack,
 	primary: string,
 	standby: string,
-	options: { readonly artifactEndpoint?: string; readonly linkDelayMs: number },
+	options: { readonly artifactEndpoint?: string; readonly linkDelayMs: number; readonly planned?: boolean },
 ) {
 	const child = fork(fileURLToPath(new URL('relocation.ts', example)), [], {
 		env: {
 			PACKING_PRIMARY_URL: primary,
 			PACKING_STANDBY_URL: standby,
 			PACKING_ROUTE_DELAY_MS: String(options.linkDelayMs),
+			PACKING_PLANNED_CUTOVER: options.planned ? '1' : '0',
 			...(options.artifactEndpoint ? { PACKING_IPFS_RPC: options.artifactEndpoint } : {}),
 		},
 		stdio: ['ignore', 'inherit', 'inherit', 'ipc'],

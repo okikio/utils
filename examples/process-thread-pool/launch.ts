@@ -74,6 +74,9 @@ export function launch(
 		continue() {
 			child.send('continue');
 		},
+		handoff() {
+			child.send('handoff');
+		},
 		async [Symbol.asyncDispose]() {
 			await kill();
 		},
