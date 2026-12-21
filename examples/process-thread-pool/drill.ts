@@ -46,6 +46,14 @@ export async function drill(url: string, scenario: 'orchestrator' | 'move' | 'da
 		await orchestrator.event('orchestrator-claimed');
 		const lost = performance.now();
 		equal((await orchestrator.kill()).signal, 'SIGKILL');
+		const { registration } = await orchestrator.event('ready');
+		ok(registration);
+		await store.leave(registration);
+		await store.recover(64);
+		deepStrictEqual(
+			[...await database`select state, expires from utils_workflow.runs where namespace=${namespace} and id=${ref.id}`],
+			[{ state: 'ready', expires: null }],
+		);
 		const instructions = await database`select 1 from utils_workflow.instructions where namespace=${namespace}`;
 		equal(instructions.length, 0);
 		orchestrator = await boot('orchestrator');

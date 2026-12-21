@@ -13,6 +13,7 @@ import * as native from '@okikio/runtime/node/worker';
 import * as actorStore from '@okikio/storage/actors/postgres';
 import * as storage from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
+import type { HostType } from '@okikio/workflow';
 import * as actors from '@okikio/workflow/actors';
 import { open, waitFor } from './client.ts';
 import { Local, Plan, Policy, program, Reserve, Stock } from './order.ts';
@@ -115,6 +116,12 @@ if (role === 'prepare') {
 	}
 } else if (role === 'orchestrator' || role === 'worker') {
 	await using store = storage.open({ database, namespace, notifications: false });
+	let registration: HostType | undefined;
+	const register = store.register.bind(store);
+	store.register = async (...input) => {
+		registration = await register(...input);
+		return registration;
+	};
 	const inventory = actors.open(Stock, { store: actorStore.open({ database }), scope: namespace, id: 'sku-9' });
 	// A healthy worker keeps one warmed subprocess and its thread across Activity attempts.
 	const packingEndpoint = process.env.PACKING_ENDPOINT;
@@ -250,6 +257,19 @@ if (role === 'prepare') {
 			return activation;
 		};
 	}
+	if (barrier === 'packing-computed') {
+		const complete = store.complete.bind(store);
+		store.complete = async (...input) => {
+			try {
+				await complete(...input);
+			} catch (error) {
+				if (error instanceof workflow.ExecutionError && error.code === 'stale_claim') {
+					await report('stale-completion');
+				}
+				throw error;
+			}
+		};
+	}
 	await using worker = await workflow.serve({
 		store,
 		resources,
@@ -269,7 +289,7 @@ if (role === 'prepare') {
 				: 'permanent';
 		},
 	});
-	await report('ready', { pid: process.pid });
+	await report('ready', { pid: process.pid, registration });
 	await worker.closed;
 	if (process.connected) process.disconnect?.();
 } else {

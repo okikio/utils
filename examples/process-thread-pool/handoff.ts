@@ -16,9 +16,10 @@ import { listen } from './remote.ts';
 async function handoff(
 	url: string,
 	linkDelayMs: number,
-	mode: 'planned' | 'crash',
+	mode: 'planned' | 'crash' | 'stale',
 	path: 'compute' | 'database',
 	trace: boolean,
+	retireOnExit: boolean,
 ) {
 	const namespace = `warm-packing-${crypto.randomUUID()}`;
 	const db = postgresjs(url, { max: 3, onnotice() {} });
@@ -40,6 +41,8 @@ async function handoff(
 	const actor = owned.use(launch(sourceRoute.url, namespace, 'actor'));
 	const first = owned.use(launch(sourceRoute.url, namespace, 'worker', 'pool', 'packing-computed'));
 	await Promise.all([orchestrator.event('ready'), actor.event('ready'), first.event('ready')]);
+	const { registration } = await first.event('ready');
+	ok(registration);
 	const firstWarm = await first.event('packing-warm');
 	const request = { id: 'warm-order', quantity: 3 };
 	const ref = await client.submit(Packing, request, { scope: namespace, key: request.id });
@@ -55,9 +58,13 @@ async function handoff(
 	await replacement.event('ready');
 	const replacementWarm = await replacement.event('packing-warm');
 	notEqual(replacementWarm.pid, firstWarm.pid);
-	const queued = await db`select id, generation from utils_workflow.jobs
+	const queued = await db`select id, generation, expires::text, host, host_generation from utils_workflow.jobs
 		where namespace=${namespace} and definition->>'id'='order.pack'`;
 	equal(queued.length, 1);
+	equal(queued[0]?.host, registration.id);
+	equal(queued[0]?.host_generation, registration.generation);
+	const originalExpiry = queued[0]?.expires;
+	ok(typeof originalExpiry === 'string');
 	const before = await db`select key, sequence, status, reply from utils_actors.messages where scope=${namespace}`;
 	deepStrictEqual([...before], [{ key: 'warm-order:reserve', sequence: 1, status: 'committed', reply: 7 }]);
 
@@ -67,8 +74,21 @@ async function handoff(
 	const targetCycles = targetRoute.queryCycles();
 	const traceStart = statements.length;
 	const failure = performance.now();
+	let retiredMs: number | undefined;
 	if (mode === 'planned') first.handoff();
-	else equal((await first.kill()).signal, 'SIGKILL');
+	else if (mode === 'crash') {
+		equal((await first.kill()).signal, 'SIGKILL');
+		if (retireOnExit) {
+			// The parent has joined its own child's exit. Silence on a network route cannot supply this evidence.
+			await store.leave(registration);
+			retiredMs = performance.now() - failure;
+		}
+	} else {
+		// Challenge the write guard with an actual completion from a process still holding the old claim.
+		await store.leave(registration);
+		first.continue();
+		await first.event('stale-completion');
+	}
 	const computed = await replacement.event('packing-computed');
 	const traceComputed = statements.length;
 	const cyclesAtComputed = targetRoute.queryCycles() - targetCycles;
@@ -92,7 +112,9 @@ async function handoff(
 	equal(saved[0]?.id, queued[0]?.id);
 	ok(Number(saved[0]?.generation) > Number(queued[0]?.generation));
 	equal(saved[0]?.state, 'completed');
-	const settled = await db`select (extract(epoch from finished_at - ${databaseStart}::timestamptz) * 1000)::float8 as ms
+	const settled =
+		await db`select (extract(epoch from finished_at - ${databaseStart}::timestamptz) * 1000)::float8 as ms,
+		finished_at < ${originalExpiry}::timestamptz as before_original_expiry
 		from utils_workflow.runs where namespace=${namespace} and id=${ref.id}`;
 	const committedMs = settled[0]?.ms;
 	ok(typeof committedMs === 'number' && committedMs >= 0);
@@ -110,6 +132,8 @@ async function handoff(
 		mode,
 		path,
 		linkDelayMs,
+		retiredMs,
+		beforeOriginalExpiry: settled[0]?.before_original_expiry,
 		packedMs,
 		committedMs,
 		completeMs,
@@ -125,7 +149,9 @@ async function handoff(
 const url = process.env.UTILS_TEST_DATABASE_URL;
 if (!url) throw new Error('Set UTILS_TEST_DATABASE_URL to a disposable PostgreSQL database.');
 const mode = process.env.PACKING_HANDOFF ?? 'crash';
-if (mode !== 'planned' && mode !== 'crash') throw new Error('Choose planned or crash handoff.');
+if (mode !== 'planned' && mode !== 'crash' && mode !== 'stale') {
+	throw new Error('Choose planned, crash, or stale handoff.');
+}
 const path = process.env.PACKING_HANDOFF_PATH ?? 'compute';
 if (path !== 'compute' && path !== 'database') throw new Error('Choose a compute or database route.');
 const runs = Number(process.env.PACKING_RUNS ?? 1);
@@ -135,5 +161,14 @@ if (!Number.isSafeInteger(linkDelayMs) || linkDelayMs < 0 || linkDelayMs > 100) 
 	throw new RangeError('Choose 0–100 ms added delay in each direction.');
 }
 for (let index = 0; index < runs; index++) {
-	console.log(JSON.stringify(await handoff(url, linkDelayMs, mode, path, process.env.PACKING_TRACE_SQL === '1')));
+	console.log(JSON.stringify(
+		await handoff(
+			url,
+			linkDelayMs,
+			mode,
+			path,
+			process.env.PACKING_TRACE_SQL === '1',
+			process.env.PACKING_RETIRE_ON_EXIT !== '0',
+		),
+	));
 }

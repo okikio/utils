@@ -2,10 +2,12 @@
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as context from '@okikio/context';
+import type { HostType } from '@okikio/workflow';
 
 interface Event {
 	readonly event: string;
 	readonly pid?: number;
+	readonly registration?: HostType;
 	readonly thread?: number;
 	readonly sequence?: number;
 	readonly quote?: {

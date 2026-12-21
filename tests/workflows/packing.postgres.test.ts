@@ -8,7 +8,11 @@ if (!url) throw new Error('Packing recovery needs an explicit disposable Postgre
 
 describe('saved packing order', { timeout: 55_000 }, () => {
 	it('reclaims the same packing job on a warm subprocess and thread without changing stock', async () => {
-		await handoff(url, 'crash', 'database');
+		await handoff(url, 'crash', 'compute');
+	});
+
+	it('rejects completion from a still-running worker after its registration ends', async () => {
+		await handoff(url, 'stale', 'compute');
 	});
 
 	it('moves packing to a warm remote thread while the Activity worker saves the result near PostgreSQL', async () => {
