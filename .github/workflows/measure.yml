@@ -31,7 +31,7 @@ env:
 jobs:
   claims:
     name: Workflow claims
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 40
     env:
       UTILS_TEST_DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/utils_test
