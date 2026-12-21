@@ -123,3 +123,4 @@ pauses new plans, lets accepted plans finish, and joins excess thread exits. Dur
 
 Start in [drill.ts](drill.ts) for the failure order and database assertions, [role.ts](role.ts) for each role,
 and [host.ts](host.ts) for the subprocess that manages the pool.
+See [database relocation and pluggable storage](relocation.md) for the partition and stale-route runs.

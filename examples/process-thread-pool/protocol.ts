@@ -7,7 +7,10 @@ import * as thread from '@okikio/worker/thread';
 export const maximum = 4;
 const Count = schema.number({ integer: true, minimum: 0 });
 const Limit = schema.number({ integer: true, minimum: 1, maximum });
-const Pick = schema.object({ quantity: schema.number({ integer: true, minimum: 1, maximum: 10 }) });
+const Pick = schema.object({
+	quantity: schema.number({ integer: true, minimum: 1, maximum: 10 }),
+	itemsPerBox: schema.optional(schema.number({ integer: true, minimum: 1, maximum: 10 })),
+});
 const Plan = schema.object({ pid: Count, thread: Count, boxes: Count });
 const Request = schema.union([
 	schema.object({ type: schema.literal('plan'), input: Pick, hold: schema.optional(schema.string()) }),
