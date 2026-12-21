@@ -2,6 +2,7 @@
 import * as endpoint from '@okikio/server/endpoint';
 import * as response from '@okikio/http/response';
 import * as schema from '@okikio/schema';
+import { ExplainQuerySchema, ExplanationSchema } from './endpoints.ts';
 
 const text = schema.string();
 const natural = schema.number({ integer: true, minimum: 0 });
@@ -72,6 +73,7 @@ const job = schema.object({
 	outcomeType: outcome,
 });
 
+/** URL query fields before the adapter parses defaults, limits, and timestamps. */
 export const Query = {
 	scopes: schema.object({ ...cursor, prefix: schema.optional(text) }),
 	page: schema.object(cursor),
@@ -80,6 +82,7 @@ export const Query = {
 	inspect: schema.object({ id: text, scope: text, kind, definition: text, version: text, job: optionalText }),
 } as const;
 
+/** JSON snapshots returned by the operator read routes. */
 export const View = {
 	scopes: schema.object({
 		...snapshot,
@@ -186,4 +189,11 @@ export const reads = {
 	queue: read('queue', '/queue', Query.queue, View.queue, 'Runs of one scope.'),
 	dispatches: read('dispatches', '/dispatches', Query.dispatches, View.dispatches, 'Claims per minute of a scope.'),
 	inspect: read('runs.inspect', '/runs/inspect', Query.inspect, View.inspect, 'One run and its jobs.'),
+	explain: read(
+		'runs.explain',
+		'/runs/explain',
+		ExplainQuerySchema,
+		ExplanationSchema,
+		'Claim checks in evaluation order.',
+	),
 } as const;

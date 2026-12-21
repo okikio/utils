@@ -23,6 +23,7 @@ const runFields = {
 };
 const Run = schema.object(runFields);
 
+/** Run reference, audit reason, and optional revision for a run control. */
 export const RunControlBodySchema = schema.object({
 	ref: Run,
 	reason,
@@ -30,6 +31,7 @@ export const RunControlBodySchema = schema.object({
 	job: schema.optional(schema.string({ minLength: 1, maxLength: 64 })),
 	band: schema.optional(schema.number({ integer: true, minimum: 1, maximum: 5 })),
 });
+/** Bounded cancellation filter and audit reason. Use dryRun to preview matches. */
 export const CancelControlBodySchema = schema.object({
 	filter: schema.object({
 		scope: schema.string({ maxLength: 256 }),
@@ -42,7 +44,9 @@ export const CancelControlBodySchema = schema.object({
 	reason,
 });
 
+/** Current pause state and revision after the control succeeds. */
 export const RunControlSchema = schema.object({ paused: schema.boolean(), revision: natural });
+/** Counts for a cancellation or preview. More indicates additional matches beyond the limit. */
 export const CancellationSchema = schema.object({
 	matched: natural,
 	cancelled: natural,
@@ -51,16 +55,22 @@ export const CancellationSchema = schema.object({
 });
 
 /** The new revision a caller must use when changing the run again. */
-export const RunControl = response.ok(RunControlSchema, {
-	id: 'workflow.control.run',
-	description: 'Current pause state and revision.',
-});
+const RunControl = response.ok(
+	RunControlSchema,
+	{
+		id: 'workflow.control.run',
+		description: 'Current pause state and revision.',
+	},
+);
 
 /** Distinguish requests that matched, cancelled, and reached an already-ended run. */
-export const Cancellation = response.ok(CancellationSchema, {
-	id: 'workflow.control.cancelled',
-	description: 'Result of applying or previewing the cancellation filter.',
-});
+const Cancellation = response.ok(
+	CancellationSchema,
+	{
+		id: 'workflow.control.cancelled',
+		description: 'Result of applying or previewing the cancellation filter.',
+	},
+);
 
 const Band = schema.union([
 	schema.literal(1),
@@ -78,6 +88,7 @@ const limits = {
 	paused: schema.optional(schema.boolean()),
 };
 const audit = { reason, revision: schema.optional(natural) };
+/** New policy for one scope. Omit policy to clear the current policy. */
 export const ScopeControlBodySchema = schema.object({
 	scope: schema.string({ maxLength: 256 }),
 	policy: schema.optional(schema.object({
@@ -87,28 +98,37 @@ export const ScopeControlBodySchema = schema.object({
 	})),
 	...audit,
 });
+/** New policy for a shared constraint key. Omit policy to clear it. */
 export const KeyControlBodySchema = schema.object({
 	key: schema.string({ minLength: 1, maxLength: 256 }),
 	policy: schema.optional(schema.object(limits)),
 	...audit,
 });
+/** Worker ID to remove from admission and the reason for doing so. */
 export const DrainControlBodySchema = schema.object({ id: schema.string({ minLength: 1, maxLength: 256 }), reason });
+/** Run and queued job to move, with the target priority band and audit reason. */
 export const PromoteBodySchema = schema.object({
 	ref: Run,
 	...audit,
 	job: schema.string({ minLength: 1, maxLength: 64 }),
 	band: Band,
 });
+/** Revision returned after a policy is written. */
 export const RevisionSchema = schema.object({ revision: natural });
+/** Worker generation that no longer accepts new work. */
 export const DrainResultSchema = schema.object({ generation: natural });
+/** Reference to the replacement run created by rerun. */
 export const RerunResultSchema = schema.object({
 	id: schema.string(),
 	scope: schema.string(),
 	namespace: schema.string(),
 	definition: schema.object(definition),
 });
+/** Queue leaf that now contains the promoted job. */
 export const PromotionSchema = schema.object({ leaf: schema.string() });
+/** Run reference and job ID accepted by the claim explanation route. */
 export const ExplainQuerySchema = schema.object({ ...runFields, job: schema.string({ minLength: 1, maxLength: 64 }) });
+/** Snapshot of the checks that determined if a worker could claim the job. */
 export const ExplanationSchema = schema.object({
 	observedAt: schema.string(),
 	job: schema.string(),
@@ -138,11 +158,6 @@ const promoted = response.ok(PromotionSchema, {
 	id: 'workflow.run.promoted',
 	description: 'Queue leaf the job now belongs to.',
 });
-const explanation = response.ok(ExplanationSchema, {
-	id: 'workflow.run.explanation',
-	description: 'Claim checks in evaluation order.',
-});
-
 /** Input and success contracts shared by the Fetch adapter, clients and OpenAPI. */
 export const controls = {
 	pause: endpoint.post({
@@ -194,11 +209,3 @@ export const controls = {
 		responses: [promoted],
 	}),
 } as const;
-
-/** The reason a job is waiting, from the inspector's saved snapshot. */
-export const explain = endpoint.get({
-	id: 'workflow.runs.explain',
-	path: '/runs/explain',
-	query: ExplainQuerySchema,
-	responses: [explanation],
-});

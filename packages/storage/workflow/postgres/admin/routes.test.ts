@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as endpoint from '@okikio/server/endpoint';
 import { ExecutionError } from '@okikio/workflow/execution';
-import { controls, explain, handler, reads, routes } from './mod.ts';
+import { controls, handler, reads, routes } from './mod.ts';
 import type { AdminOptionsType } from './mod.ts';
 
 const run = { id: 'run-a', scope: 'imports', kind: 'workflow', definition: 'copy', version: '1' };
@@ -10,7 +10,7 @@ const body = { ref: run, revision: 8, reason: 'Inspect a stuck import.' };
 
 describe('operator run controls', () => {
 	it('projects wire fields and success responses from the route declarations', async () => {
-		const document = await endpoint.openapi([...Object.values(controls), ...Object.values(reads), explain], {
+		const document = await endpoint.openapi([...Object.values(controls), ...Object.values(reads)], {
 			title: 'Workflow admin',
 			version: '1',
 		});

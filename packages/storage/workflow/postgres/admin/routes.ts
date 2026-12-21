@@ -20,7 +20,6 @@ import {
 	controls,
 	DrainControlBodySchema,
 	DrainResultSchema,
-	explain,
 	ExplainQuerySchema,
 	ExplanationSchema,
 	KeyControlBodySchema,
@@ -177,7 +176,7 @@ export function routes(options: AdminOptionsType): readonly RouteType[] {
 		),
 		route(
 			'GET',
-			explain.path,
+			reads.explain.path,
 			read,
 			'Why one job is or is not claimed',
 			ExplainQuerySchema,
