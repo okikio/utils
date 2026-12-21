@@ -251,3 +251,11 @@ Pass `{ signal: ctx.signal }` when the caller's Context owns cancellation. The
 signal is checked before iteration and after asynchronous schema validation.
 Failure or cancellation closes the input iterator. A validator that is already
 pending retains its own cancellation contract.
+
+### Report by local calendar time
+
+Use `aggregation.calendar('day', 'America/New_York')` when the report counts work by the customer's local date.
+Calendar weeks start on Monday. Each interval includes its start and excludes its end. A local day can contain 23
+or 25 elapsed hours at a daylight-saving change. For uniform 24-hour intervals, use a fixed elapsed window.
+The time zone is required, so the host's local setting cannot silently shift a report. Readers use Temporal's time-zone
+data. Missing or invalid event times retain their contributions in the unattributed group.

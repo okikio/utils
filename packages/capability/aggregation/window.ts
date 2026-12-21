@@ -12,6 +12,18 @@ export interface WindowType {
 	/** Alignment in milliseconds, normalized into one step. */
 	readonly offset: number;
 }
+/** Calendar unit in the selected time zone. Weeks start on Monday. */
+export type CalendarUnit = 'day' | 'week' | 'month';
+
+/** One local calendar window, whose elapsed length can vary across clock changes. */
+export interface CalendarWindowType {
+	readonly kind: 'calendar';
+	readonly unit: CalendarUnit;
+	readonly timeZone: string;
+}
+
+export type ReportingWindowType = WindowType | CalendarWindowType;
+
 /** One reporting interval includes start and excludes end. */
 export interface PeriodType {
 	/** Inclusive first millisecond. */
@@ -45,8 +57,32 @@ export function sliding(
 	return Object.freeze({ kind: 'sliding', duration, step, offset: offset(options.offset ?? 0, step) });
 }
 
+/** Group by local day, ISO week, or month using an explicit time zone. */
+export function calendar(unit: CalendarUnit, timeZone: string): CalendarWindowType {
+	if (unit !== 'day' && unit !== 'week' && unit !== 'month') throw new TypeError('Unknown calendar unit.');
+	// Resolve the zone at declaration time, even if the eventual source is empty.
+	const zone = Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(timeZone).timeZoneId;
+	return Object.freeze({ kind: 'calendar', unit, timeZone: zone });
+}
+
+function calendarPeriod(window: CalendarWindowType, at: number): PeriodType {
+	const date = Temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(window.timeZone).toPlainDate();
+	const first = window.unit === 'month'
+		? date.with({ day: 1 })
+		: window.unit === 'week'
+		? date.subtract({ days: date.dayOfWeek - 1 })
+		: date;
+	// Resolve each calendar boundary independently. Adding 24 elapsed hours to the start would shift the end at DST.
+	const next = first.add(window.unit === 'month' ? { months: 1 } : { days: window.unit === 'week' ? 7 : 1 });
+	return Object.freeze({
+		start: first.toZonedDateTime(window.timeZone).epochMilliseconds,
+		end: next.toZonedDateTime(window.timeZone).epochMilliseconds,
+	});
+}
+
 /** Validate a serialized window before reading a data source. @internal */
-export function prepare(input: WindowType): WindowType {
+export function prepare(input: ReportingWindowType): ReportingWindowType {
+	if (input.kind === 'calendar') return calendar(input.unit, input.timeZone);
 	if (input.kind !== 'fixed' && input.kind !== 'sliding') throw new TypeError('Unknown elapsed window kind.');
 	const duration = positive(input.duration), step = positive(input.step);
 	if ((input.kind === 'fixed' && duration !== step) || step > duration || overlaps(duration, step) > 1024) {
@@ -56,7 +92,11 @@ export function prepare(input: WindowType): WindowType {
 }
 
 /** Assign a timestamp without rounding event time or accepting unsafe integer arithmetic. @internal */
-export function periods(window: WindowType, at: number): readonly PeriodType[] {
+export function periods(window: ReportingWindowType, at: number): readonly PeriodType[] {
+	if (window.kind === 'calendar') {
+		if (!Number.isSafeInteger(at)) throw new RangeError('Event time must be an exact millisecond timestamp.');
+		return Object.freeze([calendarPeriod(window, at)]);
+	}
 	if (!Number.isSafeInteger(at) || !Number.isSafeInteger(at - window.offset)) {
 		throw new RangeError('Event time must be an exact millisecond timestamp.');
 	}

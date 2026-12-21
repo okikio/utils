@@ -4,7 +4,7 @@ import { snapshot } from '@okikio/query/selection';
 import { prepare as prepareMeasure } from './measure.ts';
 import type { MeasuresType, MeasureType } from './measure.ts';
 import { prepare as prepareWindow } from './window.ts';
-import type { WindowType } from './window.ts';
+import type { ReportingWindowType } from './window.ts';
 
 /** Only declared logical fields can participate in a report. */
 export type FieldName<Source extends import('@okikio/query/selection').SelectionSource> = Extract<
@@ -51,8 +51,8 @@ export interface DefinitionOptions<
 			readonly weight?: FieldName<Source>;
 		};
 	};
-	/** Optional elapsed event-time window. */
-	readonly window?: WindowType;
+	/** Optional elapsed or calendar event-time window. */
+	readonly window?: ReportingWindowType;
 	/** Millisecond event-time field, required for windows or last(). */
 	readonly time?: FieldName<Source>;
 	/** Stable event ordering key, required for last() at equal timestamps. */
@@ -78,7 +78,7 @@ export interface AggregationDefinition<
 	/** Named calculations available in each group. */
 	readonly measures: Measures;
 	/** Elapsed-time window, when the report groups by event time. */
-	readonly window?: WindowType;
+	readonly window?: ReportingWindowType;
 	/** Source column containing a millisecond timestamp. */
 	readonly time?: FieldName<Source>;
 	/** Stable tie-breaker for observations with the same event time. */

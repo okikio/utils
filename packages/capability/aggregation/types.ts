@@ -14,7 +14,14 @@ export type {
 	RecordOptions,
 } from './reduce.ts';
 export type { QuantityType, RationalType } from './quantity.ts';
-export type { PeriodType, WindowOptions, WindowType } from './window.ts';
+export type {
+	CalendarUnit,
+	CalendarWindowType,
+	PeriodType,
+	ReportingWindowType,
+	WindowOptions,
+	WindowType,
+} from './window.ts';
 
 /** One calculation states precisely which selected group contributions it used. */
 export interface MeasureResult<Measure extends MeasuresType[string] = MeasuresType[string]> {

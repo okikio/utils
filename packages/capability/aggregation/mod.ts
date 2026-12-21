@@ -21,5 +21,5 @@ export {
 } from './measure.ts';
 export { accumulate } from './reduce.ts';
 export { evaluate } from './evaluate.ts';
-export { fixed, sliding } from './window.ts';
+export { calendar, fixed, sliding } from './window.ts';
 export type * from './types.ts';
