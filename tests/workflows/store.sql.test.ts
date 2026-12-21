@@ -10,6 +10,7 @@ import { types } from '@okikio/sql/postgres';
 import { database } from '@okikio/sql/postgres/pg';
 import * as schema from '@okikio/schema';
 import * as storage from '@okikio/storage/workflow/postgres';
+import * as admin from '@okikio/storage/workflow/postgres/admin';
 import * as workflow from '@okikio/workflow';
 import { identity } from '@okikio/workflow/execution';
 import { Engine } from './scenarios/events.ts';
@@ -97,5 +98,59 @@ describe('workflow store on an @okikio/sql database', { concurrency: false, time
 			.rejects.toMatchObject({ code: 'transaction_binding' });
 		const inspected = await storage.inspector({ database: db, namespace: store.namespace }).inspect(ref);
 		expect(inspected.run.ref.id).toBe(ref.id);
+	});
+	it('serves the declared operator views and persists a change under the authenticated actor', async (test) => {
+		const { namespace, store, ref, job } = await fixture(test);
+		const inspector = storage.inspector({ database: db, namespace });
+		const fetch = admin.handler(admin.routes({ inspector, store }), {
+			authorize: () => true,
+			actor: () => 'duty-operator',
+		});
+		const url = 'https://operator.invalid';
+		const target = {
+			id: ref.id,
+			scope: ref.scope,
+			kind: ref.definition.kind,
+			definition: ref.definition.id,
+			version: ref.definition.version,
+		};
+		const query = new URLSearchParams(target);
+		const dispatches = new URLSearchParams({
+			scope: ref.scope,
+			from: new Date(Date.now() - 60_000).toISOString(),
+			to: new Date().toISOString(),
+		});
+		for (
+			const path of [
+				'/scopes',
+				'/constraints',
+				'/capacity',
+				'/hosts',
+				'/queue?scope=database',
+				'/dispatches?' + dispatches,
+				'/runs/inspect?' + query,
+				'/runs/explain?' + query + '&job=' + job.claim.jobId,
+			]
+		) {
+			const reply = await fetch(new Request(url + path));
+			const value = await reply.json();
+			if (reply.status !== 200) throw new Error(path + ' returned ' + reply.status + ': ' + JSON.stringify(value));
+			expect(value.observedAt).toEqual(expect.any(String));
+		}
+		const reason = 'Investigate admission.';
+		const pause = () =>
+			fetch(
+				new Request(url + '/runs/pause', {
+					method: 'POST',
+					body: JSON.stringify({ ref: target, revision: 0, reason }),
+				}),
+			);
+		expect(await (await pause()).json()).toEqual({ paused: true, revision: 1 });
+		expect((await pause()).status).toBe(409);
+		const audit = await pool.query(
+			'select actor, reason, action from utils_workflow.audit where namespace = $1 and run = $2',
+			[namespace, ref.id],
+		);
+		expect(audit.rows).toEqual([{ actor: 'duty-operator', reason, action: 'pause' }]);
 	});
 });

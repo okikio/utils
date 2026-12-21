@@ -3,7 +3,7 @@
  * totals and single runs, and audited controls. `routes()` returns a framework-neutral list; `handler()` serves it as a
  * Web Fetch handler that any host can mount.
  *
- * Pass `Object.values(controls)` to `endpoint.openapi` to document pause, resume and cancel request and success bodies.
+ * Pass `[...Object.values(controls), ...Object.values(reads), explain]` to `endpoint.openapi` to document the control and claim explanation request and success bodies.
  * Both the Fetch handler and the endpoint declarations use the same readers. The host validates the caller's permission,
  * supplies the actor for the audit, and binds the workflow namespace. A request cannot select either identity.
  * A 409 response means the operator should read the latest run state before retrying.
@@ -30,4 +30,5 @@
 export { handler, routes } from './routes.ts';
 export type { AccessType, AdminOptionsType, PermissionType, RouteType } from './routes.ts';
 export * from './schemas.ts';
-export { Cancellation, controls, RunControl } from './endpoints.ts';
+export { Cancellation, controls, explain, RunControl } from './endpoints.ts';
+export { reads } from './read-endpoints.ts';
