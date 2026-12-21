@@ -12,7 +12,7 @@
  *
  * @module
  */
-import * as schema from '@okikio/schema';
+import type * as schema from '@okikio/schema';
 import { ExecutionError, type ReferenceType } from '@okikio/workflow/execution';
 import {
 	CancelControlBodySchema,
@@ -77,15 +77,16 @@ function route<Input>(
 	summary: string,
 	input: schema.Reader<Input, unknown>,
 	handle: (input: Input, actor: string) => Promise<unknown>,
+	wire?: schema.Reader<unknown, unknown>,
 ): RouteType {
 	return Object.freeze({
 		method,
 		path,
 		permission,
 		summary,
-		input,
+		input: wire ?? input,
 		async handle(raw: unknown, actor: string) {
-			return await handle(input.parse(raw), actor);
+			return await handle(input.parse(wire === undefined ? raw : wire.parse(raw)), actor);
 		},
 	});
 }
@@ -105,14 +106,6 @@ function controlReference(input: schema.Output<typeof RunControlBodySchema>['ref
 	return { namespace, id, scope, definition: { kind, id: definition, version } };
 }
 
-/** Validate its wire shape before applying the query decoder's defaults and text conversions. */
-function query<Wire, Value>(
-	wire: schema.Reader<Wire, unknown>,
-	read: schema.Reader<Value, unknown>,
-): schema.Reader<Value, unknown> {
-	return schema.define((raw) => read.parse(wire.parse(raw)));
-}
-
 /** Build the admin routes of one namespace. Nothing runs until a route is called. */
 export function routes(options: AdminOptionsType): readonly RouteType[] {
 	const { inspector, store } = options;
@@ -124,56 +117,63 @@ export function routes(options: AdminOptionsType): readonly RouteType[] {
 			reads.scopes.path,
 			read,
 			'Scope policies and live counts',
-			query(Query.scopes, ScopesQuerySchema),
+			ScopesQuerySchema,
 			async (q) => output(View.scopes, await inspector.scopes(q)),
+			Query.scopes,
 		),
 		route(
 			'GET',
 			reads.constraints.path,
 			read,
 			'Constraint keys and live claims',
-			query(Query.page, PageSchema),
+			PageSchema,
 			async (q) => output(View.constraints, await inspector.constraints(q)),
+			Query.page,
 		),
 		route(
 			'GET',
 			reads.capacity.path,
 			read,
 			'Capacity units per owner',
-			query(Query.page, PageSchema),
+			PageSchema,
 			async (q) => output(View.capacity, await inspector.capacity(q)),
+			Query.page,
 		),
 		route(
 			'GET',
 			reads.hosts.path,
 			read,
 			'Registered hosts and their claims',
-			query(Query.page, PageSchema),
+			PageSchema,
 			async (q) => output(View.hosts, await inspector.hosts(q)),
+			Query.page,
 		),
 		route(
 			'GET',
 			reads.queue.path,
 			read,
 			'Runs of one scope',
-			query(Query.queue, QueueQuerySchema),
+			QueueQuerySchema,
 			async (q) => output(View.queue, await inspector.queue(q)),
+			Query.queue,
 		),
 		route(
 			'GET',
 			reads.dispatches.path,
 			read,
 			'Claims per minute of a scope',
-			query(Query.dispatches, DispatchesQuerySchema),
+			DispatchesQuerySchema,
 			async (q) => output(View.dispatches, await inspector.dispatches(q)),
+			Query.dispatches,
 		),
 		route(
 			'GET',
 			reads.inspect.path,
 			read,
 			'One run and its jobs',
-			query(Query.inspect, runQuery),
+			runQuery,
 			async (q) => output(View.inspect, await inspector.inspect(q.ref)),
+			Query.inspect,
 		),
 		route(
 			'GET',
