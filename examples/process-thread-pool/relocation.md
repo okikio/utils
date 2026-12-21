@@ -30,8 +30,9 @@ attempt opens a replacement.
 
 - **Compute handoff.** Start the replacement before interrupting the first worker. Both connect to the same
   database. A planned move stops the source taking claims and returns its unfinished packing calculation as
-  retryable. That status is saved before the replacement claims the job. A crash leaves the old claim in
-  place until it expires. The test verifies that the replacement uses its already-warm thread and picks up
+  retryable. That status is saved before the replacement claims the job. After a confirmed crash, the process owner
+  can end the old worker registration and let the replacement claim without waiting for the lease. The test verifies
+  that the replacement uses its already-warm thread and picks up
   the same saved packing job. The cooperative operation applies to this repeatable calculation. An external
   side effect would need its own idempotency rule.
 - **Planned database cutover.** The standby streams ahead of the move. The drill waits for it to replay the
@@ -72,6 +73,8 @@ export PACKING_HANDOFF=planned PACKING_ROUTE_DELAY_MS=12
 PACKING_HANDOFF_PATH=database PACKING_RUNS=7 mise exec -- node examples/process-thread-pool/handoff.ts
 PACKING_HANDOFF_PATH=compute PACKING_RUNS=7 mise exec -- node examples/process-thread-pool/handoff.ts
 PACKING_HANDOFF_PATH=database PACKING_TRACE_SQL=1 mise exec -- node examples/process-thread-pool/handoff.ts
+PACKING_HANDOFF=crash PACKING_RUNS=7 mise exec -- node examples/process-thread-pool/handoff.ts
+PACKING_HANDOFF=crash PACKING_RETIRE_ON_EXIT=0 PACKING_RUNS=7 mise exec -- node examples/process-thread-pool/handoff.ts
 PACKING_PLANNED_CUTOVER=1 PACKING_ROUTE_DELAY_MS=0 \
   mise exec -- node --test tests/workflows/postgres/failover.containers.test.ts
 PACKING_POSTGRES_BIN="$(pg_config --bindir)" \
@@ -89,6 +92,35 @@ Turn on `PACKING_TRACE_SQL` in a separate diagnostic run. It counts statements s
 before and after `packing-computed`, grouped by the first SQL verb and first workflow or actor table. The trace sends
 no SQL text or parameters to the parent. It includes concurrent polling and cannot attribute the full phase time to any
 one statement. `cyclesAtComputed` counts completed PostgreSQL cycles on the replacement route up to the packing report.
+
+## Recover after a confirmed worker exit
+
+The parent records the exact worker registration returned by the store. After it observes that its own child exited,
+it calls `store.leave(registration)`. PostgreSQL accepts the change for that registration's generation only. A
+replacement registered under the same ID keeps its permission. The update waits for any write that already holds the
+registration lock. Once the update commits, a late result from that registration is rejected. A write that committed
+before retirement remains visible through its saved receipt.
+
+Recovery can now find both abandoned Activity attempts and the old worker's advancing Workflow runs on its next scan.
+It applies the saved retry policy to each Activity. An attempt with an uncertain external effect can still require
+reconciliation. The Actor that reserved stock owns its command receipt independently, so Workflow recovery can read
+the original reservation. The stale-completion test leaves the old worker alive, retires its registration, then lets
+it really try to finish. The store rejects that result and the new worker finishes the same job.
+
+`retiredMs` measures from sending the kill to committing the registration change. `beforeOriginalExpiry` compares the
+terminal run write to the job lease recorded before the kill, using the database clock. Set `PACKING_RETIRE_ON_EXIT=0`
+to measure the lease fallback. A network timeout alone is ambiguous. In a multi-host setup the control plane needs a
+trusted exit event for the exact registration and access to the current writer. Otherwise lease recovery remains the
+safety net.
+
+The trials below alternated the two crash paths on the same machine and database. Each starts with warm workers,
+one order and 12 ms of delay in each direction on the packing route. The 800 ms job lease stays the same in both
+paths. Both completed the original job and independently verified one reservation.
+
+| Recovery path                     | Runs | Median time to retire | Median client completion | Slowest client completion | Finished before original lease expired |
+| --------------------------------- | ---: | --------------------: | -----------------------: | ------------------------: | -------------------------------------: |
+| Wait for the saved lease          |    7 |                     — |                   968 ms |                   1351 ms |                                 0 of 7 |
+| Retire the confirmed registration |    7 |                 10 ms |                   252 ms |                    257 ms |                                 7 of 7 |
 
 ## Follow the cutover
 
@@ -170,6 +202,49 @@ multiple database round trips, and the packing step. Use the elapsed stage recor
 those costs.
 
 ## Bring your own storage
+
+### Separate output bytes from permission to publish
+
+The supervisor calls the Workflow store's `leave` method with the exact registration. An adapter that supports early
+recovery must serialize that update with result commits, reject writes from the retired generation, and find unfinished
+work from that generation even while its old lease is live. The Actor store has its own contract for claiming a message,
+committing state and reply together, and replaying a command receipt. Retiring a Workflow worker does not end an Actor
+claim owned by another worker.
+
+- **PostgreSQL** supplies those Workflow operations in this drill. Many workers can use one writer and actors can
+  share a database. Each actor ID still needs one authoritative route for its state and work queue.
+- **SQLite or IndexedDB** could implement the same operations with a transaction that reads the current registration
+  and saves the result together. SQLite would need all coordinating workers to reach the same authoritative database.
+  IndexedDB can coordinate clients sharing one browser origin and storage partition. The hard-kill drill does not
+  exercise either adapter.
+- **OPFS or IPFS** can hold staged bytes or immutable artifacts. The application still needs an authoritative record
+  of the current job generation and the accepted output. A filesystem path or a content address alone cannot reject a
+  stale Workflow result.
+
+### Example for MediaD
+
+For a browser download that copies one file, MediaD's existing streaming and staging APIs are enough. A durable Workflow
+becomes useful when a background export must finish after a tab, worker, or remote encoder stops. For an HLS export,
+use one parent run for the request and child runs for independently retryable renditions. Each child inspects and plans
+against a verified source representation, then selects a browser WebCodecs worker or a server encoder with the required
+codec. A provider can own a pool or spawn threads. The Workflow worker keeps permission to save the outcome.
+
+Use a per-asset Actor only when commands can compete, such as publishing a new revision while an earlier export finishes,
+or cancelling a job while a provider sends a late reply. The Actor can record the accepted publication revision. The
+encoder writes to a staging location unique to its attempt. A finalization step verifies the staged output and updates
+the visible manifest through a generation-checked publication operation. A killed encoder can leave a staging object
+for cleanup. It cannot make that object the current rendition. MediaD's `@media/recovery` can reuse inspected facts or
+a finalized output when fresh representation evidence matches. An interrupted encode restarts unless the chosen format
+and engine provide a verified restart point.
+
+A representative integration test would export multiple renditions from the AVC/AAC fixture, kill an encoder after
+writing segments, then kill the parent after one child records a finalized output. On a replacement process, change the
+available engine and retry the publish command. Check that the manifest exposes one accepted revision, its segment
+references decode, the completed rendition is reused when evidence matches, and the old attempt cannot publish. Time
+claim replacement, encoding and publication separately. This is a proposed MediaD scenario. The packing drill proves
+the Workflow claim and Actor receipt behavior on PostgreSQL.
+
+### Storage contracts used by the drill
 
 The application passes an [Actor Store](../../packages/workflow/actors/types.ts) to the actor and an
 [ExecutionStore](../../packages/workflow/persistence.ts) to the workflow runner. The order and packing
