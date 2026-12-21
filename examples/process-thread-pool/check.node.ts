@@ -1,11 +1,14 @@
 /** Drive real subprocess and thread lifetimes without a database or timed work. */
 import { rejects } from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { it } from 'node:test';
 import { expect } from '@std/expect';
+import fc from 'fast-check';
 import * as context from '@okikio/context';
 import { open, waitFor } from './client.ts';
 import type { Request } from './protocol.ts';
+import { queryCycles } from './rounds.ts';
 
 it('grows, shrinks and drains a real subprocess thread pool', { timeout: 20_000 }, async () => {
 	await using owner = context.create({ id: 'pool-lifecycle', signal: AbortSignal.timeout(15_000) });
@@ -76,4 +79,22 @@ it('loses an in-flight plan with its process and runs it again on a replacement'
 		type: 'planned',
 		plan: { pid: replacement.handle.pid, boxes: 2 },
 	});
+});
+
+it('counts two completed SQL cycles across arbitrary TCP frame splits and ignores startup', () => {
+	// Each ReadyForQuery has a four-byte length plus a one-byte transaction status.
+	const ready = Buffer.from([90, 0, 0, 0, 5, 73]);
+	const command = Buffer.from([67, 0, 0, 0, 6, 90, 0]);
+	const replies = Buffer.concat([ready, command, ready, command, ready]);
+	fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 12 }), { minLength: 1, maxLength: 30 }), (sizes) => {
+		let complete = 0;
+		const feed = queryCycles(() => complete++);
+		let offset = 0;
+		for (const size of sizes) {
+			feed(replies.subarray(offset, offset + size));
+			offset += size;
+		}
+		feed(replies.subarray(offset));
+		expect(complete).toBe(2);
+	}));
 });

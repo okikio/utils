@@ -8,6 +8,7 @@ import postgresjs from 'postgres';
 import * as activity from '@okikio/activity';
 import * as resource from '@okikio/capability/resource';
 import * as context from '@okikio/context';
+import * as pools from '@okikio/pool';
 import * as native from '@okikio/runtime/node/worker';
 import * as actorStore from '@okikio/storage/actors/postgres';
 import * as storage from '@okikio/storage/workflow/postgres';
@@ -35,11 +36,19 @@ process.once('SIGTERM', () => stop.abort());
 if (process.send) process.once('disconnect', () => stop.abort());
 await using owner = context.create({ id: crypto.randomUUID(), signal: stop.signal });
 
+/** A stopped worker can ask the durable engine to retry this pure packing attempt. */
+class PackingMoved extends Error {}
+
 /** Hold only at an explicitly named drill event. Manual roles can continue with SIGUSR2. */
 async function report(event: string, data: object = {}, signal = owner.signal) {
 	const gate = Promise.withResolvers<void>();
 	const release = (message: unknown) => {
 		if (message === 'continue') gate.resolve();
+		if (message === 'handoff' && event === 'packing-computed' && placement === 'pool') {
+			// Stop accepting new claims before returning this attempt as retryable.
+			stop.abort();
+			gate.reject(new PackingMoved('Packing moved to another worker.'));
+		}
 	};
 	const resume = () => gate.resolve();
 	const holding = event === barrier;
@@ -93,6 +102,27 @@ if (role === 'prepare') {
 } else if (role === 'orchestrator' || role === 'worker') {
 	await using store = storage.open({ database, namespace, notifications: false });
 	const inventory = actors.open(Stock, { store: actorStore.open({ database }), scope: namespace, id: 'sku-9' });
+	// A healthy worker keeps one warmed subprocess and its thread across Activity attempts.
+	await using packing = role === 'worker' && placement === 'pool'
+		? await pools.create({
+			ctx: owner,
+			minimum: 1,
+			maximum: 1,
+			maximumWaiting: 0,
+			async create(ctx) {
+				await using setup = new AsyncDisposableStack();
+				const child = setup.use(await open(owner));
+				const reply = await child.transport.request(ctx, { type: 'plan', input: { quantity: 1 } });
+				if (reply.type !== 'planned') throw new Error('The packing pool did not warm up.');
+				await report('packing-warm', reply.plan, ctx.signal);
+				const owned = setup.move();
+				return { child, close: () => owned.disposeAsync() };
+			},
+			async close(value) {
+				await value.close();
+			},
+		})
+		: undefined;
 	const reserve = activity.implement(Reserve, {
 		async run(ctx) {
 			const ticket = await inventory.submit(ctx.input.quantity, { key: `${ctx.input.id}:reserve` });
@@ -160,8 +190,8 @@ if (role === 'prepare') {
 				await report('packing-computed', { ...result, ...observedInputs }, ctx.signal);
 				return result.boxes;
 			}
-			await using child = await open(owner);
 			if (placement === 'pool-exit') {
+				await using child = await open(owner);
 				const pending = child.transport.request(ctx, { type: 'plan', input, hold: 'packing' });
 				const failure = pending.then(() => undefined, (error: unknown) => error);
 				await waitFor(ctx, child.transport, (state) => state.held === 1);
@@ -172,7 +202,15 @@ if (role === 'prepare') {
 				await report('pool-lost', { pid: child.handle.pid }, ctx.signal);
 				throw error;
 			}
-			const result = await child.transport.request(ctx, { type: 'plan', input });
+			if (!packing) throw new Error('A packing worker needs a subprocess pool.');
+			await using lease = await packing.acquire(ctx);
+			let result;
+			try {
+				result = await lease.value.child.transport.request(ctx, { type: 'plan', input });
+			} catch (error) {
+				if (!ctx.signal.aborted) lease.invalidate(error);
+				throw error;
+			}
 			if (result.type !== 'planned') throw new Error('Packing subprocess is busy.');
 			await report('packing-computed', { ...result.plan, ...observedInputs }, ctx.signal);
 			return result.plan.boxes;
@@ -200,6 +238,7 @@ if (role === 'prepare') {
 		pollIntervalMs: 50,
 		capacity: { activations: 1, activities: 1, finalizers: 1, control: 1 },
 		classify(reason) {
+			if (reason instanceof PackingMoved) return 'transient';
 			const error = reason instanceof Error ? reason.name : '';
 			return ['ChannelClosedError', 'WorkerStoppedError', 'WorkerFaultError', 'ThreadExitedError'].includes(error)
 				? 'transient'
@@ -208,6 +247,7 @@ if (role === 'prepare') {
 	});
 	await report('ready', { pid: process.pid });
 	await worker.closed;
+	if (process.connected) process.disconnect?.();
 } else {
 	throw new Error('Choose prepare, orchestrator, worker, or actor.');
 }
