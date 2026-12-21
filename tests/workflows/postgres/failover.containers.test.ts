@@ -31,6 +31,8 @@ import { Note, NotedCounter, prepare, receiver } from '../scenarios/actors/effec
 import { evidence, until } from '../fixtures/evidence.ts';
 import * as images from '../../fixtures/images.ts';
 
+import { stagePacking } from '../fixtures/packing.ts';
+
 const command = promisify(execFile);
 const Local = engine.define({ id: 'failover.local' });
 const Store = resource.define<workflows.Store>()({
@@ -137,6 +139,7 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 			});
 		}
 		try {
+			await using regional = new AsyncDisposableStack();
 			const primary = await new PostgreSqlContainer(images.Postgres)
 				.withNetwork(network).withNetworkAliases('primary').withDatabase('test')
 				.withUsername('fixture').withPassword('fixture')
@@ -304,10 +307,28 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 						.length === 1,
 				'the interrupted query is running on the real primary',
 			);
+			const promotedUrl = new URL(primary.getConnectionUri());
+			promotedUrl.hostname = replica.getHost();
+			promotedUrl.port = String(replica.getMappedPort(5432));
+			const planned = process.env.PACKING_PLANNED_CUTOVER === '1';
+			const order = await stagePacking(regional, primary.getConnectionUri(), promotedUrl.href, {
+				artifactEndpoint: process.env.PACKING_IPFS_RPC,
+				linkDelayMs: Number(process.env.PACKING_ROUTE_DELAY_MS ?? 12),
+				planned,
+			});
 			const started = performance.now();
-			// SIGKILL the only writer. It remains stopped throughout promotion: this is
-			// explicit fencing, not an automatic election or a split-brain repair test.
-			await command('docker', ['kill', '--signal=KILL', primary.getId()]);
+			if (planned) {
+				const lsn = (await direct`select pg_current_wal_flush_lsn()::text as lsn`)[0]?.lsn;
+				expect(typeof lsn).toBe('string');
+				await until(
+					async () => (await standby`select pg_last_wal_replay_lsn() >= ${lsn}::pg_lsn as caught`)[0]?.caught,
+					'standby applied the last observed WAL before retiring the writer',
+				);
+			}
+			// Observe the old writer exit before promoting. SIGINT requests PostgreSQL fast shutdown.
+			await command('docker', ['kill', `--signal=${planned ? 'INT' : 'KILL'}`, primary.getId()]);
+			await command('docker', ['wait', primary.getId()], { timeout: 10_000 });
+			const writerStoppedMs = performance.now() - started;
 			await expect(direct`select 1`).rejects.toThrow();
 			const promoted = await replica.exec(['pg_ctl', '-D', '/tmp/standby', '-w', 'promote']);
 			expect(promoted.exitCode).toBe(0);
@@ -319,9 +340,12 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 			// synchronous target, future commits would wait for a replica that does not exist.
 			await standby.unsafe("alter system set synchronous_standby_names = ''");
 			await standby`select pg_reload_conf()`;
+			await receipt.save('regional-order.json', await order.resume());
 			const interruption = await interrupted;
 			expect(interruption.status).toBe('rejected');
-			expect(interruption.error).toMatch(/CONNECTION_CLOSED|CONNECTION_ENDED|CONNECTION_DESTROYED/);
+			expect(interruption.error).toMatch(
+				/CONNECTION_CLOSED|CONNECTION_ENDED|CONNECTION_DESTROYED|terminating connection due to administrator command/,
+			);
 			await until(
 				async () => (await database`select pg_is_in_recovery() as recovery`)[0]?.recovery === false,
 				'same multi-host pool reconnects to promoted writer',
@@ -392,6 +416,8 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 				image: images.Postgres,
 				replication,
 				recoveryMs: performance.now() - started,
+				planned,
+				writerStoppedMs,
 				interruption,
 				queued: interruptedQueries.map((query) => query.status),
 				driver: driver.version,

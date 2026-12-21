@@ -210,7 +210,11 @@ export interface ExecutionStore extends AsyncDisposable {
 	): Promise<HostType>;
 	/** Extend a still-live matching registration; an expired generation cannot be revived. */
 	renewHost(host: HostType, leaseMs: number): Promise<void>;
-	/** Mark this matching registration as drained after its local work has settled. */
+	/**
+	 * End this worker registration after a drain or a confirmed process exit. The matching generation
+	 * loses permission to save results. Recovery applies each saved attempt's retry or reconciliation policy.
+	 * Only the owner of the worker should call this operation.
+	 */
 	leave(host: HostType): Promise<void>;
 	/** Take permission to advance one matching workflow without exceeding worker capacity. */
 	activate(host: HostType, definitions: readonly IdentityType[]): Promise<ActivationType | undefined>;

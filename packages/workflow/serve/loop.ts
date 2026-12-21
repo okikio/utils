@@ -47,12 +47,14 @@ export async function loop(input: LoopType): Promise<void> {
 		let delay = 0;
 		try {
 			const pass = await input.claim();
-			const due = await input.due();
-			delay = pass.started > 0
-				? 0
-				: pass.busy
-				? busyDelay()
-				: Math.min(input.pollIntervalMs, due === 0 ? input.recoveryDelay() : due ?? input.pollIntervalMs);
+			if (pass.started === 0) {
+				if (pass.busy) delay = busyDelay();
+				else {
+					// Only ask for the next deadline when it can change how long this pass waits.
+					const due = await input.due();
+					delay = Math.min(input.pollIntervalMs, due === 0 ? input.recoveryDelay() : due ?? input.pollIntervalMs);
+				}
+			}
 			errors = 0;
 			input.succeeded();
 		} catch (error) {

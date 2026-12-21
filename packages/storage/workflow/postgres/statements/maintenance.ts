@@ -11,6 +11,7 @@ import {
 	audit,
 	cleanups,
 	events,
+	hosts,
 	instructions,
 	jobs,
 	progress,
@@ -22,6 +23,7 @@ import {
 import { clock, live, policyFilter } from './shared.ts';
 
 const r = runs.c;
+const h = hosts.c;
 const j = jobs.c;
 const i = instructions.c;
 
@@ -101,12 +103,21 @@ export function next(namespace: string, filter?: FilterType) {
 	return sql.select({ due: sql.fn.min(deadlines.c.due), now: clock }).with(deadlines).from(deadlines);
 }
 
-/** Activations whose lease ended, oldest first, locked and skipped by other recovering hosts. */
+/** Activations that lost their lease or registration, locked and skipped by other recovering hosts. */
 export function expired(namespace: string, limit: number) {
+	const owner = sql.exists(
+		sql.select({}).from(hosts).where(
+			h.namespace.eq(r.namespace),
+			h.id.eq(r.host),
+			h.generation.eq(r.host_generation),
+			h.expires.gt(clock),
+			sql.not(h.draining),
+		),
+	);
 	return sql.select({ id: r.id }).from(runs).where(
 		r.namespace.eq(namespace),
 		r.state.eq('advancing'),
-		r.expires.lte(clock),
+		sql.or(r.expires.lte(clock), sql.not(owner)),
 	).orderBy(r.expires).limit(limit).for({ skipLocked: true });
 }
 
