@@ -13,11 +13,17 @@
  * @module
  */
 import type * as schema from '@okikio/schema';
-import { ExecutionError } from '@okikio/workflow/execution';
+import { ExecutionError, type ReferenceType } from '@okikio/workflow/execution';
+import {
+	CancelControlBodySchema,
+	CancellationSchema,
+	controls,
+	RunControlBodySchema,
+	RunControlSchema,
+} from './endpoints.ts';
 import type { Inspector } from '../inspect/mod.ts';
 import type { Store } from '../store.ts';
 import {
-	CancelBodySchema,
 	DispatchesQuerySchema,
 	DrainBodySchema,
 	KeyBodySchema,
@@ -82,6 +88,21 @@ function route<Input>(
 	});
 }
 
+/** Invalid store results are server failures. Never report them as malformed caller input. */
+function output<Value>(schema: schema.Reader<Value, unknown>, value: unknown): Value {
+	try {
+		return schema.parse(value);
+	} catch (error) {
+		throw new Error('Invalid operator response.', { cause: error });
+	}
+}
+
+/** Attach the server-owned namespace after validating the public run reference. */
+function controlReference(input: schema.Output<typeof RunControlBodySchema>['ref'], namespace: string): ReferenceType {
+	const { id, scope, kind, definition, version } = input;
+	return { namespace, id, scope, definition: { kind, id: definition, version } };
+}
+
 /** Build the admin routes of one namespace. Nothing runs until a route is called. */
 export function routes(options: AdminOptionsType): readonly RouteType[] {
 	const { inspector, store } = options;
@@ -132,19 +153,35 @@ export function routes(options: AdminOptionsType): readonly RouteType[] {
 		),
 		route(
 			'POST',
-			'/runs/pause',
+			controls.pause.path,
 			control,
 			'Pause a run',
-			runBody,
-			(b, actor) => store.pause(b.ref, { actor, reason: b.reason, revision: b.revision ?? 0 }),
+			RunControlBodySchema,
+			async (b, actor) =>
+				output(
+					RunControlSchema,
+					await store.pause(controlReference(b.ref, store.namespace), {
+						actor,
+						reason: b.reason,
+						revision: b.revision ?? 0,
+					}),
+				),
 		),
 		route(
 			'POST',
-			'/runs/resume',
+			controls.resume.path,
 			control,
 			'Resume a run',
-			runBody,
-			(b, actor) => store.resume(b.ref, { actor, reason: b.reason, revision: b.revision ?? 0 }),
+			RunControlBodySchema,
+			async (b, actor) =>
+				output(
+					RunControlSchema,
+					await store.resume(controlReference(b.ref, store.namespace), {
+						actor,
+						reason: b.reason,
+						revision: b.revision ?? 0,
+					}),
+				),
 		),
 		route(
 			'POST',
@@ -160,12 +197,20 @@ export function routes(options: AdminOptionsType): readonly RouteType[] {
 		}),
 		route(
 			'POST',
-			'/runs/cancel',
+			controls.cancel.path,
 			control,
 			'Cancel the runs that match a filter',
-			CancelBodySchema,
-			(b, actor) =>
-				store.cancelWhere(b.filter, { actor, reason: b.reason, limit: b.limit, ...(b.dryRun ? { dryRun: true } : {}) }),
+			CancelControlBodySchema,
+			async (b, actor) =>
+				output(
+					CancellationSchema,
+					await store.cancelWhere(b.filter, {
+						actor,
+						reason: b.reason,
+						limit: b.limit,
+						...(b.dryRun ? { dryRun: true } : {}),
+					}),
+				),
 		),
 	]);
 }
@@ -225,6 +270,9 @@ export function handler(list: readonly RouteType[], access: AccessType): (reques
 		}
 		try {
 			if (!(await access.authorize(request, found.permission))) return json(403, { error: 'forbidden' });
+			if (found.method === 'GET' && new Set(url.searchParams.keys()).size !== url.searchParams.size) {
+				return json(400, { error: 'invalid_input', message: 'Each query parameter must appear at most once.' });
+			}
 			const raw = found.method === 'GET' ? Object.fromEntries(url.searchParams) : await request.json();
 			const actor = found.permission === 'workflow.control' ? await access.actor(request) : '';
 			return json(200, await found.handle(raw, actor));
