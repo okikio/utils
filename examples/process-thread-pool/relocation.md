@@ -42,12 +42,36 @@ attempt opens a replacement.
   Measure archive creation, the restore command, and independent verification separately. This excludes
   transfer from another host and cannot recover writes made after the backup.
 
-Run the compute comparison against a **disposable** PostgreSQL database. `crash` and `planned` select the two
-handoffs. Add `PACKING_ROUTE_DELAY_MS=12` to delay only the replacement worker's connection by 12 ms each way.
+How can a packing thread move while PostgreSQL stays in place? The replacement Activity worker keeps its database
+connection near the writer and sends just the packing input to a warm subprocess through the slow link. The subprocess
+returns a box count. The worker uses its current claim to save that count, then the orchestrator finishes the order from
+saved history. The remote thread receives neither the claim nor the connection string. The Actor's committed reservation
+remains in PostgreSQL throughout.
+
+```mermaid
+sequenceDiagram
+    participant D as PostgreSQL writer
+    participant W as Replacement Activity worker
+    participant T as Remote packing thread
+    W->>D: Claim the saved packing job
+    W->>T: Send quantity over the delayed link
+    T-->>W: Return box count
+    W->>D: Save the reply with the current claim
+```
+
+Run the comparison against a **disposable** PostgreSQL database. `crash` and `planned` select the two handoffs.
+In the default `compute` path, `PACKING_ROUTE_DELAY_MS=12` delays the packing request and reply by 12 ms each way.
+With `PACKING_HANDOFF_PATH=database`, the same delay applies to the replacement Activity worker's PostgreSQL connection,
+and its packing thread is local to the worker. Both routes use a loopback TCP proxy. The HTTP endpoint is a drill fixture
+that uses the existing packing protocol schemas and process channel. A deployment needs its own remote transport and
+resource controls.
 
 ```sh
-UTILS_TEST_DATABASE_URL=postgres://localhost/packing_test PACKING_HANDOFF=planned PACKING_RUNS=7 \
-  mise exec -- node examples/process-thread-pool/handoff.ts
+export UTILS_TEST_DATABASE_URL=postgres://localhost/packing_test
+export PACKING_HANDOFF=planned PACKING_ROUTE_DELAY_MS=12
+PACKING_HANDOFF_PATH=database PACKING_RUNS=7 mise exec -- node examples/process-thread-pool/handoff.ts
+PACKING_HANDOFF_PATH=compute PACKING_RUNS=7 mise exec -- node examples/process-thread-pool/handoff.ts
+PACKING_HANDOFF_PATH=database PACKING_TRACE_SQL=1 mise exec -- node examples/process-thread-pool/handoff.ts
 PACKING_PLANNED_CUTOVER=1 PACKING_ROUTE_DELAY_MS=0 \
   mise exec -- node --test tests/workflows/postgres/failover.containers.test.ts
 PACKING_POSTGRES_BIN="$(pg_config --bindir)" \
@@ -60,6 +84,11 @@ single writer's clock. The role routes count PostgreSQL `ReadyForQuery` messages
 are completed query cycles, inclusive of polling and transaction commands. Pipelining and extra protocol
 messages can differ from the number of physical TCP round trips. Direct control and oracle connections are
 outside those route counters. Backup and restore each have their own counters.
+
+Turn on `PACKING_TRACE_SQL` in a separate diagnostic run. It counts statements sent by the replacement client
+before and after `packing-computed`, grouped by the first SQL verb and first workflow or actor table. The trace sends
+no SQL text or parameters to the parent. It includes concurrent polling and cannot attribute the full phase time to any
+one statement. `cyclesAtComputed` counts completed PostgreSQL cycles on the replacement route up to the packing report.
 
 ## Follow the cutover
 
@@ -78,7 +107,31 @@ outside those route counters. Backup and restore each have their own counters.
    final reservation rows and checks the stock balance. It records time to retire the route, time to a usable
    promoted writer, worker registration, reservation recovery, packing, and terminal result.
 
-## Warm-worker observations
+## Planned handoff with a delayed link
+
+These local runs used Node 26.13.1 and PostgreSQL 18.3 on macOS arm64. Tests alternated the two routes with one order
+per run and 12 ms added in each direction. Both threads were warm before each move. Timing started when the
+original worker was told to drain. The final column counts only PostgreSQL traffic crossing the delayed route.
+
+| Traffic on the slow link  | Runs | Median packing report | Median terminal write | Median observed completion | Slowest observed completion | Median SQL cycles on slow link |
+| ------------------------- | ---: | --------------------: | --------------------: | -------------------------: | --------------------------: | -----------------------------: |
+| PostgreSQL                |    7 |                876 ms |               1782 ms |                    1805 ms |                     2010 ms |                            119 |
+| Packing request and reply |    7 |                115 ms |                196 ms |                     223 ms |                      562 ms |                              0 |
+
+The traced claim phase sent seven job reads, seven run reads, three host reads, and the job
+update and attempt insert. After packing, one trace showed 17 host reads, eight job reads,
+eight run reads, updates to attempts, jobs and workflow instructions, and nine commits.
+The durable worker uses these calls to choose the next job, check that it still owns the current attempt,
+and wake the run after saving the reply. The trace also includes background polling. Moving the packing request
+keeps those checks and writes beside the database. It does not reduce the number of queries the store needs.
+
+In every run, an independent database connection found the same committed reservation row before and after
+handoff. Stock stayed at seven, the client got two boxes, and resubmitting the order returned the original
+run ID. The replacement finished the same job under a newer claim generation. Three separate hard-kill trials
+on the compute route finished in a median of 955 ms and a maximum of 1006 ms. A killed worker
+leaves its claim until it expires, with an 800 ms lease in this drill.
+
+## Earlier warm-worker observations
 
 These local runs kept the database fixed. Both workers had live threads before each move. The delayed
 series added 12 ms in each direction on the replacement route only.

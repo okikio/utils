@@ -17,9 +17,14 @@ export async function recover(url: string, scenario: 'orchestrator' | 'move') {
 }
 
 /** Execute one warm-worker handoff with no infrastructure beyond the provided test database. */
-export async function handoff(url: string, mode: 'planned' | 'crash') {
+export async function handoff(url: string, mode: 'planned' | 'crash', path: 'compute' | 'database') {
 	const { stdout } = await run(process.execPath, [fileURLToPath(new URL('handoff.ts', example))], {
-		env: { UTILS_TEST_DATABASE_URL: url, PACKING_HANDOFF: mode },
+		env: {
+			UTILS_TEST_DATABASE_URL: url,
+			PACKING_HANDOFF: mode,
+			PACKING_HANDOFF_PATH: path,
+			PACKING_ROUTE_DELAY_MS: '12',
+		},
 		timeout: 30_000,
 	});
 	console.log(stdout.trimEnd());

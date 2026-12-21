@@ -1,10 +1,11 @@
-/** Add a controlled delay to a disposable database route and drop traffic without closing the connection. */
+/** Add delay or packet loss to a disposable TCP route. Count query cycles only on PostgreSQL routes. */
 import { createConnection, createServer } from 'node:net';
 import type { Socket } from 'node:net';
 import { Transform } from 'node:stream';
 import { queryCycles } from './rounds.ts';
 
 export async function route(destination: URL, delayMs: number) {
+	const postgres = destination.protocol === 'postgres:' || destination.protocol === 'postgresql:';
 	const sockets = new Set<Socket>();
 	let cycles = 0;
 	let mode: 'open' | 'silent' | 'closed' = 'open';
@@ -23,7 +24,7 @@ export async function route(destination: URL, delayMs: number) {
 				upstream.destroy();
 			});
 		}
-		const count = queryCycles(() => cycles++);
+		const count = postgres ? queryCycles(() => cycles++) : undefined;
 		function link(observe?: (bytes: Buffer) => void) {
 			return new Transform({
 				transform(bytes, _encoding, done) {
@@ -62,7 +63,7 @@ export async function route(destination: URL, delayMs: number) {
 	const url = new URL(destination);
 	url.hostname = '127.0.0.1';
 	url.port = String(address.port);
-	url.searchParams.set('sslmode', 'disable');
+	if (postgres) url.searchParams.set('sslmode', 'disable');
 	return {
 		url: url.href,
 		queryCycles: () => cycles,
