@@ -70,7 +70,7 @@ async function take(
 export async function claim(source: ClaimSourceType): Promise<PassType> {
 	let started = 0;
 	let busy = false;
-	if (source.running() && source.active('activation') < source.capacity.activations) {
+	if (source.workflows.length > 0 && source.running() && source.active('activation') < source.capacity.activations) {
 		const activation = await source.store.activate(source.host, source.workflows);
 		if (activation !== undefined) {
 			source.startActivation(activation);

@@ -31,6 +31,16 @@ function source(store: Partial<ExecutionStore>, overrides: Partial<ClaimSourceTy
 }
 
 describe('claim pass', () => {
+	it('skips database activation when the host only runs activities', async () => {
+		const { value } = source({
+			activate: async () => {
+				throw new Error('No workflow definitions are registered.');
+			},
+			take: async () => undefined,
+		});
+		expect(await claim(value)).toEqual({ started: 0, busy: false });
+	});
+
 	it('takes up to 16 activities in one batch, then finalizers up to their free slots', async () => {
 		const limits: number[] = [];
 		const { value, started } = source({
