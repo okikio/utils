@@ -17,11 +17,15 @@ export type CalendarUnit = 'day' | 'week' | 'month';
 
 /** One local calendar window, whose elapsed length can vary across clock changes. */
 export interface CalendarWindowType {
+	/** Selects calendar arithmetic when the report groups a timestamp. */
 	readonly kind: 'calendar';
+	/** Length in local calendar days, ISO weeks, or months. */
 	readonly unit: CalendarUnit;
+	/** Time zone used to find the start of each local date. */
 	readonly timeZone: string;
 }
 
+/** The report can group readings by an elapsed interval or by a local calendar period. */
 export type ReportingWindowType = WindowType | CalendarWindowType;
 
 /** One reporting interval includes start and excludes end. */
