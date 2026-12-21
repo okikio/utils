@@ -19,9 +19,17 @@ export const Stock = actors.define({
 		return { state: remaining, reply: remaining };
 	},
 });
+/** Capture changing business inputs once at admission so replay can use the original values. */
+const Quote = schema.object({
+	revision: schema.string(),
+	observedAt: schema.string(),
+	itemsPerBox: schema.number({ integer: true, minimum: 1, maximum: 10 }),
+	artifact: schema.optional(schema.string()),
+});
 const Request = schema.object({
 	id: schema.string(),
 	quantity: schema.number({ integer: true, minimum: 1, maximum: 10 }),
+	quote: schema.optional(Quote),
 });
 export const Reserve = activity.define({
 	id: 'stock.reserve',

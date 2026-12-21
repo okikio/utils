@@ -31,6 +31,8 @@ import { Note, NotedCounter, prepare, receiver } from '../scenarios/actors/effec
 import { evidence, until } from '../fixtures/evidence.ts';
 import * as images from '../../fixtures/images.ts';
 
+import { stagePacking } from '../fixtures/packing.ts';
+
 const command = promisify(execFile);
 const Local = engine.define({ id: 'failover.local' });
 const Store = resource.define<workflows.Store>()({
@@ -137,6 +139,7 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 			});
 		}
 		try {
+			await using regional = new AsyncDisposableStack();
 			const primary = await new PostgreSqlContainer(images.Postgres)
 				.withNetwork(network).withNetworkAliases('primary').withDatabase('test')
 				.withUsername('fixture').withPassword('fixture')
@@ -304,6 +307,13 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 						.length === 1,
 				'the interrupted query is running on the real primary',
 			);
+			const promotedUrl = new URL(primary.getConnectionUri());
+			promotedUrl.hostname = replica.getHost();
+			promotedUrl.port = String(replica.getMappedPort(5432));
+			const order = await stagePacking(regional, primary.getConnectionUri(), promotedUrl.href, {
+				artifactEndpoint: process.env.PACKING_IPFS_RPC,
+				linkDelayMs: Number(process.env.PACKING_ROUTE_DELAY_MS ?? 12),
+			});
 			const started = performance.now();
 			// SIGKILL the only writer. It remains stopped throughout promotion: this is
 			// explicit fencing, not an automatic election or a split-brain repair test.
@@ -416,6 +426,7 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 					acknowledgedActorTicketsLost: 0,
 				},
 			});
+			await receipt.save('regional-order.json', await order.resume());
 			const dump = await replica.exec(['pg_dump', '-U', 'fixture', '-d', 'test']);
 			expect(dump.exitCode).toBe(0);
 			await receipt.save('promoted.sql', dump.output);

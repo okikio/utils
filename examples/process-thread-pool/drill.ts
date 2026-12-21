@@ -2,71 +2,14 @@
 import '@okikio/dispose/polyfill';
 import '@okikio/duration/polyfill';
 import { deepStrictEqual, equal, notEqual, ok, rejects } from 'node:assert/strict';
-import { fork } from 'node:child_process';
 import process from 'node:process';
 import { setTimeout as pause } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
-import * as context from '@okikio/context';
 import postgresjs from 'postgres';
 import * as storage from '@okikio/storage/workflow/postgres';
 import * as actorStore from '@okikio/storage/actors/postgres';
 import * as workflow from '@okikio/workflow';
 import { Packing, Policy } from './order.ts';
-
-interface Event {
-	readonly event: string;
-	readonly pid?: number;
-	readonly thread?: number;
-	readonly sequence?: number;
-}
-
-/** A confirmed event or exit lets the drill stop the intended process without a timing guess. */
-function launch(url: string, namespace: string, role: string, placement = '', barrier = '') {
-	const child = fork(fileURLToPath(new URL('./role.ts', import.meta.url)), [role, placement, barrier], {
-		env: { UTILS_TEST_DATABASE_URL: url, PACKING_NAMESPACE: namespace },
-		stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
-	});
-	const events = new Map<string, PromiseWithResolvers<Event>>();
-	function notification(name: string) {
-		let entry = events.get(name);
-		if (entry === undefined) {
-			entry = Promise.withResolvers<Event>();
-			events.set(name, entry);
-		}
-		return entry;
-	}
-	const exited = Promise.withResolvers<{ code: number | null; signal: string | null }>();
-	child.once('error', exited.reject);
-	child.once('exit', (code, signal) => exited.resolve({ code, signal }));
-	void exited.promise.catch(() => {});
-	child.on('message', (event: Event) => notification(event.event).resolve(event));
-	async function event(name: string): Promise<Event> {
-		return await context.observe(
-			AbortSignal.timeout(18_000),
-			Promise.race([
-				notification(name).promise,
-				exited.promise.then(({ code, signal }) => {
-					throw new Error(`${role}/${placement} exited (${code ?? signal}) before ${name}.`);
-				}),
-			]),
-		);
-	}
-	async function kill() {
-		child.kill('SIGKILL');
-		return await exited.promise;
-	}
-	return {
-		event,
-		kill,
-		exited: exited.promise,
-		continue() {
-			child.send('continue');
-		},
-		async [Symbol.asyncDispose]() {
-			await kill();
-		},
-	};
-}
+import { launch } from './launch.ts';
 
 export interface DatabaseRestart {
 	crash(): Promise<void>;
@@ -217,5 +160,11 @@ export async function drill(url: string, scenario: 'orchestrator' | 'move' | 'da
 if (import.meta.main) {
 	const url = process.env.UTILS_TEST_DATABASE_URL;
 	if (!url) throw new Error('Set UTILS_TEST_DATABASE_URL to a disposable PostgreSQL database.');
-	for (const scenario of ['orchestrator', 'move'] as const) console.log(await drill(url, scenario));
+	const scenario = process.argv[2];
+	if (scenario !== undefined && scenario !== 'orchestrator' && scenario !== 'move') {
+		throw new Error('Choose orchestrator or move.');
+	}
+	for (const selected of scenario === undefined ? ['orchestrator', 'move'] as const : [scenario] as const) {
+		console.log(await drill(url, selected));
+	}
 }

@@ -17,6 +17,7 @@ import { open, waitFor } from './client.ts';
 import { Local, Plan, Policy, program, Reserve, Stock } from './order.ts';
 import { planner } from './protocol.ts';
 import { boxes } from './packing.ts';
+import { ipfs } from './artifacts.ts';
 
 const [role, requestedPlacement = 'pool', barrier = ''] = process.argv.slice(2);
 const placement = requestedPlacement || 'pool';
@@ -103,10 +104,33 @@ if (role === 'prepare') {
 	});
 	const plan = activity.implement(Plan, {
 		async run(ctx) {
-			const input = { quantity: ctx.input.quantity };
+			const input = ctx.input.quote === undefined
+				? { quantity: ctx.input.quantity }
+				: { quantity: ctx.input.quantity, itemsPerBox: ctx.input.quote.itemsPerBox };
+			const quote = ctx.input.quote;
+			const endpoint = process.env.PACKING_IPFS_RPC;
+			let artifactReadMs: number | undefined;
+			if (quote?.artifact !== undefined) {
+				if (endpoint === undefined) throw new Error('Set PACKING_IPFS_RPC to read this saved quote artifact.');
+				const started = performance.now();
+				const bytes = await ipfs(new URL(endpoint)).get(quote.artifact, ctx.signal);
+				artifactReadMs = performance.now() - started;
+				const expected = JSON.stringify({
+					revision: quote.revision,
+					observedAt: quote.observedAt,
+					itemsPerBox: quote.itemsPerBox,
+				});
+				if (new TextDecoder().decode(bytes) !== expected) throw new Error('Saved quote and IPFS artifact differ.');
+			}
+			const observedInputs = {
+				artifactReadMs,
+				quote: ctx.input.quote,
+				observedAt: new Date().toISOString(),
+				workerItemsPerBox: process.env.PACKING_ITEMS_PER_BOX,
+			};
 			if (placement === 'process') {
-				await report('packing-computed', { pid: process.pid, thread: threadId }, ctx.signal);
-				return boxes(input.quantity);
+				await report('packing-computed', { pid: process.pid, thread: threadId, ...observedInputs }, ctx.signal);
+				return boxes(input.quantity, input.itemsPerBox);
 			}
 			if (placement === 'thread' || placement === 'thread-exit' || placement === 'thread-handoff') {
 				if (placement !== 'thread') {
@@ -133,7 +157,7 @@ if (role === 'prepare') {
 					thread: { env: {} },
 				});
 				const result = await thread.request(ctx, input);
-				await report('packing-computed', result, ctx.signal);
+				await report('packing-computed', { ...result, ...observedInputs }, ctx.signal);
 				return result.boxes;
 			}
 			await using child = await open(owner);
@@ -150,7 +174,7 @@ if (role === 'prepare') {
 			}
 			const result = await child.transport.request(ctx, { type: 'plan', input });
 			if (result.type !== 'planned') throw new Error('Packing subprocess is busy.');
-			await report('packing-computed', result.plan, ctx.signal);
+			await report('packing-computed', { ...result.plan, ...observedInputs }, ctx.signal);
 			return result.plan.boxes;
 		},
 	});

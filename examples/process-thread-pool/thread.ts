@@ -9,9 +9,9 @@ import { boxes } from './packing.ts';
 
 await using server = worker.serve({
 	protocol: planner,
-	run({ quantity }) {
+	run({ quantity, itemsPerBox }) {
 		if (process.env.PACKING_EXIT_THREAD === '1') process.exit(71);
-		return { pid: process.pid, thread: threadId, boxes: boxes(quantity) };
+		return { pid: process.pid, thread: threadId, boxes: boxes(quantity, itemsPerBox) };
 	},
 });
 await server.closed;
