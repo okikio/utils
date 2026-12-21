@@ -5,11 +5,13 @@ import process from 'node:process';
 import { threadId } from 'node:worker_threads';
 import * as worker from '@okikio/runtime/node/worker';
 import { planner } from './protocol.ts';
+import { boxes } from './packing.ts';
 
 await using server = worker.serve({
 	protocol: planner,
 	run({ quantity }) {
-		return { pid: process.pid, thread: threadId, boxes: Math.ceil(quantity / 2) };
+		if (process.env.PACKING_EXIT_THREAD === '1') process.exit(71);
+		return { pid: process.pid, thread: threadId, boxes: boxes(quantity) };
 	},
 });
 await server.closed;
