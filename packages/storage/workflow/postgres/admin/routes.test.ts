@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as endpoint from '@okikio/server/endpoint';
 import { ExecutionError } from '@okikio/workflow/execution';
-import { controls, handler, routes } from './mod.ts';
+import { controls, explain, handler, reads, routes } from './mod.ts';
 import type { AdminOptionsType } from './mod.ts';
 
 const run = { id: 'run-a', scope: 'imports', kind: 'workflow', definition: 'copy', version: '1' };
@@ -10,8 +10,28 @@ const body = { ref: run, revision: 8, reason: 'Inspect a stuck import.' };
 
 describe('operator run controls', () => {
 	it('projects wire fields and success responses from the route declarations', async () => {
-		const document = await endpoint.openapi(Object.values(controls), { title: 'Workflow admin', version: '1' });
-		expect(Object.keys(document.paths)).toEqual(['/runs/pause', '/runs/resume', '/runs/cancel']);
+		const document = await endpoint.openapi([...Object.values(controls), ...Object.values(reads), explain], {
+			title: 'Workflow admin',
+			version: '1',
+		});
+		expect(Object.keys(document.paths)).toEqual([
+			'/runs/pause',
+			'/runs/resume',
+			'/runs/cancel',
+			'/scopes/configure',
+			'/constraints/configure',
+			'/hosts/drain',
+			'/runs/rerun',
+			'/runs/promote',
+			'/scopes',
+			'/constraints',
+			'/capacity',
+			'/hosts',
+			'/queue',
+			'/dispatches',
+			'/runs/inspect',
+			'/runs/explain',
+		]);
 		expect(document.paths['/runs/pause']?.post).toMatchObject({
 			requestBody: { content: { 'application/json': { schema: { required: ['ref', 'reason'] } } } },
 			responses: { 200: { content: { 'application/json': { schema: { required: ['paused', 'revision'] } } } } },

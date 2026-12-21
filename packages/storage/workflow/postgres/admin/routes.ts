@@ -12,28 +12,30 @@
  *
  * @module
  */
-import type * as schema from '@okikio/schema';
+import * as schema from '@okikio/schema';
 import { ExecutionError, type ReferenceType } from '@okikio/workflow/execution';
 import {
 	CancelControlBodySchema,
 	CancellationSchema,
 	controls,
+	DrainControlBodySchema,
+	DrainResultSchema,
+	explain,
+	ExplainQuerySchema,
+	ExplanationSchema,
+	KeyControlBodySchema,
+	PromoteBodySchema,
+	PromotionSchema,
+	RerunResultSchema,
+	RevisionSchema,
 	RunControlBodySchema,
 	RunControlSchema,
+	ScopeControlBodySchema,
 } from './endpoints.ts';
+import { Query, reads, View } from './read-endpoints.ts';
 import type { Inspector } from '../inspect/mod.ts';
 import type { Store } from '../store.ts';
-import {
-	DispatchesQuerySchema,
-	DrainBodySchema,
-	KeyBodySchema,
-	PageSchema,
-	QueueQuerySchema,
-	RunBodySchema,
-	RunQuerySchema,
-	ScopeBodySchema,
-	ScopesQuerySchema,
-} from './schemas.ts';
+import { DispatchesQuerySchema, PageSchema, QueueQuerySchema, RunQuerySchema, ScopesQuerySchema } from './schemas.ts';
 
 /** What a route needs the caller to be allowed to do. */
 export type PermissionType = 'workflow.read' | 'workflow.control';
@@ -103,53 +105,115 @@ function controlReference(input: schema.Output<typeof RunControlBodySchema>['ref
 	return { namespace, id, scope, definition: { kind, id: definition, version } };
 }
 
+/** Validate its wire shape before applying the query decoder's defaults and text conversions. */
+function query<Wire, Value>(
+	wire: schema.Reader<Wire, unknown>,
+	read: schema.Reader<Value, unknown>,
+): schema.Reader<Value, unknown> {
+	return schema.define((raw) => read.parse(wire.parse(raw)));
+}
+
 /** Build the admin routes of one namespace. Nothing runs until a route is called. */
 export function routes(options: AdminOptionsType): readonly RouteType[] {
 	const { inspector, store } = options;
 	const read = 'workflow.read', control = 'workflow.control';
-	const runQuery = RunQuerySchema(store.namespace), runBody = RunBodySchema(store.namespace);
+	const runQuery = RunQuerySchema(store.namespace);
 	return Object.freeze([
-		route('GET', '/scopes', read, 'Scope policies and live counts', ScopesQuerySchema, (q) => inspector.scopes(q)),
-		route('GET', '/constraints', read, 'Constraint keys and live claims', PageSchema, (q) => inspector.constraints(q)),
-		route('GET', '/capacity', read, 'Capacity units per owner', PageSchema, (q) => inspector.capacity(q)),
-		route('GET', '/hosts', read, 'Registered hosts and their claims', PageSchema, (q) => inspector.hosts(q)),
-		route('GET', '/queue', read, 'Runs of one scope', QueueQuerySchema, (q) => inspector.queue(q)),
 		route(
 			'GET',
-			'/dispatches',
+			reads.scopes.path,
+			read,
+			'Scope policies and live counts',
+			query(Query.scopes, ScopesQuerySchema),
+			async (q) => output(View.scopes, await inspector.scopes(q)),
+		),
+		route(
+			'GET',
+			reads.constraints.path,
+			read,
+			'Constraint keys and live claims',
+			query(Query.page, PageSchema),
+			async (q) => output(View.constraints, await inspector.constraints(q)),
+		),
+		route(
+			'GET',
+			reads.capacity.path,
+			read,
+			'Capacity units per owner',
+			query(Query.page, PageSchema),
+			async (q) => output(View.capacity, await inspector.capacity(q)),
+		),
+		route(
+			'GET',
+			reads.hosts.path,
+			read,
+			'Registered hosts and their claims',
+			query(Query.page, PageSchema),
+			async (q) => output(View.hosts, await inspector.hosts(q)),
+		),
+		route(
+			'GET',
+			reads.queue.path,
+			read,
+			'Runs of one scope',
+			query(Query.queue, QueueQuerySchema),
+			async (q) => output(View.queue, await inspector.queue(q)),
+		),
+		route(
+			'GET',
+			reads.dispatches.path,
 			read,
 			'Claims per minute of a scope',
-			DispatchesQuerySchema,
-			(q) => inspector.dispatches(q),
+			query(Query.dispatches, DispatchesQuerySchema),
+			async (q) => output(View.dispatches, await inspector.dispatches(q)),
 		),
-		route('GET', '/runs/inspect', read, 'One run and its jobs', runQuery, (q) => inspector.inspect(q.ref)),
-		route('GET', '/runs/explain', read, 'Why one job is or is not claimed', runQuery, (q) => {
-			if (q.job === undefined) throw new TypeError('job is required.');
-			return inspector.explain(q.ref, q.job);
-		}),
+		route(
+			'GET',
+			reads.inspect.path,
+			read,
+			'One run and its jobs',
+			query(Query.inspect, runQuery),
+			async (q) => output(View.inspect, await inspector.inspect(q.ref)),
+		),
+		route(
+			'GET',
+			explain.path,
+			read,
+			'Why one job is or is not claimed',
+			ExplainQuerySchema,
+			async (q) => output(ExplanationSchema, await inspector.explain(controlReference(q, store.namespace), q.job)),
+		),
 		route(
 			'POST',
-			'/scopes/configure',
+			controls.configureScope.path,
 			control,
 			'Save a scope policy',
-			ScopeBodySchema,
-			(b, actor) => store.configureScope(b.scope, b.policy, { actor, reason: b.reason, ...revision(b.revision) }),
+			ScopeControlBodySchema,
+			async (b, actor) =>
+				output(
+					RevisionSchema,
+					await store.configureScope(b.scope, b.policy ?? {}, { actor, reason: b.reason, ...revision(b.revision) }),
+				),
 		),
 		route(
 			'POST',
-			'/constraints/configure',
+			controls.configureConstraint.path,
 			control,
 			'Save a key policy',
-			KeyBodySchema,
-			(b, actor) => store.configureConstraint(b.key, b.policy, { actor, reason: b.reason, ...revision(b.revision) }),
+			KeyControlBodySchema,
+			async (b, actor) =>
+				output(
+					RevisionSchema,
+					await store.configureConstraint(b.key, b.policy ?? {}, { actor, reason: b.reason, ...revision(b.revision) }),
+				),
 		),
 		route(
 			'POST',
-			'/hosts/drain',
+			controls.drain.path,
 			control,
 			'Stop new claims on a host',
-			DrainBodySchema,
-			(b, actor) => store.drainHost(b.id, { actor, reason: b.reason }),
+			DrainControlBodySchema,
+			async (b, actor) => output(DrainResultSchema, await store.drainHost(b.id, { actor, reason: b.reason })),
 		),
 		route(
 			'POST',
@@ -185,16 +249,36 @@ export function routes(options: AdminOptionsType): readonly RouteType[] {
 		),
 		route(
 			'POST',
-			'/runs/rerun',
+			controls.rerun.path,
 			control,
 			'Run an ended root run again',
-			runBody,
-			(b, actor) => store.rerun(b.ref, { actor, reason: b.reason, ...revision(b.revision) }),
+			RunControlBodySchema,
+			async (b, actor) =>
+				output(
+					RerunResultSchema,
+					await store.rerun(controlReference(b.ref, store.namespace), {
+						actor,
+						reason: b.reason,
+						...revision(b.revision),
+					}),
+				),
 		),
-		route('POST', '/runs/promote', control, 'Move a ready job to another band', runBody, (b, actor) => {
-			if (b.job === undefined || b.band === undefined) throw new TypeError('job and band are required.');
-			return store.promote(b.ref, b.job, b.band, { actor, reason: b.reason, ...revision(b.revision) });
-		}),
+		route(
+			'POST',
+			controls.promote.path,
+			control,
+			'Move a ready job to another band',
+			PromoteBodySchema,
+			async (b, actor) =>
+				output(
+					PromotionSchema,
+					await store.promote(controlReference(b.ref, store.namespace), b.job, b.band, {
+						actor,
+						reason: b.reason,
+						...revision(b.revision),
+					}),
+				),
+		),
 		route(
 			'POST',
 			controls.cancel.path,
