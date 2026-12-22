@@ -257,5 +257,5 @@ pending retains its own cancellation contract.
 Use `aggregation.calendar('day', 'America/New_York')` when the report counts work by the customer's local date.
 Calendar weeks start on Monday. Each interval includes its start and excludes its end. A local day can contain 23
 or 25 elapsed hours at a daylight-saving change. For uniform 24-hour intervals, use a fixed elapsed window.
-The time zone is required, so the host's local setting cannot silently shift a report. Readers use Temporal's time-zone
-data. Missing or invalid event times retain their contributions in the unattributed group.
+The time zone is required, so the host's local setting cannot silently shift a report. Calendar arithmetic uses Duration's local Temporal provider. Applications can install Duration's global
+polyfill explicitly for dependencies that read global Temporal. Missing or invalid event times retain their contributions in the unattributed group.

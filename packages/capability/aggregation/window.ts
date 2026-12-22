@@ -1,5 +1,6 @@
 /** Elapsed event-time windows. These definitions start no timers. @module */
 import { elapsed } from '@okikio/duration';
+import { temporal } from '@okikio/duration/temporal';
 
 /** Portable milliseconds with an explicit alignment relative to the Unix epoch. */
 export interface WindowType {
@@ -65,12 +66,12 @@ export function sliding(
 export function calendar(unit: CalendarUnit, timeZone: string): CalendarWindowType {
 	if (unit !== 'day' && unit !== 'week' && unit !== 'month') throw new TypeError('Unknown calendar unit.');
 	// Resolve the zone at declaration time, even if the eventual source is empty.
-	const zone = Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(timeZone).timeZoneId;
+	const zone = temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(timeZone).timeZoneId;
 	return Object.freeze({ kind: 'calendar', unit, timeZone: zone });
 }
 
 function calendarPeriod(window: CalendarWindowType, at: number): PeriodType {
-	const date = Temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(window.timeZone).toPlainDate();
+	const date = temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(window.timeZone).toPlainDate();
 	const first = window.unit === 'month'
 		? date.with({ day: 1 })
 		: window.unit === 'week'
