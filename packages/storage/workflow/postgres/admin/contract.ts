@@ -11,7 +11,7 @@ export type OperatorEndpoint<
 	Output,
 > = EndpointDefinition<
 	Path,
-	{},
+	Record<never, never>,
 	readonly [
 		EndpointOperation<
 			Method,
