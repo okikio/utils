@@ -1,5 +1,11 @@
 # @okikio/sql
 
+## 0.1.3 — 2026-12-22
+
+### Patch changes
+
+- Use the same invocation construction across SQL helpers and the PostgreSQL function catalog.
+
 ## 0.1.2 — 2026-12-18
 
 ### Patch changes
