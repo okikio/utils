@@ -8,7 +8,7 @@
 
 ### Patch changes
 
-- Updated dependencies: @okikio/capability (npm)@0.2.0, @okikio/collection (npm)@0.1.4, @okikio/context (npm)@0.1.4, @okikio/http (npm)@0.1.4, @okikio/result (npm)@0.1.4, @okikio/scheduler (npm)@0.1.4, @okikio/schema (npm)@0.1.4, @okikio/server (npm)@0.1.4, @okikio/telemetry (npm)@0.1.4, @okikio/workflow (npm)@0.1.4
+- Updated dependencies: @okikio/capability (npm)@0.2.0, @okikio/collection (npm)@0.1.4, @okikio/context (npm)@0.1.4, @okikio/http (npm)@0.1.4, @okikio/result (npm)@0.1.4, @okikio/scheduler (npm)@0.1.4, @okikio/schema (npm)@0.1.4, @okikio/server (npm)@0.1.4, @okikio/sql (npm)@0.1.3, @okikio/telemetry (npm)@0.1.4, @okikio/workflow (npm)@0.1.4
 
 ## 0.1.3 — 2026-12-18
 

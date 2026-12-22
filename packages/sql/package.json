@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/sql",
-	"version": "0.1.2",
+	"version": "0.1.3",
 	"description": "Build and compose type-checked SQL while keeping database client and dialect choices explicit.",
 	"type": "module",
 	"engines": {

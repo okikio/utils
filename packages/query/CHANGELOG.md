@@ -8,7 +8,7 @@
 
 ### Patch changes
 
-- Updated dependencies: @okikio/collection (npm)@0.1.4, @okikio/hash (npm)@0.1.4, @okikio/schema (npm)@0.1.4
+- Updated dependencies: @okikio/collection (npm)@0.1.4, @okikio/hash (npm)@0.1.4, @okikio/schema (npm)@0.1.4, @okikio/sql (npm)@0.1.3
 
 ## 0.1.3 — 2026-12-18
 
