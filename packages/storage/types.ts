@@ -148,3 +148,66 @@ export type {
 	RetryPolicy,
 	TimeoutPolicy,
 } from '@okikio/capability/resilience/types';
+
+// Types reachable from the public workflow operator endpoint declarations.
+export type { OperatorEndpoint } from './workflow/postgres/admin/contract.ts';
+export type {
+	AuditInput,
+	BandType,
+	CancellationInput,
+	Kind,
+	Limits,
+	Post,
+	Rev,
+	RunControlInput,
+	RunInput,
+	RunReference,
+} from './workflow/postgres/admin/endpoints.ts';
+export type { Get, Page, RunQuery } from './workflow/postgres/admin/read-endpoints.ts';
+export type { CatalogLike, DefinitionInput, ValuedCatalogEntry } from '@okikio/collection/catalog';
+export type { CatalogBrand, CatalogSelectionBrand } from '@okikio/collection/catalog/types';
+export type { EffectDefinitions } from '@okikio/capability/effect';
+export type { RequirementInput } from '@okikio/capability/requirement';
+export type { ResilienceInput } from '@okikio/capability/resilience';
+export type {
+	ProblemDefinition,
+	ProblemExample,
+	ProblemExtensionContract,
+	ProblemProviderMetadata,
+	ProblemRetryPolicy,
+	ProblemSeverity,
+	ProblemStatus,
+} from '@okikio/http/problem';
+export type { BareQueryParameterPolicy, RequestParsingLimits, RequestParsingOptions } from '@okikio/http/request/types';
+export type {
+	HeaderValue,
+	PaginationResponsePolicy,
+	ResponseDefinition,
+	ResponseEnvelope,
+	ResponseExample,
+	ResponseHeaders,
+	ResponseMode,
+	ResponseSchema,
+	ResponseStatus,
+} from '@okikio/http/response';
+export type {
+	EndpointContributions,
+	EndpointDefinition,
+	EndpointDocumentation,
+	EndpointExample,
+	EndpointInput,
+	EndpointInputSlot,
+	EndpointInputSlots,
+	EndpointMethod,
+	EndpointOperation,
+	EndpointResourceDefinition,
+	EndpointSchema,
+} from '@okikio/server/endpoint';
+export type {
+	MiddlewareContextDefinition,
+	MiddlewareDefinition,
+	MiddlewareInput,
+	MiddlewareLane,
+	MiddlewareResourceDefinition,
+	MiddlewareUse,
+} from '@okikio/server/middleware';

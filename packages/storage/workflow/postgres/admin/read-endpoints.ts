@@ -2,6 +2,8 @@
 import * as endpoint from '@okikio/server/endpoint';
 import * as response from '@okikio/http/response';
 import * as schema from '@okikio/schema';
+import type { OperatorEndpoint } from './contract.ts';
+import type { Inspector } from '../inspect/mod.ts';
 import { ExplainQuerySchema, ExplanationSchema } from './endpoints.ts';
 
 const text = schema.string();
@@ -169,7 +171,7 @@ function read<
 	view: V,
 	description: string,
 ) {
-	return endpoint.get({
+	const definition = {
 		id: `workflow.${id}`,
 		path,
 		query,
@@ -177,11 +179,51 @@ function read<
 			id: `workflow.${id}.view`,
 			description,
 		})],
-	});
+	} as const;
+	return endpoint.get<Path, typeof definition>(definition);
 }
 
+/** Pagination fields as they arrive in a URL. */
+export type Page = { limit?: string | undefined; after?: string | undefined };
+/** Run identity supplied as URL fields. */
+export type RunQuery = {
+	id: string;
+	scope: string;
+	kind: 'activity' | 'workflow';
+	definition: string;
+	version: string;
+};
+/** An operator read with a view returned by the inspector. */
+export type Get<Path extends string, Input, Operation extends keyof Inspector> = OperatorEndpoint<
+	Path,
+	'get',
+	Input,
+	Awaited<ReturnType<Inspector[Operation]>>
+>;
+
 /** Read contracts reusable by any host that serves the operator views. */
-export const reads = {
+export const reads: {
+	/** Scope policies and live counts. */
+	readonly scopes: Get<'/scopes', Page & { prefix?: string | undefined }, 'scopes'>;
+	/** Constraint keys and live claims. */
+	readonly constraints: Get<'/constraints', Page, 'constraints'>;
+	/** Capacity units per owner. */
+	readonly capacity: Get<'/capacity', Page, 'capacity'>;
+	/** Registered hosts and claims. */
+	readonly hosts: Get<'/hosts', Page, 'hosts'>;
+	/** Runs in a selected scope. */
+	readonly queue: Get<'/queue', Page & { scope: string; states?: string | undefined }, 'queue'>;
+	/** Dispatch counts per minute. */
+	readonly dispatches: Get<
+		'/dispatches',
+		Page & { scope?: string | undefined; from: string; to: string },
+		'dispatches'
+	>;
+	/** Saved run and activity job metadata. */
+	readonly inspect: Get<'/runs/inspect', RunQuery & { job?: string | undefined }, 'inspect'>;
+	/** Claim checks in evaluation order. */
+	readonly explain: Get<'/runs/explain', RunQuery & { job: string }, 'explain'>;
+} = {
 	scopes: read('scopes', '/scopes', Query.scopes, View.scopes, 'Scope policies and live counts.'),
 	constraints: read('constraints', '/constraints', Query.page, View.constraints, 'Constraint keys and live claims.'),
 	capacity: read('capacity', '/capacity', Query.page, View.capacity, 'Capacity units per owner.'),
