@@ -23,3 +23,13 @@ export { accumulate } from './reduce.ts';
 export { evaluate } from './evaluate.ts';
 export { calendar, fixed, sliding } from './window.ts';
 export type * from './types.ts';
+export { funnel, retention, sessions, transitions } from './sequence.ts';
+export type {
+	EventType,
+	FunnelStepType,
+	RetentionPeriodType,
+	SequenceCoverageType,
+	SequenceOptions,
+	SessionType,
+	TransitionType,
+} from './sequence.ts';

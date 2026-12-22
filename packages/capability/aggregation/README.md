@@ -259,3 +259,33 @@ Calendar weeks start on Monday. Each interval includes its start and excludes it
 or 25 elapsed hours at a daylight-saving change. For uniform 24-hour intervals, use a fixed elapsed window.
 The time zone is required, so the host's local setting cannot silently shift a report. Calendar arithmetic uses Duration's local Temporal provider. Applications can install Duration's global
 polyfill explicitly for dependencies that read global Temporal. Missing or invalid event times retain their contributions in the unattributed group.
+
+### Report on ordered events
+
+Use `sessions()` to group one subject's activity by idle gaps, `funnel()` to count how many subjects completed
+each step in order, `retention()` to measure who returned in later periods, and `transitions()` to count
+adjacent state changes. Each function takes an iterable of `{ subject, at, name }` events. `at` is the observed
+time in epoch milliseconds. Sort order is local to each subject. For equal timestamps, supply the events in
+their authoritative order, such as the order of saved workflow history.
+
+```ts runnable=order-funnel.ts
+import { funnel } from '@okikio/capability/aggregation';
+
+const report = funnel([
+  { subject: 'order-1', at: 0, name: 'accepted' },
+  { subject: 'order-1', at: 1000, name: 'reserved' },
+  { subject: 'order-2', at: 1000, name: 'accepted' },
+], { steps: ['accepted', 'reserved'], within: { seconds: 5 } });
+console.log(report.steps.map((step) => step.subjects).join(", "));
+```
+
+```text output
+2, 1
+```
+
+A retention period of one day starts 24 elapsed hours after the first entry event. Pass `through` from the
+source's verified observation range so only fully observed periods enter the denominator. Duplicate return
+events count once per subject and period. Provide one authorized population and deduplicate deliveries before
+calculating a report. These functions retain the events they read, up to `maximumRecords` (100,000 by default).
+An incomplete subject, timestamp or event name increments `coverage.unattributed` because the event cannot be
+ordered or assigned reliably.
