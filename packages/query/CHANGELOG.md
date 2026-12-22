@@ -1,5 +1,15 @@
 # @okikio/query
 
+## 0.2.0 — 2026-12-22
+
+### Minor changes
+
+- [896bc505](https://github.com/okikio/utils/commit/896bc505c6deaf4a580544c27492be9a8e2dca1e) Add typed query selections that preserve missing values, meter archives that retain their saved definitions, and bounded reports over measured observations. The Utils umbrella exposes the focused entry points.
+
+### Patch changes
+
+- Updated dependencies: @okikio/collection (npm)@0.1.4, @okikio/hash (npm)@0.1.4, @okikio/schema (npm)@0.1.4
+
 ## 0.1.3 — 2026-12-18
 
 ### Patch changes

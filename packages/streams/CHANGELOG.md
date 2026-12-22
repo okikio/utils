@@ -1,5 +1,11 @@
 # @okikio/streams
 
+## 0.1.4 — 2026-12-22
+
+### Patch changes
+
+- Updated dependencies: @okikio/schema (npm)@0.1.4
+
 ## 0.1.3 — 2026-12-18
 
 ### Patch changes

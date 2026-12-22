@@ -1,5 +1,15 @@
 # @okikio/utils
 
+## 0.2.0 — 2026-12-22
+
+### Minor changes
+
+- [896bc505](https://github.com/okikio/utils/commit/896bc505c6deaf4a580544c27492be9a8e2dca1e) Add typed query selections that preserve missing values, meter archives that retain their saved definitions, and bounded reports over measured observations. The Utils umbrella exposes the focused entry points.
+
+### Patch changes
+
+- Updated dependencies: @okikio/activity (npm)@0.1.4, @okikio/authz (npm)@0.1.4, @okikio/capability (npm)@0.2.0, @okikio/collection (npm)@0.1.4, @okikio/context (npm)@0.1.4, @okikio/env (npm)@0.1.4, @okikio/format (npm)@0.1.4, @okikio/hash (npm)@0.1.4, @okikio/hono (npm)@0.1.4, @okikio/http (npm)@0.1.4, @okikio/input (npm)@0.1.4, @okikio/pool (npm)@0.1.4, @okikio/query (npm)@0.2.0, @okikio/result (npm)@0.1.4, @okikio/runtime (npm)@0.1.4, @okikio/scheduler (npm)@0.1.4, @okikio/schema (npm)@0.1.4, @okikio/server (npm)@0.1.4, @okikio/storage (npm)@0.2.0, @okikio/streams (npm)@0.1.4, @okikio/task (npm)@0.1.4, @okikio/telemetry (npm)@0.1.4, @okikio/worker (npm)@0.1.4, @okikio/workflow (npm)@0.1.4
+
 ## 0.1.3 — 2026-12-18
 
 ### Patch changes
