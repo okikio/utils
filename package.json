@@ -24,6 +24,7 @@
 		"release": "mise run release"
 	},
 	"overrides": {
+		"mysql2": "3.25.0",
 		"archiver-utils@5.0.2": {
 			"glob": "14.0.6"
 		},

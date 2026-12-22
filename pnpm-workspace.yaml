@@ -27,6 +27,7 @@ minimumReleaseAgeExclude:
   - '@electric-sql/pglite-socket@0.3.0'
 
 overrides:
+  'mysql2': '3.25.0'
   # Match package.json's Deno overrides for the private ORM fixtures. The pinned callers
   # use Effect's schema decoding and UUID's CommonJS v1/v4 exports.
   '@prisma/config@7.10.1>effect': '3.22.1'
