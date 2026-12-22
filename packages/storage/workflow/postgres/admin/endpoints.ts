@@ -2,6 +2,7 @@
 import * as endpoint from '@okikio/server/endpoint';
 import * as response from '@okikio/http/response';
 import * as schema from '@okikio/schema';
+import type { OperatorEndpoint } from './contract.ts';
 import { checks } from '../inspect/schemas.ts';
 
 const kind = schema.union([schema.literal('activity'), schema.literal('workflow')]);
@@ -158,8 +159,84 @@ const promoted = response.ok(PromotionSchema, {
 	id: 'workflow.run.promoted',
 	description: 'Queue leaf the job now belongs to.',
 });
+/** Kinds of definitions a workflow operator can address. */
+export type Kind = 'activity' | 'workflow';
+/** Priority band accepted by a promotion or scope policy. */
+export type BandType = 1 | 2 | 3 | 4 | 5;
+/** Run identity supplied by the operator. The host owns the namespace. */
+export type RunInput = { kind: Kind; definition: string; version: string; id: string; scope: string };
+/** Audit reason and any revision supplied by the operator. */
+export type AuditInput = { reason: string; revision?: number | undefined };
+/** Request body used by pause, resume, and rerun. */
+export type RunControlInput = AuditInput & { ref: RunInput; job?: string | undefined; band?: number | undefined };
+/** Bounded cancellation request and optional preview. */
+export type CancellationInput = {
+	filter: {
+		scope: string;
+		states?: ('ready' | 'advancing' | 'waiting' | 'blocked')[] | undefined;
+		definition?: { kind: Kind; id: string; version: string } | undefined;
+		before?: string | undefined;
+	};
+	limit: number;
+	dryRun?: boolean | undefined;
+	reason: string;
+};
+/** Policy fields shared by scopes and constraint keys. */
+export type Limits = {
+	maxActive?: number | undefined;
+	rate?: { perSecond: number; burst: number } | undefined;
+	paused?: boolean | undefined;
+};
+/** Address of the run created by rerun. */
+export type RunReference = {
+	id: string;
+	scope: string;
+	namespace: string;
+	definition: { kind: Kind; id: string; version: string };
+};
+/** Revision returned after a successful write. */
+export type Rev = { revision: number };
+/** A workflow operator endpoint that changes state. */
+export type Post<Path extends string, Input, Output> = OperatorEndpoint<Path, 'post', Input, Output>;
+
 /** Input and success contracts shared by the Fetch adapter, clients and OpenAPI. */
-export const controls = {
+export const controls: {
+	/** Pause admissions for one run. */
+	readonly pause: Post<'/runs/pause', RunControlInput, Rev & { paused: boolean }>;
+	/** Resume admissions for one run. */
+	readonly resume: Post<'/runs/resume', RunControlInput, Rev & { paused: boolean }>;
+	/** Cancel or preview a bounded set of runs. */
+	readonly cancel: Post<
+		'/runs/cancel',
+		CancellationInput,
+		{ matched: number; cancelled: number; late: number; more: boolean }
+	>;
+	/** Set or clear one scope policy. */
+	readonly configureScope: Post<
+		'/scopes/configure',
+		AuditInput & {
+			scope: string;
+			policy?: (Limits & { weight?: number | undefined; topBand?: BandType | undefined }) | undefined;
+		},
+		Rev
+	>;
+	/** Set or clear one constraint policy. */
+	readonly configureConstraint: Post<
+		'/constraints/configure',
+		AuditInput & { key: string; policy?: Limits | undefined },
+		Rev
+	>;
+	/** Stop a worker from claiming new work. */
+	readonly drain: Post<'/hosts/drain', { id: string; reason: string }, { generation: number }>;
+	/** Create a new run from a completed run. */
+	readonly rerun: Post<'/runs/rerun', RunControlInput, RunReference>;
+	/** Move a waiting job to a different priority band. */
+	readonly promote: Post<
+		'/runs/promote',
+		AuditInput & { ref: RunInput; job: string; band: BandType },
+		{ leaf: string }
+	>;
+} = {
 	pause: endpoint.post({
 		id: 'workflow.runs.pause',
 		path: '/runs/pause',
