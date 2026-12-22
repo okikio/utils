@@ -1,5 +1,17 @@
 # @okikio/capability
 
+## 0.2.0 — 2026-12-22
+
+### Minor changes
+
+- [0a217f6e](https://github.com/okikio/utils/commit/0a217f6e608c40dade3de554e5fc6f13f257c436) Report sessions, ordered funnels, return periods, and adjacent state changes over dated events.
+- [194b11e3](https://github.com/okikio/utils/commit/194b11e3c7d5483d7b1a4653aef66aab46dfebb1) Group reports by local calendar day, Monday-start week, or month in an explicit time zone.
+- [896bc505](https://github.com/okikio/utils/commit/896bc505c6deaf4a580544c27492be9a8e2dca1e) Add typed query selections that preserve missing values, meter archives that retain their saved definitions, and bounded reports over measured observations. The Utils umbrella exposes the focused entry points.
+
+### Patch changes
+
+- Updated dependencies: @okikio/authz (npm)@0.1.4, @okikio/collection (npm)@0.1.4, @okikio/context (npm)@0.1.4, @okikio/env (npm)@0.1.4, @okikio/query (npm)@0.2.0, @okikio/runtime (npm)@0.1.4, @okikio/scheduler (npm)@0.1.4, @okikio/schema (npm)@0.1.4, @okikio/telemetry (npm)@0.1.4, @okikio/workflow (npm)@0.1.4
+
 ## 0.1.3 — 2026-12-18
 
 ### Patch changes

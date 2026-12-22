@@ -1,5 +1,15 @@
 # @okikio/storage
 
+## 0.2.0 — 2026-12-22
+
+### Minor changes
+
+- [49070efb](https://github.com/okikio/utils/commit/49070efba17fcb182f2b3e15eee2488a1c7e8c57) Expose typed workflow operator contracts for pause, resume, and cancel, including OpenAPI request and success bodies.
+
+### Patch changes
+
+- Updated dependencies: @okikio/capability (npm)@0.2.0, @okikio/collection (npm)@0.1.4, @okikio/context (npm)@0.1.4, @okikio/http (npm)@0.1.4, @okikio/result (npm)@0.1.4, @okikio/scheduler (npm)@0.1.4, @okikio/schema (npm)@0.1.4, @okikio/server (npm)@0.1.4, @okikio/telemetry (npm)@0.1.4, @okikio/workflow (npm)@0.1.4
+
 ## 0.1.3 — 2026-12-18
 
 ### Patch changes

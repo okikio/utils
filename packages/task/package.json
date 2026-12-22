@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/task",
-	"version": "0.1.3",
+	"version": "0.1.4",
 	"description": "Give local operations a lifecycle callers can pause, resume, cancel, and wait on through cleanup.",
 	"type": "module",
 	"engines": {
@@ -15,12 +15,12 @@
 		"./progress": "./progress.ts"
 	},
 	"dependencies": {
-		"@okikio/context": "workspace:^0.1.3",
-		"@okikio/scheduler": "workspace:^0.1.3",
-		"@okikio/capability": "workspace:^0.1.3",
+		"@okikio/context": "workspace:^0.1.4",
+		"@okikio/scheduler": "workspace:^0.1.4",
+		"@okikio/capability": "workspace:^0.2.0",
 		"@okikio/observables": "^1.4.0",
-		"@okikio/schema": "workspace:^0.1.3",
-		"@okikio/collection": "workspace:^0.1.3",
+		"@okikio/schema": "workspace:^0.1.4",
+		"@okikio/collection": "workspace:^0.1.4",
 		"@okikio/dispose": "workspace:^0.1.1"
 	},
 	"devDependencies": {
