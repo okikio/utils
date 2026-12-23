@@ -90,11 +90,15 @@ try {
 	let lifetimes = join(root, 'tests/browser/lifetimes.ts');
 	let byteThread = join(root, 'tests/browser/stream.ts');
 	let protocolBrowser = join(root, 'tests/browser/protocol.ts');
+	let sharedBrowser = join(root, 'tests/browser/shared-worker.ts');
 	let usability = join(root, 'tests/browser/usability.ts');
 	let contextState = join(root, 'tests/browser/state.ts');
 	let thread = join(root, 'packages/runtime/fixtures/thread.ts');
 	let protocol = join(root, 'packages/runtime/node/fixtures/protocol.ts');
 	if (consumer !== undefined) {
+		const sharedFixture = await readFile(sharedBrowser, 'utf8');
+		sharedBrowser = join(temporary, 'shared-worker-browser.ts');
+		await writeFile(sharedBrowser, sharedFixture);
 		const stateFixture = await readFile(contextState, 'utf8');
 		contextState = join(temporary, 'context-state-browser.ts');
 		await writeFile(contextState, stateFixture);
@@ -205,6 +209,7 @@ export async function verify(module) {
 			'lifetime-browser': lifetimes,
 			'byte-thread': byteThread,
 			'protocol-browser': protocolBrowser,
+			'shared-worker-browser': sharedBrowser,
 			'usability-browser': usability,
 			'context-state-browser': contextState,
 			'web-thread': thread,
@@ -283,6 +288,12 @@ export async function verify(module) {
 		path: select('protocol-browser'),
 		worker: select('byte-thread'),
 	});
+	checks.push(
+		await page.evaluate(
+			async (path) => await (await import(path)).verify(),
+			select('shared-worker-browser'),
+		),
+	);
 	const lifetimeChecks = await page.evaluate(
 		async (path) => await (await import(path)).verify(),
 		select('lifetime-browser'),
