@@ -329,8 +329,8 @@ importers:
         specifier: 4.11.0
         version: 4.11.0
       hono:
-        specifier: 4.13.19
-        version: 4.13.19
+        specifier: 4.13.27
+        version: 4.13.27
       kysely:
         specifier: 0.29.9
         version: 0.29.9
@@ -781,8 +781,8 @@ importers:
         specifier: workspace:^0.1.4
         version: link:../server
       hono:
-        specifier: ^4.13.19
-        version: 4.13.19
+        specifier: ^4.13.27
+        version: 4.13.27
     devDependencies:
       '@okikio/capability':
         specifier: workspace:^0.2.0
@@ -3461,8 +3461,8 @@ packages:
   highlight.js@10.7.3:
     resolution: {integrity: sha512-tzcUFauisWKNHaRkN4Wjl/ZA07gENAjFl3J/c480dprkGTg5EQstgaNFqBfUqCq54kZRIEcreTsAgF/m2quD7A==}
 
-  hono@4.13.19:
-    resolution: {integrity: sha512-KmXvQAXwcAHV+muzbIwoJ23niEB5nMoDVr9WcRkU8mvjUECm/1+7v4Jgp7P7a+H6MLFrh+vXrGonGrGS+RQfkA==}
+  hono@4.13.27:
+    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -6067,7 +6067,7 @@ snapshots:
 
   highlight.js@10.7.3: {}
 
-  hono@4.13.19: {}
+  hono@4.13.27: {}
 
   hookable@6.1.2: {}
 
