@@ -51,6 +51,7 @@ The chapter list below is a reference map, not a requirement to read all ninetee
 19. [19 — Physical hosts](./19-hosts.md): select one thread or process inside a provider pool, retire it safely, and reject stale references.
 20. [20 — Durable Actors](./20-actors.md): submit ordered commands to addressable state and recover their replies after worker loss.
 21. [21 — Actor effects and operations](./21-actor-effects.md): deliver committed effects, recover a blocked actor, and route each scope to one database home.
+22. [Use a Durable Actor from a Workflow](./actors-and-workflows.md): save the command ticket, recover the reply, and continue the order.
 
 The [capability comparison](./comparison/README.md) maps Temporal, Inngest, Effect Workflow, and this implementation,
 with dated primary sources and explicit remaining work.
