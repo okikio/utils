@@ -14,7 +14,7 @@
 	},
 	"dependencies": {
 		"@okikio/server": "workspace:^0.1.4",
-		"hono": "^4.13.19"
+		"hono": "^4.13.27"
 	},
 	"devDependencies": {
 		"@okikio/capability": "workspace:^0.2.0",
