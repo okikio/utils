@@ -9,6 +9,7 @@ operations and add the packages that implement them with your normal package man
 | Check an invoice ID, validate a request or convert a date | `@okikio/schema` | `packages/schema/skills/validate-data-with-okikio-utils` |
 | Parse an import CSV or export data for a spreadsheet | `@okikio/format` | `packages/format/skills/import-csv-with-okikio-utils` |
 | Give nested work a deadline or stop waiting for a result | `@okikio/context` | `packages/context/skills/cancel-work-with-okikio-utils` |
+| Record usage or display a breakdown when metadata is missing | `@okikio/capability` | `packages/capability/skills/report-measured-usage` |
 
 ## Install with Mise
 

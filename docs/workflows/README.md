@@ -61,3 +61,6 @@ The examples use import and research application scenarios. Their complete sourc
 The library records work and progress. The application owns authorization, business tables, remote-write safety, and
 deployment. The recovery chapter explains why saving progress alone cannot make an arbitrary external write safe to
 repeat.
+
+- [Deploy workflows through different runtimes](22-hosting-plan.md)
+- [Compare warm hosts and design bounded supervision](23-worker-supervision-plan.md)

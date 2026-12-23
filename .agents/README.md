@@ -47,9 +47,9 @@ missing prerequisites separately; source, installed-artifact and browser checks 
 ## Use the pinned upstream guidance
 
 The upstream project owns the shared skills, guides, references, and handbook. Follow the
-[tooling guide](../tools/README.md) to link the pinned bundles under `skills/`. Each bundle carries
-its own supporting documents. This profile and the [root repository rules](../AGENTS.md) describe
-how to apply the shared guidance when contributing to Utils.
+[tooling guide](../tools/README.md#install-the-contributor-skills-and-lint-rules) to link the pinned bundles under
+`.agents/skills` and `.claude/skills`. Each bundle carries its own supporting documents. This profile and the
+[root repository rules](../AGENTS.md) describe how to apply that guidance when contributing to Utils.
 
 ## Guidance for projects that use Utils
 
