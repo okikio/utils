@@ -81,6 +81,7 @@ const helpers = new Set([
 	'shared.live',
 	'shared.clock',
 	'shared.after',
+	'shared.keyed',
 	'shared.keys',
 	'runs.row',
 	'jobs.row',

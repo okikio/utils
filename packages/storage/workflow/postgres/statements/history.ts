@@ -8,7 +8,7 @@ import * as sql from '@okikio/sql/postgres';
 import { types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { events, instructions, jobs, progress, runs } from '../schema/mod.ts';
-import { clock } from './shared.ts';
+import { clock, keyed } from './shared.ts';
 
 const i = instructions.c;
 const e = events.c;
@@ -89,7 +89,7 @@ export function wakeable(namespace: string, limit: number) {
 	const child = runs.as('c');
 	return sql.select({ run: i.run, path: i.path }).from(instructions).join(
 		runs,
-		sql.and(r.namespace.eq(i.namespace), r.id.eq(i.run)),
+		sql.and(r.namespace.eq(keyed(i.namespace)), r.id.eq(i.run)),
 	).where(
 		i.namespace.eq(namespace),
 		r.state.in(['waiting', 'ready', 'advancing']),

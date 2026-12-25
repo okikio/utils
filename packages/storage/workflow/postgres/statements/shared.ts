@@ -16,6 +16,18 @@ export function policyFilter(hashes?: readonly string[]) {
 /** Run states in which jobs, waits and cleanup can still make progress. */
 export const live = ['ready', 'waiting', 'advancing', 'settling'] as const;
 
+/**
+ * The namespace of the row that joins another one by its ID.
+ *
+ * With a plain column, PostgreSQL sees that both namespaces equal the parameter, and it can look up the second row by
+ * the namespace alone. It does that for a namespace that is newer than the last ANALYZE, because it expects one row
+ * there. A tenant that just queued thousands of jobs then pays a scan of all its runs for each job, and the statement
+ * reaches its timeout. The function hides the parameter, so the search uses the whole key: namespace and ID.
+ */
+export function keyed<X extends sql.Expr<string, string>>(namespace: X): sql.Expr<string, sql.OwnersOf<X>> {
+	return sql.fn.concat(namespace) as never;
+}
+
 /** The database clock. Leases and timers always use it, never a host clock. */
 export const clock: sql.Expr<Temporal.Instant> = sql.fn.clockTimestamp();
 
