@@ -107,7 +107,8 @@ can permit another attempt.
 
 Memory queue defaults admit 10,000 active items, retain 10,000 terminal records for 24 hours, and allow 1,000 local
 waiting operations. Configure finite limits for your workload. Pruning ends the retained deduplication window; process
-loss ends all memory state. Use the [PostgreSQL queue adapter](../storage/queue/postgres.ts) for persistent claims.
+loss ends all memory state. Use the [SQLite](../storage/queue/sqlite/README.md) or [PostgreSQL](../storage/queue/postgres.ts) queue for
+persistent claims.
 Neither expiry nor cancellation reverses an external write. The [queue guide](./queue/README.md) shows a replaced
 invoice attempt rejecting an old result.
 
