@@ -198,10 +198,13 @@ export function exists(namespace: string, id: string) {
 	return sql.select({ id: c.id }).from(items).where(c.namespace.eq(namespace), c.id.eq(id));
 }
 
-/** Item counts by state. An expired claim counts as queued, because a worker can claim it again. */
+/**
+ * Item counts by state. A queued item counts before it is due, because it still waits and holds capacity. An expired
+ * claim counts as queued, because a worker can claim it again.
+ */
 export function stats(namespace: string) {
 	return sql.select({
-		queued: sql.fn.count(claimable),
+		queued: sql.fn.count(sql.or(c.state.eq('queued'), claimable)),
 		claimed: sql.fn.count(sql.and(c.state.eq('claimed'), c.expires.gt(sql.fn.clockTimestamp()))),
 		completed: sql.fn.count(c.state.eq('completed')),
 		failed: sql.fn.count(c.state.eq('failed')),

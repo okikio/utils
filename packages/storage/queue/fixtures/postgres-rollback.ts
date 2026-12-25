@@ -13,6 +13,19 @@ import { database, fixture, gate, until, url, within } from './postgres-fixture.
 /** Register the postgres rollback cases in the parent suite. */
 export function registerCases() {
 	describe('cancellation and transaction rollback', () => {
+		it('counts delayed work as queued before it is due', async () => {
+			const { first } = fixture();
+			await using queue = first;
+			await using ctx = context.create({ id: 'delayed-work' });
+			await queue.add(ctx, 'due');
+			await queue.add(ctx, 'later', { availableAt: ctx.clock.now().add({ hours: 1 }) });
+			strictEqual((await queue.stats()).queued, 2);
+			const claims = await queue.claim(ctx, { limit: 2 });
+			deepStrictEqual(claims.map(({ value }) => value), ['due']);
+			const { queued, claimed } = await queue.stats();
+			deepStrictEqual({ queued, claimed }, { queued: 1, claimed: 1 });
+		});
+
 		it('shares the local wait limit across claim and result polling and releases it on cancellation', async () => {
 			const { first, second } = fixture({ maximumWaiters: 1 });
 			await using queue = first;
