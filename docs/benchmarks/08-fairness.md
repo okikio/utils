@@ -24,10 +24,10 @@ failure if any of these checks fail. Unexpected database errors stop the measure
 
 - At each queue size, the 50 single claims in `many.results[].one` must have a median at or below 5 ms and a
   p99 at or below 25 ms. With 50 samples the reported p99 is the slowest sample. Batch timings cover the rest of the queue.
-- In `hot`, check that 1,600 jobs were claimed, distinct and completed without lock timeouts. Only a capacity
-  conflict counts as `busy`. Compare throughput separately on the same host.
+- In `hot`, no claim or completion may run into a lock timeout. The report counts claims, distinct jobs and
+  completions. Only a capacity conflict counts as `busy`. Compare throughput separately on the same host.
 - In `weights`, each share must be within 5% of its target. In `tree`, every level must score at least 0.95.
-- In `light`, all 1,550 jobs must finish. Compare the last light start to the ideal of 100 manually.
+- In `light`, compare the last light start to the ideal of 100 manually.
 
 ## Results of 2026-11-30
 

@@ -8,10 +8,8 @@ import { mapOrdered } from '@okikio/scheduler/concurrency';
 
 const JOBS = 100;
 
-/** Execute one bounded queue and pool lifecycle with counters retained as the benchmark oracle. */
-async function cycle(
-	verify = false,
-): Promise<
+/** Execute one bounded queue and pool lifecycle and return its counters. */
+async function cycle(): Promise<
 	Readonly<{ readonly completed: number; readonly leased: number; readonly waiting: number; readonly closed: number }>
 > {
 	const clock = new context.TestClock();
@@ -44,14 +42,6 @@ async function cycle(
 		})
 	) { /* Joining each completion keeps admission bounded before the next claim enters the pool. */ }
 
-	if (verify) {
-		for (let index = 0; index < refs.length; index += 1) {
-			const value = await jobs.result(owner, refs[index]!);
-			if (!Number.isInteger(value) || value < index + 1 || value > index + 4) {
-				throw new Error('Coordination lost input/resource result correlation.');
-			}
-		}
-	}
 	const jobsStats = await jobs.stats();
 	const poolStats = providers.stats();
 	await providers[Symbol.asyncDispose]();
@@ -61,11 +51,6 @@ async function cycle(
 		leased: poolStats.leased,
 		waiting: poolStats.waiting,
 	});
-}
-
-const initial = await cycle(true);
-if (initial.completed !== JOBS || initial.leased !== 0 || initial.waiting !== 0 || initial.closed !== 4) {
-	throw new Error('Coordination benchmark did not settle its bounded work set.');
 }
 
 group('bounded coordination', () => {

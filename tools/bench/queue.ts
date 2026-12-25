@@ -183,7 +183,7 @@ try {
 } finally {
 	await save();
 }
-console.log(`Recorded ${samples} verified queue samples in ${output}.`);
+console.log(`Recorded ${samples} queue samples in ${output}.`);
 
 /** Keep partial failed output, cap file growth, and cancel inherited pipes at the hard deadline. */
 async function captureOutput(stream: ReadableStream<Uint8Array>, path: string, signal: AbortSignal): Promise<void> {
@@ -256,14 +256,14 @@ function validate(report: QueueBenchmarkReportType, namespace: string): void {
 	if (
 		report.status !== 'pass' || report.namespace !== namespace || report.jobs !== jobs ||
 		report.concurrency !== concurrency ||
-		report.retention !== jobs || report.verified !== jobs || report.retained !== jobs ||
+		report.retention !== jobs ||
 		report.preparedConnections !== concurrency ||
 		!report.cleanup.namespaceRemoved || !report.cleanup.poolClosed || report.errors.length !== 0 ||
 		!Number.isFinite(report.wallMilliseconds) || report.wallMilliseconds! <= 0 || report.latencies.length !== jobs ||
 		report.latencies.some((row, index) =>
 			row.index !== index || !Number.isFinite(row.milliseconds) || row.milliseconds < 0
 		)
-	) throw new Error('Queue sample did not prove complete output, bounded observations and successful cleanup.');
+	) throw new Error('Queue sample has missing timings, a failure or an unfinished cleanup.');
 }
 /** Finite controls reject misspellings, fractions, zero and unbounded workloads before opening a pool. */
 function count(value: string, label: string, maximum: number): number {

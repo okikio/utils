@@ -124,7 +124,7 @@ Release plans and source tests cannot establish successful publication.
 
 Retain `check.ts`, `claim.ts`, `compare.test.ts`, `compare.ts`, `inputs.test.ts`, `inputs.ts`, `measure.test.ts`, `measure.ts`, `output.test.ts`, `output.ts`, `package.ts`, `parity.ts`, `queue.ts`, `run.ts`, `suite.test.ts`, `suite.ts`, `validate.test.ts`, `validate.ts`.
 
-Benchmark workload, inputs and result provenance. Verify with bench:check and bench tests.
+Benchmark workload, inputs and result provenance. Verify with a run and the bench tool tests.
 
 ### `tools/bench/challenger`
 
@@ -136,7 +136,7 @@ Independent competitor preparation and comparison. Verify with prepare:challenge
 
 Retain `prepare.ts`, `provenance.ts`, `summarize.ts`, `verify.ts`.
 
-Frozen versus plain source and byte identity. Verify with bench:freeze:prepare and bench:freeze:check.
+Frozen versus plain source and byte identity. Verify with bench:freeze:prepare and bench:freeze:verify.
 
 ### `tools/bench/profile`
 
@@ -252,16 +252,16 @@ For live services and timing experiments, prepare their documented resources fir
 | Original file | Decision | Task | Contract |
 | --- | --- | --- | --- |
 | `bench/challengers.sh` | Consolidate | `bench:challengers` | Record counterbalanced independent HTTP implementation measurements |
-| `bench/check.sh` | Consolidate | `bench:check` | Run all untimed benchmark fixture checks in isolated processes |
+| `bench/check.sh` | Remove | None | Benchmarks only measure; tests own every correctness check |
 | `bench/claim.sh` | Consolidate | `bench:claim` | Measure concurrent PostgreSQL workflow claims against an explicit disposable database |
 | `bench/compare.sh` | Consolidate | `bench:compare` | Compare six fresh counterbalanced HTTP parity measurements |
 | `bench/fairness.sh` | Consolidate | `bench:fairness` | Measure the fair PostgreSQL workflow claim against the scheduling load scenarios on an explicit disposable database |
-| `bench/freeze/check.sh` | Retain | `bench:freeze:check` | Validate the prepared frozen/plain experiment without timing or rewriting evidence |
+| `bench/freeze/check.sh` | Remove | `bench:freeze:verify` | Validate the prepared frozen/plain experiment without timing or rewriting evidence |
 | `bench/freeze/prepare.sh` | Retain | `bench:freeze:prepare` | Prepare current frozen/plain treatments and record verified dependency provenance |
 | `bench/freeze/run.sh` | Consolidate | `bench:freeze:run` | Measure prepared frozen/plain treatments; pass --output and --seed for new evidence |
 | `bench/freeze/summarize.sh` | Consolidate | `bench:freeze:summarize` | Summarize explicit freeze reports from one source checkpoint with raw-file hashes |
 | `bench/freeze/verify.sh` | Consolidate | `bench:freeze:verify` | Verify freeze source, dependency and treatment hashes; read-only unless --write |
-| `bench/npm.sh` | Consolidate | `bench:npm` | Measure installed npm root imports; --check validates fixtures without timing |
+| `bench/npm.sh` | Consolidate | `bench:npm` | Measure installed npm root imports |
 | `bench/profile.sh` | Consolidate | `bench:profile` | Record isolated native CPU profiles for selected workloads |
 | `bench/profile/bun.sh` | Consolidate | `bench:profile:bun` | Record JavaScriptCore CPU profiles for selected HTTP workloads |
 | `bench/queue.sh` | Consolidate | `bench:queue` | Measure bounded PostgreSQL queue completion batches against an explicit disposable database |

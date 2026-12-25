@@ -5,7 +5,7 @@ Result, Collection record and catalog, and Task progress. It generates a second 
 the freeze calls. Both versions must return the same outputs in the workload, but the plain versions deliberately allow
 changes that production code prevents.
 
-Read `freeze.bench.ts` for the code the benchmark measures. The commands in `tools/bench/freeze/` prepare and run
+Read `mod.bench.ts` for the code the benchmark measures. The commands in `tools/bench/freeze/` prepare and run
 the comparison. They keep the generated copies, checks, samples, and summaries under `.tmp/artifacts/bench/freeze/`,
 outside Git.
 
@@ -17,7 +17,7 @@ From the repository root:
 mise install
 mise run prepare
 mise run bench:freeze:prepare
-mise run bench:freeze:check
+mise run bench:freeze:verify
 ```
 
 Preparation reads the abstract syntax tree (AST), the parser's structured representation of the source, to locate
@@ -33,17 +33,17 @@ Each stage consumes the previous stage's evidence:
 | Stage | Input | Output or observation |
 | --- | --- | --- |
 | `bench:freeze:prepare` | Current source and toolchain | Generated frozen/plain pairs, inventory hashes, verification receipt |
-| `bench:freeze:check` | Prepared files and current source | Read-only agreement checks; no timing samples |
+| `bench:freeze:verify` | Prepared files and current source | Read-only agreement checks; no timing samples |
 | `bench:freeze:run` | Matching prepared checkpoint and a seed | A fresh raw measurement JSON file |
 | `bench:freeze:summarize` | Compatible raw files from independent runs | `summary.json` and readable `RESULTS.md` |
 
 The first two rows establish what was measured. The last two measure and summarize it; a successful check alone is not
 a performance result.
 
-The check is read-only after preparation. It verifies those hashes, emitted-code equivalence after the documented
-substitution, successful-output agreement, invalid-input behavior, identity, and mutation differences. It takes no timed
-samples. To save the derived verification receipt deliberately, run `mise run bench:freeze:verify -- --write`;
-preparation already does this.
+Preparation already runs this check. Run it again on its own when you move or reuse a checkpoint. It verifies the
+hashes, emitted-code equivalence after the documented substitution, successful-output agreement, invalid-input
+behavior, identity, and mutation differences. It is read-only unless you pass `--write`, which saves the receipt. The
+measuring program compares only the prepared hashes, so no check runs beside the samples.
 
 ## Record and summarize independent runs
 

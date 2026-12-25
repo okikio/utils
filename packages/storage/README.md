@@ -244,11 +244,10 @@ The focused benchmarks measure 1–10,000 values; initialize, replace, reject st
 compares against three structured clones without validation/version arbitration. Memory slots lose data on process exit.
 PostgreSQL collection is an explicit external-service lane.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 pnpm --filter ./packages/storage --fail-if-no-match run test
-pnpm --filter ./packages/storage --fail-if-no-match run bench:check
 pnpm --filter ./packages/storage --fail-if-no-match run bench
 ```
 

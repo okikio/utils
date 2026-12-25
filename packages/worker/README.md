@@ -210,11 +210,10 @@ Thread protocol tests are split by the caller's concern: [handle](./thread/mod.t
 [payload validation](./thread/payload.test.ts). Their shared fixture contains explicit protocol doubles; native runtime
 and process suites establish actual host behavior separately. Each scenario owns its live resources.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 pnpm --filter ./packages/worker --fail-if-no-match run test
-pnpm --filter ./packages/worker --fail-if-no-match run bench:check
 pnpm --filter ./packages/worker --fail-if-no-match run bench
 ```
 

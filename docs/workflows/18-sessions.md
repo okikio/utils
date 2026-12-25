@@ -432,8 +432,6 @@ UTILS_TEST_DATABASE_URL=postgres://... node tools/testing/run.ts postgres \
 node tools/testing/run.ts containers tests/workflows/sessions/containers.test.ts
 node tools/testing/run.ts deno \
   packages/capability/resource/session/mod.test.ts tests/activity/providers.test.ts
-deno task --cwd=packages/capability bench:check
-UTILS_BENCH_DATABASE_URL=postgres://... node bench/sessions.bench.ts --check
 ```
 
 Use only explicitly disposable databases. The container task owns its network,

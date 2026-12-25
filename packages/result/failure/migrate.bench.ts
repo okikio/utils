@@ -1,5 +1,4 @@
-/** Measure checked saved-failure conversion; construction and fixture validation stay outside timing. */
-import { strictEqual } from 'node:assert';
+/** Measure checked saved-failure conversion; construction stays outside timing. */
 import { bench, do_not_optimize } from 'mitata';
 import * as schema from '@okikio/schema';
 import * as failure from './mod.ts';
@@ -18,10 +17,6 @@ const Current = failure.define({
 });
 const saved = { id: Previous.id, data: { path: 'asset-7' }, message: 'Missing' };
 const transition = { from: Previous, to: Current, convert: ({ path }: { path: string }) => ({ id: path }) };
-strictEqual(
-	JSON.stringify(await migrate(saved, transition)),
-	JSON.stringify({ id: Current.id, data: { id: 'asset-7' }, message: 'Missing' }),
-);
 
 bench('validate historical failure, convert data, validate and encode replacement', async () => {
 	do_not_optimize(await migrate(saved, transition));

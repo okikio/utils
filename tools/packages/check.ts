@@ -50,7 +50,7 @@ export function taskProblems(npm: unknown, deno: unknown): readonly string[] {
 	const errors: string[] = [];
 	if (!same(npm.scripts, deno.tasks)) errors.push('Deno tasks must project the package-owned npm scripts.');
 	const scripts = record(npm.scripts) ? npm.scripts : {};
-	for (const name of ['check', 'test', 'test:deno', 'test:node', 'test:bun', 'build', 'bench', 'bench:check']) {
+	for (const name of ['check', 'test', 'test:deno', 'test:node', 'test:bun', 'build', 'bench']) {
 		if (typeof scripts[name] !== 'string' || scripts[name].trim() === '') {
 			errors.push(`The package must own a non-empty ${name} script.`);
 		}

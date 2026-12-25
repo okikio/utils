@@ -34,17 +34,9 @@ async function load(name?: string): Promise<number> {
 		stderr: 'piped',
 	}).output();
 	if (!output.success) throw new Error(new TextDecoder().decode(output.stderr));
-	const count: unknown = JSON.parse(new TextDecoder().decode(output.stdout));
-	if (
-		typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0 || (name === undefined && count !== 0) ||
-		// Runtime and Storage roots are documented type-only contracts in both emitted formats.
-		(name === '@okikio/runtime' || name === '@okikio/storage' ? count !== 0 : name !== undefined && count === 0)
-	) throw new Error('Packed import lost runtime exports or its complete receipt.');
-	return count;
+	return JSON.parse(new TextDecoder().decode(output.stdout)) as number;
 }
 for (const format of ['esm'] as const) {
-	await load();
-	for (const name of selected) await load(name);
 	group(`fresh native Node ${format} exact npm artifacts: process startup included`, () => {
 		bench('empty child: launch + exit baseline', async () => do_not_optimize(await load()));
 		for (const name of selected) bench(name, async () => do_not_optimize(await load(name))).gc('once');

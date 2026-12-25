@@ -10,7 +10,7 @@ import * as progress from '@okikio/task/progress';
 
 for (const count of [1, 100]) {
 	/** Both paths run sequential children and join each Task's ordinary cleanup before the next. */
-	const children = async function (grouped: boolean, verify = false): Promise<number> {
+	const children = async function (grouped: boolean): Promise<number> {
 		await using ctx = context.create({ id: 'task-benchmark' });
 		await using owner = grouped
 			? groups.create({ ctx, concurrency: 1, maximumWaiting: 0, mode: 'settled' })
@@ -19,16 +19,11 @@ for (const count of [1, 100]) {
 		for (let index = 0; index < count; index++) {
 			const child = owner ? await owner.start(() => index) : task.start(() => index, { ctx });
 			const value = await child.done;
-			if (verify && value !== index) throw new Error('Task returned a result from a different child.');
 			sum += value;
 		}
 		if (owner) await owner.close();
 		return sum;
 	};
-	const expected = count * (count - 1) / 2;
-	if (await children(true, true) !== expected || await children(false, true) !== expected) {
-		throw new Error('Task cleanup oracle failed.');
-	}
 	group(`task ${count} sequential joined children`, () => {
 		bench('group admission and counters', async () => do_not_optimize(await children(true)));
 		bench('ordinary Task lifecycle reference', async () => do_not_optimize(await children(false)));
@@ -44,7 +39,6 @@ for (const count of [1, 100, 1_000]) {
 		maximumChildren: count,
 	}));
 	source.set({ completed: 1, total: 2 });
-	if (Math.abs(selected.get().ratio! - 0.5) > 1e-12) throw new Error('Weighted progress oracle failed.');
 	group(`progress ${count} subscriptions sharing one source`, () => {
 		bench('read weighted snapshot', () => do_not_optimize(selected.get()));
 		bench('read raw source reference', () => do_not_optimize(source.reader.get()));

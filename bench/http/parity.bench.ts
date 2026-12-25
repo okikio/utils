@@ -1,7 +1,6 @@
 /** Warm dispatch of the exact independently tested API, gateway policy and scaled route fixtures. @module */
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
-import { deepStrictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { cases, gatewayCases, observe, request, routingCases } from '#fixtures/http-parity/corpus.ts';
 import type { CaseType, ParityApiType } from '#fixtures/http-parity/corpus.ts';
@@ -17,7 +16,7 @@ async function batch(app: ParityApiType, values: readonly CaseType[], origin?: s
 }
 
 const owners: ParityApiType[] = [];
-/** Verify each side against literal expectations before timing the same requests and consumed response projection. */
+/** Register the same requests for both sides. */
 async function register(
 	id: string,
 	label: string,
@@ -27,12 +26,6 @@ async function register(
 	origin?: string,
 ): Promise<void> {
 	owners.push(utils, hono);
-	for (const app of [utils, hono]) {
-		deepStrictEqual(
-			await batch(app, values, origin),
-			values.map((value) => value.expected),
-		);
-	}
 	const candidates = [['Utils', utils], ['Hono', hono]] as const;
 	group(label, () => {
 		for (const [name, app] of Deno.args.includes('--reverse') ? [...candidates].reverse() : candidates) {

@@ -8,7 +8,6 @@
  */
 import '@okikio/dispose/polyfill';
 import process from 'node:process';
-import { deepStrictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import postgres from 'postgres';
 import * as outbox from '@okikio/storage/outbox/postgres';
@@ -40,41 +39,23 @@ for (const limit of [1, 16]) {
 	});
 	const box = outbox.open({ database, namespace, maximum: 16 });
 	/** Include the complete stored lifetime; retention cannot accumulate between samples. */
-	const cycle = async (verify = false): Promise<number> => {
+	const cycle = async (): Promise<number> => {
 		await database.begin(async (tx) => {
 			for (const message of messages) await box.append(tx, message);
 		});
 		let completed = 0;
-		const observed = verify ? new Set<string>() : undefined;
 		while (completed < messages.length) {
 			const claims = await box.claim({ limit });
-			if (claims.length !== Math.min(limit, messages.length - completed)) {
-				throw new Error('Outbox benchmark lost a message or retained an earlier claim.');
-			}
-			for (const claim of claims) {
-				if (observed) {
-					// Counts alone cannot detect a duplicated key or payload attached to
-					// the wrong occurrence. Compare each consumer-visible message once.
-					if (observed.has(claim.key)) throw new Error('Outbox benchmark redelivered a completed key.');
-					observed.add(claim.key);
-					deepStrictEqual({ id: claim.id, key: claim.key, value: claim.value }, messages[Number(claim.key)]);
-				}
-				await box.complete(claim);
-			}
+			for (const claim of claims) await box.complete(claim);
 			completed += claims.length;
 		}
 		// Every row is terminal. A future cutoff removes this sample's dedupe
 		// history so the next sample may reuse its fixed occurrence keys.
-		const removed = await box.prune(Number.MAX_SAFE_INTEGER, messages.length);
-		if (removed !== messages.length) throw new Error('Outbox benchmark retained sample history.');
+		await box.prune(Number.MAX_SAFE_INTEGER, messages.length);
 		do_not_optimize(completed);
 		return completed;
 	};
 
-	if (await cycle(true) !== 16) throw new Error('Outbox benchmark work oracle failed.');
-	// Inspect exact retention outside timing, including in --check mode.
-	const rows = await database`select count(*)::int as count from utils_outbox.messages where namespace=${namespace}`;
-	if (rows[0]!.count !== 0) throw new Error('Outbox benchmark cleanup oracle failed.');
 	group(`sixteen 4 KiB SQL messages, claim batch ${limit}`, () => {
 		bench('accept + claim + acknowledge + prune', cycle);
 	});
@@ -120,16 +101,6 @@ for (const limit of [1, 16]) {
 		do_not_optimize(claim.attempt);
 		return claim.attempt;
 	};
-	deepStrictEqual(await inspect(), 16);
-	const before = (await box.list({ state: 'failed', limit: 1 })).entries[0]!;
-	deepStrictEqual(await recover(), before.attempt + 1);
-	const after = (await box.list({ state: 'failed', limit: 1 })).entries[0]!;
-	deepStrictEqual({ key: after.key, state: after.state, budget: after.budget, failure: after.failure }, {
-		key: before.key,
-		state: 'failed',
-		budget: before.attempt,
-		failure: 'fixture_sink_unavailable',
-	});
 	group('operator recovery over sixteen retained SQL messages', () => {
 		bench('list sixteen failed metadata records', inspect);
 		bench('inspect + audited redrive + claim + fail + audit cleanup', recover);

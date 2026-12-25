@@ -209,11 +209,10 @@ The benchmarks measure how long it takes to check fields and to read values from
 of where each value came from. Direct Zod parsing is the comparison. It checks values without tracking their
 source or reporting source-specific problems.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/env test
-deno task --cwd=packages/env bench:check
 deno task --cwd=packages/env bench
 ```
 

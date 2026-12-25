@@ -1,5 +1,4 @@
 /** Reused generation admission and clean shutdown; native Worker startup is a separate host workload. @module */
-import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import * as context from '@okikio/context';
@@ -31,8 +30,6 @@ for (const count of [1, 1000]) {
 		}
 		return total;
 	};
-	strictEqual(await requests(true), count);
-	strictEqual(await requests(false), count);
 	group(`supervisor ${count} successful calls; no request replay`, () => {
 		bench('bounded admission and removable loss observation', async () => do_not_optimize(await requests(true)));
 		bench('direct ready generation; no supervisor capacity', async () => do_not_optimize(await requests(false)));

@@ -1,8 +1,9 @@
 # Compare compiled HTTP applications
 
 Use this comparison to see where CPU time goes: choosing a route for a request, or running the application rules after
-that choice. The same account API runs through Utils, Hono, Elysia and Vixeny. Before timing, the check sends fixed
-requests to each implementation and compares the replies with the expected status, headers and body.
+that choice. The same account API runs through Utils, Hono, Elysia and Vixeny. The comparison tests send fixed
+requests to each implementation and compare the replies with the expected status, headers and body. Run them first: a
+time for a wrong reply has no meaning.
 
 Older local timings and flamegraphs are historical evidence, not prerequisites
 for this guide. Run the tracked fixtures below to compare the current source;
@@ -12,9 +13,9 @@ how to inspect where that run spent time before changing the implementation.
 ```sh
 mise exec -- pnpm install --frozen-lockfile
 mise run prepare:challengers
-mise exec -- deno run --no-check -A bench/http/challengers.bench.ts --check
-mise exec -- node bench/http/challengers.bench.ts --check
-mise exec -- bun bench/http/challengers.bench.ts --check
+mise run test:comparisons -- deno
+mise run test:comparisons -- node
+mise run test:comparisons -- bun
 
 mise run bench:challengers -- .tmp/artifacts/comparison/deno --runtime=deno
 mise run bench:challengers -- .tmp/artifacts/comparison/node --runtime=node
@@ -44,7 +45,7 @@ streamed input, framing bypass and transformed account input. The three routing 
 misses.
 
 Every timed operation creates fresh Requests and consumes complete response bodies and selected headers. Prepared
-applications are reused. Compilation, untimed literal assertions, warmup and close sit outside warm dispatch timing. The
+applications are reused. Compilation, warmup and close sit outside warm dispatch timing. The
 routing batches measure request creation, native route selection, response materialization and consumption together.
 They are not isolated lookup timings.
 

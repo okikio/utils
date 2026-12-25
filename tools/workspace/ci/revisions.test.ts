@@ -25,7 +25,6 @@ it('admits the complete plan in a checkout without installed packages', async ()
 			postgres: true,
 			containers: true,
 			interop: true,
-			benchmark: true,
 			docs: true,
 			examples: true,
 			rust: true,

@@ -16,8 +16,11 @@ knowledge. Document important private invariants and examples as carefully as pu
 - Package `package.json` owns source exports, identity, version and npm ranges. Deno manifests own source publication,
   JSR imports and runtime settings. `tools/packages/exports.ts` checks or projects the shared export decisions.
 - Mise owns pinned tools and aggregate task families. Package manifests own their native tasks. Use
-  `pnpm --filter ./packages/<name> --fail-if-no-match run test:<deno|node|bun>` and
-  `pnpm --filter ./packages/<name> --fail-if-no-match run bench:check`. Keep Mise tasks and CI jobs generic across packages.
+  `pnpm --filter ./packages/<name> --fail-if-no-match run test:<deno|node|bun>`. Keep Mise tasks and CI jobs generic
+  across packages.
+- A `*.bench.ts` file only measures. It has no assertion, no `--check` mode and no trial run before the timing, and the
+  type checker and CI leave it out. Put every correctness check in a `*.test.ts` file. The lint rule
+  `okikio/benchmark-only` enforces this; [the benchmark guide](docs/benchmarks/01-running.md) gives the reasons.
 - `tools/` is a private workspace package. Its substantive programs are TypeScript; `.mise/tasks/` selects native tools.
 - Sampo owns changesets, semantic versions and changelogs. Read `docs/maintenance/03-releases.md` before changing releases.
 - npm ships ESM JavaScript and declarations. JSR ships TypeScript source. Preserve public inference and check actual

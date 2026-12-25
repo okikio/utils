@@ -1,15 +1,14 @@
-/** Share benchmark error policy while allowing all untimed correctness oracles to run on demand. */
+/** Run registered benchmarks with one error and output policy. */
 import { run as measure } from 'mitata';
 import process from 'node:process';
 
 /**
- * Measure registered work, or only validate its fixture with --check.
+ * Measure registered work.
  * Mitata normally prints a failed trial without rejecting. A benchmark task must
  * fail when its workload throws, so this runner enables its explicit throw mode.
  */
 export async function run(): Promise<void> {
 	const args = process.argv.slice(2);
-	if (args.includes('--check')) return;
 	if (args.includes('--profile')) {
 		if (!('Deno' in globalThis)) {
 			throw new TypeError(

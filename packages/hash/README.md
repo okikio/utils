@@ -243,11 +243,10 @@ Tests are organized beside the submodule they protect: [encoding](./encoding.tes
 [stream ownership](./stream.test.ts). [SHA-2 admission](./capabilities.test.ts) names each algorithm and padding-boundary
 length separately, so one failed vector does not hide the remaining cases.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/hash test
-deno task --cwd=packages/hash bench:check
 deno task --cwd=packages/hash bench
 ```
 

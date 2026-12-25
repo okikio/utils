@@ -8,7 +8,6 @@
  */
 import '@okikio/dispose/polyfill';
 import process from 'node:process';
-import { deepStrictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import postgres from 'postgres';
 import * as query from '@okikio/query';
@@ -79,9 +78,6 @@ for (const joined of [false, true]) {
 	};
 	const offsetStatement = pg.compile(offset, options);
 	const seekStatement = pg.compile(cursor, { ...options, continuation: { values: [18000] } });
-	const expected = Array.from({ length: 20 }, (_, index) => 18001 + index);
-	deepStrictEqual(await execute(offsetStatement), expected);
-	deepStrictEqual(await execute(seekStatement), expected);
 	if (process.argv.includes('--explain')) {
 		// Plans are observations, not brittle assertions about the optimizer.
 		// ANALYZE executes each statement; BUFFERS exposes work hidden by wall time.

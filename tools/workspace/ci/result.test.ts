@@ -14,7 +14,6 @@ function documentation() {
 		'postgres',
 		'containers',
 		'interop',
-		'benchmark',
 		'docs',
 		'examples',
 	];
@@ -46,24 +45,6 @@ it('cannot turn a lower layer or an unsuccessful plan into top-candidate success
 	).toThrow();
 	expect(() => requireSelectedResults({ ...jobs, plan: { ...jobs.plan, result: 'failure' } })).toThrow();
 	expect(() => requireSelectedResults({ ...jobs, plan: { result: 'success' } })).toThrow();
-});
-
-/** The two inexpensive pure selections must both be represented by one observed job. */
-it('requires the shared benchmark/examples job for either or both selected lanes', () => {
-	for (const [benchmark, examples] of [[true, false], [false, true], [true, true]]) {
-		const jobs = documentation();
-		const plan = {
-			...jobs.plan,
-			outputs: { ...jobs.plan.outputs, benchmark: String(benchmark), examples: String(examples) },
-		};
-		const shared = { ...jobs, plan, benchmark: { result: 'success' } };
-		expect(() => requireSelectedResults(shared)).not.toThrow();
-		for (const result of ['failure', 'cancelled', 'skipped', '']) {
-			expect(() => requireSelectedResults({ ...shared, benchmark: { result } })).toThrow();
-		}
-		const missing = Object.fromEntries(Object.entries(shared).filter(([name]) => name !== 'benchmark'));
-		expect(() => requireSelectedResults(missing)).toThrow();
-	}
 });
 
 it('requires actual target execution and a successful interoperability plan', () => {

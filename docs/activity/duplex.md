@@ -182,14 +182,12 @@ older sandbox-extension and graphics log messages did not identify the actual ca
 The optional root benchmarks use the same container and browser contract:
 
 ```sh
-node bench/duplex/containers.bench.ts --check
 node bench/duplex/containers.bench.ts
-UTILS_DUPLEX_BROWSER=chromium node bench/duplex/browser.bench.ts --check
 UTILS_DUPLEX_BROWSER=chromium node bench/duplex/browser.bench.ts
 ```
 
-Repeat the browser commands with `webkit` or `firefox` on a host where that engine launches. The 1/8/32-call workloads
-check original heartbeat, permission and effect receipts before timing. Browser timings include Playwright RPC,
+Repeat the browser commands with `webkit` or `firefox` on a host where that engine launches. The workloads
+make 1, 8 and 32 calls. The container tests prove the heartbeat, permission and effect receipts. Browser timings include Playwright RPC,
 browser scheduling, CORS/Fetch and container networking; cancellation includes provider entry, the cancel POST and
 joined cleanup. Build, browser launch and container startup are outside timing. Final metrics check that no provider
 work remains active. These measurements exclude TLS, reverse proxies, durable business writes and Kubernetes routing.
@@ -252,11 +250,10 @@ backpressure or production load.
 ```sh
 # Docker must be running. The fixture pulls its pinned images if they are not cached.
 mise run test:containers -- tests/workflows/duplex/proxy.containers.test.ts
-node bench/duplex/proxy.bench.ts --check
 node bench/duplex/proxy.bench.ts
 ```
 
-The optional proxy benchmark checks exact authority receipts and final zero active scopes. Its timings include cold
+The test proves the exact authority receipts and that no scope stays active. The timings of the optional benchmark include cold
 caller-process startup, TLS setup and cleanup. Certificate generation and container startup are excluded. Compare only
 matching workloads; the earlier warm socket benchmark has different costs. Temporary keys, bundles and diagnostics
 stay under `.tmp/`, and fixture disposal removes its exact owned containers and network.

@@ -128,11 +128,10 @@ The progress benchmark reads an already-updated weighted projection with 1, 100 
 the raw source is a primitive-cost reference: it omits aggregation and the combined display shape. Neither benchmark
 tests saved orchestration, remote work or process-loss recovery.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 pnpm --filter ./packages/task --fail-if-no-match run test
-pnpm --filter ./packages/task --fail-if-no-match run bench:check
 pnpm --filter ./packages/task --fail-if-no-match run bench
 ```
 

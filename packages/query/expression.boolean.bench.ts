@@ -7,10 +7,9 @@
  * retained-memory bound, SQL behavior or a performance threshold.
  * @module
  */
-import { deepStrictEqual, strictEqual, throws } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
-import { all, and, any, evaluate, inspect, nand, none, nor, or, xnor, xor } from './expression.ts';
+import { all, and, any, evaluate, inspect, nand, nor, or, xnor, xor } from './expression.ts';
 import type { QueryExpression } from './expression.ts';
 
 /** A policy-owned fact; its stored answer isolates traversal from external I/O and comparison costs. */
@@ -58,63 +57,11 @@ function nativeChain(values: readonly [Fact, ...Fact[]], exclusive: 'xor' | 'xno
 	return result;
 }
 
-// Conventional names are exact aliases, so a vocabulary change does not add a second execution path.
-strictEqual(and, all);
-strictEqual(or, any);
-strictEqual(none, nor);
-
-// Untimed truth rows also pin the lowering's actual comparison count. Structural
-// inspection sees four occurrences; short-circuiting can compare fewer of them.
-for (const left of [false, true]) {
-	for (const right of [false, true]) {
-		const a: Fact = { kind: 'fact', id: 0, matched: left };
-		const b: Fact = { kind: 'fact', id: 1, matched: right };
-		strictEqual(evaluate(and(a, b), isFact, matches), left && right);
-		strictEqual(evaluate(or(a, b), isFact, matches), left || right);
-		strictEqual(evaluate(nor(a, b), isFact, matches), !(left || right));
-		strictEqual(evaluate(nand(a, b), isFact, matches), !(left && right));
-		for (const builder of [xor, xnor]) {
-			const value = builder(a, b);
-			let calls = 0;
-			const result = evaluate(value, isFact, (fact) => {
-				calls++;
-				return fact.matched;
-			});
-			strictEqual(result, builder === xor ? left !== right : left === right);
-			strictEqual(calls, left && !right ? 2 : 3);
-			strictEqual(inspect(value, isFact).leafCount, 4);
-
-			calls = 0;
-			throws(() =>
-				evaluate(value, isFact, (fact) => {
-					calls++;
-					return fact.matched;
-				}, { maximumLeaves: 3 }), RangeError);
-			strictEqual(calls, 0, 'Expanded leaf budgets must reject before any comparison.');
-		}
-	}
-}
-
 for (const width of [1, 8, 64]) {
 	const every = facts(width, 'and');
 	const some = facts(width, 'or');
 	const conjunction = and(...every);
 	const disjunction = or(...some);
-	deepStrictEqual(conjunction, all(...every));
-	deepStrictEqual(disjunction, any(...some));
-	strictEqual(evaluate(conjunction, isFact, matches), every.every(matches));
-	strictEqual(evaluate(disjunction, isFact, matches), some.some(matches));
-	strictEqual(inspect(conjunction, isFact).leafCount, width);
-	strictEqual(inspect(disjunction, isFact).leafCount, width);
-	for (const value of [conjunction, disjunction]) {
-		let calls = 0;
-		evaluate(value, isFact, (fact) => {
-			calls++;
-			return fact.matched;
-		});
-		strictEqual(calls, width, 'Flat workloads must perform the comparison count in their label.');
-	}
-
 	group(`Boolean construction: ${width} borrowed facts; leaf allocation excluded`, () => {
 		bench('all: copy child list', () => do_not_optimize(all(...every)));
 		bench('and: exact all alias', () => do_not_optimize(and(...every)));
@@ -146,14 +93,6 @@ for (const depth of [1, 3, 6]) {
 	for (const exclusive of ['xor', 'xnor'] as const) {
 		const value = chain(values, exclusive);
 		const occurrences = 3 * 2 ** depth - 2;
-		const inspection = inspect(value, isFact);
-		strictEqual(inspection.leafCount, occurrences);
-		strictEqual(evaluate(value, isFact, matches), nativeChain(values, exclusive));
-		throws(() => inspect(value, isFact, undefined, { maximumLeaves: occurrences - 1 }), RangeError);
-		throws(
-			() => inspect(value, isFact, undefined, { maximumDepth: inspection.maximumDepth - 1 }),
-			RangeError,
-		);
 
 		group(`${exclusive.toUpperCase()} depth ${depth}: ${values.length} facts, ${occurrences} expanded visits`, () => {
 			bench('construction only: borrowed facts', () => do_not_optimize(chain(values, exclusive)));

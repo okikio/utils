@@ -201,11 +201,10 @@ Queue cases measure add/claim/complete, bounded inspection pages and repeated-ke
 only enqueues and dequeues values; it omits validation, claims, leases and fenced completion. Inspection compares first
 and continued pages of the same mixed-state queue. These memory measurements do not test database durability.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/scheduler test
-deno task --cwd=packages/scheduler bench:check
 deno task --cwd=packages/scheduler bench
 ```
 

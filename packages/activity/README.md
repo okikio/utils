@@ -210,11 +210,10 @@ validation. The direct path omits attempt identity and cleanup ownership. A sepa
 and the last matching host is free. That scan omits diagnostic report construction and does not cover every production
 eligibility rule. Provider startup and remote execution remain root scenarios.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 pnpm --filter ./packages/activity --fail-if-no-match run test
-pnpm --filter ./packages/activity --fail-if-no-match run bench:check
 pnpm --filter ./packages/activity --fail-if-no-match run bench
 ```
 

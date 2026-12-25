@@ -11,9 +11,6 @@ for (const count of [1, 100, 1000]) {
 	const tags = Array.from({ length: count }, (_, index) => `"tag-${index}"`).join(', ');
 	const etag = `"tag-${count - 1}"`;
 	const request = new Request('https://test.invalid', { headers: { 'if-match': tags } });
-	if (!ifMatch(tags, etag) || preconditions(request, { exists: true, etag, now }).kind !== 'continue') {
-		throw new Error('Tag-list oracle failed.');
-	}
 	group(`matching last of ${count} ordinary tags`, () => {
 		bench(
 			'precondition plan, header lookup and precedence',
@@ -23,8 +20,6 @@ for (const count of [1, 100, 1000]) {
 	});
 }
 const advice = 'Wed, 04 Nov 2026 00:00:01 GMT';
-const plan = planRetryAfter(advice, { now, maximumDelay: 5000, maximumCodeUnits: 128 });
-if (plan.kind !== 'delay' || plan.milliseconds !== 1000) throw new Error('Retry advice oracle failed.');
 group('Retry-After date advice', () => {
 	bench(
 		'bounded complete plan',
@@ -48,6 +43,5 @@ function cookies(): number {
 	}
 	return headers.getSetCookie().length;
 }
-if (cookies() !== 200) throw new Error('Repeated cookie occurrence oracle failed.');
 bench('100 cookie set/remove pairs, authored identity', () => do_not_optimize(cookies()));
 await run();

@@ -5,7 +5,7 @@ A **corpus** is the fixed collection of requests and expected replies; **warm di
 construction. These definitions matter because constructing a router and dispatching through it are different jobs.
 
 At the repository root, review `mise.toml`, run `mise trust`, `mise install` and `mise run prepare`. The first
-command below must report passing request checks. The second checks benchmark observations without trusting timings.
+command below must report passing request checks.
 Only then run the multi-process comparison, which writes retained reports under `.tmp/artifacts/comparison/http`. If
 a request check fails, inspect that request before comparing timings. Read each report alongside its
 runtime, fixture size and selected contract; a ratio alone cannot establish production throughput.
@@ -24,7 +24,6 @@ Run correctness and performance separately:
 
 ```sh
 mise exec -- deno test -A tests/http/parity.test.ts
-mise run bench:check --
 mise run bench:compare -- .tmp/artifacts/comparison/http
 ```
 

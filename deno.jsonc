@@ -12,6 +12,8 @@
 		"test": "mise run test",
 		"test:docs": "mise run test:docs"
 	},
+	// Benchmarks only measure. Running one is its check, so only the formatter and the linter read these files.
+	"exclude": ["**/*.bench.ts"],
 	"exports": {},
 	"imports": {
 		"#tools/": "./tools/",
@@ -57,7 +59,8 @@
 			".tmp/artifacts/**",
 			".tmp/**",
 			".tmp/docs/design/**",
-			".tmp/docs/history/**"
+			".tmp/docs/history/**",
+			"!**/*.bench.ts"
 		],
 		"lineWidth": 120,
 		"semiColons": true,
@@ -71,7 +74,8 @@
 			".tmp/**",
 			"**/.example-*/**",
 			// Upstream owns these guidance examples; local agent programs remain subject to lint.
-			".agents/skills/**"
+			".agents/skills/**",
+			"!**/*.bench.ts"
 		],
 		"rules": {
 			"tags": [

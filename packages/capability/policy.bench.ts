@@ -12,10 +12,6 @@ for (const count of [1, 100, 1000]) {
 		(_, index) =>
 			requirement.define({ family: 'feature', action: 'require', definition: { kind: 'feature', id: String(index) } }),
 	);
-	const report = await requirement.explain(ctx, entries, { maximumRequirements: count, mode: 'inspect' });
-	if (report.length !== 1 || report[0]!.requirements.length !== count || report[0]!.outcome !== 'configured') {
-		throw new Error('Requirement explanation oracle failed.');
-	}
 	group(`requirement evidence ${count} declarations, one configured family`, () => {
 		bench(
 			'inspect without evaluator',
@@ -39,10 +35,6 @@ const claims = [{ type: 'timeout', owner: 'server', id: 'request' }, {
 	owner: 'adapter',
 	id: 'provider',
 }] as const;
-const evidence = resilience.inspect(policies, claims, { maximumPolicies: 2, maximumOwners: 2, safety: 'safe' });
-if (!evidence.valid || evidence.policies.some((policy) => policy.outcome !== 'claimed')) {
-	throw new Error('Enforcement evidence oracle failed.');
-}
 group('declared resilience versus deployment ownership', () => {
 	bench(
 		'validation and owner-claim comparison',

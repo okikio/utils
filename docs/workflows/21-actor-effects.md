@@ -145,14 +145,12 @@ same fencing and restart checks. This implementation supplies the PostgreSQL ada
 mise run test:postgres -- tests/workflows/actors.test.ts tests/workflows/actors-effects.postgres.test.ts
 mise run test:containers -- tests/workflows/actors.containers.test.ts tests/workflows/actors-shards.containers.test.ts
 mise run test:containers -- tests/workflows/postgres/failover.containers.test.ts
-UTILS_BENCH_DATABASE_URL="$UTILS_TEST_DATABASE_URL" node bench/actor-effects.bench.ts --check
 UTILS_BENCH_DATABASE_URL="$UTILS_TEST_DATABASE_URL" node bench/actor-effects.bench.ts
 ```
 
 The benchmark stages one effect for each of 24 pre-admitted commands. It times settlement and delivery separately
-with relay batch limits of one and eight. The sink performs a real database transaction. Each sample verifies all
-actor replies, sink rows, receipt keys, and outbox acknowledgements. Migrations, admission, final checks, and
-cleanup are outside the measured intervals.
+with relay batch limits of one and eight. The sink performs a real database transaction. The tests above
+prove the actor replies, sink rows, receipt keys and outbox acknowledgements. Migrations, admission and cleanup are outside the measured intervals.
 
 The worker recovery drill keeps PostgreSQL fixed, kills a worker holding a hot actor's alarm, and admits more
 commands while a replacement connects over a delayed TCP link. It checks every hot receipt in order and checks that

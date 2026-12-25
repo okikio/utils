@@ -298,15 +298,14 @@ saturation behavior before measuring its cost:
 
 ```sh
 deno task --cwd=packages/pool test
-deno task --cwd=packages/pool bench:check
 deno task --cwd=packages/pool bench
 ```
 
 Root `tests/` and `bench/` retain the larger integration and end-to-end workflows. Package READMEs name the local
 comparison, the guarantees it omits, and the root workflow needed to assess the complete system.
 
-Benchmarks have their own correctness and measurement tasks. A passing correctness check does not establish a
-performance gain. The [benchmark guide](docs/benchmarks/01-running.md) explains workloads and reports; the
+Benchmarks only measure; tests prove that the results are correct. The
+[benchmark guide](docs/benchmarks/01-running.md) explains workloads and reports; the
 [artifact policy](docs/maintenance/05-artifacts.md) distinguishes source fixtures, generated output, and historical
 evidence.
 

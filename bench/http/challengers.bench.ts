@@ -1,7 +1,6 @@
 /** Compare four native compiled applications on the same fully consumed literal corpus. @module */
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
-import { deepStrictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { challengerArguments, challengerRuntime, runChallengers } from '#tools/bench/challenger/execute.ts';
 import { challengerOrders } from '#tools/bench/challenger/compare.ts';
@@ -44,7 +43,6 @@ try {
 		for (const candidate of order) {
 			const operation = await workload.open(candidate);
 			owners.push(operation);
-			deepStrictEqual(await operation.run(), operation.expected);
 			candidates.push({ name: challengerNames[candidate], operation });
 		}
 		group(workload.id, () => {

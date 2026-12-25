@@ -33,25 +33,7 @@ async function load(url?: URL): Promise<{ exports: number; milliseconds: number 
 		stderr: 'piped',
 	}).output();
 	if (!output.success) throw new Error(new TextDecoder().decode(output.stderr));
-	const value: unknown = JSON.parse(new TextDecoder().decode(output.stdout));
-	if (
-		value === null || typeof value !== 'object' || !('exports' in value) || !('milliseconds' in value) ||
-		typeof value.exports !== 'number' || !Number.isInteger(value.exports) || value.exports < 0 ||
-		typeof value.milliseconds !== 'number' || !Number.isFinite(value.milliseconds) || value.milliseconds < 0
-	) {
-		throw new Error('Fresh import child did not return a complete import receipt.');
-	}
-	return { exports: value.exports, milliseconds: value.milliseconds };
-}
-const empty = await load();
-if (empty.exports !== 0) throw new Error('Empty import child exported application data.');
-for (const entry of entries) {
-	const receipt = await load(entry.url);
-	// Runtime and Storage roots publish only contracts; selecting an adapter must remain explicit.
-	const typeOnly = entry.name === '@okikio/runtime' || entry.name === '@okikio/storage';
-	if (typeOnly ? receipt.exports !== 0 : receipt.exports === 0) {
-		throw new Error(`${entry.name} has an unexpected runtime export count.`);
-	}
+	return JSON.parse(new TextDecoder().decode(output.stdout)) as { exports: number; milliseconds: number };
 }
 group('fresh Deno source imports: process startup included', () => {
 	bench('empty child: launch + exit baseline', async () => do_not_optimize(await load()));

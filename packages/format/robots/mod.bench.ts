@@ -1,5 +1,4 @@
 /** Measure parsing of many Sitemap declarations and reuse of one parsed policy. @module */
-import { deepStrictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import { getSitemapUrls, match, parse } from '@okikio/format/robots';
@@ -10,9 +9,6 @@ const large = policy + '\n' + sitemapUrls.flatMap((url) => [`Sitemap: ${url}`, `
 const rules = parse(policy);
 const requests = ['/public', '/%70rivate/file', '/private/public/a', '/downloads/archive.zip', '/downloads/about'];
 const urls = requests.map((path) => ({ userAgent: 'ExampleBot', url: 'https://example.com' + path }));
-
-deepStrictEqual(getSitemapUrls(parse(large)), sitemapUrls);
-deepStrictEqual(urls.map((url) => match(rules, url)), [true, false, true, false, true]);
 
 group('robots.txt', () => {
 	bench('parse 8,000 Sitemap directives with 4,000 distinct URLs', () => {

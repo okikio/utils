@@ -35,9 +35,6 @@ async function batch(provider: EngineProvider): Promise<void> {
 			input: 'delay',
 			admitted: true,
 		}, { async heartbeat() {} })));
-	if (results.some((result) => result.type !== 'success' || result.value !== 'DELAY')) {
-		throw new Error('Concurrent provider oracle failed.');
-	}
 	do_not_optimize(results);
 }
 
@@ -73,8 +70,6 @@ for (const concurrency of [1, 4]) {
 			},
 		}),
 	);
-	await batch(shared);
-	await batch(child);
 	group(`eight I/O attempts, one warm host, concurrency ${concurrency}`, () => {
 		bench('Worker', () => batch(shared));
 		bench('process', () => batch(child));

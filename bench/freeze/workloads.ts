@@ -126,7 +126,7 @@ function rejects(action: () => unknown, label: string): void {
 	}
 	if (!failed) throw new Error(`${label}: invalid input was accepted.`);
 }
-/** Validate semantic equality and explicitly record the weakened mutation contract. */
+/** Compare both treatments and record the weakened mutation contract. `bench:freeze:verify` calls this, never a run. */
 function validate(): Record<string, unknown> {
 	equal(frozenResult.ok(9), plainResult.ok(9), 'Result');
 	equal(

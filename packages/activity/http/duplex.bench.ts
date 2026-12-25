@@ -3,7 +3,6 @@
  * Listener setup stays outside timings. No TLS or business storage is measured.
  * The direct-control baseline omits HTTP, serialization and session ownership.
  */
-import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import * as context from '@okikio/context';
 import * as schema from '@okikio/schema';
@@ -78,7 +77,7 @@ const remote = duplex.create({
 	allowLoopbackHttp: true,
 });
 
-/** Count original-authority receipts independently from server output. */
+/** Count the calls that come back to the original authority. */
 async function cycle(count: number, transported: boolean): Promise<number> {
 	let receipts = 0;
 	const control = {
@@ -88,12 +87,9 @@ async function cycle(count: number, transported: boolean): Promise<number> {
 	};
 	const result = await (transported ? remote : provider).run(owner, attempt(count), control);
 	if (result.type === 'lost') throw result.reason;
-	strictEqual(result.type, 'success');
-	if (result.type === 'success') strictEqual(result.value, count);
-	strictEqual(receipts, count);
 	return receipts;
 }
-/** The first actual reverse call triggers cancellation; the terminal result proves host cleanup joined. */
+/** The first actual reverse call triggers cancellation; the call ends after the host has cleaned up. */
 async function cancellation(): Promise<string> {
 	const controller = new AbortController();
 	await using ctx = context.child(owner, { signal: controller.signal });
@@ -102,18 +98,14 @@ async function cancellation(): Promise<string> {
 			controller.abort('stop');
 		},
 	});
-	strictEqual(result.type, 'cancelled');
 	return result.type;
 }
 for (const count of [1, 8]) {
-	strictEqual(await cycle(count, true), count);
-	strictEqual(await cycle(count, false), count);
 	group(`duplex HTTP ${count} acknowledged original-authority calls`, () => {
 		bench('real loopback session and reverse replies', async () => do_not_optimize(await cycle(count, true)));
 		bench('direct provider control; no HTTP guarantees', async () => do_not_optimize(await cycle(count, false)));
 	});
 }
-strictEqual(await cancellation(), 'cancelled');
 group('duplex HTTP joined cancellation', () => {
 	bench(
 		'real reverse-call trigger, cancel POST and cleanup terminal',

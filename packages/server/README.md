@@ -303,11 +303,10 @@ The focused benchmarks measure 16, 256 and 4,096 routes with HEAD and misses. Th
 linear route-selection reference. This isolates routing. Complete validated services and network behavior remain root
 workflows.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/server test
-deno task --cwd=packages/server bench:check
 deno task --cwd=packages/server bench
 ```
 

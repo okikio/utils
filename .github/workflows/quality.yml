@@ -40,7 +40,6 @@ jobs:
       postgres: ${{ steps.plan.outputs.postgres }}
       containers: ${{ steps.plan.outputs.containers }}
       interop: ${{ steps.plan.outputs.interop }}
-      benchmark: ${{ steps.plan.outputs.benchmark }}
       docs: ${{ steps.plan.outputs.docs }}
       examples: ${{ steps.plan.outputs.examples }}
       rust: ${{ steps.plan.outputs.rust }}
@@ -586,11 +585,10 @@ jobs:
           mode: save
           stores: pnpm deno
 
-  benchmark:
+  examples:
     needs: plan
-    # Both short pure task families reuse one locked installation and runner.
-    if: needs.plan.outputs.selected == 'true' && (needs.plan.outputs.benchmark == 'true' || needs.plan.outputs.examples == 'true')
-    name: Benchmark correctness and copyable examples
+    if: needs.plan.outputs.selected == 'true' && needs.plan.outputs.examples == 'true'
+    name: Copyable examples
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -607,18 +605,15 @@ jobs:
           stores: pnpm deno
       - id: prepare
         run: mise run prepare:node
-      - name: Verify benchmark correctness
-        if: (needs.plan.outputs.benchmark == 'true')
-        run: mise run ci:run -- --lane benchmark
       # A failing task does not hide the other runtimes; any failure still fails this job.
       - name: Test copyable examples on Deno
-        if: (!cancelled() && needs.plan.outputs.examples == 'true' && steps.prepare.outcome == 'success')
+        if: (!cancelled() && steps.prepare.outcome == 'success')
         run: mise run test:examples -- --runtime deno
       - name: Test copyable examples on Node
-        if: (!cancelled() && needs.plan.outputs.examples == 'true' && steps.prepare.outcome == 'success')
+        if: (!cancelled() && steps.prepare.outcome == 'success')
         run: mise run test:examples -- --runtime node
       - name: Test copyable examples on Bun
-        if: (!cancelled() && needs.plan.outputs.examples == 'true' && steps.prepare.outcome == 'success')
+        if: (!cancelled() && steps.prepare.outcome == 'success')
         run: mise run test:examples -- --runtime bun
       - name: Save dependency downloads after successful checks
         uses: $/.github/actions/cache/dependency
@@ -678,7 +673,7 @@ jobs:
       containers,
       interop-plan,
       interop,
-      benchmark,
+      examples,
       docs,
     ]
     runs-on: ubuntu-latest

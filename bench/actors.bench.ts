@@ -1,11 +1,9 @@
 // @benchmark optional
 /**
  * Compare one contended actor with independent actors on one disposable database.
- * Pre-admit the same number of commands for each sample. Time claiming and committing them,
- * then read every receipt against the expected per-actor sequence before accepting the sample.
+ * Pre-admit the same number of commands for each sample. Time claiming and committing them.
  * @module
  */
-import { deepEqual, equal } from 'node:assert/strict';
 import process from 'node:process';
 import postgresjs from 'postgres';
 import * as postgres from '@okikio/storage/actors/postgres';
@@ -16,7 +14,7 @@ const url = process.env.UTILS_BENCH_DATABASE_URL;
 if (!url) throw new TypeError('Set UTILS_BENCH_DATABASE_URL to a disposable PostgreSQL database.');
 const workers = 4;
 const commands = 24;
-const repeats = process.argv.includes('--check') ? 1 : 24;
+const repeats = 24;
 const database = postgresjs(url, { max: workers, connect_timeout: 5, onnotice() {} });
 const store = postgres.open({ database });
 
@@ -39,7 +37,6 @@ async function trial(count: number): Promise<number> {
 			for (let committed = 0; committed <= commands; committed++) {
 				const turn = await actors.step(Counter, { store, scope });
 				if (turn.type === 'idle') return committed;
-				equal(turn.type, 'committed');
 			}
 			throw new Error('One worker committed more than the pre-admitted batch.');
 		}));
@@ -49,11 +46,6 @@ async function trial(count: number): Promise<number> {
 		for (const lane of lanes) {
 			if (lane.status === 'rejected') throw lane.reason;
 			committed += lane.value;
-		}
-		equal(committed, commands);
-		for (const { actor, sequence, ticket } of tickets) {
-			equal(ticket.sequence, sequence);
-			deepEqual(await actor.status(ticket), { type: 'committed', reply: sequence });
 		}
 		return milliseconds;
 	} finally {

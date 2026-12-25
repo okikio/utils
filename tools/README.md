@@ -10,7 +10,6 @@ After changing how Streams releases a reader, start with its own check and the r
 mise run prepare
 pnpm --filter ./packages/streams --fail-if-no-match run check
 pnpm --filter ./packages/streams --fail-if-no-match run test:node
-pnpm --filter ./packages/streams --fail-if-no-match run bench:check
 pnpm --filter @okikio/tools --fail-if-no-match run test:bun
 mise run check:lint -- packages/streams
 mise run build:exports
@@ -28,7 +27,7 @@ Package names are optional selectors. pnpm also accepts paths, globs, dependenci
 The source checks consume the available source graph and do not emit prerequisites for another package. `--no-sort`
 therefore allows deliberate cycles introduced by test consumers without deleting those dependency declarations.
 
-Each public `package.json` owns `check`, `test`, `test:deno`, `test:node`, `test:bun`, `build`, `bench` and `bench:check`.
+Each public `package.json` owns `check`, `test`, `test:deno`, `test:node`, `test:bun`, `build` and `bench`.
 The generator copies those commands into `deno.jsonc`; it does not replace a local check with the root aggregate.
 `deno task --cwd packages/http check` uses the same owner. Deno's named `--filter` can exit successfully with no matching
 task, and recursive pnpm `run` can skip a missing script when another selected member has it. CI validates task
@@ -47,7 +46,7 @@ reporting an empty measurement as success.
 | `tools/packages/` | Source metadata, Deno/umbrella projections, npm ESM/declarations and installed artifacts. |
 | `tools/releases/` | Sampo planning, npm-to-JSR version projection and validated publication. |
 | `tools/testing/` | Native test-file discovery, host/resource admission and actual execution receipts. |
-| `tools/bench/` | Fixture correctness, retained measurements, comparisons and profiling. |
+| `tools/bench/` | Retained measurements, comparisons and profiling. |
 | `tools/contracts/` | Export the portable contracts to `contracts/` (`mise run contracts`) and check them (`check:contracts`): current with a fresh export, and no breaking change against the base revision without a new major version. |
 
 The small `packages/source.ts` adapter reads pnpm's JSON listing. It validates the returned identities and selects public
@@ -225,21 +224,16 @@ Three changes keep the long lanes inside the limit:
 - **Documentation.** The README example check runs one document per CPU core. Each document keeps its own
   temporary directory and runs its examples in order.
 
-Benchmark correctness and copyable examples now share one hosted runner because neither needs PostgreSQL,
-Chromium or a separate service. Mise installs the native toolchain and prepares the frozen package graph once.
-The benchmark correctness step runs when selected; the copyable examples run on Deno, Node and Bun when selected.
-The latter steps continue after a preceding failed check unless the job is cancelled. A failure in any selected step
-fails the shared job. `Required checks` verifies the selected benchmark and example lanes against that one result;
-it never considers a skipped or failed combined job successful.
+The copyable examples run on Deno, Node and Bun in one job. A failure on one runtime does not hide the others, and any
+failure fails the job. The CI workflow runs no benchmark: tests own correctness, and timings from a
+shared runner are too noisy. Only the Measure workflow runs one, to compare claim throughput with the base.
 
 Source checks fan out into two jobs after selection. The policy job checks formatting, lint, security and test registration.
 The packages job checks manifests, documentation and types. Both run with task-cache reuse disabled, retain per-task
 timings in their summaries, and must succeed for the shared source result to pass. Full planning starts with Node
 and selects all owners without restoring the workspace dependencies. Selective planning still uses pnpm's workspace graph.
 
-Sharing setup may reduce billed seconds. Measure a successful hosted run
-and check the repository's protected required check names before merging, because the individual
-`Benchmark correctness` and `Copyable examples` job names become one combined status.
+Check the repository's protected required check names before you merge a change to a job name.
 
 For complete checks before landing a stack, dispatch **CI** on its exact top branch. A lower layer reports its
 expensive checks as deferred and skips the required aggregate. It does not certify a passing top. The selected top's

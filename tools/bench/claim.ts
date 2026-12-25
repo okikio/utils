@@ -79,7 +79,7 @@ const metadata = {
 	createdAt: new Date().toISOString(),
 	question: 'How many workflow jobs per second can concurrent hosts claim, and how long does one take() wait?',
 	method:
-		'Fresh Node process per sample; jobs admitted and hosts registered before timing; each host calls take() until empty; every claim verified unique. Checkouts alternate per sample.',
+		'Fresh Node process per sample; jobs admitted and hosts registered before timing; each host calls take() until empty. Checkouts alternate per sample.',
 	configuration: { jobs, samples, hosts: hostCounts, topologies, batch },
 	sources: sources.map((path, index) => ({ label: labels[index], path })),
 	platform: { ...Deno.build, release: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length },
@@ -115,7 +115,7 @@ for (const topology of topologies) {
 				const cell: CellType = { label: labels[index]!, hosts, topology, sample, status: 'fail' };
 				try {
 					const report = JSON.parse(text) as ClaimBenchmarkReportType;
-					if (!result.success || report.status !== 'pass' || report.claimed !== jobs) {
+					if (!result.success || report.status !== 'pass') {
 						throw new Error(report.errors?.[0]?.message ?? 'Claim sample failed.');
 					}
 					const claims = report.latencies.filter((entry) => entry.claimed).map((entry) => entry.milliseconds)

@@ -294,11 +294,10 @@ The focused benchmarks measure form values, key bindings and command discovery a
 compares against direct FormData/native lookup references. Synthetic input does not establish browser user-activation or
 device latency.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/input test
-deno task --cwd=packages/input bench:check
 deno task --cwd=packages/input bench
 ```
 

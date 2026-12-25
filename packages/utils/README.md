@@ -126,11 +126,10 @@ The focused benchmarks measure 1 and 1,000 duration conversions through focused 
 compares against the same focused function, with identity asserted. Warm calls cannot prove cold-import or bundle cost.
 Those remain root artifact measurements.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/utils test
-deno task --cwd=packages/utils bench:check
 deno task --cwd=packages/utils bench
 ```
 

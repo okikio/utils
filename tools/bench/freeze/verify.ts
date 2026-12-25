@@ -1,4 +1,4 @@
-/** Check generated treatment equivalence and the source hashes used in this experiment. */
+/** Check that both treatments behave the same, and the source hashes used in this experiment. */
 import type * as TypeScript from 'typescript';
 import type { GeneratedType, ProvenanceType } from '#tools/bench/freeze/provenance.ts';
 import { createRequire } from 'node:module';
@@ -113,12 +113,17 @@ for (const name of new Set(inventory.generated.map((entry) => entry.name))) {
 		importsAdaptedIdentically: true,
 	});
 }
+// The workloads load the prepared modules, so import them only after their bytes match the inventory.
+const { validate } = await import('../../../bench/freeze/workloads.ts');
+/** Both treatments return the same values and reject the same input. Only the plain one accepts mutation. */
+const behavior = validate();
 /** Persist evidence only after every selected source file and treatment pair passes. */
 const report = {
 	inventorySha256: digest(inventoryBytes),
 	provenance: current,
 	sourceChecks,
 	treatmentChecks,
+	behavior,
 	localObjectBindings: inventory.objectBindings,
 	assertion:
 		'Selected source, generated treatments, shared workspace runtime dependencies, manifests and measurement controls match their recorded bytes. Generated pairs have identical emitted runtime code after the documented freeze substitution. Import paths are adapted symmetrically; the unmeasured ProgressEffect declaration and effect import are omitted from both Progress variants.',

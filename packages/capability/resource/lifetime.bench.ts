@@ -1,5 +1,4 @@
 /** Resource lifetimes and effect acceptance have distinct ownership costs; external provider I/O is excluded. */
-import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import * as context from '@okikio/context';
 import * as schema from '@okikio/schema';
@@ -10,16 +9,13 @@ const Value = resource.define<{ value: number }>()({ id: 'bench.value', descript
 for (const count of [1, 32, 256]) {
 	const cycle = async function (owned: boolean): Promise<number> {
 		let sum = 0;
-		let closed = 0;
 		for (let index = 0; index < count; index++) {
 			await using ctx = context.create({ id: 'resource', clock: new context.TestClock() });
 			if (owned) {
 				await using values = resource.create(
 					resource.implementations(resource.implement(Value, {
 						create: ({ ctx }) => {
-							ctx.defer(() => {
-								closed++;
-							});
+							ctx.defer(() => {});
 							return { value: index };
 						},
 					})),
@@ -27,22 +23,15 @@ for (const count of [1, 32, 256]) {
 				);
 				sum += (await values.get(ctx, Value)).value;
 			} else {
-				try {
-					sum += ({ value: index }).value;
-				} finally {
-					closed++;
-				}
+				sum += ({ value: index }).value;
 			}
 		}
-		strictEqual(closed, count);
 		return sum;
 	};
-	strictEqual(await cycle(true), count * (count - 1) / 2);
-	strictEqual(await cycle(false), count * (count - 1) / 2);
 	group(`resource ${count} acquire/use/dispose lifetimes`, () => {
 		bench('owned validated definition lookup and cleanup', async () => do_not_optimize(await cycle(true)));
 		bench(
-			'direct value with same cleanup count, no collection contract',
+			'direct value, no collection or cleanup contract',
 			async () => do_not_optimize(await cycle(false)),
 		);
 	});
@@ -58,8 +47,6 @@ const effects = effect.scope(owner, {
 		},
 	},
 });
-await effect.emit(effects, Saved, 1, { key: 'one' });
-strictEqual(accepted, 1);
 group('effect acceptance, warm local emitter', () => {
 	bench(
 		'validated effect with definition and occurrence envelope',

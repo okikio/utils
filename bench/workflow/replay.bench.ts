@@ -31,8 +31,6 @@ for (const count of [10, 1000]) {
 		},
 	});
 	const archive = await testing.encode(recorded.fixture, limits);
-	const checked = await replay.check(Live, recorded.fixture, { ...limits, ctx });
-	if (checked.matched !== count || checked.value !== count) throw new Error('Replay oracle failed.');
 	group(`completed native history ${count}`, () => {
 		bench(
 			'production replay check',

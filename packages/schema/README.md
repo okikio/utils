@@ -521,11 +521,10 @@ The invalid-array benchmark checks 100 and 10,000 rows with either complete diag
 path segment. The capped path can skip later siblings; it intentionally returns less evidence. Compare those costs as
 a diagnostic policy choice, not as two ways to produce an equivalent full report.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/schema test
-deno task --cwd=packages/schema bench:check
 deno task --cwd=packages/schema bench
 ```
 

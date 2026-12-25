@@ -297,13 +297,13 @@ renewal fencing and metadata pagination against PostgreSQL.
 UTILS_TEST_DATABASE_URL=postgres://fixture:fixture@127.0.0.1:5432/utils_test \
   mise run test:postgres -- tests/workflows/outbox.test.ts
 UTILS_BENCH_DATABASE_URL=postgres://fixture:fixture@127.0.0.1:5432/utils_test \
-  node bench/outbox.bench.ts --check
+  node bench/outbox.bench.ts
 ```
 
-Remove `--check` to measure. Each sample accepts sixteen messages with 4 KiB text
+The second command measures. Each sample accepts sixteen messages with 4 KiB text
 payloads, claims them in batches of one or sixteen, acknowledges every message
 and prunes the sample's rows. Migration and pool startup are outside timing;
-retention cleanup is inside. The untimed oracle verifies no message remains.
+retention cleanup is inside.
 The benchmark removes only its own namespaces, then closes its pool even after
 failure. It measures SQL coordination, not sink latency, native host execution,
 production capacity or a memory ceiling.
@@ -311,8 +311,7 @@ production capacity or a memory ceiling.
 Two additional workloads list sixteen failed metadata records and perform one
 inspection/redrive/claim/failure cycle. The cycle includes audit insertion and
 fixture audit cleanup in timing, so retained history stays bounded across
-samples. The untimed oracle checks the unchanged occurrence identity, cumulative
-attempt, new budget and retained safe failure label. It does not model a
+samples. It does not model a
 production audit-retention policy.
 
 ### Use your own client or ORM

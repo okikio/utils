@@ -221,11 +221,10 @@ the [arithmetic source](./arithmetic.ts), [format contract](./format.ts) and
 The focused benchmarks measure fractional units and a 23-hour calendar day. The benchmark compares against direct
 pre-balanced Temporal values. Pre-balanced inputs omit numeric convenience validation.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/duration test
-deno task --cwd=packages/duration bench:check
 deno task --cwd=packages/duration bench
 ```
 

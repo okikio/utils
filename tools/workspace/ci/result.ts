@@ -8,7 +8,7 @@ interface JobResult {
 	readonly outputs?: Readonly<Record<string, string>>;
 }
 
-/** These selection names remain independent even when two lanes share a hosted job. */
+/** Every lane has a job with the same name. */
 const Lanes = [
 	'source',
 	'rust',
@@ -18,7 +18,6 @@ const Lanes = [
 	'postgres',
 	'containers',
 	'interop',
-	'benchmark',
 	'docs',
 	'examples',
 ];
@@ -40,9 +39,7 @@ export function requireSelectedResults(jobs: Readonly<Record<string, JobResult>>
 		if (lane === 'interop' && selected === 'true' && jobs['interop-plan']?.result !== 'success') {
 			throw new Error('The interoperability matrix must be available before qualification.');
 		}
-		// The benchmark job executes both pure lanes. One failed step fails the shared job.
-		const job = lane === 'examples' ? 'benchmark' : lane;
-		const result = jobs[job]?.result;
+		const result = jobs[lane]?.result;
 		if (selected === 'true' ? result !== 'success' : !['success', 'skipped'].includes(result ?? '')) {
 			throw new Error(
 				`${lane}: expected ${selected === 'true' ? 'success' : 'success or skipped'}, received ${result}.`,

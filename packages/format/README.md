@@ -167,11 +167,10 @@ The focused benchmarks measure CSV startup, 10,000 rows, difficult chunk boundar
 benchmark compares against tested @std/csv and csv-parse tokenizers; matched row validation. Tokenizer output is not
 a complete document model; collecting and streaming have different memory costs.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/format test
-deno task --cwd=packages/format bench:check
 deno task --cwd=packages/format bench
 ```
 

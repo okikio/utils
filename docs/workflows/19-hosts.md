@@ -286,12 +286,10 @@ mise run test:node -- packages/pool packages/activity packages/workflow/placemen
 mise run test:deno -- packages/pool packages/activity tests/activity/providers.test.ts
 UTILS_TEST_DATABASE_URL=postgres://... mise run test:postgres -- tests/workflows/sessions/resource.test.ts tests/workflows/placement.test.ts
 mise run test:containers -- tests/workflows/sessions/containers.test.ts
-pnpm --filter ./packages/pool --fail-if-no-match run bench:check
 ```
 
 The pool benchmark holds work fixed at 100 exact selections among eight values,
-including creation, release, retirement and close. Its oracle checks identity and
-resource counts. Timing excludes native startup and transport; real-host tests
+including creation, release, retirement and close. Timing excludes native startup and transport; real-host tests
 test those behaviors separately. Local timings do not establish cluster
 capacity, task fairness or leak freedom. This slice does not provision pods,
 migrate live stacks or reconstruct native resources.

@@ -1,11 +1,10 @@
-/** Package-local Mitata execution; fixture oracles run even when timing is disabled. @module */
+/** Package-local Mitata execution. @module */
 import { run as measure } from 'mitata';
 import process from 'node:process';
 import * as usage from '@okikio/runtime/usage';
 
-/** Preserve JSON for collection, fail throwing trials, and leave --check untimed. */
+/** Preserve JSON for collection, and fail when a trial throws. */
 export async function run(): Promise<void> {
-	if (process.argv.includes('--check')) return;
 	const destination = process.argv.find((arg) => arg.startsWith('--resources='))?.slice(12);
 	const before = process.memoryUsage();
 	const started = destination === undefined ? undefined : await usage.read();

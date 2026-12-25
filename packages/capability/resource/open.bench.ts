@@ -5,14 +5,9 @@ import * as context from '@okikio/context';
 import * as resource from './mod.ts';
 
 const Notes = resource.define<Map<string, string>>()({ id: 'bench.notes', description: 'Save one note.' });
-let opened = 0;
-let closed = 0;
 const binding = resource.implement(Notes, {
 	create({ ctx }) {
-		opened++;
-		ctx.defer(() => {
-			closed++;
-		});
+		ctx.defer(() => {});
 		return new Map<string, string>();
 	},
 });
@@ -34,11 +29,6 @@ async function owned(): Promise<void> {
 	do_not_optimize(value.get('one'));
 }
 
-for (const operation of [explicit, owned]) {
-	const before = opened;
-	await operation();
-	if (opened !== before + 1 || closed !== opened) throw new Error('Collection lifetime oracle failed.');
-}
 group('one Map acquisition, borrow and joined cleanup; no I/O', () => {
 	bench('explicit collection and Context', explicit);
 	bench('owned collection and normalized binding', owned);

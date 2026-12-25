@@ -512,19 +512,17 @@ describe the underlying contracts.
 From the repository checkout, set `UTILS_BENCH_DATABASE_URL` to an explicitly
 disposable PostgreSQL database. The optional
 [SQL benchmark](../../bench/query/postgres.bench.ts) creates a unique 20,000-row
-fixture, checks that deep offset and keyset queries return the same twenty IDs,
+fixture, reads the same twenty rows through a deep offset and through a keyset,
 and drops its own tables when it finishes. It borrows that database and closes
 its connection pool. Run each mode separately:
 
 ```sh
-node bench/query/postgres.bench.ts --check
 node bench/query/postgres.bench.ts
 node bench/query/postgres.bench.ts --explain
 ```
 
-The first mode checks actual rows without timings. The second measures SQL
-execution and result transfer for both a base relation and a unique-key join.
-The third prints EXPLAIN ANALYZE/BUFFERS plans, so compare rows visited and index
+The first mode measures SQL execution and result transfer for both a base
+relation and a unique-key join. The second prints EXPLAIN ANALYZE/BUFFERS plans, so compare rows visited and index
 conditions as well as duration. These are local observations rather than
 production latency guarantees. In particular, the fixture's single non-null
 primary key does not prove range scans for nullable composite ordering.
@@ -815,11 +813,10 @@ The focused benchmarks measure signed cursor encode/decode for 1, 4 and 8 order 
 32 and 100 repeated values, plus rejection at 101. The benchmark compares against native signer over raw values. Raw
 signatures omit expiry, context binding and cursor-envelope validation.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/query test
-deno task --cwd=packages/query bench:check
 deno task --cwd=packages/query bench
 ```
 

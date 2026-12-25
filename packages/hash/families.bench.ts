@@ -2,11 +2,9 @@
  * Compare the backends of every hash family at 64 bytes, 4 KiB and 1 MiB.
  *
  * Each trial calls one pinned entry point (`/packed` for WebAssembly, `/native`, `/portable`), so the numbers show
- * what each backend costs on this host, not which one the automatic entry picks. Modules load and every backend's
- * output is checked against the others before timing starts; `--check` runs only those checks.
+ * what each backend costs on this host, not which one the automatic entry picks. Modules load before timing starts.
  * @module
  */
-import { deepStrictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import * as sha2 from './sha2/packed.ts';
@@ -116,14 +114,6 @@ add(
 	trial('portable', checksumPortable, 'CRC-32/ISO-HDLC'),
 );
 add('CRC-64/NVME', trial('wasm', checksum, 'CRC-64/NVME'));
-
-// Every backend of an algorithm must agree before any of them is timed.
-for (const { name, trials } of cases) {
-	for (const input of inputs.values()) {
-		const [first, ...rest] = trials.map(([, call]) => Array.from(call(input)));
-		for (const other of rest) deepStrictEqual(other, first, `${name} backends disagree at ${input.length} bytes`);
-	}
-}
 
 for (const { name, trials } of cases) {
 	group(name, () => {

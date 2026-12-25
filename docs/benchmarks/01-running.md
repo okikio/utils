@@ -8,12 +8,12 @@ Use the [profiling guide](./02-profiling.md) when you need to locate CPU work in
 time goes; repeat unprofiled timings to establish a speedup.
 
 The [compiled HTTP challenger guide](./04-challengers.md) compares Utils with Hono, Elysia and Vixeny on one runtime at
-a time. It explains the literal preflight, the TypeScript-only Vixeny dependency emission, eight balanced fresh
+a time. It explains the literal request tests, the TypeScript-only Vixeny dependency emission, eight balanced fresh
 processes and the different V8/JavaScriptCore profile boundaries.
 
-A benchmark repeats a fixed operation to estimate its cost. A correctness check
-first confirms that the operation produces the intended result; it is not a
-performance measurement. Warmup lets the runtime prepare code before sampling.
+A benchmark repeats a fixed operation to estimate its cost. A test proves that
+the operation produces the intended result. Keep the two apart: a benchmark file
+makes no check and a test file takes no time. Warmup lets the runtime prepare code before sampling.
 The baseline is another implementation doing the same defined work, not an
 unrelated faster operation. Read the workload and limits before comparing numbers.
 A fast local sample cannot establish production throughput or failure recovery.
@@ -26,7 +26,6 @@ still launch these programs in fresh processes and retain their reports.
 
 ```sh
 deno task --cwd=packages/pool test
-deno task --cwd=packages/pool bench:check
 deno task --cwd=packages/pool bench
 ```
 
@@ -36,13 +35,9 @@ package benchmarks never reach into root-private tooling. Ordinary relative impo
 useful. Root `tests/` and `bench/` own composed workflows, installed consumers, real-host composition and recovery. A
 shared launcher does not make a focused workload an integration benchmark.
 
-`tools/bench/suite.ts` keeps separate package and integration registries. To retain raw reports for a focused suite or
-validate its fixtures on a real runtime, use:
+`tools/bench/suite.ts` keeps separate package and integration registries. To retain raw reports for a focused suite, use:
 
 ```sh
-mise run bench:check -- --suite=packages
-mise run bench:check -- --suite=packages --runtime=node
-mise run bench:check -- --suite=packages --runtime=bun
 mise run bench -- .tmp/artifacts/bench/package-pilot --suite=packages
 mise run bench -- .tmp/artifacts/bench/integration-pilot --suite=integration
 ```
@@ -52,39 +47,40 @@ must be new. The collector refuses to overwrite existing evidence. `--program` s
 `--runtime=node` or `--runtime=bun` selects the actual host. Package-local `bench` commands print Mitata output; use the
 collector when retaining metadata and machine-readable raw samples.
 
-## Structure a workload before collecting samples
+## Give the file one job
 
-Keep three parts visible in each program: prepare representative inputs, verify their full expected results, then
-register the timed operations. `--check` returns before Mitata runs its callbacks or generators. An oracle inside a
-generator therefore does not test that workload in CI. Verify every registered parameter combination before calling
-the runner.
+A `*.bench.ts` file only measures. Do not put an assertion, a `--check` mode, or a trial run before the timing in it.
+Each of them makes the numbers or the tests worse:
 
-The [Hash workload](../../packages/hash/mod.bench.ts) demonstrates this order. It prepares four byte sizes, compares
-complete digests with Web Crypto, checks three stream chunk sizes at each size, and requires a `RangeError` for a
-one-byte-over-limit input. EOF and rejection must both release the stream lock. Only then does it register parameterized
-trials. Corpus allocation is excluded; native input copying and stream construction, reading and finalization remain
-inside their respective timed operations.
+- **A check before the timing changes the timing.** V8 compiles the code for the values that the check gave it, and the
+  measured run starts from that state. The check also adds its own memory and garbage.
+- **A second mode proves little.** The mode stops before Mitata calls the registered functions. It looks like a test,
+  but it reports no test names and no coverage.
+- **A check in a benchmark hides a missing test.** The code then looks covered, and nobody adds the test.
 
-The chart shows the shared execution contract. Both modes own cleanup, including when an oracle or timed operation
-throws. It omits the collector's runtime metadata and source hashing, which are described below.
+So put the comparison of results in a `*.test.ts` file beside the source. The type checker and CI leave `*.bench.ts`
+files out, because a run shows a broken benchmark at once: Mitata receives `throw: true`, so a workload that throws
+fails the command. The lint rule `okikio/benchmark-only` refuses an assertion import and a `--check` flag in these files.
+
+Keep two parts visible in each program: prepare representative inputs, then register the timed operations. The
+[Hash workload](../../packages/hash/mod.bench.ts) shows this order. It prepares four byte sizes and then registers one
+trial for each size. The preparation is outside the timing. Input copies, stream construction, reads and finalization
+stay inside it, because a caller pays for them. The [backend test](../../packages/hash/backends.test.ts) proves that
+all backends give the same digest.
 
 ```mermaid
 flowchart TD
-	A[Prepare owned fixtures and register cleanup] --> B[Verify every parameter combination]
-	B --> C{Correctness established?}
-	C -->|No| F[Release fixtures and report failure]
-	C -->|Yes| D{Check mode?}
-	D -->|Yes| E[Release fixtures and record correctness only]
-	D -->|No| G[Mitata warms and samples timed operations]
+	T[Tests prove the result] --> A[Prepare owned fixtures and register cleanup]
+	A --> G[Mitata warms and samples timed operations]
 	G --> H{All trials succeeded?}
-	H -->|No| F
+	H -->|No| F[Release fixtures and report failure]
 	H -->|Yes| I[Release fixtures and retain native samples]
 ```
 
 Use the [installed Mitata API](https://github.com/evanwashere/mitata#readme) deliberately:
 
 - Use `.args()` for named size or workload dimensions and `.range()` when its scale fits the question. A generator
-  prepares a trial before yielding the timed operation. Keep an independent preflight outside it.
+  prepares a trial before yielding the timed operation.
 - Use computed parameters only when per-invocation preparation must be excluded. Their recomputation order and call
   count are not guaranteed; do not acquire leases or hide required cleanup in them.
 - Use `group()` for a workload family. Use `summary()` or a baseline ratio only when the compared work and parameters
@@ -94,29 +90,24 @@ Use the [installed Mitata API](https://github.com/evanwashere/mitata#readme) del
 - Consume outputs with `do_not_optimize()`. Preserve the runner's `throw: true` policy so a failed trial fails the task.
   Retain GC mode and runtime metadata when interpreting samples.
 
-Compare complete results before timing. The [Collection workload](../../packages/collection/record/mod.bench.ts)
-checks the value for every key, then checks that the result is immutable and has no prototype. Its JSON check
-compares decoded values and key order. A sum or row count could match even if values went to the wrong keys.
-The native mapping comparison does not protect keys or make the output immutable.
+The test must compare complete results. A sum or a row count can match even if values went to the wrong keys. The
+[Collection workload](../../packages/collection/record/mod.bench.ts) also measures a native mapping. That mapping does
+not protect keys or make the output immutable, so read its time as a cost reference.
 
 Resource cleanup is part of the selected measurement boundary. The [Pool workload](../../packages/pool/mod.bench.ts)
-times lease return and joins accepted borrowers even if admission checks fail. Its warm pool is prepared once; rotation
-scenarios include construction and shutdown. The [SQL outbox workload](../../bench/outbox.bench.ts) verifies exact keys
-and payloads before measuring fixed sixteen-message cycles; each cycle includes acknowledgement and pruning, while its
+times lease return and joins every accepted borrower. Its warm pool is prepared once; rotation
+scenarios include construction and shutdown. The [SQL outbox workload](../../bench/outbox.bench.ts) measures
+fixed sixteen-message cycles; each cycle includes acknowledgement and pruning, while its
 connection pool and migration stay outside timing.
 
 A registered callback can run long after its registration loop ends. The
 [Task workload](../../packages/task/mod.bench.ts) retains progress sources and projections in a module-owned
 `DisposableStack` until `await run()` completes. A loop-local `using` would close them before measurement starts. The
 [Context workload](../../packages/context/state/progress.bench.ts) uses the same ownership boundary for steady readers, while
-each attach/publish/dispose trial owns a separate short-lived fixture. Check mode proves the untimed oracle; an actual
-timed run is still needed to exercise the registered callbacks and generators.
+each attach/publish/dispose trial owns a separate short-lived fixture.
 
-Choose distinct fixture values when association or sequence matters. The streamed HTTP and Worker workloads use
-different messages or byte patterns for successive chunks. The Scheduler map preflight checks every output in input
-order, or checks full membership when completion order is permitted. A checksum alone would miss a duplicate paired with
-a missing value. These assertions stay outside the timed operation when full comparison is not part of the cost being
-measured.
+Choose distinct fixture values, in the test and in the workload. The streamed HTTP and Worker workloads use different
+messages or byte patterns for successive chunks. V8 can make a path faster than normal when every value is the same.
 
 ## Choose a comparison that answers the question
 
@@ -127,11 +118,9 @@ wrapper around the same underlying parser is adapter evidence, not independent p
 
 ## Reference implementations
 
-An optimized implementation needs a separate correctness oracle when practical. The HTTP router benchmark compares
-prepared lookup with an independent linear matcher. The correctness tests first prove that both implementations select
-the same routes.
-
-A performance result is useful only after the semantic comparison succeeds.
+An optimized implementation needs a test against a simple independent one when that is practical. The HTTP router test
+compares prepared lookup with an independent full scan. The benchmark measures the prepared plan next to a linear matcher.
+Trust its numbers only while that test passes.
 
 ## Representative workloads
 
@@ -185,24 +174,23 @@ exploratory Node result as a Deno benchmark.
 
 ## What the current workloads measure
 
-| Workload                | Semantic proof before timing                                                               | Measured boundary and limit                                                                           |
-| ----------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Environment             | Both parsed field values                                                                   | Parse and coerce an explicit record; no ambient environment read                                      |
-| CSV collecting          | Every value in 10,000 five-column rows, plus a tiny fixture                                | Byte decoding, dialect/header discovery, row validation and document allocation                       |
-| CSV streaming           | The same exact cells and row order                                                         | 64 KiB source chunks, parsing and incremental counting; consumer retains no row array                 |
-| CSV tokenizer reference | The raw header plus the same exact data cells                                              | Tokenization only; excludes the utility's metadata, diagnostics and discovery                         |
-| Queue                   | FIFO inputs, exact reference/result association and terminal counts                        | Add, claim and complete 1,000 items, including ownership and cleanup                                  |
-| Array FIFO reference    | Primitive values consumed                                                                  | Cost reference only; no leases, expiry, fencing or stored completions                                 |
-| Pool                    | Borrowed values and returned occupancy                                                     | Warm acquire/release and lease return; direct object binding reads are a separate primitive reference |
-| Activity dispatch       | Unique job input and corresponding result for every reference                              | Add, claim and complete activities; no executor or workflow replay is measured                        |
-| Coordination            | Result still belongs to its input and one of four pooled resources; no live leases/waiters | 100 queue jobs through a four-resource pool, including UUID creation and cleanup                      |
-| HTTP composition        | Status, middleware headers and JSON payload                                                | Separate headers/body cancellation from complete JSON consumption; no network listener                |
-| Discovery               | Exact CRM cells and sitemap URL set                                                        | Parse a fixed corpus; no fetch, DNS, cache or crawler scheduling                                      |
-| Workflow identity       | Repeated instructions share fingerprints; changed instructions do not                      | Hash 32 timer instructions; no workflow execution, durable storage or restart                         |
-| Router                  | Every prepared result agrees with an independent linear route selection                    | 16, 256 and 4,096 routes, 256 requests, static/parameter paths, HEAD fallback and misses              |
+| Workload                | Measured boundary and limit                                                                           |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| Environment             | Parse and coerce an explicit record; no ambient environment read                                      |
+| CSV collecting          | Byte decoding, dialect/header discovery, row validation and document allocation                       |
+| CSV streaming           | 64 KiB source chunks, parsing and incremental counting; consumer retains no row array                 |
+| CSV tokenizer reference | Tokenization only; excludes the utility's metadata, diagnostics and discovery                         |
+| Queue                   | Add, claim and complete 1,000 items, including ownership and cleanup                                  |
+| Array FIFO reference    | Cost reference only; no leases, expiry, fencing or stored completions                                 |
+| Pool                    | Warm acquire/release and lease return; direct object binding reads are a separate primitive reference |
+| Activity dispatch       | Add, claim and complete activities; no executor or workflow replay is measured                        |
+| Coordination            | 100 queue jobs through a four-resource pool, including UUID creation and cleanup                      |
+| HTTP composition        | Separate headers/body cancellation from complete JSON consumption; no network listener                |
+| Discovery               | Parse a fixed corpus; no fetch, DNS, cache or crawler scheduling                                      |
+| Workflow identity       | Hash 32 timer instructions; no workflow execution, durable storage or restart                         |
+| Router                  | 16, 256 and 4,096 routes, 256 requests, static/parameter paths, HEAD fallback and misses              |
 
-Run `mise run bench:check --` for these oracles without collecting a performance number. A failed Mitata case also
-fails the measuring command through its `throw` option. None of the workloads impose a minimum speed, exact duration,
+A failed Mitata case fails the measuring command through its `throw` option. None of the workloads impose a minimum speed, exact duration,
 exact generated ID or allocation count.
 
 The CSV tokenizer, array FIFO and direct value read do less work than their utility counterparts. Their costs can
@@ -271,10 +259,10 @@ collection hook: exposed `globalThis.gc()` on Node/Deno and Mitata's `Bun.gc(tru
 collection mode; the default is once before sampling. Samples and available heap/GC observations remain in the native
 report.
 
-`mise run bench:check --` runs the actual untimed fixtures and correctness oracles in isolated child processes. CI
-runs this gate and does not use noisy shared-runner timings to accept a release. Full native measurements belong on an
-idle machine. The report records the environment but cannot certify that unrelated work was absent. No throughput,
-elapsed millisecond, heap size or fixed output-text threshold is part of the correctness contract.
+The CI workflow runs no benchmark, because timings from a shared runner are too noisy to accept a release. Measure on an
+idle machine. A separate Measure workflow compares claim throughput with the base when a change touches the claim code.
+The report records the environment but cannot certify that unrelated work was absent. No throughput, elapsed
+millisecond, heap size or fixed output-text threshold is part of the correctness contract.
 
 The measurement task runs with full permissions because it launches the declared native host fixtures and reads Linux
 cgroup quotas. Deno requires full permission for those special filesystem paths even when ordinary read and system
@@ -328,27 +316,26 @@ UTILS_BENCH_DATABASE_URL=postgres://localhost/disposable_utils deno run --frozen
 ```
 
 Retained reports are revision-specific. The implementation delivery ledger links focused reports, including failed
-fixture attempts and their separately named corrected runs. Their native correctness oracles and source hashes are
+fixture attempts and their separately named corrected runs. Their source hashes are
 required evidence; their initial timings do not replace the matched sampling and memory protocol described above.
 
 `bench/outbox.bench.ts` is another optional SQL program, selected with `--program=bench/outbox.bench.ts`. It uses the
 same explicit `UTILS_BENCH_DATABASE_URL`. Each sample accepts sixteen messages with 4 KiB text payloads, claims batches
 of one or sixteen, acknowledges all messages and prunes the sample's retained rows. Startup and migration are outside
-timing. Its untimed oracle checks that no message remains. See the [outbox guide](../storage/outbox.md) for the
-consumer contract and preflight command. This measures SQL coordination; it does not measure a sink or test crash
+timing. See the [outbox guide](../storage/outbox.md) for the consumer contract and its tests. This measures SQL coordination; it does not measure a sink or test crash
 recovery, production capacity or retained memory.
 
 ## Collect evidence before drawing a performance conclusion
 
 The initial package collection is a pilot: it checks whether the workload runs and establishes this host's distribution.
-It is not a release speed claim or an optimization acceptance gate. Run correctness preflights first. Keep cold setup,
+It is not a release speed claim or an optimization acceptance gate. Run the tests first. Keep cold setup,
 warm operations and cleanup-inclusive lifetimes separate, and consume results so the engine cannot discard the work.
 
-For a decision between implementations, freeze the question, semantic oracle, fixtures, metric, smallest useful effect,
+For a decision between implementations, freeze the question, fixtures, metric, smallest useful effect,
 protected workflows and failure rule before collecting candidate results. Use balanced registration order and
 independent fresh-process repetitions. Record source and fixture digests, the lockfiles, runtime and Mitata versions,
-host conditions, raw samples, stderr and exit status. Do not choose thresholds after seeing a favorable result. Ordinary
-shared CI checks fixture correctness; timing remains diagnostic until a controlled host has a stable baseline and an
+host conditions, raw samples, stderr and exit status. Do not choose thresholds after seeing a favorable result. CI runs the
+tests and no benchmark; timing remains diagnostic until a controlled host has a stable baseline and an
 investigating owner.
 
 Use bounded scale lanes to find where costs change: increasing input/cardinality, concurrency, slow consumers, malformed

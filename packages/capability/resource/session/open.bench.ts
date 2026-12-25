@@ -8,14 +8,9 @@ import * as session from './mod.ts';
 
 /** The same binding is used by both paths; each acquisition gets independent state. */
 const Counter = resource.define<{ value: number }>()({ id: 'bench.counter', description: 'Retain one counter.' });
-let acquired = 0;
-let closed = 0;
 const binding = resource.implement(Counter, {
 	create({ ctx }) {
-		acquired++;
-		ctx.defer(() => {
-			closed++;
-		});
+		ctx.defer(() => {});
 		return { value: 0 };
 	},
 });
@@ -27,7 +22,6 @@ async function use(owner: session.Owner<{ value: number }>): Promise<void> {
 		counter.value++;
 	});
 	const result = await owner.use(reference, (counter) => counter.value);
-	if (result !== 1) throw new Error('Retained state oracle failed.');
 	await owner.close(reference);
 	do_not_optimize(result);
 }
@@ -58,11 +52,6 @@ async function owned(): Promise<void> {
 	await use(owner);
 }
 
-for (const operation of [explicit, owned]) {
-	const before = acquired;
-	await operation();
-	if (acquired !== before + 1 || closed !== acquired) throw new Error('Session lifetime oracle failed.');
-}
 group('one retained counter, two borrows and joined close; no I/O', () => {
 	bench('explicit authority and acquisition', explicit);
 	bench('owned local defaults', owned);

@@ -59,11 +59,6 @@ async function cycle(
 }
 for (const hosts of [1, 32]) {
 	for (const depth of [1, 5]) {
-		// Check each shape before registering timings so assertion work does not enter the sample.
-		const { claims, stats } = await cycle(hosts, depth);
-		if (claims !== 8 || stats.claimed !== 0 || stats.completed !== 8) {
-			throw new Error(`Placement oracle failed for ${hosts} hosts and ${depth} levels.`);
-		}
 		group(`${hosts} hosts, ${depth} compute levels, eight fixed attempts`, () => {
 			bench('register + place + claim + settle + inspect', async () => do_not_optimize(await cycle(hosts, depth)));
 		});
