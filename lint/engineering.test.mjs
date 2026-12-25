@@ -64,6 +64,22 @@ test('both engines enforce all rules without guidance installed', () => {
 			for (const rule of ['export-docs', 'public-imports', 'no-skill-import', 'file-size']) {
 				assert.ok(invalid.log.includes(rule), binary + ' missed ' + rule + '\n' + invalid.log);
 			}
+			for (
+				const text of [
+					"import { strictEqual } from 'node:assert';\nstrictEqual(1, 1);\n",
+					"import { expect } from '@std/expect';\nexpect(1).toBe(1);\n",
+					"import process from 'node:process';\nif (process.argv.includes('--check')) process.exit(0);\n",
+				]
+			) {
+				const checked = lint(text, 'packages/example/work.bench.ts');
+				assert.equal(checked.status, 1, checked.log);
+				assert.match(checked.log, /benchmark-only/);
+			}
+			const measured = lint(
+				"import { bench } from 'mitata';\nbench('work', () => 1);\n",
+				'packages/example/work.bench.ts',
+			);
+			assert.equal(measured.status, 0, measured.log);
 			const source = 'void Deno.cwd();\n';
 			const hostDependency = lint(source, 'packages/example/consumer.test.ts');
 			assert.equal(hostDependency.status, 1, hostDependency.log);

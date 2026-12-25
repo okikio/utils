@@ -9,7 +9,6 @@ export const FALLBACK_BUFFER_KEY = '__telemetry__';
 const EVENT_NAME = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 
 /** Rank of each level, for threshold checks. @internal */
-
 export const LEVEL_RANK = Object.freeze(
 	Object.fromEntries(LEVELS.map((level, index) => [level, index])) as Record<Level, number>,
 );
