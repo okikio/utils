@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/authz",
-	"version": "0.1.4",
+	"version": "0.1.5",
 	"description": "Make access decisions explicit with permissions, roles, and account entitlements.",
 	"type": "module",
 	"engines": {
@@ -21,11 +21,11 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/collection": "workspace:^0.1.4",
-		"@okikio/capability": "workspace:^0.2.0",
+		"@okikio/collection": "workspace:^0.1.5",
+		"@okikio/capability": "workspace:^0.2.1",
 		"@standard-schema/spec": "^1.1.0",
-		"@okikio/context": "workspace:^0.1.4",
-		"@okikio/schema": "workspace:^0.1.4"
+		"@okikio/context": "workspace:^0.1.5",
+		"@okikio/schema": "workspace:^0.1.5"
 	},
 	"devDependencies": {
 		"@okikio/tools": "workspace:*",

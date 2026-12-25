@@ -1,5 +1,11 @@
 # @okikio/server
 
+## 0.1.5 — 2026-12-25
+
+### Patch changes
+
+- Updated dependencies: @okikio/authz (npm)@0.1.5, @okikio/capability (npm)@0.2.1, @okikio/collection (npm)@0.1.5, @okikio/context (npm)@0.1.5, @okikio/env (npm)@0.1.5, @okikio/http (npm)@0.1.5, @okikio/query (npm)@0.2.1, @okikio/result (npm)@0.1.5, @okikio/schema (npm)@0.1.5, @okikio/streams (npm)@0.1.5, @okikio/telemetry (npm)@0.1.5, @okikio/workflow (npm)@0.1.5
+
 ## 0.1.4 — 2026-12-22
 
 ### Patch changes

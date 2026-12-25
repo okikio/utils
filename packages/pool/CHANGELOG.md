@@ -1,5 +1,11 @@
 # @okikio/pool
 
+## 0.1.5 — 2026-12-25
+
+### Patch changes
+
+- Updated dependencies: @okikio/context (npm)@0.1.5, @okikio/telemetry (npm)@0.1.5
+
 ## 0.1.4 — 2026-12-22
 
 ### Patch changes

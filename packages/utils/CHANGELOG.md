@@ -1,5 +1,11 @@
 # @okikio/utils
 
+## 0.2.1 — 2026-12-25
+
+### Patch changes
+
+- Updated dependencies: @okikio/activity (npm)@0.1.5, @okikio/authz (npm)@0.1.5, @okikio/capability (npm)@0.2.1, @okikio/collection (npm)@0.1.5, @okikio/context (npm)@0.1.5, @okikio/env (npm)@0.1.5, @okikio/format (npm)@0.1.5, @okikio/hash (npm)@0.1.5, @okikio/hono (npm)@0.1.5, @okikio/http (npm)@0.1.5, @okikio/input (npm)@0.1.5, @okikio/pool (npm)@0.1.5, @okikio/query (npm)@0.2.1, @okikio/result (npm)@0.1.5, @okikio/runtime (npm)@0.1.5, @okikio/scheduler (npm)@0.1.5, @okikio/schema (npm)@0.1.5, @okikio/server (npm)@0.1.5, @okikio/storage (npm)@0.2.1, @okikio/streams (npm)@0.1.5, @okikio/task (npm)@0.1.5, @okikio/telemetry (npm)@0.1.5, @okikio/worker (npm)@0.1.5, @okikio/workflow (npm)@0.1.5
+
 ## 0.2.0 — 2026-12-22
 
 ### Minor changes
