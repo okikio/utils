@@ -155,6 +155,15 @@ const treeShakeCases = [
 		}; import { open } from SOURCE; const database = new Proxy({}, { get() { throw new Error('Construction touched the database'); } }); const jobs = open({ database, namespace: 'imports', contract: 'v1', input: schema.string(), output: schema.string() }); await jobs.close();`,
 	},
 	{
+		name: 'storage-queue-sqlite',
+		leaf: 'packages/storage/queue/sqlite/mod.ts',
+		umbrella: 'packages/utils/storage/queue/sqlite.ts',
+		owner: 'packages/storage/queue/sqlite/',
+		source: `import * as schema from ${
+			JSON.stringify(`${rootPath}packages/schema/mod.ts`)
+		}; import { open } from SOURCE; const database = new Proxy({}, { get() { throw new Error('Construction touched the database'); } }); const jobs = open({ database, namespace: 'imports', contract: 'v1', input: schema.string(), output: schema.string() }); await jobs.close();`,
+	},
+	{
 		name: 'workflow-client',
 		leaf: 'packages/workflow/mod.ts',
 		umbrella: 'packages/utils/workflow.ts',

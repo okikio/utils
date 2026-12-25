@@ -15,6 +15,7 @@
 		"./workflow/postgres/admin": "./workflow/postgres/admin/mod.ts",
 		"./queue": "./queue/mod.ts",
 		"./queue/postgres": "./queue/postgres.ts",
+		"./queue/sqlite": "./queue/sqlite/mod.ts",
 		"./workflow": "./workflow/mod.ts",
 		"./state": "./state/mod.ts",
 		"./state/web": "./state/web.ts",

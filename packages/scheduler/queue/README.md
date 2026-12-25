@@ -9,8 +9,8 @@ A **claim** is permission to work on one queued item until its lease expires. **
 cannot publish over the current owner. The included `memory()` store keeps all of this in the current process;
 restarting the process loses it.
 
-For a PostgreSQL queue that survives worker process loss, use `@okikio/storage/queue/postgres`. It implements this same
-Queue contract. The separate [workflow adapter](../../../docs/workflows/01-basics.md) owns its own workflow queue; it
+For a PostgreSQL queue that survives worker process loss, use `@okikio/storage/queue/postgres`. For workers
+on one machine, `@okikio/storage/queue/sqlite` needs only a file. Both implement this same Queue contract. The separate [workflow adapter](../../../docs/workflows/01-basics.md) owns its own workflow queue; it
 does not require a second queue beside it.
 
 ```text
