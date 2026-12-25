@@ -7,10 +7,10 @@ import * as context from '@okikio/context';
 import type { Context } from '@okikio/context';
 import * as codec from '@okikio/schema/codec';
 import type { Contract, ContractOutput } from '@okikio/schema/codec';
-import * as json from '@okikio/collection/record/json';
 import { QueueCapacityError, QueueItemNotFoundError, StaleClaimError } from '@okikio/scheduler/queue';
 import type { Queue, QueueClaim, QueueEventType, QueuePruneResult, QueueReference } from '@okikio/scheduler/queue';
 import { policy } from '@okikio/scheduler/queue/policy';
+import { payload } from './options.ts';
 import * as statements from './statements.ts';
 import { count, type Options, PolicyConflictError, type Row, text } from './queue-values.ts';
 
@@ -233,12 +233,7 @@ class QueueSession<Input extends Contract, Output extends Contract> {
 
 	/** Copy inert JSON and reject oversized payloads before any state is accepted. */
 	json(value: unknown): unknown {
-		const copied = json.copy(value, { maximumDepth: 64, maximumNodes: 100_000 });
-		const encoded = JSON.stringify(copied);
-		if (new TextEncoder().encode(encoded).byteLength > this.maximumBytes) {
-			throw new RangeError('Queue payload exceeds maximumBytes.');
-		}
-		return copied;
+		return payload(value, this.maximumBytes).value;
 	}
 
 	/** Bound polling pressure independently of shared active-item capacity. */
