@@ -304,6 +304,3 @@ tests/interop/.prisma/
 
 # Rust build output of the root Cargo workspace (crates/).
 /target/
-
-# Locked local dependency for the shared lint rules.
-!/lint/okikio-engineering-lint-*.tgz

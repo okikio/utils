@@ -8,14 +8,35 @@ before running `mise run check:lint`. To inspect each engine separately, run `de
 | --- | --- |
 | `okikio-utils/public-imports` | Replace an internal source filename with the package’s declared public entrypoint. |
 | `okikio-utils/portable-test` | Use a portable API in a shared test. Put cases that require Deno in the suite that owns that host. |
+| `okikio/portable-test` | Use `node:test`, and remove `test.only`. |
 | `okikio/no-skill-import` | Use a project dependency for application code. |
 | `okikio/export-docs` | Explain each publicly exported local declaration in an attached TSDoc comment. |
 | `okikio/file-size` | Split a file above 500 lines by responsibility. |
 | `okikio/benchmark-only` | Move an assertion or a `--check` mode out of a `*.bench.*` file and into a test. |
+| `okikio/kept-result` | Give the result of a synchronous benchmark to `do_not_optimize`. |
+| `okikio/blind-equal` | Compare the text of a `Temporal` value. `toEqual` calls any two of them equal. |
 
-Both engines load the same npm archive from the root development dependencies.
-To update it, pack the reviewed Skills repository's `lint/` package with `npm pack`,
-replace the archive and version in this project and refresh the pnpm lock.
+The other rules that are on have no exception in Utils: names, enums, imports with a version, comments and modules
+that do work when they are imported. The [rule page](https://github.com/okikio/skills/blob/main/standard/references/tools/lint.md)
+explains each one.
+
+## Rules that are not on yet
+
+`deno.jsonc` lists them below `lint.rules.exclude`, and a test keeps that list equal to `lint/oxlint.json`.
+
+| Rule | Findings on 2026-12-25 | What it needs |
+| --- | ---: | --- |
+| `compact`, `named-types`, `guard` | 994 | `--fix` does all of it. Run it in a change of its own, after the open pull requests merge |
+| `root-import` | 91 | Named mappings such as `#src/*`, because Bun does not read `#/*` |
+| `no-program` | 96 | The tools that start programs become Mise tasks |
+| `delay` | 56 | Waits that take a signal, most of them in tests |
+| `useful-docs`, `package-url`, `package-import` | 92 | A decision for each one |
+| `file-name`, `folder-prefix`, `typescript` | 31 | New names, and TypeScript for the files in this folder |
+| `std-expect` | 28 | Tests that still use `node:assert` |
+
+Both engines load the same package from a reviewed revision of
+[okikio/skills](https://github.com/okikio/skills/tree/main/standard/lint). To update it, name the new commit in
+`package.json` and in `mise.toml`, and refresh the pnpm lock.
 Run `mise run check:lint` to test both engines at the 500-line boundary.
 Comment presence is mechanical. Review the explanation against the actual contract.
 

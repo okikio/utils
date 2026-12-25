@@ -22,7 +22,7 @@ auto_sync = true
 [skills.work-standard]
 source = "git::https://github.com/okikio/skills.git"
 # Reviewed revision from okikio/skills main.
-ref = "16eb1682f173b6d20372c62172146684357eda70"
+ref = "f87b6d8be913b4291ea90217739fd399cebd75bd"
 path = "standard"
 
 [env]

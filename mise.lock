@@ -5,9 +5,9 @@ lockfile_version = 6
 [[skills.work-standard]]
 source = "git::https://github.com/okikio/skills.git"
 path = "standard"
-ref = "16eb1682f173b6d20372c62172146684357eda70"
-commit = "16eb1682f173b6d20372c62172146684357eda70"
-checksum = "blake3:a0faca26b6c2941010c1364818aea0afb6b4dee94338cc4d3f74452167b6a3c8"
+ref = "f87b6d8be913b4291ea90217739fd399cebd75bd"
+commit = "f87b6d8be913b4291ea90217739fd399cebd75bd"
+checksum = "blake3:7355d2811367061a87a269f640a3de73f689e3a3c702d31889a5c300c9163b1d"
 
 [[tools.act]]
 version = "0.2.98"

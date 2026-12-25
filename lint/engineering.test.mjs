@@ -1,19 +1,28 @@
 /** Exercise the real lint engines against a disposable project without installed skills. */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import plugin from '@okikio/engineering-lint';
+import { parse } from '@std/jsonc';
+
+const enabled = Object.keys(JSON.parse(readFileSync('lint/oxlint.json', 'utf8')).rules);
+const off = Object.keys(plugin.rules).map((name) => `okikio/${name}`).filter((name) => !enabled.includes(name)).sort();
+
+test('both engines turn on the same rules', () => {
+	const { exclude } = parse(readFileSync('deno.jsonc', 'utf8')).lint.rules;
+	assert.deepEqual(exclude.filter((name) => name.startsWith('okikio/')).sort(), off);
+});
 
 test('both engines enforce all rules without guidance installed', () => {
 	mkdirSync('.tmp', { recursive: true });
 	const root = mkdtempSync('.tmp/lint-');
 	try {
 		const shared = 'node_modules/@okikio/engineering-lint';
-		mkdirSync(join(root, shared), { recursive: true });
+		cpSync(shared, join(root, shared), { recursive: true, dereference: true });
 		for (
 			const path of [
-				shared + '/plugin.js',
 				'lint/public-imports.mjs',
 				'lint/portable.mjs',
 				'lint/deno.mjs',
@@ -28,7 +37,10 @@ test('both engines enforce all rules without guidance installed', () => {
 		writeFileSync(
 			join(root, 'deno.json'),
 			JSON.stringify({
-				lint: { plugins: ['./lint/deno.mjs', './node_modules/@okikio/engineering-lint/plugin.js'] },
+				lint: {
+					rules: { exclude: off },
+					plugins: ['./lint/deno.mjs', './node_modules/@okikio/engineering-lint/plugin.js'],
+				},
 			}),
 		);
 		const existing = '/** Expected fixture value. */\nexport const existing = 1;\n' + '// fixture\n'.repeat(498);
@@ -76,7 +88,7 @@ test('both engines enforce all rules without guidance installed', () => {
 				assert.match(checked.log, /benchmark-only/);
 			}
 			const measured = lint(
-				"import { bench } from 'mitata';\nbench('work', () => 1);\n",
+				"import { bench, do_not_optimize } from 'mitata';\nbench('work', () => do_not_optimize(1));\n",
 				'packages/example/work.bench.ts',
 			);
 			assert.equal(measured.status, 0, measured.log);
