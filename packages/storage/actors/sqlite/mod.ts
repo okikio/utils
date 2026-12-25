@@ -42,6 +42,12 @@ export interface Database {
 	prepare(statement: string): Statement;
 	/** Execute static setup or transaction-control SQL. */
 	exec(statement: string): unknown;
+	/**
+	 * Run `operation` in one write transaction and return its value. Set it only for a host that refuses `BEGIN`, such
+	 * as a Cloudflare Durable Object. The name is not `transaction`, because `bun:sqlite` and `better-sqlite3` have a
+	 * method of that name that returns a function and runs nothing.
+	 */
+	atomic?<Value>(operation: () => Value): Value;
 }
 
 /** Options for explicit setup and opening of the actor store. */
@@ -87,6 +93,7 @@ function addressOf({ scope, kind, id }: Address): [string, string, string] {
 
 /** Acquire the writer before reading a queue position or checking a lease. Never hold it across async work. */
 function write<Value>(database: Database, operation: () => Value): Value {
+	if (database.atomic) return database.atomic(operation);
 	database.exec('BEGIN IMMEDIATE');
 	try {
 		const result = operation();
