@@ -466,4 +466,5 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 	}
 }
 
+export type { QueueOptions } from './options.ts';
 export { type Options, PolicyConflictError } from './queue-values.ts';
