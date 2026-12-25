@@ -2,6 +2,7 @@ import { expect } from '@std/expect';
 import { describe, it } from 'node:test';
 import type { Context } from '@okikio/context';
 import { attach, check, define as defineRequirement, scope as requirementScope } from '@okikio/capability/requirement';
+import * as schema from '@okikio/schema';
 import * as permission from './mod.ts';
 /** Supply only the context shape used by permission checks; these inert instants cannot test clock arithmetic. */
 function baseContext(id: string): Context {
@@ -467,5 +468,27 @@ describe('@okikio/authz/permission runtime checks', () => {
 		await expect(permission.check(ctx, WorkspaceAccess)).rejects.toBeInstanceOf(
 			permission.MissingPermissionCheckerError,
 		);
+	});
+
+	it('narrows a request to its exact definition, not to another one with the same id', async () => {
+		const target = schema.object({ id: schema.string() });
+		const Read = permission.define({ id: 'document.read', target });
+		const Lookalike = permission.define({ id: 'document.read', target });
+		const seen: boolean[] = [];
+		const ctx = permission.scope(baseContext('matches'), {
+			permissions: [Read],
+			checker: {
+				maximumChecks: 1,
+				async check(_ctx, requests) {
+					return requests.map((request) => {
+						seen.push(permission.matches(request, Read), permission.matches(request, Lookalike));
+						return { allowed: permission.matches(request, Read) && request.target.id === 'open' };
+					});
+				},
+			},
+		});
+		expect(await permission.check(ctx, Read, { id: 'open' })).toBe(true);
+		expect(await permission.check(ctx, Read, { id: 'closed' })).toBe(false);
+		expect(seen).toEqual([true, false, true, false]);
 	});
 });
