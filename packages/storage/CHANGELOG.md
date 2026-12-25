@@ -1,5 +1,12 @@
 # @okikio/storage
 
+## 0.2.1 — 2026-12-25
+
+### Patch changes
+
+- [19c611f5](https://github.com/okikio/utils/commit/19c611f5f79e78226304b42e891df37f6d620fef) Stop a claim from reading every run of a namespace for each job. When a namespace was newer than PostgreSQL's last `ANALYZE`, a tenant with many ready jobs could reach the statement timeout.
+- Updated dependencies: @okikio/capability (npm)@0.2.1, @okikio/collection (npm)@0.1.5, @okikio/context (npm)@0.1.5, @okikio/http (npm)@0.1.5, @okikio/result (npm)@0.1.5, @okikio/scheduler (npm)@0.1.5, @okikio/schema (npm)@0.1.5, @okikio/server (npm)@0.1.5, @okikio/telemetry (npm)@0.1.5, @okikio/workflow (npm)@0.1.5
+
 ## 0.2.0 — 2026-12-22
 
 ### Minor changes

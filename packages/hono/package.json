@@ -1,6 +1,6 @@
 {
 	"name": "@okikio/hono",
-	"version": "0.1.4",
+	"version": "0.1.5",
 	"description": "Share HTTP service contracts and policies with applications that already use Hono.",
 	"type": "module",
 	"engines": {
@@ -13,12 +13,12 @@
 		"./types": "./types.ts"
 	},
 	"dependencies": {
-		"@okikio/server": "workspace:^0.1.4",
+		"@okikio/server": "workspace:^0.1.5",
 		"hono": "^4.13.27"
 	},
 	"devDependencies": {
-		"@okikio/capability": "workspace:^0.2.0",
-		"@okikio/http": "workspace:^0.1.4",
+		"@okikio/capability": "workspace:^0.2.1",
+		"@okikio/http": "workspace:^0.1.5",
 		"@okikio/tools": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"mitata": "^1.0.34"

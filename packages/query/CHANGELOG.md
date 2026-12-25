@@ -1,5 +1,11 @@
 # @okikio/query
 
+## 0.2.1 — 2026-12-25
+
+### Patch changes
+
+- Updated dependencies: @okikio/collection (npm)@0.1.5, @okikio/hash (npm)@0.1.5, @okikio/schema (npm)@0.1.5
+
 ## 0.2.0 — 2026-12-22
 
 ### Minor changes

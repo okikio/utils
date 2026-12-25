@@ -1,5 +1,11 @@
 # @okikio/scheduler
 
+## 0.1.5 — 2026-12-25
+
+### Patch changes
+
+- Updated dependencies: @okikio/collection (npm)@0.1.5, @okikio/context (npm)@0.1.5, @okikio/result (npm)@0.1.5, @okikio/schema (npm)@0.1.5, @okikio/telemetry (npm)@0.1.5
+
 ## 0.1.4 — 2026-12-22
 
 ### Patch changes
