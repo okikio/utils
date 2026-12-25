@@ -5,7 +5,8 @@ computes it, and records the result. If ownership expires first, another worker 
 must no longer be able to replace the result.
 
 This queue is in memory. Restarting a scheduler around the same queue differs from losing its process. Use the
-[PostgreSQL queue adapter](../../packages/storage/queue/postgres.ts) when these items must survive process death. A
+[SQLite queue](../../packages/storage/queue/sqlite/README.md) on one machine, or the
+[PostgreSQL queue adapter](../../packages/storage/queue/postgres.ts) on several, when these items must survive process death. A
 [Workflow](../workflows/01-basics.md) is a separate choice for recorded multi-step execution.
 
 The PostgreSQL adapter takes a Postgres.js pool or any [`@okikio/sql`](../../packages/sql/README.md) database, so
@@ -309,8 +310,8 @@ The next situation explains why lease expiry exists.
 
 The failure case is concrete. An executor can stop after claiming an item and before completing it. For this memory
 queue, the process that owns the queue must remain alive: the example advances a test clock to simulate an abandoned
-attempt. If that owning process exits, its items and claims disappear. Use the PostgreSQL adapter when a replacement
-process must recover them.
+attempt. If that owning process exits, its items and claims disappear. Use the SQLite or PostgreSQL adapter when a
+replacement process must recover them.
 
 While the queue remains available, lease expiry permits another attempt instead of leaving the item stuck forever.
 The claim token prevents an old executor from waking up later and overwriting the replacement result.

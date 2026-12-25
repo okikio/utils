@@ -60,7 +60,7 @@ behavior.
 | Reader task | Start here | Persistence boundary |
 | --- | --- | --- |
 | Restore an editor draft or cursor | [State adapters](./state/README.md) | Memory preserves local owner changes; Web Storage or SQL can survive process loss. |
-| Recover an invoice another executor abandoned | [Queue contract](../scheduler/queue/README.md), then [PostgreSQL setup](./queue/postgres.ts) | SQL retains claims and results; business writes still need repeat-safety. |
+| Recover an invoice another executor abandoned | [Queue contract](../scheduler/queue/README.md), then [SQLite on one machine](./queue/sqlite/README.md) or [PostgreSQL](./queue/postgres.ts) | SQL retains claims and results; business writes still need repeat-safety. |
 | Resume a multi-step accepted command | [Complete PostgreSQL workflow](./workflow/postgres/README.md) | Saved steps, timers, receipts and cleanup belong to Workflow's own queue. |
 | Publish a consequence of a business write | [Transactional outbox](../../docs/storage/outbox.md) | The business row and message commit together; delivery can repeat until the sink acknowledges. |
 
@@ -76,6 +76,7 @@ Persist Context state, Scheduler queues, and Workflow execution through explicit
 | `@okikio/storage/session/postgres` | Persist resource-session authority using database time and serialized transitions. |
 | `@okikio/storage/queue`             | The shared Queue and codec types for persistence adapters.                                         |
 | `@okikio/storage/queue/postgres`    | PostgreSQL-backed claimed work, delays, retries, renewal, fenced completion and bounded retention. |
+| `@okikio/storage/queue/sqlite` | [The same queue in SQLite](./queue/sqlite/README.md): a file, Cloudflare D1, a Durable Object or a browser. |
 | `@okikio/storage/workflow`          | Type-only execution/client store contracts.                                                        |
 | `@okikio/storage/workflow/postgres` | PostgreSQL workflow history, receipts, outbox, inspection and recovery.                            |
 | `@okikio/storage/workflow/postgres/admin` | Admin routes for a workflow UI: read views and audited controls, served as a Web Fetch handler. |
@@ -121,7 +122,7 @@ A namespace identifies one independently governed queue in the shared tables. Ho
 contract revision and admission/retention policy. This prevents accidental contract mixing; namespace strings do not
 provide database authorization or tenant access control.
 
-Admission and deduplication are atomic. Claims use row locks with `SKIP LOCKED`, database-clock leases and an exact
+Admission and deduplication are atomic. PostgreSQL claims use row locks with `SKIP LOCKED`; SQLite claims are one statement, which holds its write lock. Both use database-clock leases and an exact
 owner/token fence. Expired attempts can be reclaimed. Stale workers cannot complete, renew, retry or cancel another
 attempt. Delivery is at least once: external effects need their own idempotency or transactional policy.
 
@@ -131,7 +132,7 @@ active capacity is 10,000 items, terminal retention is 10,000 rows/24 hours and 
 operations. Pruning ends the retained deduplication window. Observer events are local notifications after commit, not a
 persisted event stream.
 
-The queue runs its transactions with PostgreSQL `READ COMMITTED` and leaves the pool's defaults alone. When it adds,
+The PostgreSQL queue runs its transactions with `READ COMMITTED` and leaves the pool's defaults alone. When it adds,
 finishes, fails, cancels, or prunes an item, it locks the queue's namespace before locking an item. That order lets
 one of these operations finish before the next applies the rules for keeping completed items. A claim, retry, or
 renewal still locks its own item. If you submit the same admission key again, the queue returns the existing
@@ -223,6 +224,7 @@ options and types.
 | `@okikio/storage/workflow/postgres/admin` | Serve inspector views and operator controls to a workflow UI. | [Contract](./workflow/postgres/admin/mod.ts) |
 | `@okikio/storage/queue`             | Select persistent implementations of the Scheduler Queue contract.         | [Contract](./queue/mod.ts)             |
 | `@okikio/storage/queue/postgres`    | Persist claims and results in PostgreSQL; migrate explicitly before use.   | [Contract](./queue/postgres.ts)        |
+| `@okikio/storage/queue/sqlite` | Persist claims and results in one SQLite database; migrate explicitly before use. | [Contract](./queue/sqlite/mod.ts) |
 | `@okikio/storage/workflow`          | Use portable workflow-storage contracts without choosing a database.       | [Contract](./workflow/mod.ts)          |
 | `@okikio/storage/state`             | Reuse a process-local snapshot slot across Context owners.                 | [Contract](./state/mod.ts)             |
 | `@okikio/storage/state/web`         | Persist a snapshot in supplied Web Storage with an explicit writer policy. | [Contract](./state/web.ts)             |

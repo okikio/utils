@@ -29,7 +29,7 @@ or an exact limit. The numbers help you find pages; you do not need to read them
 | [Capability](../packages/capability/README.md) | `/resource`, `/requirement`, `/effect`, `/resilience`, `/execution`                                               |
 | [Worker](../packages/worker/README.md)         | `/thread`, `/process`, `/protocol`                                                                                |
 | [Format](../packages/format/README.md)         | `/csv`, `/sitemap`                                                                                                |
-| [Storage](../packages/storage/README.md)       | `/queue`, `/queue/postgres`, `/workflow`, `/workflow/postgres`                                                    |
+| [Storage](../packages/storage/README.md)       | `/queue`, `/queue/postgres`, `/queue/sqlite`, `/workflow`, `/workflow/postgres`                                                    |
 | [Runtime](../packages/runtime/README.md)       | `/deno/*`, `/node/*`, `/bun/worker`, `/browser/worker`                                                            |
 | [Result](../packages/result/README.md)         | root results, `/failure`, `/fault`                                                                                |
 

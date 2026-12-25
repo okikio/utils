@@ -321,6 +321,7 @@
 		"./storage/outbox/postgres": "./storage/outbox/postgres.ts",
 		"./storage/queue": "./storage/queue.ts",
 		"./storage/queue/postgres": "./storage/queue/postgres.ts",
+		"./storage/queue/sqlite": "./storage/queue/sqlite.ts",
 		"./storage/session/postgres": "./storage/session/postgres.ts",
 		"./storage/state": "./storage/state.ts",
 		"./storage/state/postgres": "./storage/state/postgres.ts",
