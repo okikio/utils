@@ -421,4 +421,18 @@ describe('query definitions', () => {
 		expect(defaults.validateAdapter({ ...capabilities, maximumSorts: 2 }).valid).toBe(false);
 		expect(defaults.validateAdapter({ ...capabilities, maximumSorts: 3 }).valid).toBe(true);
 	});
+
+	it('rejects a filter with more values than the default limit of 100', async () => {
+		const Search = query.define({
+			fields: { id: query.field(StringSchema, { sortable: true }), name: query.field(StringSchema) },
+			filters: { name: [query.in] },
+			order: [query.asc('id', { tiebreaker: true })],
+			pagination: query.offset(),
+		});
+		const filter = (count: number) => ({
+			filter: { name: { in: Array.from({ length: count }, (_, index) => `value${index}`) } },
+		});
+		await Search.parse(filter(100));
+		await expect(Search.parse(filter(101))).rejects.toBeInstanceOf(query.QueryValidationError);
+	});
 });

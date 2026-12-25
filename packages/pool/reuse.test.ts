@@ -226,3 +226,23 @@ it('does not publish a value before its factory transfers ownership to the pool'
 	expect(values.values()).toEqual([value]);
 	expect(Object.isFrozen(values.values())).toBe(true);
 });
+
+it('closes an idle value on retirement and creates another one for the next borrower', async () => {
+	await using ctx = context.create({ id: 'retire-idle' });
+	const closed: number[] = [];
+	let count = 0;
+	await using values = await pool.create({
+		ctx,
+		minimum: 1,
+		maximum: 1,
+		maximumWaiting: 1,
+		create: () => ({ id: ++count }),
+		close: (value) => void closed.push(value.id),
+	});
+	const [value] = values.values();
+	const retirement = values.retire(value!);
+	expect(values.retire(value!)).toBe(retirement);
+	await retirement;
+	expect(closed).toEqual([1]);
+	await pool.withLease(values, ctx, (next) => expect(next.id).toBe(2));
+});
