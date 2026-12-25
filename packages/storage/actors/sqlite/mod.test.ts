@@ -20,7 +20,51 @@ const Counter = actors.define({
 });
 const selection = { scope: 'tests', kind: Counter.kind, version: Counter.version };
 
+/** Submit one command and run it. */
+async function add(database: sqlite.Database): Promise<unknown> {
+	sqlite.migrate({ database });
+	const store = sqlite.open({ database });
+	const counter = actors.open(Counter, { store, scope: selection.scope, id: 'host' });
+	const ticket = await counter.submit(2, { key: 'first' });
+	await actors.step(Counter, { store, scope: selection.scope });
+	return await counter.status(ticket);
+}
+
 describe('SQLite durable actor work', () => {
+	it('uses the transaction of a host that refuses BEGIN', async () => {
+		using database = new DatabaseSync(':memory:');
+		const host: sqlite.Database = {
+			prepare: (sql) => database.prepare(sql),
+			exec(sql) {
+				if (/^\s*(BEGIN|COMMIT|ROLLBACK)/iu.test(sql)) throw new Error('Use the host transaction.');
+				database.exec(sql);
+			},
+			atomic(operation) {
+				database.exec('BEGIN');
+				try {
+					const value = operation();
+					database.exec('COMMIT');
+					return value;
+				} catch (error) {
+					database.exec('ROLLBACK');
+					throw error;
+				}
+			},
+		};
+		expect(await add(host)).toEqual({ type: 'committed', reply: 2 });
+	});
+
+	it('never calls the transaction() method of bun:sqlite and better-sqlite3', async () => {
+		using database = new DatabaseSync(':memory:');
+		const driver = {
+			prepare: (sql: string) => database.prepare(sql),
+			exec: (sql: string) => database.exec(sql),
+			// Both drivers return a function here. A caller that expects a result would lose its write.
+			transaction: (operation: () => unknown) => () => operation(),
+		};
+		expect(await add(driver)).toEqual({ type: 'committed', reply: 2 });
+	});
+
 	it('persists one receipt per key and isolates independent actor IDs', async () => {
 		using database = new DatabaseSync(':memory:');
 		sqlite.migrate({ database });
