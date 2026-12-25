@@ -6,6 +6,7 @@
 		"okikio-utils/portable-test": "error",
 		"okikio/no-skill-import": "error",
 		"okikio/export-docs": "error",
-		"okikio/file-size": "error"
+		"okikio/file-size": "error",
+		"okikio/benchmark-only": "error"
 	}
 }

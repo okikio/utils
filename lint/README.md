@@ -11,6 +11,7 @@ before running `mise run check:lint`. To inspect each engine separately, run `de
 | `okikio/no-skill-import` | Use a project dependency for application code. |
 | `okikio/export-docs` | Explain each publicly exported local declaration in an attached TSDoc comment. |
 | `okikio/file-size` | Split a file above 500 lines by responsibility. |
+| `okikio/benchmark-only` | Move an assertion or a `--check` mode out of a `*.bench.*` file and into a test. |
 
 Both engines load the same npm archive from the root development dependencies.
 To update it, pack the reviewed Skills repository's `lint/` package with `npm pack`,
