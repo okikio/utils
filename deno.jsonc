@@ -83,7 +83,21 @@
 			],
 			"exclude": [
 				"no-slow-types",
-				"require-await"
+				"require-await",
+				// Rules of the engineering style that Utils does not follow yet. See lint/README.md.
+				"okikio/compact",
+				"okikio/delay",
+				"okikio/file-name",
+				"okikio/folder-prefix",
+				"okikio/guard",
+				"okikio/named-types",
+				"okikio/no-program",
+				"okikio/package-import",
+				"okikio/package-url",
+				"okikio/std-expect",
+				"okikio/root-import",
+				"okikio/typescript",
+				"okikio/useful-docs"
 			]
 		}
 	},

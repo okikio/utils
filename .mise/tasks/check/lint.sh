@@ -6,5 +6,5 @@ set -euo pipefail
 deno lint "$@"
 oxlint --config lint/oxlint.json "$@"
 if (( $# == 0 )); then
-	node --test lint/engineering.test.mjs
+	node --test "lint/*.test.mjs"
 fi

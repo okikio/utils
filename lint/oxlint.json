@@ -1,12 +1,32 @@
 {
-	"categories": { "correctness": "off" },
-	"jsPlugins": ["./oxlint.mjs", "../node_modules/@okikio/engineering-lint/plugin.js"],
+	"categories": {
+		"correctness": "off"
+	},
+	"jsPlugins": [
+		"./oxlint.mjs",
+		"../node_modules/@okikio/engineering-lint/plugin.js"
+	],
 	"rules": {
 		"okikio-utils/public-imports": "error",
 		"okikio-utils/portable-test": "error",
-		"okikio/no-skill-import": "error",
+		"okikio/bare-import": "error",
+		"okikio/benchmark-only": "error",
+		"okikio/blind-equal": "error",
+		"okikio/exact-name": "error",
 		"okikio/export-docs": "error",
+		"okikio/file-extension": "error",
 		"okikio/file-size": "error",
-		"okikio/benchmark-only": "error"
+		"okikio/folder-name": "error",
+		"okikio/inert-module": "error",
+		"okikio/kept-result": "error",
+		"okikio/name-case": "error",
+		"okikio/namespace-export": "error",
+		"okikio/no-enum": "error",
+		"okikio/no-skill-import": "error",
+		"okikio/plain-comments": "error",
+		"okikio/schema-name": "error",
+		"okikio/short-name": "error",
+		"okikio/member-access": "error",
+		"okikio/portable-test": "error"
 	}
 }
