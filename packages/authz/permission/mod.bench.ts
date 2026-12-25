@@ -1,4 +1,3 @@
-import { deepStrictEqual, strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 /** Local policy checks include validation; the direct predicate is a lower-cost reference without that contract. */
@@ -18,19 +17,13 @@ const scope = permission.scope(owner, {
 });
 for (const count of [1, 32, 256]) {
 	const targets = Array.from({ length: count }, (_, id) => ({ id }));
-	const expected = Math.ceil(count / 2);
-	const checks = async function (verify = false): Promise<number> {
+	const checks = async function (): Promise<number> {
 		let accepted = 0;
-		const decisions: boolean[] | undefined = verify ? [] : undefined;
 		for (const target of targets) {
-			const allowed = await permission.check(scope, Read, target);
-			if (allowed) accepted++;
-			decisions?.push(allowed);
+			if (await permission.check(scope, Read, target)) accepted++;
 		}
-		if (verify) deepStrictEqual(decisions, targets.map((target) => target.id % 2 === 0));
 		return accepted;
 	};
-	strictEqual(await checks(true), expected);
 	group(`authorization ${count} alternating accept/deny`, () => {
 		bench('validated local permission checks', async () => do_not_optimize(await checks()));
 		bench(

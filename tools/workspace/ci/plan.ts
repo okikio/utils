@@ -33,7 +33,6 @@ export function plan(
 		postgres: false,
 		containers: false,
 		interop: false,
-		benchmark: false,
 		docs: false,
 		examples: false,
 		rust: false,
@@ -71,7 +70,6 @@ export function plan(
 			lanes.runtimes =
 			lanes.browser =
 			lanes.packages =
-			lanes.benchmark =
 				true;
 		lanes.docs = lanes.examples = true;
 		// These owners exercise persistent state and real process/stream recovery.

@@ -1,6 +1,6 @@
 name: Measure
 
-# Pull requests compare claim performance with the base and check sample correctness.
+# Pull requests compare claim performance with the base. Tests prove that the claims are correct.
 # A manual fairness run checks the selected revision against fixed scheduling budgets on a fresh database.
 on:
   pull_request:

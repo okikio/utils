@@ -181,11 +181,10 @@ The focused benchmarks measure 1–256 accepted/denied local checks and redacted
 The benchmark compares against direct predicate without scope, validation or evidence. This does not measure a remote
 policy service.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/authz test
-deno task --cwd=packages/authz bench:check
 deno task --cwd=packages/authz bench
 ```
 

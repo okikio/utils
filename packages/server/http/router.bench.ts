@@ -31,19 +31,6 @@ for (const routeCount of [16, 256, 4096]) {
 		const route = linearMatch(routes, method, pathname);
 		return route === undefined ? undefined : routeKey(route);
 	};
-	const expected = Object.freeze(requests.map((request) => reference(request.method, request.path)));
-
-	/** Keep the timed candidates honest before Mitata measures their equivalent request batch. */
-	const verify = (): void => {
-		for (let index = 0; index < requests.length; index += 1) {
-			const request = requests[index]!;
-			if (prepared(request.method, request.path) !== expected[index]) {
-				throw new Error(
-					`Prepared route plan disagrees with the reference matcher for ${request.method} ${request.path}.`,
-				);
-			}
-		}
-	};
 
 	/** Match one complete fixed corpus so both candidates receive the same method/path distribution. */
 	const batch = (match: Match): number => {
@@ -51,8 +38,6 @@ for (const routeCount of [16, 256, 4096]) {
 		for (const request of requests) total += match(request.method, request.path)?.length ?? 0;
 		return total;
 	};
-
-	verify();
 
 	group(`HTTP routing: ${routeCount} routes, 256 requests including HEAD and misses`, () => {
 		bench('prepared route plan', () => do_not_optimize(batch(prepared)));

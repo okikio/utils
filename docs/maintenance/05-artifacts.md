@@ -41,7 +41,7 @@ Install the declared tools and frozen dependencies, then prepare the treatment m
 mise install
 mise run prepare:node
 mise run bench:freeze:prepare
-mise run bench:freeze:check
+mise run bench:freeze:verify
 ```
 
 Preparation writes only current outputs under `.tmp/artifacts/bench/freeze/`. The check validates source and dependency

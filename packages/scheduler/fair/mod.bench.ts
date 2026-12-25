@@ -1,5 +1,4 @@
 /** Cost of one fair pick and settle as the number of scopes and their depth grow. @module */
-import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import * as fair from './mod.ts';
@@ -21,7 +20,6 @@ for (
 		scheduler.add({ id: String(id++), scope: lease!.item.scope, value: 0 });
 		return lease;
 	};
-	strictEqual(step()?.item.value, 0);
 	group(`fair pick, ${label}`, () => {
 		bench('take, settle and requeue one item', () => {
 			do_not_optimize(step());

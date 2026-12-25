@@ -191,11 +191,10 @@ the frozen null-prototype result, and decoded JSON values and key order. Corpus 
 sorting and serialization stay inside their respective operations. Native mapping remains a cost reference with fewer
 guarantees, rather than an equivalent replacement.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/collection test
-deno task --cwd=packages/collection bench:check
 deno task --cwd=packages/collection bench
 ```
 

@@ -286,11 +286,10 @@ The focused benchmarks measure streaming bodies, validators, cookies, retry plan
 benchmark compares against native or reduced-contract references named by each case. There is no network listener in
 these package measurements.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/http test
-deno task --cwd=packages/http bench:check
 deno task --cwd=packages/http bench
 ```
 

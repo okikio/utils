@@ -16,16 +16,9 @@ for (const count of [1000, 10000]) {
 		if (index % 2 === 0) await jobs.cancel(ctx, source);
 	}
 	await jobs.cancel(ctx, source);
-	const copy = await jobs.redrive(ctx, source, { key: 'copy' });
-	if ((await jobs.redrive(ctx, source, { key: 'copy' })).id !== copy.id) {
-		throw new Error('Redrive idempotency oracle failed.');
-	}
 	for (const size of [20, 100]) {
 		const options = { state: 'cancelled' as const, limit: size, maximumScanned: size * 2 };
 		const page = await jobs.inspect(options);
-		if (page.entries.length !== size || page.scanned > size * 2 || !page.cursor) {
-			throw new Error('Page bounds oracle failed.');
-		}
 		group(`memory queue ${count} mixed items, page ${size}`, () => {
 			bench('first bounded filtered page', async () => do_not_optimize(await jobs.inspect(options)));
 			bench(

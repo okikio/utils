@@ -18,7 +18,6 @@ for (const count of [1, 2, 8]) {
 			headers: new Headers(await signer.sign({ id: 'benchmark-event', body, timestamp: 1000 })),
 			now: new Date(1000_000),
 		};
-		let claims = 0;
 		const protectedVerifier = protect(verifier, {
 			namespace: 'bench',
 			maximumIdentityBytes: 128,
@@ -26,14 +25,10 @@ for (const count of [1, 2, 8]) {
 			maximumFutureSeconds: 300,
 			store: {
 				claim: () => {
-					claims++;
 					return false;
 				},
 			},
 		});
-		if (!(await verifier.verify(input)).ok || (await protectedVerifier.verify(input)).ok || claims !== 1) {
-			throw new Error('Replay authentication oracle failed.');
-		}
 		group(`webhook ${count} authorized keys; ${size} body bytes`, () => {
 			bench('signature then duplicate admission', async () => do_not_optimize(await protectedVerifier.verify(input)));
 			bench('existing bounded verifier reference', async () => do_not_optimize(await verifier.verify(input)));

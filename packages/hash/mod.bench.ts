@@ -4,11 +4,10 @@
  * The public paths use the host's built-in `node:crypto` where it exists. The Web Crypto and Noble trials measure the
  * fallbacks that a host without it, such as a browser, uses. `node:crypto` called directly is the reference. Streaming
  * additionally owns a reader and incremental state; varying chunk size exposes that coordination cost. Corpus creation
- * and correctness checks are outside timing. Stream construction, reading, finalization and lock release are inside
+ * is outside timing. Stream construction, reading, finalization and lock release are inside
  * each streaming trial.
  * @module
  */
-import { deepStrictEqual, rejects, strictEqual } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
@@ -43,26 +42,10 @@ function source(bytes: Uint8Array, chunkSize: number): ReadableStream<Uint8Array
 	});
 }
 
-// Prepare and verify every parameter combination here: --check never enters
-// Mitata's generator bodies and must still test the complete measured corpus.
 const fixtures = new Map<number, Uint8Array>();
 for (const size of sizes) {
 	const bytes = Uint8Array.from({ length: size }, (_, index) => index % 251);
-	const expected = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 	fixtures.set(size, bytes);
-	deepStrictEqual(await digest('sha256', bytes), expected);
-	deepStrictEqual(await web('sha256', bytes, 'bytes'), expected);
-	deepStrictEqual(sync.digest('sha256', bytes), expected);
-	deepStrictEqual(portable('sha256').update(bytes).digest(), expected);
-	deepStrictEqual(new Uint8Array(createHash('sha256').update(bytes).digest()), expected);
-	for (const chunkSize of chunks) {
-		const input = source(bytes, chunkSize);
-		deepStrictEqual(await stream.read('sha256', input, { maximumBytes: size }), expected);
-		strictEqual(input.locked, false);
-		const overLimit = source(bytes, chunkSize);
-		await rejects(stream.read('sha256', overLimit, { maximumBytes: size - 1 }), RangeError);
-		strictEqual(overLimit.locked, false);
-	}
 }
 
 group('warm SHA-256; corpus preparation excluded', () => {

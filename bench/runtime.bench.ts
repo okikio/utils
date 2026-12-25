@@ -3,11 +3,6 @@ import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '#tools/bench/run.ts';
 import { inspect } from '@okikio/runtime/inspect';
 import { reserve } from '@okikio/runtime/deno/port';
-if (inspect().host !== 'deno') throw new Error('Runtime benchmark requires its actual Deno host.');
-{
-	using reservation = reserve();
-	if (reservation.address.port < 1 || reservation.closed) throw new Error('Reservation oracle failed.');
-}
 group('host diagnostics without acquisition', () => {
 	bench('frozen package coverage and Web API evidence', () => do_not_optimize(inspect()));
 	bench('direct identity reference, smaller contract', () => do_not_optimize(Deno.version.deno));

@@ -82,9 +82,6 @@ for (const contenders of [1, 8]) {
 			while (completed < 4) {
 				const claims = (await Promise.all(hosts.map((host) => store.take(host, [identity(Work)]))))
 					.filter((claim) => claim !== undefined);
-				if (claims.length !== Math.min(contenders, 2, 4 - completed)) {
-					throw new Error('SQL ancestor budget or progress oracle failed.');
-				}
 				await Promise.all(claims.map((claim) =>
 					store.complete(claim, {
 						type: 'success',
@@ -102,13 +99,9 @@ for (const contenders of [1, 8]) {
 				));
 				completed += claims.length;
 			}
-			const rows =
-				await database`select count(*)::int as count from utils_workflow.jobs where namespace=${namespace} and state='completed'`;
-			if (rows[0]!.count !== 4) throw new Error('SQL settlement oracle failed.');
 			do_not_optimize(completed);
 			await clear(namespace);
 		};
-		await cycle();
 		group(`${contenders} SQL contenders, ${depth} levels, shared budget 2, four root jobs`, () => {
 			bench('admit + competing claims + settle + bounded fixture cleanup', cycle);
 		});

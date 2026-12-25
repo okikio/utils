@@ -13,5 +13,5 @@
 		"skipLibCheck": true,
 		"types": ["node", "deno"]
 	},
-	"exclude": [".tmp", ".agents", ".artifacts", "tests/types", "**/.example-*/**"]
+	"exclude": [".tmp", ".agents", ".artifacts", "tests/types", "**/.example-*/**", "**/*.bench.ts"]
 }

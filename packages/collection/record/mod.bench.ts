@@ -2,10 +2,9 @@
  * Measure trusted record mapping and bounded sorted-key JSON as key count grows.
  * The native map overlaps only the trusted-input domain: it omits safe-key and
  * immutable-result guarantees. JSON encoding has its own group and no map ratio.
- * Corpus creation and full output comparison are outside timing.
+ * Corpus creation is outside timing.
  * @module
  */
-import { deepStrictEqual, strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import * as record from '@okikio/collection/record';
@@ -26,18 +25,9 @@ function native(input: Readonly<Record<string, number>>): Record<string, number>
 	return Object.fromEntries(Object.entries(input).map(([key, value]) => [key, value * 2]));
 }
 
-// A sum alone misses values assigned to the wrong keys. Verify every mapping,
-// then decode JSON and independently check both values and lexical key order.
 for (const count of counts) {
 	const input = Object.fromEntries(Array.from({ length: count }, (_, index) => [`key${index}`, index]));
 	fixtures.set(count, input);
-	const mapped = record.map(input, (value) => Number(value) * 2);
-	deepStrictEqual(Object.entries(mapped), Object.entries(native(input)));
-	strictEqual(Object.getPrototypeOf(mapped), null);
-	strictEqual(Object.isFrozen(mapped), true);
-	const decoded: Record<string, number> = JSON.parse(json.stringify(input, { maximumBytes }));
-	deepStrictEqual(decoded, input);
-	deepStrictEqual(Object.keys(decoded), Object.keys(input).sort());
 }
 
 group('record map; trusted own string keys', () => {

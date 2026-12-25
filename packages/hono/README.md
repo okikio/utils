@@ -119,11 +119,10 @@ The focused benchmarks measure successful and missing routes with fully consumed
 against direct Hono with the same request/body work. The local comparison has no middleware. Composed security
 middleware remains at root.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/hono test
-deno task --cwd=packages/hono bench:check
 deno task --cwd=packages/hono bench
 ```
 

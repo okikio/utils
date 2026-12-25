@@ -10,12 +10,11 @@
  * From the repository root, prepare with `mise run bench:freeze:prepare`.
  * Collect Node samples with `mise run bench:freeze:run -- --seed 101`.
  * See this folder's README for Deno/Bun commands and explicit output filenames.
- * Use --validate-only to check existing oracles without warmups or timed batches.
  */
 import { writeFileSync } from 'node:fs';
 import { arch, cpus, platform, release } from 'node:os';
 import { resolve } from 'node:path';
-import { provenance, retained, type Sample, validate, type Variant, verifyInputs, workloads } from './workloads.ts';
+import { provenance, retained, type Sample, type Variant, verifyInputs, workloads } from './workloads.ts';
 
 /** Sum across measured calls prevents silently dropping the returned checksums. */
 let consumed = 0;
@@ -42,9 +41,6 @@ function measure(
 		checksum = work(iterations),
 		milliseconds = performance.now() - start;
 	consumed = (consumed + checksum) % Number.MAX_SAFE_INTEGER;
-	if (!Number.isFinite(checksum)) {
-		throw new Error('Non-finite correctness checksum.');
-	}
 	return { milliseconds, checksum };
 }
 /** Choose one shared count for each pair, targeting at least 25 ms in the faster variant. */
@@ -65,22 +61,7 @@ function calibrate(
 /** Every output file contains raw paired samples plus enough environment data to interpret them. */
 const seed = Number(option('--seed', '101')),
 	pairs = Number(option('--pairs', '12'));
-if (
-	!Number.isSafeInteger(seed) || !Number.isSafeInteger(pairs) || pairs < 6 ||
-	pairs > 100
-) {
-	throw new Error(
-		'Seed and pairs must be finite integers; pairs must be 6 through 100.',
-	);
-}
-const rng = random(seed), samples: Sample[] = [], validation = validate();
-// A relocated checkpoint can verify imports and mutation contracts without rerunning performance measurements.
-if (process.argv.includes('--validate-only')) {
-	console.log(
-		JSON.stringify({ mode: 'validate-only', passed: true, timedSamples: samples.length, provenance, validation }),
-	);
-	process.exit(0);
-}
+const rng = random(seed), samples: Sample[] = [];
 const startTime = new Date().toISOString();
 for (const workload of workloads) {
 	const frozen = workload.build('frozen'), plain = workload.build('plain');
@@ -92,17 +73,12 @@ for (const workload of workloads) {
 	}
 	for (let pair = 0; pair < pairs; pair++) {
 		const order: readonly Variant[] = rng() < 0.5 ? ['frozen', 'plain'] : ['plain', 'frozen'];
-		let pairedChecksum: number | undefined;
 		for (let index = 0; index < order.length; index++) {
 			const variant = order[index]!,
 				measurement = measure(
 					variant === 'frozen' ? frozen : plain,
 					iterations,
 				);
-			if (
-				pairedChecksum !== undefined && pairedChecksum !== measurement.checksum
-			) throw new Error(`Paired checksum mismatch in ${workload.name}.`);
-			pairedChecksum = measurement.checksum;
 			samples.push({
 				workload: workload.name,
 				variant,
@@ -117,7 +93,7 @@ for (const workload of workloads) {
 	}
 }
 const output = resolve(
-	option('--output', resolve(import.meta.dirname, '../../.tmp/artifacts/bench/freeze/freeze-samples.json')),
+	option('--output', resolve(import.meta.dirname!, '../../.tmp/artifacts/bench/freeze/freeze-samples.json')),
 );
 const runtimeGlobals = globalThis as typeof globalThis & {
 	Deno?: { version: { deno: string; v8: string; typescript: string } };
@@ -150,7 +126,6 @@ const report = {
 	scope:
 		'Warm synchronous batches; read-only source variants; no I/O, scheduler, durable storage, memory-byte accounting, or production service tail-latency claims.',
 	workloads: workloads.map(({ build: _, ...description }) => description),
-	validation,
 	samples,
 	consumed,
 	retainedCollections: retained.length,

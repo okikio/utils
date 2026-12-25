@@ -229,11 +229,10 @@ The focused benchmarks measure 1–10,000 values; successful, early, middle and 
 against equivalent explicit loop preserving frozen output and failure identity. Position-dependent cost is intentional;
 aggregation stops at the first failure.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/result test
-deno task --cwd=packages/result bench:check
 deno task --cwd=packages/result bench
 ```
 

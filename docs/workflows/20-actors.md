@@ -135,15 +135,13 @@ actor has no ordinary traffic.
 ## Check the recovery and contention locally
 
 Point these commands at a disposable PostgreSQL database. The recovery suite stops actual child processes at known
-database boundaries. The benchmark checks each receipt and reports wall time to drain 24 pre-admitted commands through
+database boundaries. The benchmark reports wall time to drain 24 pre-admitted commands through
 four workers. It compares one hot actor with eight independent actors on the same database.
 
 ```sh
 mise run test:postgres -- tests/workflows/actors.test.ts
 mise run test:containers -- tests/workflows/actors.containers.test.ts
-UTILS_BENCH_DATABASE_URL="$UTILS_TEST_DATABASE_URL" node bench/actors.bench.ts --check
 UTILS_BENCH_DATABASE_URL="$UTILS_TEST_DATABASE_URL" node bench/actors.bench.ts --json
-UTILS_BENCH_DATABASE_URL="$UTILS_TEST_DATABASE_URL" node bench/actor-alarms.bench.ts --check
 UTILS_BENCH_DATABASE_URL="$UTILS_TEST_DATABASE_URL" node bench/actor-alarms.bench.ts
 ```
 
@@ -153,8 +151,7 @@ after it claims an alarm, and starts a second worker that commits that same alar
 The alarm benchmark starts with 12 queued commands and drives 48 more through one or four concurrent producers.
 It makes the alarm due under the database lock as producers submit. It records milliseconds from the start of the
 deadline change to the alarm commit and to the end of the drain. The expected alarm position comes from the mailbox
-ordinal at that boundary. Each sample checks the position and every reply. Connection setup, seeding, receipt checks,
-and cleanup are outside the measurement.
+ordinal at that boundary. The tests prove the position and every reply. Connection setup, seeding and cleanup are outside the measurement.
 
 See the [actor API](../../packages/workflow/actors/README.md) and the
 [storage limits](../../packages/storage/actors/postgres/README.md) before writing a larger fixture.

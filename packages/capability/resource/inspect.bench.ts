@@ -19,9 +19,6 @@ for (const count of [10, 100, 1000]) {
 		});
 	}));
 	const collection = reportOwners.use(resource.create(implementations, { ctx: owner, host: {} }));
-	if (resource.inspect(collection, { maximumResources: count }).resources.some((item) => item.state !== 'configured')) {
-		throw new Error('Resource inspection acquired a value.');
-	}
 	group(`resource inspection ${count} definitions`, () => {
 		bench(
 			'bounded 20-entry lifetime report',

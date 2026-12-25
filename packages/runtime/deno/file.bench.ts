@@ -1,6 +1,5 @@
 // @benchmark deno
 /** Real same-filesystem publication; sync policy is compared without implying power-loss certification. @module */
-import { deepStrictEqual } from 'node:assert';
 import { fileURLToPath } from 'node:url';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
@@ -15,7 +14,6 @@ try {
 		const path = directory + '/value';
 		for (const durability of ['none', 'file', 'directory'] as const) {
 			await file.write(path, bytes, { durability });
-			deepStrictEqual(await Deno.readFile(path), bytes);
 			group(`same-filesystem replace ${size} bytes; sync ${durability}`, () => {
 				bench('owned file publication', async () => do_not_optimize(await file.write(path, bytes, { durability })));
 			});

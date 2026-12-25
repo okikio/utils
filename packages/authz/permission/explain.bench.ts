@@ -17,10 +17,6 @@ for (const count of [10, 100, 1000]) {
 	});
 	const expression = permission.all(...Array.from({ length: count }, () => Check));
 	const limits = { maximumNodes: count + 1, maximumDepth: 2, details: false, maximumDetailCodeUnits: 0 };
-	const report = await permission.explain(scope, expression, limits);
-	if (report.outcome !== 'denied' || report.children?.length !== count || await permission.check(scope, expression)) {
-		throw new Error('Permission explanation disagrees with denial oracle.');
-	}
 	group(`permission explanation ${count} denied leaves`, () => {
 		bench('ordinary check, boolean result', async () => do_not_optimize(await permission.check(scope, expression)));
 		bench(

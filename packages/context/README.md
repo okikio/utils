@@ -338,11 +338,10 @@ The focused benchmarks measure 1–10,000 projections, clock sleepers and observ
 against manual reader/cell composition; callback versus Observable delivery. Snapshot migration through Storage remains
 a root workflow.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/context test
-deno task --cwd=packages/context bench:check
 deno task --cwd=packages/context bench
 ```
 

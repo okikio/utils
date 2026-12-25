@@ -14,7 +14,7 @@ function ids(): () => string {
 }
 
 /** Run admission, placement, claiming, and completion for one bounded batch. */
-async function cycle(verify = false): Promise<import('@okikio/workflow/types').ActivityDispatchStatsType> {
+async function cycle(): Promise<import('@okikio/workflow/types').ActivityDispatchStatsType> {
 	const clock = new context.TestClock();
 	await using ctx = context.create({ id: 'dispatch-benchmark', clock });
 	await using store = dispatch.memory({ clock, id: ids() });
@@ -61,23 +61,7 @@ async function cycle(verify = false): Promise<import('@okikio/workflow/types').A
 			),
 		);
 	}
-	if (verify) {
-		if (claims.length !== ITEMS || new Set(claims.map((claim) => claim.value.input)).size !== ITEMS) {
-			throw new Error('Dispatch duplicated or dropped admitted inputs.');
-		}
-		for (let index = 0; index < refs.length; index += 1) {
-			const result = await store.result(ctx, refs[index]!);
-			if (result.type !== 'success' || result.value.kind !== 'value' || result.value.value !== index) {
-				throw new Error('Dispatch result is attached to the wrong logical job.');
-			}
-		}
-	}
 	return await store.stats();
-}
-
-const initial = await cycle(true);
-if (initial.completed !== ITEMS || initial.queued !== 0 || initial.claimed !== 0) {
-	throw new Error('Dispatch lifecycle benchmark did not complete its fixed work set.');
 }
 
 /** Primitive bookkeeping reference deliberately omits placement, leases and validated job envelopes. */
@@ -88,12 +72,8 @@ function reference(): number {
 		completed.set(id, value);
 		queued.delete(id);
 	}
-	if (queued.size !== 0 || completed.size !== ITEMS || completed.get(ITEMS - 1) !== ITEMS - 1) {
-		throw new Error('Map bookkeeping oracle failed.');
-	}
 	return completed.size;
 }
-reference();
 group('memory activity dispatch lifecycle', () => {
 	bench('dispatch.memory: add + place + claim + complete 1k items', async () => {
 		do_not_optimize(await cycle());

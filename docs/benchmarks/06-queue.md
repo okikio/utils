@@ -46,10 +46,9 @@ jobs before starting the clock. Five-minute leases exceed the three-minute workl
 the public `complete()` operation with a fixed number of concurrent callers. It records wall time for the whole batch
 and elapsed latency for every completion, including waiting for the database and namespace lock.
 
-All decoded outputs, queue state counts and the exact retained database row count are checked afterward. Retention
-equals the job count, so no pruning pressure removes results. Both parent and candidate therefore perform equivalent
-successful work; the experiment isolates the extra transaction/lock cost rather than rewarding the parent's incorrect
-retention under pressure. Pool preparation, result verification and cleanup are outside timing. The first complete call
+The report records the number of retained rows afterward. Retention equals the job count, so no pruning pressure
+removes results. Both parent and candidate therefore perform equivalent work; the experiment isolates the extra transaction/lock cost rather than rewarding the parent's incorrect
+retention under pressure. Pool preparation and cleanup are outside timing. The first complete call
 is not warmed up, which is the same condition for both versions.
 
 This is a finite database workload rather than an adaptively calibrated Mitata microbenchmark. Adaptive calibration
@@ -65,7 +64,7 @@ retain:
 - runtime version, explicit flags, inherited Node-option presence, OS/CPU and container quotas;
 - PostgreSQL version, fsync, synchronous commit, full-page writes and default isolation;
 - job/concurrency/retention counts, raw completion latencies and wall time;
-- correctness counts, error phase/name/code, namespace removal and pool closure status.
+- the retained row count, error phase/name/code, namespace removal and pool closure status.
 
 The metadata's empirical p50/p95/p99 summaries use nearest-rank observations from that finite batch. A batch with 128
 jobs cannot establish production p99 latency or reliability. Independent process results, their variation and the
@@ -73,11 +72,11 @@ unchanged settings matter more than the fastest individual sample. No retained-m
 operating-cost claim follows from this experiment.
 
 Every sample owns a UUID namespace. Its `finally` block closes its queue view, deletes only that namespace's rows and
-policy, checks removal and closes the owned pool. Failed or partial work remains marked failed. An outer 240-second
+policy and closes the owned pool. Failed or partial work remains marked failed. An outer 240-second
 process deadline requests cooperative termination, then allows 15 seconds before a hard kill; a forced process loss
 cannot prove cleanup. The namespace remains in metadata for inspection if cleanup was not confirmed.
 
-This task deliberately stays outside the database-free `bench:check` suite and CI benchmark correctness lane. Its
+This task deliberately stays outside the database-free benchmark suite. Its
 orchestrator uses the same explicit Deno `-A` permission model as the existing benchmark recorder because collecting
 Linux cgroup limits requires access beyond Deno's ordinary read permission. Production packages acquire no new
 permissions.

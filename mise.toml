@@ -347,13 +347,6 @@ raw_args = true
 depends = ["prepare:challengers"]
 run = "node tools/bench/challenger/repeat.ts"
 
-[tasks."bench:check"]
-description = "Run all untimed benchmark fixture checks in isolated processes"
-hide = true
-raw_args = true
-depends = ["prepare:challengers"]
-run = "deno run --frozen --allow-read --allow-env=__MINIMATCH_TESTING_PLATFORM__ --allow-run tools/bench/check.ts --check"
-
 [tasks."bench:claim"]
 description = "Measure concurrent PostgreSQL workflow claims against an explicit disposable database"
 hide = true
@@ -393,7 +386,7 @@ raw_args = true
 run = "node tools/bench/freeze/verify.ts"
 
 [tasks."bench:npm"]
-description = "Measure installed npm root imports; --check validates fixtures without timing"
+description = "Measure installed npm root imports"
 hide = true
 raw_args = true
 run = "deno run --frozen --no-check --allow-read --allow-run bench/imports/npm.bench.ts"

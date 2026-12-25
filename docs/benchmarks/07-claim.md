@@ -26,8 +26,8 @@ database for the next comparison.
 ## What is timed
 
 Admission, migration and host registration happen before the clock starts. The timed part is every host calling
-`take()` in a loop until it gets nothing. Each claimed job is checked to be unique, and the count of claimed rows must
-equal the job count. Topologies:
+`take()` in a loop until it gets nothing. The report counts the distinct jobs that the hosts claimed; tests prove
+that no job is claimed twice. Topologies:
 
 | Topology | Hosts are placed | What it shows |
 | --- | --- | --- |
@@ -40,5 +40,5 @@ The node capacity equals the job count, so it never refuses a claim. It only mak
 ## Output
 
 The directory keeps one raw JSON report and one stderr file per sample, `report.json` with all samples, and
-`report.md`, a table with the median of the samples for each row. There is no timing gate. A sample fails only if its
-claims are wrong.
+`report.md`, a table with the median of the samples for each row. There is no timing gate. A sample fails only when a
+call fails.

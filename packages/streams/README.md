@@ -382,11 +382,10 @@ The focused benchmarks measure text, byte frames and validated JSON at the progr
 benchmark compares against native TextDecoderStream or explicit framing references. Chunking, materialization and
 validation differ between cases; no network throughput is implied.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/streams test
-deno task --cwd=packages/streams bench:check
 deno task --cwd=packages/streams bench
 ```
 

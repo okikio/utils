@@ -205,7 +205,6 @@ describe('umbrella export projection', () => {
 			'test:bun': 'bun test',
 			build: 'node build.ts',
 			bench: 'deno run bench.ts',
-			'bench:check': 'deno run bench.ts --check',
 		};
 		expect(taskProblems({ scripts }, { tasks: scripts })).toEqual([]);
 		const { check: _check, ...missing } = scripts;

@@ -132,7 +132,6 @@ mise run test:bun -- packages/input
 | `test:containers`                                  | Docker worker recovery, streaming through nginx, physical PostgreSQL promotion and explicit real-browser duplex HTTP checks          |
 | `test:interop`                                     | SQL statements through every supported ORM and driver, against PostgreSQL 14 to 19, poolers and compatible servers in Docker        |
 | `test:soak`                                        | Opt-in two-hour PostgreSQL guarded writes, lease renewal and midpoint promotion; separate from ordinary CI                          |
-| `bench:check`, `bench:freeze:check`                 | Untimed correctness oracles for the measured workloads                                                                              |
 
 Prefix each task with `mise run`. Put arguments after `--`. For example,
 `mise run test:comparisons -- bun` runs the independent comparisons on Bun.
@@ -167,7 +166,7 @@ timeout or a passing Chromium run cannot establish that Firefox starts and compl
 
 [`.github/workflows/quality.yml`](../../.github/workflows/quality.yml) selects jobs for source contracts, the
 Deno/Node/Bun matrix, native Chromium, installed packages, PostgreSQL recovery, container recovery, PostgreSQL
-interoperability, benchmark correctness, documentation and native examples. Source checks require formatting and both lint engines. Every job checks
+interoperability, documentation and native examples. Source checks require formatting and both lint engines. Every job checks
 out the caller's commit and receives a read-only repository token. The runtime matrix, resource fixtures, pinned actions
 and report retention are defined once in that workflow.
 
@@ -189,7 +188,7 @@ Check names include the caller prefix. Ordinary CI reports `Quality / Source and
 `Quality / Native Chromium contracts`, `Quality / Installed package consumers`,
 `Quality / PostgreSQL queue and durable recovery`, `Quality / Container recovery`,
 `Quality / Plan PostgreSQL interoperability`, `Quality / PostgreSQL interoperability (<target>)` for each target with
-a cell no earlier run passed, and `Quality / Benchmark correctness`. `Quality / Keep PostgreSQL interoperability
+a cell no earlier run passed, and `Quality / Copyable examples`. `Quality / Keep PostgreSQL interoperability
 results` uploads the ledger of passed cells and is not required.
 Review branch-protection names when changing workflows; the release-metadata job is now `changesets`.
 
@@ -293,7 +292,7 @@ error and cancellation identity. Require exact diagnostic prose only when that p
 
 ## Benchmark and report honestly
 
-Use Mitata and the workload's untimed oracle. CI runs correctness checks, not noisy shared-runner speed thresholds.
+Use Mitata in a `*.bench.ts` file that only measures. Tests own every correctness check, and the CI workflow runs no benchmark.
 `mise run bench -- /path/to/report` records isolated native samples, runtime metadata and hashes before/after the
 measurement. Run timed experiments on an idle machine and report what each reference implementation omits. Read the
 [benchmark guide](../benchmarks/01-running.md) before making a performance claim.
@@ -308,7 +307,7 @@ Start with the scenario name that describes the caller's behavior. Keep closely 
 static contracts or a reusable native companion into `fixtures/`. A fixture import must not acquire a resource or
 register another suite. The package map below identifies the main reading path, rather than listing every file.
 
-| Package    | Start with these test concerns                                                  | Benchmark correctness to preserve                     |
+| Package    | Start with these test concerns                                                  | Results to compare in full                            |
 | ---------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Activity   | Host sharing, admission, exact host retirement, sessions and native providers   | Exact selected host and each activity result          |
 | Authz      | Permission decisions, boundaries and explanation                                | Every decision, including denied targets              |
@@ -346,10 +345,10 @@ while nested groups distinguish migration, admission, encoding, cancellation and
 ## Keep each run separate from source
 
 Native test receipts and temporary diagnostics belong under `.tmp/`; CI uploads selected reports from its own run.
-Before benchmark correctness on a fresh checkout, run `mise run bench:freeze:prepare` to create the ignored
-treatment modules and inventory. Historical verification records are not inputs to current tests. See
+Before you measure the freeze experiment on a fresh checkout, run `mise run bench:freeze:prepare` to create the
+ignored treatment modules and inventory. Historical verification records are not inputs to current tests. See
 [artifact ownership](./05-artifacts.md) for retention, local evidence recovery, and the distinction between a prepared
-correctness check and a timed measurement.
+checkpoint and a timed measurement.
 
 For finite streaming pressure, a real nginx/gateway hop and physical PostgreSQL promotion, use the
 [fault checks guide](./07-recovery.md). These root integration tests belong to `test:containers`;

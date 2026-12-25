@@ -216,11 +216,10 @@ The focused benchmarks measure 1–1,024 cleanup callbacks, including registrati
 compares against equivalent successful reverse finally-loop. The successful reference does not reproduce
 suppressed-error chains.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/dispose test
-deno task --cwd=packages/dispose bench:check
 deno task --cwd=packages/dispose bench
 ```
 

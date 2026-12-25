@@ -358,11 +358,10 @@ The focused benchmarks measure 1–10,000 unique keys, bounded history and queue
 against direct noop reporting or direct writes. Queue and retention policies add guarantees. Count caps do not establish
 an exact heap-byte bound.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/telemetry test
-deno task --cwd=packages/telemetry bench:check
 deno task --cwd=packages/telemetry bench
 ```
 

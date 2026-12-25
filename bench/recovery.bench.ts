@@ -1,7 +1,6 @@
 /** Measure actual activity execution and replay, rather than only instruction hashing. */
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
-import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import * as schema from '@okikio/schema';
 import * as activity from '@okikio/activity';
@@ -58,7 +57,7 @@ async function executeAndReplay(): Promise<number> {
 			input: 'hello',
 			ctx: owner,
 		});
-		strictEqual(await workflow.run({ ctx, implementation, scheduler }), 'hello');
+		do_not_optimize(await workflow.run({ ctx, implementation, scheduler }));
 	}
 	{
 		await using scheduler = workflow.scheduler({ activityDispatch: jobs, history: records });
@@ -68,11 +67,10 @@ async function executeAndReplay(): Promise<number> {
 			input: 'hello',
 			ctx: owner,
 		});
-		strictEqual(await workflow.run({ ctx, implementation, scheduler }), 'hello');
+		do_not_optimize(await workflow.run({ ctx, implementation, scheduler }));
 	}
 	return calls;
 }
-strictEqual(await executeAndReplay(), 1);
 group('workflow local recovery', () => {
 	bench(
 		'execute activity + replace Scheduler + replay completion',

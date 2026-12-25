@@ -406,11 +406,10 @@ The focused benchmarks measure 1,000 deterministic jobs through add/claim/comple
 native Map bookkeeping without placement, validation or leases. This local component benchmark is not process-death
 recovery; composed recovery stays at root.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 pnpm --filter ./packages/workflow --fail-if-no-match run test
-pnpm --filter ./packages/workflow --fail-if-no-match run bench:check
 pnpm --filter ./packages/workflow --fail-if-no-match run bench
 ```
 

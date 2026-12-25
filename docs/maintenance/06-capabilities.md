@@ -17,8 +17,8 @@ workflows, the local checks are:
 ```sh
 mise run test:docs
 mise run test:deno -- packages/http packages/server
-deno task --cwd=packages/http bench:check
-deno task --cwd=packages/server bench:check
+deno task --cwd=packages/http bench
+deno task --cwd=packages/server bench
 ```
 
 The documentation gate compiles and runs marked programs through public workspace imports. Browser and database support

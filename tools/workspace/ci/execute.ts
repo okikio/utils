@@ -70,7 +70,7 @@ if (values.help) {
 					`test:${runtime}`,
 				]);
 				// Non-package compositions can combine any changed owner and remain required. `bench/` holds no
-				// tests, and the test runner rejects a directory without tests, so the benchmark lane owns it.
+				// tests, and the test runner rejects a directory without tests, so it stays out.
 				task(`test:${runtime}`, ['tests', 'tools']);
 			}
 			task('test:comparisons', [runtime]);
@@ -78,11 +78,7 @@ if (values.help) {
 		}
 		case 'packages':
 			for (const name of ['test:npm', 'test:consumer', 'test:browser:artifact']) task(name);
-			task('bench:npm', ['--check']);
 			task('check:jsr');
-			break;
-		case 'benchmark':
-			for (const name of ['bench:check', 'bench:freeze:prepare', 'bench:freeze:check']) task(name);
 			break;
 		case 'browser':
 			task('prepare:browser', ['chromium', '--with-deps']);

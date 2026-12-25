@@ -3,6 +3,7 @@ import type * as TypeScript from 'typescript';
 import type { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
+import { globSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 
@@ -138,14 +139,9 @@ export async function provenance(
 			'deno.jsonc',
 			'deno.lock',
 			'mise.toml',
-			'.mise/tasks/bench/freeze/prepare.sh',
-			'.mise/tasks/bench/freeze/check.sh',
-			'bench/freeze/mod.bench.ts',
-			'bench/freeze/workloads.ts',
-			'tools/bench/freeze/prepare.ts',
-			'tools/bench/freeze/verify.ts',
-			'tools/bench/freeze/summarize.ts',
-			'tools/bench/freeze/provenance.ts',
+			// A glob keeps new and removed experiment files in the record without an edit here.
+			...globSync(['.mise/tasks/bench/freeze/*', 'bench/freeze/*.ts', 'tools/bench/freeze/*.ts'], { cwd: root })
+				.map((path) => path.split(sep).join('/')).sort(),
 		]
 	) inputs[path] = digest(await readFile(resolve(root, path)));
 	return {

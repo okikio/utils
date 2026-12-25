@@ -300,11 +300,10 @@ The focused benchmarks measure resource acquire/use/dispose, effect acceptance, 
 live inspection of 10–1,000 configured resources without acquiring them. The benchmark compares against explicit value
 cleanup, direct sink and enforcement without reports. Provider I/O and durable delivery are excluded.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/capability test
-deno task --cwd=packages/capability bench:check
 deno task --cwd=packages/capability bench
 ```
 

@@ -28,10 +28,6 @@ for (const size of [1024, 1048576]) {
 		maximumResponseBytes: size + 1024,
 	};
 	const caller = client.create(Route, options), payload = { text: 'x'.repeat(size) };
-	const oracle = await caller.invoke(Route.operations[0], { json: payload });
-	if (oracle.kind !== 'success' || oracle.value.text !== payload.text) {
-		throw new Error('Client loopback oracle failed.');
-	}
 	const manual = async function (): Promise<unknown> {
 		await schema.parse(ValueSchema, payload);
 		const native = await runtime.fetch(
@@ -43,12 +39,8 @@ for (const size of [1024, 1048576]) {
 				credentials: 'omit',
 			}),
 		);
-		if (native.status !== 200 || native.headers.get('content-type')?.split(';')[0] !== 'application/json') {
-			throw new Error('Manual reference protocol failure.');
-		}
 		return await schema.parse(ValueSchema, JSON.parse(new TextDecoder().decode(await readBytes(native, size + 1024))));
 	};
-	if ((await manual() as { text: string }).text !== payload.text) throw new Error('Manual reference oracle failed.');
 	group(`client real service loopback ${size} text code units`, () => {
 		bench('client construction without IO', () => do_not_optimize(client.create(Route, options)));
 		bench(
@@ -64,7 +56,6 @@ for (const count of [10, 100, 1000]) {
 		Array.from({ length: count }, (_, index) => ({ kind: 'route' as const, method: 'GET', path: `/items/${index}` })),
 	);
 	const bounds = { maximumRoutes: count, maximumComparisons: count * (count - 1) / 2, maximumOverlaps: count };
-	if (router.inspect(plan, bounds).overlaps.length) throw new Error('Disjoint route oracle failed.');
 	group(`route diagnostic ${count} disjoint routes`, () => {
 		bench('complete bounded overlap pair scan', () => do_not_optimize(router.inspect(plan, bounds)));
 		bench(

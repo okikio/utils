@@ -1,5 +1,4 @@
 /** Cost of one fair acquire and release against FIFO admission, with many tenants waiting. @module */
-import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import * as capacity from './mod.ts';
@@ -31,7 +30,6 @@ for (const waiting of [10, 1000] as const) {
 	const fairStep = loop(waiting, () => fair.acquire(pool, { scope: `t${tenant++ % waiting}`, demand: { slot: 1 } }));
 	const fifoStep = loop(waiting, () => capacity.acquire(fifo, { slot: 1 }));
 	await fairStep();
-	strictEqual(fair.snapshot(pool).queuedRequests, waiting);
 	group(`admission with ${waiting} waiting requests`, () => {
 		bench('fair pool: release, start the next, queue one more', async () => {
 			do_not_optimize(await fairStep());

@@ -1,5 +1,4 @@
 /** Separate native event observation cost from explicitly bounded push-to-stream conversion. @module */
-import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { EventBus } from '@okikio/observables/events';
 import { observe, readable } from './events.ts';
@@ -18,8 +17,6 @@ for (const count of [64, 1024]) {
 		if (stream) { for await (const value of stream) total += value; }
 		return total;
 	};
-	strictEqual(await consume(true), count);
-	strictEqual(await consume(false), count);
 	const dispatch = function (adapted: boolean): number {
 		const target = new EventTarget();
 		let total = 0;
@@ -32,8 +29,6 @@ for (const count of [64, 1024]) {
 		if (!adapted) target.removeEventListener('value', listener);
 		return total;
 	};
-	strictEqual(dispatch(true), count);
-	strictEqual(dispatch(false), count);
 	group(`native EventTarget ${count} dispatches; equal listener lifetime`, () => {
 		bench('Observable native-event adapter', () => do_not_optimize(dispatch(true)));
 		bench('direct native listener', () => do_not_optimize(dispatch(false)));

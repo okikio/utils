@@ -328,11 +328,10 @@ The focused benchmarks separate three costs:
 The exact-selection case separately checks identity and resource counts across eight retained values. Local timings do
 not establish database throughput or native Worker startup cost.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/pool test
-deno task --cwd=packages/pool bench:check
 deno task --cwd=packages/pool bench
 ```
 

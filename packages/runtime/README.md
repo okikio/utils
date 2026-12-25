@@ -183,11 +183,10 @@ available.
 The focused benchmarks measure 1 and 1,000 frozen host-evidence snapshots. The benchmark compares against primitive
 feature checks only. Primitive checks omit the report. Real ports and host permissions remain root diagnostics.
 
-From the repository root, run the package's tests and untimed benchmark checks before collecting timings:
+From the repository root, run the package's tests before you collect timings:
 
 ```sh
 deno task --cwd=packages/runtime test
-deno task --cwd=packages/runtime bench:check
 deno task --cwd=packages/runtime bench
 ```
 

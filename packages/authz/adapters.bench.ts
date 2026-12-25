@@ -1,5 +1,4 @@
 /** Static grant indexing and bounded explanation cost retain application policy calls. @module */
-import { strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import * as context from '@okikio/context';
@@ -16,8 +15,6 @@ for (const count of [10, 1000]) {
 		policy: (_ctx, request) => ({ allowed: request.target === undefined }),
 	});
 	const request = { definition: grants[count - 1]!, target: undefined };
-	const answer = (await checker.check(owner, [request]))[0]!;
-	strictEqual('allowed' in answer && answer.allowed, true);
 	group(`static role ${count} exact grants`, () => {
 		bench('reused grant index and target policy', async () => do_not_optimize(await checker.check(owner, [request])));
 		bench(
@@ -34,7 +31,6 @@ for (const count of [10, 1000]) {
 		},
 	};
 	const options = { maximumChecks: count, maximumReasonLength: 16, details: true };
-	strictEqual((await entitlement.explain(owner, provider, requirements, options)).status, 'denied');
 	group(`entitlement ${count} ordered denials`, () => {
 		bench(
 			'bounded immutable explanation',

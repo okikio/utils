@@ -1,7 +1,6 @@
 /** Measure real host startup, owned cleanup and warm Worker requests. */
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
-import { deepStrictEqual, strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import * as context from '@okikio/context';
 import * as process from '@okikio/worker/process';
@@ -42,12 +41,7 @@ async function rawChild(): Promise<string> {
 	return decoder.decode(output.stdout).trim();
 }
 const grants = { read: ['/tmp/a,b', '/tmp/c'], run: ['ffmpeg'] } as const;
-deepStrictEqual(permissions.args(grants), ['--allow-read=/tmp/a,,b,/tmp/c', '--allow-run=ffmpeg']);
-strictEqual(await coldWorker(), 'READY');
-strictEqual(await child(), 'READY');
-strictEqual(await rawChild(), 'READY');
 await using warm = worker.open(owner, { module, protocol });
-strictEqual(await warm.request(owner, 'ready'), 'READY');
 
 group('host boundaries: startup and ownership', () => {
 	bench('Worker cold startup + validated echo + cleanup', async () => do_not_optimize(await coldWorker())).gc('once');

@@ -1,19 +1,16 @@
 /** Pure transforms and injected host costs; this does not measure native DOM rendering or permission dialogs. @module */
-import { deepStrictEqual, strictEqual } from 'node:assert';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import { clipboard, files, gamepad, pointer, text } from './mod.ts';
 
 const wheel = { deltaX: 1, deltaY: 2, deltaZ: 0, deltaMode: 1 };
 const pixels = { unit: 'pixels' as const, lineHeight: 20, pageWidth: 800, pageHeight: 600 };
-strictEqual(pointer.wheel(wheel, pixels).y, 40);
 group('explicit line wheel conversion', () => {
 	bench('validated detached wheel', () => do_not_optimize(pointer.wheel(wheel, pixels)));
 	bench('trusted arithmetic alone', () => do_not_optimize(wheel.deltaY * pixels.lineHeight));
 });
 for (const count of [64, 1024]) {
 	const positions = Array.from({ length: count }, (_, at) => ({ x: at * 2, y: at, at }));
-	strictEqual(pointer.velocity(positions, { maximumSamples: count }).x, 2);
 	const entries = Array.from({ length: count }, (_, index) => ({ name: String(index), kind: 'file' as const }));
 	const adapter = {
 		children: () => [],
@@ -21,9 +18,8 @@ for (const count of [64, 1024]) {
 			return { name: entry.name, type: '', size: 1 };
 		},
 	};
-	const walk = async function (verify = false): Promise<number> {
+	const walk = async function (): Promise<number> {
 		let total = 0;
-		const names: string[] | undefined = verify ? [] : undefined;
 		for await (
 			const value of files.walk(entries, adapter, {
 				maximumDepth: 0,
@@ -33,12 +29,9 @@ for (const count of [64, 1024]) {
 			})
 		) {
 			total += value.file.size;
-			names?.push(value.file.name);
 		}
-		if (verify) deepStrictEqual(names, entries.map((entry) => entry.name));
 		return total;
 	};
-	strictEqual(await walk(true), count);
 	group(`pointer and file metadata ${count} values`, () => {
 		bench('bounded velocity scan', () => do_not_optimize(pointer.velocity(positions, { maximumSamples: count })));
 		bench(
@@ -60,8 +53,6 @@ for (const length of [1024, 1024 * 1024]) {
 		},
 	};
 	const options = { composing: false, selection: 'end' as const, maximumLength: length };
-	strictEqual(text.edit(target, { start: 0, end: 1 }, 'b', options).status, 'edited');
-	strictEqual(target.value, 'b' + original.slice(1));
 	group(`structural text capability ${length} code units; no DOM`, () => {
 		bench('bounded native-capability edit policy', () => {
 			target.value = original;
@@ -82,12 +73,10 @@ const item = {
 };
 const selection = { preferredTypes: ['text/html', 'text/plain'], maximumItems: 64, maximumTypes: 2 };
 const items = Array.from({ length: 64 }, () => item);
-strictEqual(clipboard.select(items, selection)[0]?.type, 'text/html');
 const snapshot: gamepad.Snapshot = { id: 'bench', index: 0, mapping: '', axes: [0.5], buttons: [] };
 const profile = [{ minimum: -1, center: 0, maximum: 1, deadzone: 0.1 }];
 const bindings: gamepad.MappingType[] = [{ name: 'move', kind: 'axis', index: 0 }];
 const mapping = { maximumBindings: 1, missing: 'reject' as const };
-strictEqual(gamepad.map(snapshot, bindings, mapping).move, 0.5);
 group('clipboard preference and gamepad transforms', () => {
 	bench('bounded MIME selection 64 items; zero blob reads', () => do_not_optimize(clipboard.select(items, selection)));
 	bench(

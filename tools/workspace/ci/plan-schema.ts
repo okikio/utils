@@ -16,7 +16,6 @@ export const PlanSchema = z.strictObject({
 		postgres: z.boolean(),
 		containers: z.boolean(),
 		interop: z.boolean(),
-		benchmark: z.boolean(),
 		docs: z.boolean(),
 		examples: z.boolean(),
 		/** Rust formatting, lints, tests and a reproducible WebAssembly rebuild. */

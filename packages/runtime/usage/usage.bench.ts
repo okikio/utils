@@ -1,4 +1,3 @@
-import { strictEqual } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { bench, do_not_optimize, group } from 'mitata';
@@ -12,8 +11,6 @@ const file = (path: string) => readFileSync(new URL(`./fixtures/v2/${path}`, imp
 const stat = file('proc/self/stat');
 const status = file('proc/self/status');
 const net = file('proc/self/net/dev');
-strictEqual(parseStat(stat).userNs, 310_000_000n);
-strictEqual((await read({ cgroup: true }, { root: v2 })).cpu.userNs, 2_000_000_000n);
 
 group('usage parsing', () => {
 	bench('stat, status and net/dev text', () => {
