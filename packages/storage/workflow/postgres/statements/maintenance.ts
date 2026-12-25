@@ -19,7 +19,7 @@ import {
 	runs,
 	terminal,
 } from '../schema/mod.ts';
-import { clock, live, policyFilter } from './shared.ts';
+import { clock, keyed, live, policyFilter } from './shared.ts';
 
 const r = runs.c;
 const j = jobs.c;
@@ -38,7 +38,7 @@ export interface FilterType {
  * due now. The caller waits until the deadline, so no live JavaScript timer is needed to recover work.
  */
 export function next(namespace: string, filter?: FilterType) {
-	const withJob = sql.and(r.namespace.eq(j.namespace), r.id.eq(j.run));
+	const withJob = sql.and(r.namespace.eq(keyed(j.namespace)), r.id.eq(j.run));
 	const branches = [];
 	if (filter === undefined || (filter.workflows?.length ?? 0) > 0) {
 		const d = json.elements(sql.value(filter?.workflows ?? [], types.jsonb()), 'd');
@@ -88,7 +88,10 @@ export function next(namespace: string, filter?: FilterType) {
 		);
 	}
 	branches.push(
-		sql.select({ due: i.due }).from(instructions).join(runs, sql.and(r.namespace.eq(i.namespace), r.id.eq(i.run)))
+		sql.select({ due: i.due }).from(instructions).join(
+			runs,
+			sql.and(r.namespace.eq(keyed(i.namespace)), r.id.eq(i.run)),
+		)
 			.where(
 				i.namespace.eq(namespace),
 				i.outcome.isNull(),

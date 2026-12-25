@@ -7,7 +7,7 @@
 import * as sql from '@okikio/sql/postgres';
 import { json, types } from '@okikio/sql/postgres';
 import { attempts, hosts, jobs, runs } from '../schema/mod.ts';
-import { after, clock, live } from './shared.ts';
+import { after, clock, keyed, live } from './shared.ts';
 import { room } from './capacity.ts';
 
 const j = jobs.c;
@@ -92,7 +92,7 @@ export function candidates(
 		constraints: j.constraints,
 	}).from(jobs).join(
 		runs,
-		sql.and(r.namespace.eq(j.namespace), r.id.eq(j.run)),
+		sql.and(r.namespace.eq(keyed(j.namespace)), r.id.eq(j.run)),
 	)
 		.where(
 			j.namespace.eq(namespace),
@@ -210,7 +210,7 @@ export function revokeAttempts(namespace: string, run: string, scope: ScopeType)
 		j.run.eq(run),
 		covered(scope),
 		j.state.eq('claimed'),
-		a.namespace.eq(j.namespace),
+		a.namespace.eq(keyed(j.namespace)),
 		a.job.eq(j.id),
 		a.generation.eq(j.generation),
 	);
@@ -228,17 +228,13 @@ export function revoke(namespace: string, run: string, scope: ScopeType, outcome
 
 /** On cancellation, end every started attempt of the run's ordinary jobs with the cancellation outcome. */
 export function cancelAttempts(namespace: string, run: string, outcome: unknown) {
-	return sql.update(attempts, { state: 'cancelled', outcome, ended: clock }).where(
-		a.namespace.eq(namespace),
+	return sql.update(attempts, { state: 'cancelled', outcome, ended: clock }).from(jobs).where(
+		j.namespace.eq(namespace),
+		j.run.eq(run),
+		sql.not(j.finalizer),
+		a.namespace.eq(keyed(j.namespace)),
+		a.job.eq(j.id),
 		a.state.eq('started'),
-		sql.exists(
-			sql.select({}).from(jobs).where(
-				j.namespace.eq(a.namespace),
-				j.id.eq(a.job),
-				j.run.eq(run),
-				sql.not(j.finalizer),
-			),
-		),
 	);
 }
 
@@ -311,7 +307,7 @@ const lost = sql.or(j.expires.lte(clock), j.deadline.lte(clock), sql.not(owned()
 export function lostClaims(namespace: string, limit: number) {
 	return sql.select({ id: j.id, run: j.run }).from(jobs).join(
 		runs,
-		sql.and(r.namespace.eq(j.namespace), r.id.eq(j.run)),
+		sql.and(r.namespace.eq(keyed(j.namespace)), r.id.eq(j.run)),
 	)
 		.where(j.namespace.eq(namespace), j.state.eq('claimed'), r.state.in(live), lost).orderBy(j.expires).limit(limit);
 }

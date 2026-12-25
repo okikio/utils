@@ -59,6 +59,27 @@ whole tree in memory, so a one-job claim grows with the number of leaves.
   its correction first and held those rows for its whole transaction, and settles failed with lock timeouts; the
   correction is now the last write of the transaction, and that run saw no further timeouts. Check both timeout counts on each rerun.
 
+## A namespace without statistics
+
+Until 2026-12-25 `hot` stopped with a statement timeout in more than half of the runs. The load was not the cause.
+PostgreSQL plans with the statistics of the last `ANALYZE`, and a namespace that is newer than them has none, so it
+expected one row there. It then looked up a run by its namespace alone and compared the ID afterwards. A claim of 16
+jobs read all 1,600 runs once for each job, and the end of an attempt read all jobs for each attempt.
+
+The statements that follow a row to another one now hide the namespace in a function (`keyed()` in
+`statements/shared.ts`), so PostgreSQL searches by the namespace and the ID. `tests/workflows/plans.test.ts` prepares
+old statistics on purpose and fails when a join compares an ID after the read.
+
+Nine runs of each version, three at a time in a new database, old and new in turn:
+
+| `hot`, PostgreSQL 18.7, Node 26.15.1, 2 cores | Before | After |
+| --- | --- | --- |
+| Runs that finished | 4 of 9 | 9 of 9 |
+| Claims per second, in the runs that finished | 143 to 162 | 128 to 182 |
+| Median of a batch of 16 | 675 to 882 ms | 592 to 943 ms |
+
+A run that finishes is not faster than before. It still waits for the band and tenant rows, as F10 above explains.
+
 ## Large path sets
 
 A claim now binds more than 256 paths as one JSON object. Each path is a key with value `true`.
