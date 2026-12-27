@@ -1,5 +1,17 @@
 # @okikio/storage
 
+## 0.3.0 — 2026-12-27
+
+### Minor changes
+
+- [d5b13df1](https://github.com/okikio/utils/commit/d5b13df1bc07b5403f3deea1f854ccf6a821cde2) Keep a work queue in SQLite with `@okikio/storage/queue/sqlite`. It takes any connection with `prepare()`, such as `node:sqlite`, `bun:sqlite`, Cloudflare D1 or a connection made for `@okikio/opfs`. Each change is one statement, so the host needs no transactions.
+
+### Patch changes
+
+- [19c611f5](https://github.com/okikio/utils/commit/19c611f5f79e78226304b42e891df37f6d620fef) Stop a claim from reading every run of a namespace for each job. When a namespace was newer than PostgreSQL's last `ANALYZE`, a tenant with many ready jobs could reach the statement timeout.
+- [57b5d7cc](https://github.com/okikio/utils/commit/57b5d7cca52f40b5c4a873caf764a59128fbf9a9) Count delayed work as queued in the PostgreSQL queue's `stats()`. Before, an item that was not due yet appeared in no count, although it held capacity.
+- Updated dependencies: @okikio/capability (npm)@0.2.1, @okikio/collection (npm)@0.1.5, @okikio/context (npm)@0.1.5, @okikio/http (npm)@0.1.5, @okikio/result (npm)@0.1.5, @okikio/scheduler (npm)@0.1.5, @okikio/schema (npm)@0.1.5, @okikio/server (npm)@0.1.5, @okikio/telemetry (npm)@0.1.5, @okikio/workflow (npm)@0.1.5
+
 ## 0.2.0 — 2026-12-22
 
 ### Minor changes
