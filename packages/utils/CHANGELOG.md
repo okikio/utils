@@ -1,5 +1,15 @@
 # @okikio/utils
 
+## 0.3.0 — 2026-12-27
+
+### Minor changes
+
+- [d5b13df1](https://github.com/okikio/utils/commit/d5b13df1bc07b5403f3deea1f854ccf6a821cde2) Keep a work queue in SQLite with `@okikio/storage/queue/sqlite`. It takes any connection with `prepare()`, such as `node:sqlite`, `bun:sqlite`, Cloudflare D1 or a connection made for `@okikio/opfs`. Each change is one statement, so the host needs no transactions.
+
+### Patch changes
+
+- Updated dependencies: @okikio/activity (npm)@0.1.5, @okikio/authz (npm)@0.1.5, @okikio/capability (npm)@0.2.1, @okikio/collection (npm)@0.1.5, @okikio/context (npm)@0.1.5, @okikio/env (npm)@0.1.5, @okikio/format (npm)@0.1.5, @okikio/hash (npm)@0.1.5, @okikio/hono (npm)@0.1.5, @okikio/http (npm)@0.1.5, @okikio/input (npm)@0.1.5, @okikio/pool (npm)@0.1.5, @okikio/query (npm)@0.2.1, @okikio/result (npm)@0.1.5, @okikio/runtime (npm)@0.1.5, @okikio/scheduler (npm)@0.1.5, @okikio/schema (npm)@0.1.5, @okikio/server (npm)@0.1.5, @okikio/storage (npm)@0.3.0, @okikio/streams (npm)@0.1.5, @okikio/task (npm)@0.1.5, @okikio/telemetry (npm)@0.1.5, @okikio/worker (npm)@0.1.5, @okikio/workflow (npm)@0.1.5
+
 ## 0.2.0 — 2026-12-22
 
 ### Minor changes
