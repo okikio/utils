@@ -1,7 +1,7 @@
 import * as http from '../http/mod.ts';
 import * as context from '@okikio/context';
 import type { Context } from '@okikio/context';
-import type { MiddlewareDefinition, MiddlewareHandler } from '@okikio/server/middleware';
+import type { MiddlewareDefinition, MiddlewareHandler } from '../middleware/mod.ts';
 import * as problem from '@okikio/http/problem';
 import * as response from '@okikio/http/response';
 import type { ResourceCollection } from '@okikio/capability/resource';

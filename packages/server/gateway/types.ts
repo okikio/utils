@@ -2,7 +2,7 @@ import type { GatewayObserverDefinition, GatewayObserverHandler } from '@okikio/
 import type { GatewayArtifactMount, GatewayArtifactRoute } from './artifact.ts';
 import type { CatalogEntryIdentity, DefinitionInput } from '@okikio/collection/catalog';
 import type { RoutePlan } from '../http/types.ts';
-import type { EndpointCompositionInput, EndpointDefinition, EndpointMethod } from '@okikio/server/endpoint/types';
+import type { EndpointCompositionInput, EndpointDefinition, EndpointMethod } from '../endpoint/types.ts';
 import type { ProblemResult } from '@okikio/http/problem';
 import type { RequestCorrelation } from '@okikio/http/request';
 import type {

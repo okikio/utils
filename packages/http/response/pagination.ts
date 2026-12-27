@@ -1,4 +1,4 @@
-import { mergeHeaders } from '@okikio/http/response';
+import { mergeHeaders } from './mod.ts';
 import { defaultParameters, formatUrl, parseBaseUrl } from './result.ts';
 import type {
 	CursorPageWindow,

@@ -5,8 +5,8 @@ import type {
 	EndpointContributions,
 	EndpointDefinition,
 	EndpointOperation,
-} from '@okikio/server/endpoint';
-import type { MiddlewareDefinition, MiddlewareHandler } from '@okikio/server/middleware';
+} from '../endpoint/mod.ts';
+import type { MiddlewareDefinition, MiddlewareHandler } from '../middleware/mod.ts';
 import type { ResourceDefinition, ResourceImplementationAny } from '@okikio/capability/resource';
 import type {
 	ServiceContributions,
@@ -59,7 +59,7 @@ function definitions<Entry extends CatalogEntryIdentity>(
  *
  * @internal
  */
-function middlewareDefinitions(plan: import('@okikio/server/middleware').MiddlewarePlan): MiddlewareDefinition[] {
+function middlewareDefinitions(plan: import('../middleware/mod.ts').MiddlewarePlan): MiddlewareDefinition[] {
 	return [
 		...plan.wholeRequest,
 		...plan.beforeValidation,

@@ -1,12 +1,12 @@
 import { routes as serviceRoutes } from './route.ts';
 import * as catalog from '@okikio/collection/catalog';
 import type { CatalogEntryIdentity } from '@okikio/collection/catalog';
-import * as endpoint from '@okikio/server/endpoint';
+import * as endpoint from '../endpoint/mod.ts';
 import * as effect from '@okikio/capability/effect';
 import type { EffectDefinition } from '@okikio/capability/effect';
-import type { EmptyEndpointHost, EndpointDefinition, EndpointOperation } from '@okikio/server/endpoint';
-import * as middleware from '@okikio/server/middleware';
-import type { MiddlewareDefinition, MiddlewareInput } from '@okikio/server/middleware';
+import type { EmptyEndpointHost, EndpointDefinition, EndpointOperation } from '../endpoint/mod.ts';
+import * as middleware from '../middleware/mod.ts';
+import type { MiddlewareDefinition, MiddlewareInput } from '../middleware/mod.ts';
 import * as resilience from '@okikio/capability/resilience';
 import type { ResilienceInput } from '@okikio/capability/resilience';
 import type { ProblemDefinition } from '@okikio/http/problem';

@@ -117,7 +117,7 @@ export function compose<Entry extends MeterDefinition>(
 }
 
 /** Return the exact declared effect definition used to record this meter. */
-export function effect(definition: MeterDefinition): import('@okikio/capability/effect').EffectDefinition {
+export function effect(definition: MeterDefinition): import('../mod.ts').EffectDefinition {
 	assertDefinition(definition);
 	return definition.effect;
 }

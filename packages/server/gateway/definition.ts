@@ -1,8 +1,8 @@
 import { temporal } from '@okikio/duration/temporal';
 import { isArtifactMount } from './artifact.ts';
 import * as durationCore from '@okikio/duration';
-import * as endpoint from '@okikio/server/endpoint/definition';
-import type { EndpointCompositionInput, EndpointDefinition, EndpointEntry } from '@okikio/server/endpoint/types';
+import * as endpoint from '../endpoint/definition.ts';
+import type { EndpointCompositionInput, EndpointDefinition, EndpointEntry } from '../endpoint/types.ts';
 import type { ServiceDefinition, ServiceSelection } from '../service/types.ts';
 import type {
 	GatewayCachePolicy,

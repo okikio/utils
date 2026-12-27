@@ -1,6 +1,6 @@
 import { prepareRoutes } from '../http/mod.ts';
 import { isArtifactMount } from './artifact.ts';
-import type { EndpointDefinition } from '@okikio/server/endpoint';
+import type { EndpointDefinition } from '../endpoint/mod.ts';
 import { leafEndpoints } from '../service/definition.ts';
 import { validate as validateService } from '../service/compile.ts';
 import type {

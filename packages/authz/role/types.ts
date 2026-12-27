@@ -5,7 +5,7 @@ import type {
 	CatalogSelection,
 	DefinitionInput as CatalogDefinitionInput,
 } from '@okikio/collection/catalog';
-import type { PermissionDefinition } from '@okikio/authz/permission';
+import type { PermissionDefinition } from '../permission/mod.ts';
 
 /** Compile-time brand carried only by definitions created through `role.define()`. */
 declare const roleDefinitionBrand: unique symbol;

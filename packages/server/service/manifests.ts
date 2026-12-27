@@ -1,6 +1,6 @@
 import * as catalog from '@okikio/collection/catalog';
 import * as env from '@okikio/env';
-import type { EndpointMethod } from '@okikio/server/endpoint';
+import type { EndpointMethod } from '../endpoint/mod.ts';
 import * as resilience from '@okikio/capability/resilience';
 import type { ResiliencePolicy } from '@okikio/capability/resilience';
 import type { ProblemDefinition } from '@okikio/http/problem';

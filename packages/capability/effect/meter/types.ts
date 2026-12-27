@@ -5,7 +5,7 @@ import type {
 	CatalogSelection,
 	DefinitionInput as CatalogDefinitionInput,
 } from '@okikio/collection/catalog';
-import type { EffectDefinition } from '@okikio/capability/effect';
+import type { EffectDefinition } from '../mod.ts';
 import type { MeterValueKindType, MeterValueReadingType } from './schema.ts';
 
 /** Options accepted by `meters.define()`. */
