@@ -55,6 +55,19 @@ function specifiers(path: string, text: string, requireStatic = false): readonly
 }
 
 describe('workspace import ownership', () => {
+	it('gives every Telemetry adapter dependency a fully qualified JSR publish specifier', async () => {
+		const directory = new URL('packages/telemetry/', root);
+		const npm = JSON.parse(await readFile(new URL('package.json', directory), 'utf8')) as {
+			readonly optionalDependencies: Readonly<Record<string, string>>;
+		};
+		const deno = parse(await readFile(new URL('deno.jsonc', directory), 'utf8')) as {
+			readonly imports: Readonly<Record<string, string>>;
+		};
+		for (const [name, version] of Object.entries(npm.optionalDependencies)) {
+			expect(deno.imports[name], name).toBe(`npm:${name}@${version}`);
+		}
+	});
+
 	it('keeps tools private, discoverable and independent of ancestor dependency hoisting', async () => {
 		const npm = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
 		const deno = parse(await readFile(new URL('deno.jsonc', root), 'utf8')) as { workspace: string[] };
