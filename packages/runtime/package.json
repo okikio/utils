@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/runtime",
 	"version": "0.1.4",
-	"description": "Keep execution code portable across hosts by adapting workers, processes, and runtime facilities to shared contracts.",
+	"description": "Give the same work different host adapters. Connect workers, subprocesses, file access, and resource measurements to shared contracts without baking one host into your application logic.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

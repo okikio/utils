@@ -5,9 +5,22 @@ called a digest. `id()` derives a compact correlation key from the dataset ID an
 for the same dataset produces the same key. Keep a separate operation ID when each attempt must be distinct. Neither
 kind of ID grants permission to access the data.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
 
-From a checkout of this experimental workspace, run `mise trust`, `mise install`, then `mise run prepare` at the repository root. Save the following program as `example.ts` and run `mise exec -- deno run example.ts`. These commands use the workspace export maps; they do not assume a published registry version.
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/hash    # Deno
+npx jsr add @okikio/hash     # JSR in an npm-compatible project
+npm install @okikio/hash     # npm registry
+```
+
+Import the package as `@okikio/hash` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
+
+After installing the package, save this example as `example.ts` and run `deno run example.ts`.
 
 ```ts runnable
 import { id, sha256 } from '@okikio/hash';
@@ -107,7 +120,7 @@ bytes. In Deno, Node and Bun, SHA-1 and SHA-2 inputs of 512 bytes or more always
 CPU's SHA instructions.
 
 Append a suffix such as `/wasm` or `/portable` to pin one backend; see [Pin one backend](#pin-one-backend). The
-[hash design](../../docs/hash/README.md) explains the backends, the full algorithm list and the measurements.
+[hash design](https://github.com/okikio/utils/blob/main/docs/hash/README.md) explains the backends, the full algorithm list and the measurements.
 
 Use `hex()` when bytes already exist and only representation is needed. It does not hash or authenticate them. Use
 `id()` for compact correlation from an ordered tuple, and retain the full `sha256()` digest when checking content
@@ -115,7 +128,7 @@ integrity.
 
 ## Use the expanded capabilities
 
-The [capabilities guide](../../docs/hash/05-capabilities.md) contains complete examples and the output, ownership, limits, cancellation,
+The [capabilities guide](https://github.com/okikio/utils/blob/main/docs/hash/05-capabilities.md) contains complete examples and the output, ownership, limits, cancellation,
 UUID ordering and dependency contracts for every Hash submodule.
 
 ## Choose integrity, authentication, or identity
@@ -185,7 +198,7 @@ JavaScript uncompressed: after gzip or Brotli both encodings are the same size. 
 its own native code (`Uint8Array.fromBase64` or `atob`), while Z85 needs a decoder written in JavaScript, about 25 times
 slower on the first load (0.02 ms against 0.53 ms for a 145 KB module). When size matters most, serve the raw `.wasm`
 file with Brotli through `/wasm` or `/static`: it is 20% smaller than either packed form. The measurements are in
-[docs/hash/04-measurements.md](../../docs/hash/04-measurements.md#packed-versus-raw-wasm).
+[docs/hash/04-measurements.md](https://github.com/okikio/utils/blob/main/docs/hash/04-measurements.md#packed-versus-raw-wasm).
 
 `/static` is for hosts that allow only statically analyzable imports and refuse to compile WebAssembly at runtime,
 such as Cloudflare Workers. It is never the default; you choose it. Import the raw `.wasm` file with your bundler and
@@ -251,7 +264,7 @@ deno task --cwd=packages/hash bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Read further

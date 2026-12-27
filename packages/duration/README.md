@@ -3,7 +3,20 @@
 Write a retry as `sec(2.5)`, a reporting window as `days(7)`, or a precise offset as `ns(1n)`. Convert those settings to
 the unit a timer, report, or deadline needs. Every constructor returns an ordinary `Temporal.Duration`.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/duration    # Deno
+npx jsr add @okikio/duration     # JSR in an npm-compatible project
+npm install @okikio/duration     # npm registry
+```
+
+Import the package as `@okikio/duration` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A **duration** answers “how long?” A timestamp answers “when?” For example, a two-second request budget is a duration;
 its deadline is a particular timestamp. `Temporal.Duration` keeps named units instead of making every bare number mean
@@ -132,7 +145,7 @@ Invalid ISO text, non-finite counts, mixed-sign records, fractional calendar cou
 values outside Temporal's range throw. Structured records retain Temporal's integral-field rule, so use `sec(2.5)` or
 `{ seconds: 2, milliseconds: 500 }` instead of `{ seconds: 2.5 }`.
 
-Continue with the [Duration cookbook](../../docs/packages/duration.md) for exact deadlines, rounding, UTC records,
+Continue with the [Duration cookbook](https://github.com/okikio/utils/blob/main/docs/packages/duration.md) for exact deadlines, rounding, UTC records,
 and composition with other utilities.
 [Temporal's duration reference](https://tc39.es/proposal-temporal/docs/duration.html) specifies the underlying calendar
 model.
@@ -229,5 +242,5 @@ deno task --cwd=packages/duration bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.

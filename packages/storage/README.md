@@ -5,7 +5,20 @@ job. Use a queue when you need to keep accepted requests until a worker can pick
 a replacement worker also needs to know which steps already completed. Each stores a different answer to the
 question “what must still be here when this caller leaves?”
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/storage    # Deno
+npx jsr add @okikio/storage     # JSR in an npm-compatible project
+npm install @okikio/storage     # npm registry
+```
+
+Import the package as `@okikio/storage` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 Here, **persistence** means that an acknowledged write is retained by the selected backing store. A JavaScript memory
 store lasts only as long as its process. PostgreSQL retains committed rows independently of a worker process. Neither
@@ -60,9 +73,9 @@ behavior.
 | Reader task | Start here | Persistence boundary |
 | --- | --- | --- |
 | Restore an editor draft or cursor | [State adapters](./state/README.md) | Memory preserves local owner changes; Web Storage or SQL can survive process loss. |
-| Recover an invoice another executor abandoned | [Queue contract](../scheduler/queue/README.md), then [SQLite on one machine](./queue/sqlite/README.md) or [PostgreSQL](./queue/postgres.ts) | SQL retains claims and results; business writes still need repeat-safety. |
+| Recover an invoice another executor abandoned | [Queue contract](https://github.com/okikio/utils/blob/main/packages/scheduler/queue/README.md), then [SQLite on one machine](./queue/sqlite/README.md) or [PostgreSQL](./queue/postgres.ts) | SQL retains claims and results; business writes still need repeat-safety. |
 | Resume a multi-step accepted command | [Complete PostgreSQL workflow](./workflow/postgres/README.md) | Saved steps, timers, receipts and cleanup belong to Workflow's own queue. |
-| Publish a consequence of a business write | [Transactional outbox](../../docs/storage/outbox.md) | The business row and message commit together; delivery can repeat until the sink acknowledges. |
+| Publish a consequence of a business write | [Transactional outbox](https://github.com/okikio/utils/blob/main/docs/storage/outbox.md) | The business row and message commit together; delivery can repeat until the sink acknowledges. |
 
 Persist Context state, Scheduler queues, and Workflow execution through explicitly selected adapters.
 
@@ -113,8 +126,8 @@ write requested
 For a snapshot, reload and compare the current value/version before choosing a replacement. For a queue or workflow,
 inspect its receipt and current claim authority: a previous worker's identity does not grant a new lease. A business
 side effect outside the transaction needs its own repeat-safe key or reconciliation. The
-[stored-state guide](../../docs/context/state.md) explains save outcomes; the
-[PostgreSQL recovery guide](../../docs/maintenance/07-recovery.md) covers host loss and recovery drills.
+[stored-state guide](https://github.com/okikio/utils/blob/main/docs/context/state.md) explains save outcomes; the
+[PostgreSQL recovery guide](https://github.com/okikio/utils/blob/main/docs/maintenance/07-recovery.md) covers host loss and recovery drills.
 
 ## Queue ownership and persistence
 
@@ -150,11 +163,11 @@ encoded data and a reopening client decodes it back to the declared application 
 Workflow namespaces isolate stored identities; separately enforce authorization and tenancy in the application and
 PostgreSQL policy.
 
-Use [`store.fanout`](../../docs/workflows/11-events.md#start-several-runs-from-one-saved-event) to start several
+Use [`store.fanout`](https://github.com/okikio/utils/blob/main/docs/workflows/11-events.md#start-several-runs-from-one-saved-event) to start several
 subscriber runs together. A replacement worker can recover the same references after a lost response.
 
-Read the [workflow persistence guide](../../docs/workflows/01-basics.md) and
-[Scheduler queue guide](../scheduler/queue/README.md). The migration from `@okikio/postgres` is intentionally breaking;
+Read the [workflow persistence guide](https://github.com/okikio/utils/blob/main/docs/workflows/01-basics.md) and
+[Scheduler queue guide](https://github.com/okikio/utils/blob/main/packages/scheduler/queue/README.md). The migration from `@okikio/postgres` is intentionally breaking;
 use these exports and a fresh/versioned namespace when saved contract identities or wire history formats change.
 
 ## Construct a persistent queue without connecting
@@ -254,38 +267,38 @@ pnpm --filter ./packages/storage --fail-if-no-match run bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 
-The [physical PostgreSQL failover drill](../../docs/maintenance/07-recovery.md#recover-saved-work-after-the-database-writer-disappears)
+The [physical PostgreSQL failover drill](https://github.com/okikio/utils/blob/main/docs/maintenance/07-recovery.md#recover-saved-work-after-the-database-writer-disappears)
 checks saved snapshots, queue fencing and workflow receipts after a synchronously replicated primary is killed and its
 standby promoted. With Postgres.js **4.0.0**, the interrupted transaction and queued queries reject inside the same process;
 the existing single-connection pool reconnects. A late callback cannot write through its lost transaction or end the
 replacement transaction. The drill preserves database logs, rejected-query outcomes and a promoted-database dump.
 
 Use 4.0.0 for caller-owned pools too. Its parameter typing and array API differ from v3; read the
-[upgrade and failover instructions](../../docs/maintenance/07-recovery.md#recover-saved-work-after-the-database-writer-disappears)
+[upgrade and failover instructions](https://github.com/okikio/utils/blob/main/docs/maintenance/07-recovery.md#recover-saved-work-after-the-database-writer-disappears)
 before changing an existing application. A reconnecting pool does not elect or fence database writers, and loss around
 COMMIT can leave its outcome unknown. Reconcile saved identities and receipts before retrying a write.
 
 A connection cap does not bound waiting work. The application owns its pool's Postgres.js `queue_timeout` and transport
 failure detection. SQL timeouts apply only after connection admission and cannot run on a stopped database server.
-The [admission and client-silence tests](../../docs/maintenance/07-recovery.md#keep-permission-alive-during-a-long-database-run)
+The [admission and client-silence tests](https://github.com/okikio/utils/blob/main/docs/maintenance/07-recovery.md#keep-permission-alive-during-a-long-database-run)
 keep those limits separate from claim expiry. Test-owned pools can close pending work on failure; borrowed adapters
 leave that shutdown decision with the application.
 
 ## Persist resource session authority
 
-`@okikio/storage/session/postgres` explicitly migrates a separate session schema and supplies per-reference atomic transitions using database time. It borrows the application pool; it does not own live resources. See [Resource sessions](../../docs/workflows/18-sessions.md) for acquisition, retention, expiry and recovery ownership.
+`@okikio/storage/session/postgres` explicitly migrates a separate session schema and supplies per-reference atomic transitions using database time. It borrows the application pool; it does not own live resources. See [Resource sessions](https://github.com/okikio/utils/blob/main/docs/workflows/18-sessions.md) for acquisition, retention, expiry and recovery ownership.
 
-The [continuous-write and lost-COMMIT-reply drills](../../docs/maintenance/07-recovery.md#keep-writes-running-while-the-primary-is-unavailable)
+The [continuous-write and lost-COMMIT-reply drills](https://github.com/okikio/utils/blob/main/docs/maintenance/07-recovery.md#keep-writes-running-while-the-primary-is-unavailable)
 keep guarded writes active during promotion and verify that a rejected write can already have a committed receipt.
 Use `target_session_attrs: 'primary'` for the tested Postgres.js 4.0.0 topology; its `read-write` selection can admit
 an unpromoted standby. Reconcile the original receipt identity under a current claim before repeating a SQL write.
 The finite load cases do not establish a production capacity or multi-hour availability target.
 
-The [lease and soak drills](../../docs/maintenance/07-recovery.md#keep-permission-alive-during-a-long-database-run) separate recovery within a live lease
+The [lease and soak drills](https://github.com/okikio/utils/blob/main/docs/maintenance/07-recovery.md#keep-permission-alive-during-a-long-database-run) separate recovery within a live lease
 from replacement after expiry. Renew the host before its claims, and never revive expired permission by retrying a
 write. The opt-in two-hour test checks exact receipts while renewal and bounded recovery scans continue through one
 physical promotion. It exercises an explicit store-level renewal loop; `workflow.serve()` cancels an attempt when

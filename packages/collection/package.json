@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/collection",
 	"version": "0.1.4",
-	"description": "Work predictably with named definitions and structured records while preserving identity and controlling changes.",
+	"description": "Look up named definitions without losing their identity. Copy, patch, and compare structured records deliberately, even when your data has a few surprises.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

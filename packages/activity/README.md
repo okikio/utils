@@ -4,7 +4,20 @@ An activity is one named job that accepts an input and returns a checked result.
 have jobs to read a photo's dimensions, create its preview, and save its description. Each job does one useful piece of
 work. The application decides how to connect those pieces.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/activity    # Deno
+npx jsr add @okikio/activity     # JSR in an npm-compatible project
+npm install @okikio/activity     # npm registry
+```
+
+Import the package as `@okikio/activity` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A request handler can save a title with a regular function. Keep that call if the handler is its only caller.
 When a request handler and a background worker both need to save titles, an activity gives them one contract:
@@ -14,7 +27,7 @@ caller cancels. Declare those rules once, then attach the function that saves th
 An activity definition is a description. Its implementation is a function. A queued job requests that activity for one
 input. An attempt is one invocation of its implementation. Neither `define()` nor `implement()` runs the work. Use
 `activity.invoke()` for a local call or `client.submit()` for saved background work with an explicit store and policy. The
-[background-work guide](../../docs/workflows/01-basics.md) explains that service-to-worker path.
+[background-work guide](https://github.com/okikio/utils/blob/main/docs/workflows/01-basics.md) explains that service-to-worker path.
 
 The same title-saving function can run in either setting. The application still chooses whether to use a queue,
 starts any background worker, and makes the save safe to repeat if a failed attempt can run again.
@@ -146,8 +159,8 @@ options and types.
 | -------------------------- | ------------------------------------------------------------------------ | ------------------------ |
 | `@okikio/activity`         | Use the package entry shown in the complete examples above.              | [Contract](./mod.ts)     |
 | `@okikio/activity/engine`  | Declare execution targets and select placement without starting a host.  | [Contract](./engine.ts)  |
-| `@okikio/activity/http` | Call an authenticated HTTP activity service; the application owns its listener and durable claims. | [Contract](./http/mod.ts), [guide](../../docs/activity/http.md) |
-| `@okikio/activity/http/duplex` | Let a remote activity call its original authorities through paired HTTP requests; sessions are temporary. | [Contract](./http/duplex.ts), [guide](../../docs/activity/duplex.md) |
+| `@okikio/activity/http` | Call an authenticated HTTP activity service; the application owns its listener and durable claims. | [Contract](./http/mod.ts), [guide](https://github.com/okikio/utils/blob/main/docs/activity/http.md) |
+| `@okikio/activity/http/duplex` | Let a remote activity call its original authorities through paired HTTP requests; sessions are temporary. | [Contract](./http/duplex.ts), [guide](https://github.com/okikio/utils/blob/main/docs/activity/duplex.md) |
 | `@okikio/activity/local`   | Bind activity implementations to the process-local engine.               | [Contract](./local.ts)   |
 | `@okikio/activity/process` | Run activities in an owned pool of child processes.                      | [Contract](./process.ts) |
 | `@okikio/activity/selection` | Validate physical host references and recognize busy/lost selection. | [Contract](./selection.ts) |
@@ -179,7 +192,7 @@ flowchart TD
 ```
 
 This is the hosted scheduling path, not an extra requirement for the local `call()` example. See
-[physical hosts](../../docs/workflows/19-hosts.md) for the registration, claim and retirement owners.
+[physical hosts](https://github.com/okikio/utils/blob/main/docs/workflows/19-hosts.md) for the registration, claim and retirement owners.
 
 Before sending an attempt to a Worker or child process, Activity checks that both sides speak
 `okikio.activity.attempt` version 1. Both sides must support cleanup and calls back to the caller. Upgrade the host and
@@ -198,7 +211,7 @@ Dispatch accepts the final result only if the attempt still holds the current cl
 
 ## Measure attempts and host selection
 
-The [real-host cancellation benchmark](../../bench/activity/cleanup.bench.ts) measures the stop request through the
+The [real-host cancellation benchmark](https://github.com/okikio/utils/blob/main/bench/activity/cleanup.bench.ts) measures the stop request through the
 joined cleanup receipt. It starts actual `node:worker_threads` hosts and child processes; Deno and Bun runs use their
 Node compatibility APIs. `--check` runs independent receipt and lease-release oracles without collecting timings.
 Clean cancellation reuses its host. A disposer failure retires the host, so those trials include replacement startup
@@ -218,15 +231,15 @@ pnpm --filter ./packages/activity --fail-if-no-match run bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Send short attempts to an HTTP service
 
-Use the optional [authenticated HTTP adapter](../../docs/activity/http.md) to connect an existing Fetch service to an activity engine.
+Use the optional [authenticated HTTP adapter](https://github.com/okikio/utils/blob/main/docs/activity/http.md) to connect an existing Fetch service to an activity engine.
 The application owns authentication, authorization, listener lifetime and durable claim recovery. The unary transport
 does not forward Scheduler heartbeat, permission or effect calls; the receiving host supplies those authorities.
-The optional [duplex HTTP adapter](../../docs/activity/duplex.md) forwards those calls to the original caller through authenticated paired requests.
+The optional [duplex HTTP adapter](https://github.com/okikio/utils/blob/main/docs/activity/duplex.md) forwards those calls to the original caller through authenticated paired requests.
 
 ## Select a host inside a provider
 
@@ -235,7 +248,7 @@ Worker and process providers expose `hosts()` for live references and
 `workflow.placement.host(executor, reference)` to select one pool entry in memory
 or saved work; busy/lost selection never falls back to another host. Activities
 can return `ctx.physicalHost` with their result for later work.
-See the [complete physical-host example](../../docs/workflows/19-hosts.md) for
+See the [complete physical-host example](https://github.com/okikio/utils/blob/main/docs/workflows/19-hosts.md) for
 identity, bounded admission, errors and resource-session ownership.
 
 ## Read further

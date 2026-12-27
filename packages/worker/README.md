@@ -5,9 +5,20 @@ to a worker when the page should remain available. The page sends a request and 
 **thread** runs another JavaScript module. A **process** runs a separate program, such as a converter, with input and
 output streams. Either way, the application must own shutdown and wait for cleanup.
 
-For Deno, Node, and Bun execution, see
-[run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters
-keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/worker    # Deno
+npx jsr add @okikio/worker     # JSR in an npm-compatible project
+npm install @okikio/worker     # npm registry
+```
+
+Import the package as `@okikio/worker` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 There are two lifetimes in a reusable Worker: the thread stays open across calls, while each request can stop
 independently. That is why `open(ctx, ...)` and `thread.request(ctx, input)` both take a Context. The first owns the
@@ -218,10 +229,10 @@ pnpm --filter ./packages/worker --fail-if-no-match run bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
-The [native process-group integration test](../../tests/worker/groups.test.ts) also checks the explicit system-kill
+The [native process-group integration test](https://github.com/okikio/utils/blob/main/tests/worker/groups.test.ts) also checks the explicit system-kill
 host. It belongs to the root suite because it combines the Runtime adapter with real POSIX process-group control.
 
 ## Own restart policy without replay

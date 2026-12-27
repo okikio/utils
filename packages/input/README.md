@@ -5,7 +5,20 @@ Start with the form example below to collect those values before validating or s
 point when you need to listen for a keyboard shortcut, measure a gesture or collect files. Optional feedback, such as
 sound or accessible status, is separate from collecting the input.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/input    # Deno
+npx jsr add @okikio/input     # JSR in an npm-compatible project
+npm install @okikio/input     # npm registry
+```
+
+Import the package as `@okikio/input` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A browser **event** says something happened, such as a submit or edit. The application's useful input is the value at
 that moment: a name, a file or a movement. Input snapshots that value and reports it through your callback. Your callback
@@ -18,10 +31,8 @@ Form controls produce strings and files. Choose conversions explicitly with `@ok
 standard FormData in Deno, Node, Bun or a browser. It retains both tags, converts the age, and deliberately selects only
 the fields in the application's schema.
 
-These examples use the current experimental source checkout, not an assumed registry release. From the `utils`
-repository root, review `mise.toml`, run `mise trust`, then `mise install` and `mise run prepare`.
-Save the following module as `input-form.ts` and run `mise exec -- deno run input-form.ts`.
-[Checkout prerequisites](../../README.md#work-on-the-repository) explain installing Mise.
+After installing the package, save this example as `input-form.ts` and run `deno run input-form.ts`.
+For the JSR installation, also run `deno add jsr:@okikio/schema`.
 
 ```ts runnable=input-form.ts
 import { forms } from '@okikio/input';
@@ -139,10 +150,10 @@ each is owned.
 
 ## Continue with a complete task
 
-- [Collect text, forms, files and clipboard values](../../docs/input/01-collection.md)
-- [Bind actions and interpret gestures or gamepads](../../docs/input/02-interaction.md)
-- [Provide optional feedback](../../docs/input/03-feedback.md)
-- [Compose observation and screen lifetimes](../../docs/input/04-observation.md)
+- [Collect text, forms, files and clipboard values](https://github.com/okikio/utils/blob/main/docs/input/01-collection.md)
+- [Bind actions and interpret gestures or gamepads](https://github.com/okikio/utils/blob/main/docs/input/02-interaction.md)
+- [Provide optional feedback](https://github.com/okikio/utils/blob/main/docs/input/03-feedback.md)
+- [Compose observation and screen lifetimes](https://github.com/okikio/utils/blob/main/docs/input/04-observation.md)
 
 The focused tests exercise structural hosts, IME updates, repeated fields, File identity, picker cancellation, clipboard
 denial, gesture geometry, gamepad polling and teardown. Browser checks exercise actual DOM forms, SVG, shadow/iframe
@@ -174,7 +185,7 @@ Draft
 
 Eligibility is an application predicate and is checked again by `run()`. Invoking a disabled command throws
 `CommandDisabledError`; UI disabled styling alone does not enforce the rule. The application still owns authorization,
-saving the title, and showing any failure. See the [search recipe](../../docs/recipes/02-search.md) for an asynchronous
+saving the title, and showing any failure. See the [search recipe](https://github.com/okikio/utils/blob/main/docs/recipes/02-search.md) for an asynchronous
 command connected to saved state.
 
 ## Reuse an action across different controls
@@ -274,7 +285,7 @@ console.log(restored.bindings[0]?.command);
 Expected output: `document.save`. The file remains after the program exits; running it again loads and validates those
 saved settings first. This example deliberately assigns the one save shortcut on each run. Remove the file only when
 you intend to reset those choices. Node's filesystem API runs from the same source on Deno, Node and Bun; browser
-applications can instead use the [Web Storage adapter](../storage/state/README.md#browser-storage) with an explicit
+applications can instead use the [Web Storage adapter](https://github.com/okikio/utils/blob/main/packages/storage/state/README.md#browser-storage) with an explicit
 single-writer or Web Locks policy.
 
 The identity codec rejects unknown commands, callback fields, invalid modifiers and proven same-scope, same-priority
@@ -302,7 +313,7 @@ deno task --cwd=packages/input bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Use the additional focused operations
@@ -334,10 +345,10 @@ The operation table above is a reference. Use the complete programs when choosin
 
 | Task | Complete example | What the example establishes |
 | --- | --- | --- |
-| Replace selected text in a contact note | [Native textarea edit](../../docs/input/01-collection.md#edit-a-selected-contact-note-without-splitting-text) | Actual markup, selection, composition tracking, result budget, error display and listener removal. |
-| Choose plain text from a rich contact card | [Clipboard metadata then one body read](../../docs/input/01-collection.md#choose-rich-clipboard-content-before-reading-it) | Selection order and no eager Blob reads; the local item does not test browser permissions. |
-| Admit a folder of contact exports | [Bounded directory walk](../../docs/input/01-collection.md#walk-contact-exports-with-explicit-directory-budgets) | Lazy adapter traversal and independent entry/depth/file/byte limits, not native picker access. |
-| Move through reports with real keys | [Browser navigation](../../docs/input/README.md) | Focused markup, mounted bindings and teardown. |
+| Replace selected text in a contact note | [Native textarea edit](https://github.com/okikio/utils/blob/main/docs/input/01-collection.md#edit-a-selected-contact-note-without-splitting-text) | Actual markup, selection, composition tracking, result budget, error display and listener removal. |
+| Choose plain text from a rich contact card | [Clipboard metadata then one body read](https://github.com/okikio/utils/blob/main/docs/input/01-collection.md#choose-rich-clipboard-content-before-reading-it) | Selection order and no eager Blob reads; the local item does not test browser permissions. |
+| Admit a folder of contact exports | [Bounded directory walk](https://github.com/okikio/utils/blob/main/docs/input/01-collection.md#walk-contact-exports-with-explicit-directory-budgets) | Lazy adapter traversal and independent entry/depth/file/byte limits, not native picker access. |
+| Move through reports with real keys | [Browser navigation](https://github.com/okikio/utils/blob/main/docs/input/README.md) | Focused markup, mounted bindings and teardown. |
 
 These examples retain native capabilities rather than introducing an application input runtime. Applications decide
 when user intent authorizes access and how selected data becomes saved state.

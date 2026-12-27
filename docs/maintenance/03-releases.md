@@ -229,6 +229,27 @@ If the correction changes package contents, prepare a new changeset and version 
 receipts for comparison. Never describe a dry run, an existing npm tag, or a passed source test as a completed two-registry
 release.
 
+### Maintain the JSR package pages
+
+Each package's `package.json` description tells a reader what they can do with that package. Its `README.md` gives
+installation commands, a first example, and guidance on choosing an entry point. Use absolute repository links for
+shared guides outside the package so readers can follow them from JSR.
+
+Utils targets Deno, Node, Bun, browsers, and Cloudflare Workers. The package badges describe the portable API.
+Host adapters still need their own APIs and permissions. For example, opening the Telemetry Node adapter also
+requires the Node-compatible OpenTelemetry SDK. Its Deno manifest maps the same optional npm dependencies to
+fully qualified `npm:` imports so JSR can resolve the uploaded source.
+
+To sync descriptions and runtime flags for the existing names, load a full-access `JSR_TOKEN` through the gitignored
+`.env.local`, then preview the Fledgling plan. Replace `--dry-run` with `--yes` to apply it.
+
+```sh
+mise exec -- npx --yes fledgling@1.3.1 jsr '@okikio/*' --dry-run --skip-manifest --skip-link --repo okikio/utils
+```
+
+Set **Readme Source** to **Readme** in each JSR package's settings. Fledgling syncs descriptions and compatibility.
+The README that JSR displays comes from the published package version.
+
 Upstream contracts: [Sampo CLI and release flow](https://github.com/bruits/sampo/blob/main/crates/sampo/README.md),
 [pnpm publication directory](https://github.com/pnpm/pnpm/blob/main/pnpm/docs/package_json.md),
 [Deno publishing](https://docs.deno.com/runtime/reference/cli/publish/).

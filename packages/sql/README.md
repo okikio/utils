@@ -6,6 +6,21 @@ Postgres.js, pg, Drizzle, Kysely, Prisma or Bun SQL. The package has no database
 A table is defined once. That definition gives typed column expressions for queries, the `create table` statement for
 migrations, and the shape that checks compare with the live database.
 
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/sql    # Deno
+npx jsr add @okikio/sql     # JSR in an npm-compatible project
+npm install @okikio/sql     # npm registry
+```
+
+Import the package as `@okikio/sql` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
+
 ## Entry points
 
 SQL dialects share an algebra but differ in clauses, types and built-in functions. Each dialect has its own entry point
@@ -304,7 +319,7 @@ const viaSequelize = {
 The template `strings` are a real template object, so tags that check for one, such as Bun's `sql` and Slonik's
 `sql.unsafe`, accept them.
 
-Every form here runs in the [interoperability suite](../../tests/interop/README.md), which sends the same statements
+Every form here runs in the [interoperability suite](https://github.com/okikio/utils/blob/main/tests/interop/README.md), which sends the same statements
 through Postgres.js, pg, Drizzle, Kysely, Prisma 7, TypeORM, Sequelize, knex, MikroORM, Slonik, pg-promise, Bun's SQL,
 Deno's `@db/postgres`, Neon's serverless driver and PGlite. It runs them against PostgreSQL 14 to 19, PgBouncer and
 Supavisor in both pool modes, a Neon proxy, Supabase, TimescaleDB, Citus, ParadeDB, AlloyDB Omni, CockroachDB and

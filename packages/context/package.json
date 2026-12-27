@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/context",
 	"version": "0.1.4",
-	"description": "Give related work a shared lifetime so cancellation, deadlines, and cleanup follow the operation that owns them.",
+	"description": "Carry cancellation, deadlines, and cleanup through related async work. When the caller runs out of time, the download, its body reader, and the resources it opened can stop together.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

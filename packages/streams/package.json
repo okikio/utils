@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/streams",
 	"version": "0.1.4",
-	"description": "Keep large and incremental input usable without requiring the entire source in memory.",
+	"description": "Split bytes into lines, batch records, and observe progress as a Web Stream arrives. Start useful work before a large file finishes downloading and leave room in memory for the rest of your app.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

@@ -17,6 +17,18 @@
 		"tools",
 		"tests/interop"
 	],
+	"fledgling": {
+		"jsr": {
+			"manifest": false,
+			"runtimeCompat": {
+				"deno": true,
+				"node": true,
+				"bun": true,
+				"browser": true,
+				"workerd": true
+			}
+		}
+	},
 	"license": "MIT",
 	"scripts": {
 		"check": "mise run check",

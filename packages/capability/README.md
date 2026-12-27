@@ -4,10 +4,23 @@ Saving a note may need a shared store, an account permission check, and an annou
 Capability lets the application supply those three pieces without putting database, permission, or delivery setup
 inside the save function. Context supplies cancellation and cleanup for the operation.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/capability    # Deno
+npx jsr add @okikio/capability     # JSR in an npm-compatible project
+npm install @okikio/capability     # npm registry
+```
+
+Import the package as `@okikio/capability` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 Use a focused import when you need just one of these pieces. Use `scope` to supply several of them together. Use
-[Task](../task/README.md) when a caller also needs controls such as Pause or Cancel and a way to await the final result.
+[Task](https://github.com/okikio/utils/blob/main/packages/task/README.md) when a caller also needs controls such as Pause or Cancel and a way to await the final result.
 
 ## Save a note with explicit dependencies
 
@@ -22,7 +35,8 @@ It is not a new thread or a background service. The `ctx` variable carries that 
 `await` waits for each asynchronous operation, and `await using` closes the owned collection and Context when the block
 ends. Borrowed views do not close those owners independently.
 
-From a checkout of this experimental workspace, run `mise trust`, `mise install`, then `mise run prepare` at the repository root. Save the following program as `save-note.ts` and run `mise exec -- deno run save-note.ts`. These commands use the workspace export maps; they do not assume a published registry version.
+After installing the package, save this example as `save-note.ts` and run `deno run save-note.ts`.
+For the JSR installation, also run `deno add jsr:@okikio/context jsr:@okikio/schema`.
 
 ```ts runnable=save-note.ts
 import * as context from '@okikio/context';
@@ -308,12 +322,12 @@ deno task --cwd=packages/capability bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Borrow a stateful resource across activities
 
-Use [`@okikio/capability/resource/session`](./resource/session/mod.ts) for bounded owner-local resources referenced across activities. The [session guide](../../docs/workflows/18-sessions.md) gives a complete example, exclusive/shared borrowing rules, durable PostgreSQL authority, expiry and explicit replacement. Values remain on their physical owner; saved references do not preserve a dead resource.
+Use [`@okikio/capability/resource/session`](./resource/session/mod.ts) for bounded owner-local resources referenced across activities. The [session guide](https://github.com/okikio/utils/blob/main/docs/workflows/18-sessions.md) gives a complete example, exclusive/shared borrowing rules, durable PostgreSQL authority, expiry and explicit replacement. Values remain on their physical owner; saved references do not preserve a dead resource.
 
 ## Collect and report measured usage
 

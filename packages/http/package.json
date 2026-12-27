@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/http",
 	"version": "0.1.4",
-	"description": "Build HTTP handlers and clients that preserve request and response meaning at the wire boundary.",
+	"description": "Read and write HTTP without losing repeated values, request limits, or cookies. Build Fetch handlers and clients with helpers for problem responses, webhooks, and conditional requests.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

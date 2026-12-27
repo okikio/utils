@@ -5,7 +5,20 @@ application can accept. Reading those values carelessly can lose a user's choice
 service. `@okikio/http` supplies focused tools for reading requests, describing responses and verifying webhook
 messages. You can use one tool with an ordinary Web `Request` or combine them in a service.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/http    # Deno
+npx jsr add @okikio/http     # JSR in an npm-compatible project
+npm install @okikio/http     # npm registry
+```
+
+Import the package as `@okikio/http` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 HTTP is the exchange between a caller and a server: the caller sends a `Request`, and the server returns a `Response`.
 This package works on those values. Choose the part that matches your task:
@@ -116,17 +129,17 @@ answer shape; add a service when you want that checking performed automatically.
 
 ## Choose value helpers or a complete service
 
-For a search API, combine [request parsing](./request/README.md) with an [endpoint](../server/endpoint/README.md) that
+For a search API, combine [request parsing](./request/README.md) with an [endpoint](https://github.com/okikio/utils/blob/main/packages/server/endpoint/README.md) that
 validates the allowed filters. Return a [response](./response/README.md) for matching records or a declared
 [problem](./problem/README.md) for an unsupported filter. This separates the user's exact input from the rules your
 search supports.
 
 For a provider callback, use [webhook verification](./webhook/README.md) before decoding the event, then pass the
 verified message to your application. For forwarding to another service, choose `request.forwardHeaders()` when
-credential and host policy must accompany connection-header removal. The [gateway](../server/gateway/README.md) composes
+credential and host policy must accompany connection-header removal. The [gateway](https://github.com/okikio/utils/blob/main/packages/server/gateway/README.md) composes
 those decisions with route ownership. Neither parsing nor forwarding decides which actor may access a record.
 
-[Choose related utilities by outcome](../../docs/07-outcomes.md). The focused READMEs explain each value before the larger service composition.
+[Choose related utilities by outcome](https://github.com/okikio/utils/blob/main/docs/07-outcomes.md). The focused READMEs explain each value before the larger service composition.
 
 ## Authenticate bytes independently of an HTTP framework
 
@@ -276,8 +289,8 @@ unused source remains caller-owned. Metadata is checked before acquiring ownersh
 Content-Length is removed. Serialization, source and limit errors remain on the native body and its completion record.
 
 For routes that cancel early and resume a retained event feed, use the complete
-[streaming greeting workflow](../../docs/server/http/streaming.md). For bounded POST/form input and signed callbacks,
-use [request workflows](../../docs/server/http/input.md). For an AI client, the [MCP example](../../docs/server/mcp.md)
+[streaming greeting workflow](https://github.com/okikio/utils/blob/main/docs/server/http/streaming.md). For bounded POST/form input and signed callbacks,
+use [request workflows](https://github.com/okikio/utils/blob/main/docs/server/http/input.md). For an AI client, the [MCP example](https://github.com/okikio/utils/blob/main/docs/server/mcp.md)
 hosts a real SDK handler; SSE serialization alone does not implement MCP.
 
 ## Measure HTTP data and ownership
@@ -294,7 +307,7 @@ deno task --cwd=packages/http bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Check a representation before sending it again

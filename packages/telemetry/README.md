@@ -4,7 +4,20 @@ An import fails after several steps. A final “failed” message alone cannot t
 happened just before the error. `@okikio/telemetry` gives diagnostic events consistent names and shared identifying
 fields, and can retain a limited recent history to show when failure occurs.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/telemetry    # Deno
+npx jsr add @okikio/telemetry     # JSR in an npm-compatible project
+npm install @okikio/telemetry     # npm registry
+```
+
+Import the package as `@okikio/telemetry` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 **Telemetry** is information your program emits so you can understand its execution. A log describes an event, a trace
 connects timed steps of one operation, and a metric summarizes many observations, such as a request count. None of these
@@ -28,9 +41,8 @@ The visual shows the demo's diagnostic delivery, not control of the import. Repo
 operation, and real applications choose destinations and redaction policy.
 
 For ordinary reporting, a destination and a scope are sufficient. This complete program attaches one request ID and
-prints the delivered event. After the [checkout setup](../../README.md#work-on-the-repository), save it as
-`report-note.ts` at the root and run `mise exec -- deno run report-note.ts`. It needs no Context, collector, buffer or
-global configuration:
+prints the delivered event. After installing Telemetry, save it as `report-note.ts` and run
+`deno run report-note.ts` in your project. It needs no Context, collector, buffer, or global configuration.
 
 ```ts runnable=report-note.ts
 import * as telemetry from '@okikio/telemetry';
@@ -53,10 +65,7 @@ an optional delivery policy, rather than prerequisites for emitting a diagnostic
 Keep the start event in a small history buffer, then report the import failure. The error flushes its recent history to
 the memory reporter with the same request ID, making the preceding work inspectable.
 
-These examples use the current experimental source checkout, not an assumed registry release. From the `utils`
-repository root, review `mise.toml`, run `mise trust`, then `mise install` and `mise run prepare`.
-Save the following module as `example.ts` and run `mise exec -- deno run example.ts`.
-[Checkout prerequisites](../../README.md#work-on-the-repository) explain installing Mise.
+After installing the package, save this example as `example.ts` and run `deno run example.ts`.
 
 ```ts runnable
 import * as telemetry from '@okikio/telemetry';
@@ -137,10 +146,10 @@ note.saved request-1 note-7
 The Map owns the saved state. The report helps diagnose that state; it is not a receipt for durable storage. A real
 application can pass a LogTape adapter as the reporter without changing `save()`'s signature or return value.
 
-- **Investigate a thumbnail failure:** observe [Queue](../scheduler/queue/README.md) attempts and
-  [Worker](../worker/thread/README.md) requests using lifecycle adapters. Shared identifiers connect the diagnostics;
+- **Investigate a thumbnail failure:** observe [Queue](https://github.com/okikio/utils/blob/main/packages/scheduler/queue/README.md) attempts and
+  [Worker](https://github.com/okikio/utils/blob/main/packages/worker/thread/README.md) requests using lifecycle adapters. Shared identifiers connect the diagnostics;
   the queue claim and Worker result remain the respective authorities.
-- **Trace a web request:** adapt [Service](../server/service/README.md) or [Gateway](../server/gateway/README.md)
+- **Trace a web request:** adapt [Service](https://github.com/okikio/utils/blob/main/packages/server/service/README.md) or [Gateway](https://github.com/okikio/utils/blob/main/packages/server/gateway/README.md)
   observer events to a scope. The host chooses LogTape sinks or an OpenTelemetry setup; importing this package does not
   install a tracing SDK.
 
@@ -270,6 +279,9 @@ For Node services and background workers, use
 shutdown, join application work, call LogTape `reset()`, and close the collection. This exports logs, traces, and
 operational metrics. Imports start no collection. Profiles remain runtime-specific.
 
+When you run this adapter through Deno's Node compatibility layer, grant access to the OpenTelemetry SDK's
+environment settings and network access to the collector. The portable reporter works without the SDK.
+
 The [complete setup](https://github.com/okikio/utils/blob/main/docs/telemetry/setup.md) includes shutdown. The
 [signal guide](https://github.com/okikio/utils/blob/main/docs/telemetry/design.md) lists exactly which utility
 operations are observed automatically. The event reporters below remain useful for explicit destinations and bounded
@@ -293,7 +305,7 @@ options and types.
 | `@okikio/telemetry/node`            | Open Node-specific collection explicitly.                                | [Contract](./node.ts)            |
 | `@okikio/telemetry/instrument`      | Describe portable instrumentation without installing a backend.          | [Contract](./instrument.ts)      |
 | `@okikio/telemetry/otel/instrument` | Bind portable instrumentation to OpenTelemetry and LogTape.              | [Contract](./otel/instrument.ts) |
-| `@okikio/telemetry/progress` | Report progress and stage spans; keep the latest snapshot per run ([guide](../../docs/telemetry/progress.md)). | [Contract](./progress/mod.ts) |
+| `@okikio/telemetry/progress` | Report progress and stage spans; keep the latest snapshot per run ([guide](https://github.com/okikio/utils/blob/main/docs/telemetry/progress.md)). | [Contract](./progress/mod.ts) |
 | `@okikio/telemetry/observe`         | Publish read-only observations without transferring work authority.      | [Contract](./observe.ts)         |
 
 ## Set global retention and projection limits
@@ -366,7 +378,7 @@ deno task --cwd=packages/telemetry bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Read further

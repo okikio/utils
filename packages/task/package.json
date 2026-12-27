@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/task",
 	"version": "0.1.4",
-	"description": "Give local operations a lifecycle callers can pause, resume, cancel, and wait on through cleanup.",
+	"description": "Start a local operation you can pause, resume, cancel, and wait for through cleanup. Give a long-running import real controls instead of a promise and an optimistic Cancel button.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

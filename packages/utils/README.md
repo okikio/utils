@@ -4,7 +4,20 @@ An application may need safe result handling, CSV parsing, and cancellation toge
 one suite dependency, then import each capability through its own path. It is an installation convenience: the focused
 packages still own their behavior and can also be installed separately.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/utils    # Deno
+npx jsr add @okikio/utils     # JSR in an npm-compatible project
+npm install @okikio/utils     # npm registry
+```
+
+Import the package as `@okikio/utils` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A **subpath import** names one part of a package, such as `@okikio/utils/result`. A **leaf package** is the
 corresponding focused package, such as `@okikio/result`. The umbrella provides a bridge to it rather than another
@@ -25,7 +38,7 @@ keep runtime ownership clear; representative built consumers are checked separat
 Read two values for the same search parameter through a focused umbrella import. The returned array preserves both
 choices, just as the independently installed HTTP package does.
 
-From a checkout of this experimental workspace, run `mise trust`, `mise install`, then `mise run prepare` at the repository root. Save the following program as `example.ts` and run `mise exec -- deno run example.ts`. These commands use the workspace export maps; they do not assume a published registry version.
+After installing the package, save this example as `example.ts` and run `deno run example.ts`.
 
 ```ts runnable
 import { parseQuery } from '@okikio/utils/http/request';
@@ -47,10 +60,10 @@ The request represents a search with two selected tags. `parseQuery()` preserves
 choosing one, and the ordinary JSON response carries the filters forward. The utility is imported through a suite
 subpath; its behavior is identical to the focused HTTP package. This runs in process without a network connection.
 
-- **Build a small import tool:** use [CSV](../format/csv/README.md), [Streams](../streams/README.md), and
-  [Context](../context/README.md) through their corresponding umbrella subpaths. CSV understands rows, Streams groups
+- **Build a small import tool:** use [CSV](https://github.com/okikio/utils/blob/main/packages/format/csv/README.md), [Streams](https://github.com/okikio/utils/blob/main/packages/streams/README.md), and
+  [Context](https://github.com/okikio/utils/blob/main/packages/context/README.md) through their corresponding umbrella subpaths. CSV understands rows, Streams groups
   them, and Context carries the operation lifetime.
-- **Publish a reusable parser library:** install only the needed [Codec](../schema/codec/README.md) or other focused
+- **Publish a reusable parser library:** install only the needed [Codec](https://github.com/okikio/utils/blob/main/packages/schema/codec/README.md) or other focused
   package when the narrow dependency declaration is useful. Suite installation is optional; consumers retain direct
   public imports and the same contracts.
 
@@ -76,7 +89,7 @@ preserve each focused export, including explicit polyfills and runtime adapters.
 all facade is a deliberate eager choice. All packages are currently version 0.0.0 and experimental, so validate the
 exact export and contract when upgrading.
 
-[Choose related utilities by outcome](../../docs/07-outcomes.md). The sections below explain the remaining contracts and
+[Choose related utilities by outcome](https://github.com/okikio/utils/blob/main/docs/07-outcomes.md). The sections below explain the remaining contracts and
 variations. Examples that introduce application-owned clients or schemas are composition sketches; supply those
 dependencies before running them.
 
@@ -116,7 +129,7 @@ guarantee.
 ## Find every focused submodule
 
 Every focused export is also available below `@okikio/utils/` with the same suffix. For example,
-`@okikio/streams/reader` becomes `@okikio/utils/streams/reader`. The [package map](../../docs/01-packages.md) links all
+`@okikio/streams/reader` becomes `@okikio/utils/streams/reader`. The [package map](https://github.com/okikio/utils/blob/main/docs/01-packages.md) links all
 26 implementation packages; each README lists every public submodule, including type-only and optional host entries.
 There is no second implementation to learn.
 
@@ -134,7 +147,7 @@ deno task --cwd=packages/utils bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Read further

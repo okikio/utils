@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/hono",
 	"version": "0.1.4",
-	"description": "Share HTTP service contracts and policies with applications that already use Hono.",
+	"description": "Bring Utils service contracts and Fetch middleware into an existing Hono app. Reuse request rules and mount a service while keeping the routes you already have.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

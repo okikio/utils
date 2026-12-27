@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/workflow",
 	"version": "0.1.4",
-	"description": "Keep long-running work and actor state recoverable across interruptions, retries, and worker replacement.",
+	"description": "Resume multi-step work when a worker stops or a request arrives twice. Name steps, keep durable receipts, and recover the execution without creating another photo or charging again.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

@@ -5,7 +5,20 @@ A lookup can find a contact or find nothing. Both outcomes are ordinary, and the
 `false`. Your code still performs the lookup. If you want a thrown exception returned as a failure, call
 `result.capture()` around the operation explicitly.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/result    # Deno
+npx jsr add @okikio/result     # JSR in an npm-compatible project
+npm install @okikio/result     # npm registry
+```
+
+Import the package as `@okikio/result` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 | Lookup                  | Returned branch                       | Displayed outcome         |
 | ----------------------- | ------------------------------------- | ------------------------- |
@@ -24,7 +37,7 @@ object does not retry the lookup or display an error for the user.
 Start with an ordinary function and a `Map`. Return a result when “not found” is a normal answer, then use an ordinary
 `if` statement to choose the display. The package does not require callback chains.
 
-From a checkout of this experimental workspace, run `mise trust`, `mise install`, then `mise run prepare` at the repository root. Save the following program as `example.ts` and run `mise exec -- deno run example.ts`. These commands use the workspace export maps; they do not assume a published registry version.
+After installing the package, save this example as `example.ts` and run `deno run example.ts`.
 
 ```ts runnable
 import { fail, ok } from '@okikio/result';
@@ -70,8 +83,8 @@ failure.
 
 ## Add validation and recognizable failure reasons
 
-- Combine [Schema](../schema/README.md) validation with Result when a form or import should return an ordinary “please
-  fix this field” branch. The [complete port-validation example](../../docs/result/README.md) in the Result guide shows accepted and rejected input.
+- Combine [Schema](https://github.com/okikio/utils/blob/main/packages/schema/README.md) validation with Result when a form or import should return an ordinary “please
+  fix this field” branch. The [complete port-validation example](https://github.com/okikio/utils/blob/main/docs/result/README.md) in the Result guide shows accepted and rejected input.
 - Put a [Failure](./failure/README.md) occurrence inside the failure branch when its reason needs a stable identity
   across services. Keep unexpected thrown exceptions on an explicit diagnostic path.
 
@@ -237,7 +250,7 @@ deno task --cwd=packages/result bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Read further

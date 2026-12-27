@@ -4,7 +4,20 @@ Declare which collection fields a caller may search, sort, or select, then valid
 data source. The same definition accepts URL parameters and typed programmatic input. It produces checked query data;
 your application or provider adapter performs the search.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/query    # Deno
+npx jsr add @okikio/query     # JSR in an npm-compatible project
+npm install @okikio/query     # npm registry
+```
+
+Import the package as `@okikio/query` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A **field** is one named property, such as `name`. A **filter** keeps matching
 records, a **sort** orders them, and a **page** limits how many are returned.
@@ -154,7 +167,7 @@ Use `query.field(schema, { path: ['context', 'browser'] })` for an explicit nest
 `'context.browser'` is one literal key. Collection paths can be declared as
 `collections: { items: { selection: Item, path: ['order', 'items'] } }`.
 `Selection.get(record, field)` exposes the same own-property lookup as a present, missing or invalid result; it borrows
-the present value and does not run its schema. See the [correlated selection example](../../docs/packages/query.md#keep-item-conditions-together).
+the present value and does not run its schema. See the [correlated selection example](https://github.com/okikio/utils/blob/main/docs/packages/query.md#keep-item-conditions-together).
 
 
 ## Read an allowed search
@@ -162,10 +175,8 @@ the present value and does not run its schema. See the [correlated selection exa
 Allow only name equality and bounded offset pages. Parse the caller's URL, apply that exact operation to local people,
 then reject an unknown filter before searching. Validation describes allowed operations; the array provider performs them.
 
-These examples use the current experimental source checkout, not an assumed registry release. From the `utils`
-repository root, review `mise.toml`, run `mise trust`, then `mise install` and `mise run prepare`.
-Save the following module as `example.ts` and run `mise exec -- deno run example.ts`.
-[Checkout prerequisites](../../README.md#work-on-the-repository) explain installing Mise.
+After installing the package, save this example as `example.ts` and run `deno run example.ts`.
+For the JSR installation, also run `deno add jsr:@okikio/schema`.
 
 `parse()` means “read and validate this request,” not “run this search.” The returned filter is data describing
 conditions. `conjunction()` reads conditions joined by AND: every condition must match.
@@ -253,7 +264,7 @@ second, `true`, checks that encoding and parsing preserve this request.
 
 A **tree** is a group containing other groups or conditions. This request has an OR group at the top, with two
 conditions beneath it. A **leaf** is a condition with no children; the tree describes a request and does not yet search
-people. See [the expression walkthrough](../../docs/packages/query.md#read-an-expression-as-a-tree-of-decisions) for a nested
+people. See [the expression walkthrough](https://github.com/okikio/utils/blob/main/docs/packages/query.md#read-an-expression-as-a-tree-of-decisions) for a nested
 AND/OR/NOT rule and the difference between recognizing a leaf and comparing its value.
 
 ```mermaid
@@ -311,7 +322,7 @@ callers of `all()` and `any()` keep the same behavior; these names do not select
 
 `and(or(a, b), c)` means “(a or b) and c”; `or(a, and(b, c))` means “a or (b and c).”
 Each call creates one group, and the outer call combines its children's answers last. See the
-[typed authoring and URL example](../../docs/packages/query.md#choose-which-conditions-belong-together).
+[typed authoring and URL example](https://github.com/okikio/utils/blob/main/docs/packages/query.md#choose-which-conditions-belong-together).
 
 | Builder | Meaning | Number of children |
 | --- | --- | --- |
@@ -325,7 +336,7 @@ Each call creates one group, and the outer call combines its children's answers 
 
 For example, XOR is useful when a notification rule must select email or SMS, but not both. XNOR accepts both enabled
 or both disabled. Binary arity avoids confusing “exactly one” with “an odd number” for three or more inputs. The
-[complete notification example and truth table](../../docs/packages/query.md#choose-inclusive-exclusive-or-inverted-logic)
+[complete notification example and truth table](https://github.com/okikio/utils/blob/main/docs/packages/query.md#choose-inclusive-exclusive-or-inverted-logic)
 show every answer and a working evaluator.
 
 These builders construct rule data; `inspect()` measures it and `/expression`'s `evaluate()` combines your leaf
@@ -511,7 +522,7 @@ describe the underlying contracts.
 
 From the repository checkout, set `UTILS_BENCH_DATABASE_URL` to an explicitly
 disposable PostgreSQL database. The optional
-[SQL benchmark](../../bench/query/postgres.bench.ts) creates a unique 20,000-row
+[SQL benchmark](https://github.com/okikio/utils/blob/main/bench/query/postgres.bench.ts) creates a unique 20,000-row
 fixture, reads the same twenty rows through a deep offset and through a keyset,
 and drops its own tables when it finishes. It borrows that database and closes
 its connection pool. Run each mode separately:
@@ -700,7 +711,7 @@ The consumer tests validate real parsed and authored results using strict Ajv in
 structural counterexamples. Revalidating normalized output as raw wire input is not the same operation; use `create()`
 for semantic authoring and `parse()` for wire input.
 
-Continue with the [model](../../docs/packages/query.md) and [cookbook](../../docs/packages/query.md) for complete standalone and composed
+Continue with the [model](https://github.com/okikio/utils/blob/main/docs/packages/query.md) and [cookbook](https://github.com/okikio/utils/blob/main/docs/packages/query.md) for complete standalone and composed
 examples, including a real array adapter, pages, URLs, transformed fields, and provider checks.
 
 ## Dates in typed URL values
@@ -821,7 +832,7 @@ deno task --cwd=packages/query bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ### Focused imports for reports

@@ -5,7 +5,20 @@ service. This adapter wraps Hono Fetch handling with framework-neutral middlewar
 in a Hono application. Use it when you want one security-header or error policy without rewriting that policy for each
 host.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/hono    # Deno
+npx jsr add @okikio/hono     # JSR in an npm-compatible project
+npm install @okikio/hono     # npm registry
+```
+
+Import the package as `@okikio/hono` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 ```text
 Caller Request -> generic Fetch middleware -> Hono application -> Response
@@ -28,7 +41,7 @@ The wrapper receives a Web `Request` and returns a Promise of a Web `Response`. 
 Keep a familiar Hono health route and wrap its Fetch entry with the shared security-header policy. Calling it locally
 shows the response body and headers without starting another server.
 
-After the [checkout setup](../../README.md#work-on-the-repository), run `mise run prepare` from the root.
+After the [checkout setup](https://github.com/okikio/utils/blob/main/README.md#work-on-the-repository), run `mise run prepare` from the root.
 Save the next complete TypeScript block as
 `example.ts` at that root, then run `mise exec -- deno run example.ts`.
 
@@ -78,18 +91,18 @@ service, ordinary Hono code remains sufficient. See the [public source contracts
 
 ## Add shared policy to the existing Hono host
 
-For an existing Hono API, use the adapter's Fetch wrapper to share [HTTP middleware](../server/http/README.md) with a
+For an existing Hono API, use the adapter's Fetch wrapper to share [HTTP middleware](https://github.com/okikio/utils/blob/main/packages/server/http/README.md) with a
 second service or an embedded tool. Keep Hono-native middleware where it uses Hono-specific context or routing features.
 Configure logging and the network listener in the application host.
 
-For a domain API with validated input and declared responses, build a [service](../server/service/README.md) and
+For a domain API with validated input and declared responses, build a [service](https://github.com/okikio/utils/blob/main/packages/server/service/README.md) and
 register its routes with `hono.mount()`. Import the same service definition into a
-[gateway](../server/gateway/README.md) when another host needs forwarding routes. Hono still owns route registration
+[gateway](https://github.com/okikio/utils/blob/main/packages/server/gateway/README.md) when another host needs forwarding routes. Hono still owns route registration
 order, so combine overlapping Hono and mounted routes deliberately. Read or cancel response bodies and dispose the
 service runtime through its own owner.
 
-[Choose related utilities by outcome](../../docs/07-outcomes.md). The
-[complete mounted service](../../docs/packages/hono.md#give-the-same-health-route-a-portable-contract) supplies the
+[Choose related utilities by outcome](https://github.com/okikio/utils/blob/main/docs/07-outcomes.md). The
+[complete mounted service](https://github.com/okikio/utils/blob/main/docs/packages/hono.md#give-the-same-health-route-a-portable-contract) supplies the
 response definition, endpoint, implementation and owned runtime before registering any service route.
 
 ## Share HTTP policy while keeping Hono routes
@@ -127,7 +140,7 @@ deno task --cwd=packages/hono bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Read further

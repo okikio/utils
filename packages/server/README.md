@@ -4,7 +4,20 @@ A notes API receives a title, saves it, and returns the title it accepted. Start
 shared endpoint contract when several callers need the same input and response rules. A service checks those declared
 rules and owns the resources created for its requests; the deployment host still owns the network listener.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/server    # Deno
+npx jsr add @okikio/server     # JSR in an npm-compatible project
+npm install @okikio/server     # npm registry
+```
+
+Import the package as `@okikio/server` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 These examples use the experimental Utils source checkout. From its root, review `mise.toml`, then run `mise trust`,
 `mise install`, and `mise run prepare`. Save each named file at that root. The examples use workspace exports;
@@ -65,11 +78,11 @@ Expected output:
 `app.fetch()` calls the route locally. It does not connect to localhost. `await` obtains the eventual response, and
 `response.text()` reads its body separately. The array belongs to this application instance; restarting loses it. It is
 not a database. The transport parser and your field checks solve different jobs. Known format failures become 400, oversized bodies
-become 413 and unsupported media become 415. For forms, signed callbacks and rejection checks, use the [request workflows](../../docs/server/http/input.md).
+become 413 and unsupported media become 415. For forms, signed callbacks and rejection checks, use the [request workflows](https://github.com/okikio/utils/blob/main/docs/server/http/input.md).
 
 The [HTTP README](./http/README.md) shows a real listener and curl. For streaming and reconnect, continue with
-[streaming greetings](../../docs/server/http/streaming.md); for an AI tool, use the
-[MCP example](../../docs/server/mcp.md).
+[streaming greetings](https://github.com/okikio/utils/blob/main/docs/server/http/streaming.md); for an AI tool, use the
+[MCP example](https://github.com/okikio/utils/blob/main/docs/server/mcp.md).
 
 ## Declare the same operation once callers need a shared contract
 
@@ -311,7 +324,7 @@ deno task --cwd=packages/server bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Find the behavior tests
