@@ -18,6 +18,40 @@ dependent-package changes and changelog entries. Review that output, including c
 Choose `minor` for new compatible capabilities and `major` for incompatible public changes. Documentation-only or
 private-tool changes do not need an artificial package bump. Sampo has no `none` bump type.
 
+## Run the next stable release
+
+1. Merge the changes and their `.sampo/changesets/` entries into `main`. Run `mise run release` to review the
+   proposed package versions, dependency bumps, and changelog. A push that changes the changesets opens or updates
+   the `release/versions` PR. If you need to regenerate it, run the Release workflow with `operation=prepare`.
+2. Review and merge the version PR, then wait for push CI to pass on the resulting `main` commit. Run the hosted
+   validation with the full JSR batch. If `main` advances after validation, validate the new commit before publishing.
+
+   ```sh
+   gh workflow run release.yml --repo okikio/utils --ref main \
+     -f operation=validate -f channel=latest -f jsr_batch=all
+   ```
+
+3. After validation passes, publish from the same `main` revision. Use `jsr_batch=all` explicitly because the workflow
+   defaults to the historical six-package bootstrap batch.
+
+   ```sh
+   gh workflow run release.yml --repo okikio/utils --ref main \
+     -f operation=publish -f channel=latest -f npm_batch=all -f jsr_batch=all
+   ```
+
+4. Watch both registry jobs. When the GitHub release appears, fetch its tag with `git fetch origin --tags` if needed.
+   Run `mise run release:status -- '<release-tag>'` with the tag shown on the release. The normal result is
+   every tagged version downloadable on npm and present on JSR. The GitHub release notes link each verified version.
+
+Sampo and Deno handle package order within each registry. For example, Worker depends on Context, and Context
+depends on Telemetry. When all three need new versions, their order is Telemetry, Context, then Worker.
+The umbrella `@okikio/utils` comes after the focused packages it needs. npm and JSR can publish concurrently
+after the checks. The full batch gives both tools the whole dependency graph. Existing versions are skipped, so
+the changesets determine which packages need new versions.
+
+If npm succeeds and JSR still has missing versions, use the tagged backfill procedure below. If both registries are
+complete and GitHub's table is stale, run Release with `operation=notes` and the existing `release_tag`.
+
 ## Prepare the first public beta
 
 Use the Release workflow on a passing main revision. Select `first-beta` only for the initial launch of all
@@ -101,8 +135,8 @@ Registry bindings are separate settings. A package dry run checks contents witho
 
 Run the **Release** workflow on `main`, selecting **publish**, after the version PR has merged. Pending changesets and an uncommitted source tree block
 publication. For `0.1.0` and later stable versions, select `channel=latest`. Both registry jobs check that the manifest
-versions match the selected channel. Use `jsr_batch=bootstrap` when only its six packages have a complete linked
-dependency graph. Both registries run independently after two conditions are met:
+versions match the selected channel. Use `jsr_batch=all` for the full linked workspace. The smaller batches are for
+bootstrap or partial rollout. Both registries run independently after two conditions are met:
 
 - **Recorded evidence.** The latest CI run for a push to `main` on this exact commit must have succeeded. An older
   pass does not count when a newer run on the same commit failed or is still running. A commit that never reached
@@ -208,26 +242,34 @@ To backfill an existing release or refresh its generated registry table, run **R
 reads the package manifests from the tag, checks both registries and writes the GitHub record. It leaves registry
 versions, Git tags and handwritten GitHub release notes intact.
 
-### Finish the JSR 0.1.0 rollout
+### Find versions to backfill on JSR
 
-The first six packages are published. Check both the scope's rolling creation quota and the repository link for
-each remaining package name. Reuse existing linked names. If slots are limited, create and link `telemetry` first,
-then `streams` and `worker`, then `sql`. Those four names and the packages that depend on them account for 15 of
-the 22 remaining versions.
+From the Utils checkout, run the registry report. It reads the exact versions from the highest local release tag
+reachable from the current checkout. Pass a tag to inspect a specific release. Fetch tags if the release you need is
+missing locally.
 
-From **Release** on `main`, select `operation=jsr-check`, `release_tag=@okikio/utils-v0.1.0`,
-`channel=latest` and `jsr_batch=all` to rehearse that exact source. The job checks the tag against protected
-main history and its recorded push CI before running Deno's dry run. When all eight missing names are linked,
-repeat with `operation=jsr-backfill`. Deno skips the six existing versions, and the GitHub record for `0.1.0`
-reports the public JSR versions. Both operations use the tagged manifests and lockfile, so an npm patch
-release can advance `main` while JSR catches up.
+```sh
+mise run release:status
+mise run release:status -- '@okikio/utils-v0.2.0'
+```
 
-The last four names are `task`, `workflow`, `storage`, and `utils`. The umbrella depends on all focused packages.
-See [JSR quotas](https://jsr.io/docs/quotas-and-limits) and [repository linking](https://jsr.io/docs/packages#linked-github-repository).
+The report verifies public npm metadata and tarball availability, then reads JSR version metadata and each package's
+repository link. A registered name with a missing version needs a source upload. A missing name needs to be created
+and linked first. The rolling creation quota applies to new names. A yanked version already exists and requires a
+separate review. The command exits successfully after a complete report, including one with known gaps. It exits
+with code 2 when it cannot select a release or verify every lookup.
 
-If the correction changes package contents, prepare a new changeset and version instead. Keep the failed run and registry
-receipts for comparison. Never describe a dry run, an existing npm tag, or a passed source test as a completed two-registry
-release.
+When the npm release is available and the JSR names are linked, the report prints the tagged `jsr-check` and
+`jsr-backfill` commands. Run the rehearsal first and review any previous upload failures before retrying. JSR
+validates the uploaded dependency graph on its server, even after a dry run passes. If fixing that graph changes
+package contents, prepare a new version from the fix.
+
+The initial `0.1.0` rollout started with six packages while the remaining names could be created and linked.
+Use `mise run release:status -- '@okikio/utils-v0.1.0'` for today's status of that tag. Both workflow operations
+use the tagged manifests and lockfile, so `main` can advance while JSR catches up. Deno skips versions that already
+exist on JSR, and the backfill updates the GitHub release notes after publication. Keep the failed run and registry
+receipts for comparison. See [JSR quotas](https://jsr.io/docs/quotas-and-limits) and
+[repository linking](https://jsr.io/docs/packages#linked-github-repository).
 
 ### Maintain the JSR package pages
 
