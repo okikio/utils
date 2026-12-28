@@ -153,7 +153,7 @@ describe('the import and research applications consumer recovery', () => {
 			'start',
 		], options);
 		expect(result.stdout).toContain(
-			JSON.stringify({ completed: saved!.run, result: { index: 'Field notes', details: 'Winter trees' } }),
+			JSON.stringify({ completed: saved!.run, result: { visited: ['index', 'details', 'guide'] } }),
 		);
 		expect(result.stdout).not.toContain('"saved":"index"');
 		const repeated = await launch(process.execPath, [file, 'start'], options);
@@ -161,15 +161,20 @@ describe('the import and research applications consumer recovery', () => {
 		expect(repeated.stdout).not.toContain('"saved":');
 		const inspection = await launch(process.execPath, [file, 'inspect'], options);
 		expect(JSON.parse(inspection.stdout)).toMatchObject({
-			pages: [{ run: saved!.run, page: 'details', title: 'Winter trees' }, {
-				run: saved!.run,
-				page: 'index',
-				title: 'Field notes',
-			}],
+			pages: [
+				{ run: saved!.run, page: 'details', title: 'Winter trees' },
+				{ run: saved!.run, page: 'guide', title: 'Trail map' },
+				{ run: saved!.run, page: 'index', title: 'Field notes' },
+			],
 			pending: [],
 			launches: [],
-			capacity: [{ owner: 'compute:site', held: 0, free: 1 }],
+			capacity: [{ owner: 'compute:site', held: 0, free: 2 }],
 		});
+		// Unique page rows alone cannot detect a reader launched twice after the crash.
+		const launches = await sql`select stopped from utils_workflow.allocations
+            where namespace=${namespace} and run=${saved!.run}`;
+		expect(launches).toHaveLength(3);
+		for (const allocation of launches) expect(allocation.stopped).not.toBeNull();
 	});
 	it('restarts the import at saved batches, accepts background work, and runs cleanup in reverse order', async () => {
 		const namespace = crypto.randomUUID();
