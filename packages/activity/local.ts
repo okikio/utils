@@ -11,7 +11,7 @@ import * as context from '@okikio/context';
 import type { EffectEmitter } from '@okikio/capability/effect';
 import type { PermissionChecker } from '@okikio/authz/permission';
 import type { RequirementRuntime } from '@okikio/capability/requirement';
-import type { ResourceCollection } from '@okikio/capability/resource';
+import { empty, MissingImplementationError, type ResourceCollection } from '@okikio/capability/resource';
 import type { ActivityAttemptResultType, EngineProvider } from '@okikio/workflow';
 import * as activity from './mod.ts';
 import * as remote from './remote.ts';
@@ -25,8 +25,8 @@ export interface LocalProviderOptions {
 	readonly engine: EngineDefinition;
 	/** Implementations available through this provider. */
 	readonly implementations: readonly ActivityImplementation[];
-	/** Borrowed resource collection shared by local attempts. */
-	readonly resources: ResourceCollection;
+	/** Omit when no local activity needs resources. The caller owns any supplied collection. */
+	readonly resources?: ResourceCollection;
 	/** Fallback permission evaluator; an exact attempt control takes precedence when supplied. */
 	readonly permission?: PermissionChecker;
 	/** Fallback effect owner; an exact attempt control takes precedence when supplied. */
@@ -64,10 +64,14 @@ export function create(options: LocalProviderOptions): EngineProvider {
 	if (options.implementations.length === 0) {
 		throw new TypeError('Local engine provider requires at least one implementation.');
 	}
+	const resources = options.resources ?? empty();
 	const byDefinition = new Map<ActivityDefinition, ActivityImplementation>();
 	const byIdentity = new Map<string, ActivityImplementation>();
 	for (const implementation of options.implementations) {
 		assertImplementation(implementation);
+		if (!options.resources && implementation.definition.resources.length) {
+			throw new MissingImplementationError(implementation.definition.resources[0]!);
+		}
 		if (byDefinition.has(implementation.definition)) {
 			throw new TypeError(
 				`Activity ${JSON.stringify(implementation.definition.id)} has more than one local implementation.`,
@@ -113,7 +117,7 @@ export function create(options: LocalProviderOptions): EngineProvider {
 					engine: options.engine,
 					input: attempt.input,
 					ctx,
-					resources: options.resources,
+					resources,
 					jobId: attempt.jobId,
 					attempt: attempt.attempt,
 					admitted: attempt.admitted,

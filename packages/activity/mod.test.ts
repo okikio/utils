@@ -106,6 +106,20 @@ function resources(ctx: context.Owned, values: string[] = []): resource.Resource
 }
 
 describe('activity definitions and direct attempts', () => {
+	it('binds a callback to the same checked definition as the options form', async () => {
+		const Echo = activity.define({
+			id: 'test.echo-callback',
+			version: '1',
+			input: codecs.identity(InputSchema),
+			result: codecs.identity(ResultSchema),
+		});
+		const job = activity.handler(Echo, ({ input }) => ({ stored: input.value === 'saved' }));
+		const legacy = activity.implement(Echo, { run: job.run });
+		expect(job.definition).toBe(Echo);
+		expect(await activity.invoke(job, { value: 'saved' })).toEqual({ stored: true });
+		expect(await activity.invoke(legacy, { value: 'other' })).toEqual({ stored: false });
+	});
+
 	it('rejects access to an undeclared resource even when the shared collection contains it', async () => {
 		await using ctx = context.create({ id: 'activity-allowlist' });
 		const Other = resource.define<string>()({ id: 'test.other', description: 'Not declared by the activity.' });

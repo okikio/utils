@@ -90,7 +90,7 @@ describe('durable workflow declarations', () => {
 			result: codecs.identity(AnySchema),
 			activities: [gated],
 		});
-		const implementation = workflow.implement(contract, function* () {
+		const implementation = workflow.handler(contract, function* () {
 			return yield* workflow.activity(gated, 'value');
 		});
 		await using parent = context.create({ id: 'test-admission', clock: new context.TestClock() });

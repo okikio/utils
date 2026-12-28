@@ -26,16 +26,16 @@ import * as schema from '@okikio/schema';
 import * as actors from '@okikio/workflow/actors';
 
 const Counter = actors.define({
-	kind: 'counter',
-	version: '1',
-	state: schema.number({ integer: true, minimum: 0 }),
-	message: schema.object({ by: schema.number({ integer: true, minimum: 1 }) }),
-	reply: schema.number({ integer: true, minimum: 0 }),
-	initial: 0,
-	receive(total, { by }) {
-		const next = total + by;
-		return { state: next, reply: next };
-	},
+  kind: 'counter',
+  version: '1',
+  state: schema.number({ integer: true, minimum: 0 }),
+  message: schema.object({ by: schema.number({ integer: true, minimum: 1 }) }),
+  reply: schema.number({ integer: true, minimum: 0 }),
+  initial: 0,
+  receive(total, { by }) {
+    const next = total + by;
+    return { state: next, reply: next };
+  },
 });
 
 console.log(Counter.receive(Counter.initial, { by: 3 }).reply);

@@ -45,6 +45,40 @@ async function types(client: workflow.Client): Promise<void> {
 void types;
 
 describe('durable client boundary', () => {
+	it('keeps the transaction on the request while one client owns the store binding', async () => {
+		const seen = new Map<string, unknown>();
+		const store: ClientStore = {
+			namespace: 'test',
+			async accept(input, transaction) {
+				seen.set(input.key, transaction);
+				return { id: crypto.randomUUID(), namespace: 'test', scope: input.scope, definition: input.definition };
+			},
+			async get() {
+				throw new Error('No worker needed');
+			},
+			async cancel() {
+				return 'too_late';
+			},
+			async repair() {},
+		};
+		const jobs = workflow.client({ store, policy: Policy });
+		const left = {}, right = {};
+		const first = jobs.in(left);
+		const second = jobs.in(right);
+		expect(() => jobs.in(undefined)).toThrow('transaction_required');
+		expect(() => jobs.in(null)).toThrow('transaction_required');
+		expect(seen.size).toBe(0);
+		await Promise.all([
+			first.submit(Text, 'one', { scope: 'team', key: 'one' }),
+			second.submit(Text, 'two', { scope: 'team', key: 'two' }),
+			jobs.submit(Text, 'three', { scope: 'team', key: 'three' }),
+		]);
+		expect(seen.size).toBe(3);
+		expect(seen.get('one')).toBe(left);
+		expect(seen.get('two')).toBe(right);
+		expect(seen.get('three')).toBeUndefined();
+	});
+
 	it('separates accepted input, application values and saved representations', async () => {
 		const dates = codecs.define({
 			decode: schemaCore.transform(schemaCore.string(), (text) => new Date(text)),

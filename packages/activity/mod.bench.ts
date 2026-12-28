@@ -16,11 +16,7 @@ const Add = activity.define({
 	result: codec.identity(NumberSchema),
 	placement: engine.require(Local),
 });
-const live = activity.implement(Add, {
-	async run(ctx) {
-		return ctx.input + 1;
-	},
-});
+const live = activity.handler(Add, async (ctx) => ctx.input + 1);
 await using parent = context.create({ id: 'activity-bench', clock: new context.TestClock() });
 await using resources = resource.create(resource.implementations(), { host: {}, ctx: parent });
 const counts = [1, 100];

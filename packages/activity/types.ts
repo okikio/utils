@@ -310,7 +310,7 @@ export type { Codec } from '@okikio/schema/codec/types';
 export type { DecodeInput } from '@okikio/schema/codec/types';
 export type { Decoded } from '@okikio/schema/codec/types';
 export type { EffectDefinition } from '@okikio/capability/effect/types';
-export type { EffectOccurrence } from '@okikio/capability/effect/types';
+export type { EffectCreateOptions, EffectOccurrence, EffectValueInput } from '@okikio/capability/effect/types';
 export type { ResourceDependencies } from '@okikio/capability/resource/types';
 export type { EnvironmentRequirement } from '@okikio/env/types';
 export type { ValuedCatalogEntry } from '@okikio/collection/catalog/types';

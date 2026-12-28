@@ -2,6 +2,7 @@
 
 import { adapt } from './engines.ts';
 
+import { empty } from '@okikio/capability/resource';
 import { ProgressEffect } from '@okikio/task';
 
 import * as telemetry from '@okikio/telemetry/instrument';
@@ -19,13 +20,15 @@ import { renewal } from './serve/renewal.ts';
 import { address, ExecutionError, fingerprint, identity, PolicySchema } from './execution.ts';
 import type { JobType, LocalActivity, PolicyType } from './execution.ts';
 
-import { type ServeOptions, type Serving } from './serving.ts';
+import type { ServeInput, Serving } from './serving.ts';
 import { attempt } from './attempt.ts';
 import { advance } from './advance.ts';
-export type { ServeOptions, Serving } from './serving.ts';
+export type { ServeInput, ServeOptions, Serving } from './serving.ts';
 
 /**
- * Start the worker that claims accepted jobs and runs explicitly registered code.
+ * Start a worker with the handlers it runs. Omit unused handler lists and resources.
+ * Each kind of work gets one slot unless capacity is supplied. A local handler
+ * with an unbound resource fails registration before the worker can claim a job.
  *
  * Registration supplies implementations and the resources they may borrow; it does
  * not let the worker invent a missing definition version. The store grants temporary
@@ -35,7 +38,8 @@ export type { ServeOptions, Serving } from './serving.ts';
  * The application owns process signals, logging configuration, the supplied store
  * and its database pool. This operation does not install or close those owners.
  */
-export async function serve(input: ServeOptions): Promise<Serving> {
+export async function serve(input: ServeInput): Promise<Serving> {
+	const localActivities = input.activities ?? [];
 	const engines = (input.engines ?? []).map(adapt);
 	const remote = new Map(
 		engines.flatMap((entry) => entry.activities.map((implementation) => [implementation.definition, entry] as const)),
@@ -43,11 +47,14 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 	const options = {
 		...input,
 		engine: input.engine ?? { kind: 'activity-engine' as const, id: 'workflow.coordinator' },
-		activities: [...input.activities, ...engines.flatMap((entry) => entry.activities)],
+		activities: [...localActivities, ...engines.flatMap((entry) => entry.activities)],
 		progress: [...new Set([ProgressEffect, ...(input.progress ?? [])])],
-		workflows: [...input.workflows],
+		workflows: [...(input.workflows ?? [])],
+		resources: input.resources ?? empty(),
 		policies: input.policies.map((entry) => PolicySchema.parse(entry)),
-		capacity: { ...input.capacity },
+		capacity: input.capacity === undefined
+			? { activities: 1, activations: 1, finalizers: 1, control: 1 }
+			: { ...input.capacity },
 		capabilities: [...(input.capabilities ?? [])],
 	};
 	const policies = new Set(await Promise.all(options.policies.map((entry) => fingerprint(entry))));
@@ -162,7 +169,7 @@ export async function serve(input: ServeOptions): Promise<Serving> {
 	const admitted = new Map(engines.map((entry) => [entry, 0]));
 	// A claim can return only definitions that share one quota. Local activities have no remote quota.
 	const providers = [
-		{ definitions: input.activities.map((entry) => identity(entry.definition)), room: () => Infinity },
+		{ definitions: localActivities.map((entry) => identity(entry.definition)), room: () => Infinity },
 		...engines.map((entry) => ({
 			definitions: entry.activities.map((activity) => identity(activity.definition)),
 			room: (cleanup: boolean) =>

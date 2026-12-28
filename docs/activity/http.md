@@ -26,70 +26,62 @@ import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
 import * as http from '@okikio/activity/http';
 import * as local from '@okikio/activity/local';
-import * as resource from '@okikio/capability/resource';
-import * as context from '@okikio/context';
 import * as schema from '@okikio/schema';
 import * as codec from '@okikio/schema/codec';
 
 /** Build one application-owned service; keep it alive until the listener drains. */
-export async function open(secret: string, endpoint: URL, allowLoopbackHttp = false) {
-	// Both ends use the same identities and schemas; these declarations start no work.
-	const Engine = engine.define({ id: 'analysis.http' });
-	const Length = activity.define({
-		id: 'text.length',
-		version: '1',
-		input: codec.identity(schema.string()),
-		result: codec.identity(schema.number()),
-		placement: engine.require(Engine),
-	});
-	const implementation = activity.implement(Length, {
-		/** A short operation needs no remote heartbeat or externally committed effect. */
-		async run(ctx) {
-			return ctx.input.length;
-		},
-	});
+export function open(
+  secret: string,
+  endpoint: URL,
+  allowLoopbackHttp = false,
+) {
+  // Both ends use the same identities and schemas; these declarations start no
+  // work.
+  const Engine = engine.define({ id: 'analysis.http' });
+  const Length = activity.define({
+    id: 'text.length',
+    version: '1',
+    input: codec.identity(schema.string()),
+    result: codec.identity(schema.number()),
+    placement: engine.require(Engine),
+  });
+  const implementation = activity.handler(Length, async (ctx) => {
+    return ctx.input.length;
+  });
 
-	// The service owns these resources. The handler only borrows its provider.
-	const owner = context.create({ id: 'analysis-service' });
-	const resources = resource.create(resource.implementations(), { ctx: owner, host: {} });
-	const provider = local.create({ engine: Engine, implementations: [implementation], resources });
+  // Counting uses only the input. The provider needs no clients to borrow.
+  const provider = local.create({
+    engine: Engine,
+    implementations: [implementation],
+  });
 
-	// Authenticate the caller before admitting an activity attempt.
-	const accept = http.handler({
-		provider,
-		activities: [Length],
-		maximumBytes: 64 * 1024,
-		concurrency: 8,
-		// Replace this demo equality check with the application's token verifier.
-		authenticate: (request) => request.headers.get('authorization') === `Bearer ${secret}`,
-		// This service accepts only this activity from its trusted Scheduler.
-		// A multi-tenant host must also verify tenant, registration, generation and claim authority.
-		authorize: (_request, attempt) => attempt.engineId === Engine.id && attempt.activityId === Length.id,
-	});
+  // Authenticate the caller before admitting an activity attempt.
+  const accept = http.handler({
+    provider,
+    activities: [Length],
+    maximumBytes: 64 * 1024,
+    concurrency: 8,
+    // Replace this demo equality check with the application's token verifier.
+    authenticate: (request) =>
+      request.headers.get('authorization') === `Bearer ${secret}`,
+    // This service accepts only this activity from its trusted Scheduler.
+    // A multi-tenant host must also verify tenant, registration, generation and
+    // claim authority.
+    authorize: (_request, attempt) =>
+      attempt.engineId === Engine.id && attempt.activityId === Length.id,
+  });
 
-	// This client can be registered as an executor's provider for the declared engine.
-	const client = http.create({
-		engine: Engine,
-		activities: [Length],
-		url: endpoint,
-		maximumBytes: 64 * 1024,
-		allowLoopbackHttp,
-		headers: () => ({ authorization: `Bearer ${secret}` }),
-	});
-	return {
-		Engine,
-		Length,
-		accept,
-		client,
-		/** Drain the application's listener and requests before closing borrowed resources. */
-		async [Symbol.asyncDispose]() {
-			try {
-				await resources[Symbol.asyncDispose]();
-			} finally {
-				await owner[Symbol.asyncDispose]();
-			}
-		},
-	};
+  // This client can be registered as an executor's provider for the declared
+  // engine.
+  const client = http.create({
+    engine: Engine,
+    activities: [Length],
+    url: endpoint,
+    maximumBytes: 64 * 1024,
+    allowLoopbackHttp,
+    headers: () => ({ authorization: `Bearer ${secret}` }),
+  });
+  return { Engine, Length, accept, client };
 }
 ```
 
@@ -120,49 +112,63 @@ import * as dispatch from '@okikio/workflow/dispatch';
 import { open } from './service.ts';
 
 let service: Awaited<ReturnType<typeof open>> | undefined;
-const listener = Deno.serve({ hostname: '127.0.0.1', port: 0, onListen() {} }, (request) => {
-	if (new URL(request.url).pathname !== '/activity') return new Response(null, { status: 404 });
-	return service?.accept(request) ?? new Response(null, { status: 503 });
-});
+const listener = Deno.serve(
+  { hostname: '127.0.0.1', port: 0, onListen() {} },
+  (request) => {
+    if (new URL(request.url).pathname !== '/activity') {
+      return new Response(
+        null,
+        { status: 404 },
+      );
+    }
+    return service?.accept(request) ?? new Response(null, { status: 503 });
+  },
+);
 
 try {
-	const endpoint = new URL(`http://127.0.0.1:${listener.addr.port}/activity`);
-	service = await open('local-demo-secret', endpoint, true);
-	const { Engine, Length, client } = service;
-	const Count = workflow.define({
-		id: 'text.count',
-		version: '1',
-		input: schema.string(),
-		result: schema.number(),
-		activities: [Length],
-	});
-	const count = workflow.implement(Count, function* (ctx) {
-		return yield* ctx.trigger(Length, ctx.input);
-	});
+  const endpoint = new URL(`http://127.0.0.1:${listener.addr.port}/activity`);
+  service = open('local-demo-secret', endpoint, true);
+  const { Engine, Length, client } = service;
+  const Count = workflow.define({
+    id: 'text.count',
+    version: '1',
+    input: schema.string(),
+    result: schema.number(),
+    activities: [Length],
+  });
+  const count = workflow.handler(Count, function* (ctx) {
+    return yield* ctx.trigger(Length, ctx.input);
+  });
 
-	// These owners close in reverse order after the awaited call settles.
-	await using owner = context.create({ id: 'http-caller' });
-	await using jobs = dispatch.memory();
-	await using scheduler = workflow.scheduler({ activityDispatch: jobs });
-	await using executor = await workflow.executor({
-		dispatch: jobs,
-		engine: Engine,
-		hostId: 'http-service',
-		capacity: 1,
-		provider: client,
-	});
-	await using run = await workflow.context({ definition: Count, runId: 'count-1', input: 'hello', ctx: owner });
-	console.log('Length:', await workflow.run({ ctx: run, implementation: count, scheduler }));
+  // These owners close in reverse order after the awaited call settles.
+  await using owner = context.create({ id: 'http-caller' });
+  await using jobs = dispatch.memory();
+  await using scheduler = workflow.scheduler({ activityDispatch: jobs });
+  await using executor = await workflow.executor({
+    dispatch: jobs,
+    engine: Engine,
+    hostId: 'http-service',
+    capacity: 1,
+    provider: client,
+  });
+  await using run = await workflow.context({
+    definition: Count,
+    runId: 'count-1',
+    input: 'hello',
+    ctx: owner,
+  });
+  console.log(
+    'Length:',
+    await workflow.run({ ctx: run, implementation: count, scheduler }),
+  );
 } finally {
-	// Stop accepting requests and join active handlers before closing their borrowed resources.
-	await listener.shutdown();
-	await service?.[Symbol.asyncDispose]();
+  // Wait for any in-flight requests before leaving.
+  await listener.shutdown();
 }
 ```
 
-Expected output is `Length: 5`. The dispatch store is in memory: this example proves the HTTP round trip and cleanup
-order, not recovery after process loss. Keep the listener's drain before service disposal when mounting the handler in
-another server. That order prevents an active request from borrowing a resource that its application has already closed.
+Expect `Length: 5`. The example uses an in-memory dispatch store. If your handlers borrow database clients,
+drain the listener before closing those clients so the final request can finish.
 
 ## Know what a lost response means
 

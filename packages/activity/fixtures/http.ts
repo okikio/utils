@@ -1,4 +1,5 @@
 /** Real loopback HTTP bridge shared by transport tests and socket benchmarks. @module */
+import { Buffer } from 'node:buffer';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';

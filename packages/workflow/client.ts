@@ -74,7 +74,7 @@ export interface ClientOptions {
 export interface Admission {
 	/** Validate and save work. Returns after durable acceptance, without starting a worker. */
 	trigger<D extends DefinitionType>(definition: D, input: InputType<D>, options: SubmitType): Promise<ReferenceType>;
-	/** Validate and save an activity or workflow request. Return its reference after acceptance commits. */
+	/** Queue an activity or workflow. Inside in(tx), the reference is provisional until the caller commits. */
 	submit<D extends DefinitionType>(definition: D, input: InputType<D>, options: SubmitType): Promise<ReferenceType>;
 }
 /** Client for accepting and inspecting work without starting a worker or acquiring its resources. */
@@ -96,8 +96,10 @@ export interface Client extends Admission {
 		ref: ReferenceType,
 		options?: { readonly signal?: AbortSignal; readonly intervalMs?: number; readonly children?: boolean },
 	): Observable<ProgressType>;
-	/** Use the registered outer transaction. This client view does not open or commit it. */
-	in(tx: unknown, options?: { readonly claim: Claim | undefined }): Admission;
+	/** Join the transaction that saves the application's record.
+	 * The client already knows the store. This view borrows one transaction and never commits it.
+	 * A null or undefined transaction throws transaction_required. Use client.submit for an independent job. */
+	in(transaction: unknown, options?: { readonly claim: Claim | undefined }): Admission;
 	/** Read one physical segment, or follow a bounded continuation chain when follow is true. */
 	get<D extends DefinitionType>(
 		definition: D,
@@ -142,12 +144,16 @@ export class ExitError extends ExecutionError {
 		this.snapshot = snapshot;
 	}
 }
-/** Create a client without starting work. Copy its policy now and save that copy with accepted commands. */
+/** Bind a store and a snapshot of the retry and size limits once at service startup.
+ * On a PostgreSQL store, store.jobs(policy).transaction saves a record and queues its job together.
+ * Use jobs.in(tx) when a database callback already owns the transaction.
+ * The worker runs separately. Queueing a job returns its reference, not the worker's result. */
 export function client(options: ClientOptions): Client {
 	const policy = snapshotPolicy(options.policy);
 	const instrument = telemetry.get(options);
 	const store = options.store;
-	const admission = (tx?: unknown, claim?: Claim): Admission => {
+	// Capture the transaction in this view. Concurrent requests share the client and store, never a current transaction.
+	const admission = (transaction?: unknown, claim?: Claim): Admission => {
 		const result = {
 			/**
 			 * Validate one accepted command and save its exact definition, policy and duplicate key together. A
@@ -177,7 +183,7 @@ export function client(options: ClientOptions): Client {
 						...(demand === undefined ? {} : { demand }),
 						...(constraints === undefined ? {} : { constraints }),
 						...(claim === undefined ? {} : { claim }),
-					}, tx);
+					}, transaction);
 				});
 			},
 		};
@@ -232,9 +238,11 @@ export function client(options: ClientOptions): Client {
 				},
 			});
 		},
-		in: (tx: unknown, binding?: { readonly claim: Claim | undefined }) => {
+		in: (transaction: unknown, binding?: { readonly claim: Claim | undefined }) => {
+			// An omitted transaction tells stores to commit independently. An explicit in() call must never take that path.
+			if (transaction === undefined || transaction === null) throw new ExecutionError('transaction_required');
 			if (binding !== undefined && binding.claim === undefined) throw new ExecutionError('claim_binding');
-			return admission(tx, binding?.claim);
+			return admission(transaction, binding?.claim);
 		},
 		get,
 		/**

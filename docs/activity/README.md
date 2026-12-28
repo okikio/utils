@@ -27,66 +27,76 @@ The business operation is still an ordinary function: trim the submitted title, 
 `await store.save(label)`. The declaration adds input/result checks around that call. Nothing is saved until
 `activity.invoke()` invokes the implementation.
 
+Use `activity.define` to name a job and its input and result. Bind its callback
+with `activity.handler(definition, run)` in the worker. `activity.invoke` runs it
+locally and waits for the result. To save it for a worker, submit the definition
+through a workflow client. Existing `activity.implement(definition, { run })`
+calls still work.
+
 ```ts runnable=save-title.ts
 import * as activity from '@okikio/activity';
 import * as resource from '@okikio/capability/resource';
 import { SchemaValidationError } from '@okikio/schema';
 import * as schema from '@okikio/schema';
 
-// These declarations check a call contract; they do not launch a host or save data.
+// These declarations check a call contract; they do not launch a host or save
+// data.
 const InputSchema = schema.object({ title: schema.string({ pattern: /\S/ }) });
-const ReceiptSchema = schema.object({ id: schema.string(), label: schema.string() });
+const ReceiptSchema = schema.object({
+  id: schema.string(),
+  label: schema.string(),
+});
 
 /** The activity borrows this store; the surrounding resource collection owns it. */
-const Store = resource.define<{ save(label: string): Promise<string> }>()({
-	id: 'photo.store',
-	description: 'Save a photo label and return its ID.',
+const Store = resource.define<{ save(label: string): Promise<string> }>({
+  id: 'photo.store',
+  description: 'Save a photo label and return its ID.',
 });
 
 // This example's only business state. Invalid input must never reach this array.
 const labels: string[] = [];
-// Supply a local demo store. The declaration above describes the resource; this implementation creates it.
-const StoreLive = resource.implement(Store, {
-	create: () => ({
-		/** Keep demo data in memory; this method does not persist across process loss. */
-		async save(label) {
-			labels.push(label);
-			return `asset-${labels.length}`;
-		},
-	}),
-});
+// Supply a local demo store. The declaration above describes the resource; this
+// implementation creates it.
+const StoreLive = resource.handler(Store, () => ({
+  /** Keep demo data in memory; this method does not persist across process loss. */
+  async save(label) {
+    labels.push(label);
+    return `asset-${labels.length}`;
+  },
+}));
 
 /** Reuse these input, result and dependency rules across callers. */
 const SaveTitle = activity.define({
-	id: 'photo.save-title',
-	version: '1',
-	input: InputSchema,
-	result: ReceiptSchema,
-	resources: [Store],
+  id: 'photo.save-title',
+  version: '1',
+  input: InputSchema,
+  result: ReceiptSchema,
+  resources: [Store],
 });
 
 /** The runner validates input before this function borrows the store. */
 // Bind behavior to the checked activity definition before running an attempt.
-const SaveTitleLive = activity.implement(SaveTitle, {
-	/** Borrow the declared store through this attempt's context, then return the declared result. */
-	async run(ctx) {
-		const store = await ctx.get(Store);
-		const label = ctx.input.title.trim().toUpperCase();
-		return { id: await store.save(label), label };
-	},
+const SaveTitleLive = activity.handler(SaveTitle, async (ctx) => {
+  const store = await ctx.get(Store);
+  const label = ctx.input.title.trim().toUpperCase();
+  return { id: await store.save(label), label };
 });
 
 // Share one lazily opened store across both calls; this scope owns its cleanup.
 await using stores = await resource.open(StoreLive);
-const receipt = await activity.invoke(SaveTitleLive, { title: 'Summer trip' }, { resources: stores.collection });
+const receipt = await activity.invoke(SaveTitleLive, { title: 'Summer trip' }, {
+  resources: stores.collection,
+});
 console.log(receipt.id, receipt.label);
 
 // A second call proves that schema rejection happens before the storage write.
 try {
-	await activity.invoke(SaveTitleLive, { title: '   ' }, { resources: stores.collection });
+  await activity.invoke(SaveTitleLive, { title: '   ' }, {
+    resources: stores.collection,
+  });
 } catch (error) {
-	if (!(error instanceof SchemaValidationError)) throw error;
-	console.log('Empty title rejected');
+  if (!(error instanceof SchemaValidationError)) throw error;
+  console.log('Empty title rejected');
 }
 console.log('Saved labels:', labels.join(','));
 ```
@@ -114,14 +124,14 @@ A photo title arrives from a form. Before a storage client sees it, the activity
 client saves it, the activity checks the receipt. Different callers can use that same contract without copying
 validation around every save. The example above shows both an accepted title and a rejected empty one.
 
-The common path is `define()`, `implement()`, then `call()`. A host that already owns attempt identity can use the
+The common path is `define()`, `handler()`, then `invoke()`. A host that already owns attempt identity can use the
 lower-level `run()` instead:
 
 | Call or contract                                            | What it contains or returns                                                              | What actually runs                                                       |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `define()` → `ActivityDefinition`                           | ID, version, input/result schemas, placement, and optional dependencies/failures/effects | Declaration only; no job starts.                                         |
-| `implement(definition, { run })` → `ActivityImplementation` | The exact definition and your function                                                   | Registration only; the function has not been called.                     |
-| `call(implementation, input, options?)`                          | A result inferred from the definition, with a local engine and an owned call lifetime | One checked call; the caller supplies input and any application resources. |
+| `handler(definition, run)` → `ActivityImplementation` | The exact definition and your function                                                   | Registration only; the function has not been called.                     |
+| `invoke(implementation, input, options?)`                          | A result inferred from the definition, with a local engine and an owned call lifetime | One checked call; the caller supplies input and any application resources. |
 | `run(options)` → `Promise<ActivityResult<Activity>>`        | A result inferred from the definition's result schema                                    | One checked local attempt with supplied input and dependencies.          |
 | `ActivityContext` supplied to `run`                         | Typed `input`, `signal`, job ID, attempt number, `get()`, checkpoint and cleanup methods | Your function uses this state; it still returns its normal result value. |
 
@@ -135,7 +145,7 @@ resources, permissions, and effects available. It checks the rules for starting 
 function, checks its result, and waits for cleanup. A schema may check a value asynchronously, so even a
 function that returns a string immediately gives the caller a Promise.
 
-`call()` fills in the attempt details for a local call. With `run()`, the scheduler supplies the job and attempt
+`invoke()` fills in the attempt details for a local call. With `run()`, the scheduler supplies the job and attempt
 IDs, the attempt count, and the resource Context it already manages. The engine name tells the scheduler where
 the implementation can run. Giving an engine a name does not start a process or save an external write.
 
@@ -200,31 +210,30 @@ application declares a `Download` activity with `Http` and `Storage` resources, 
 contracts rather than additional exports from this package.
 
 ```ts
-const DownloadLive = activity.implement(Download, {
-	/** Copy source chunks into an owned writer, then await the declared completion effect. */
-	async run(ctx) {
-		await permission.assert(ctx, ReadSource, { url: ctx.input.url });
-		const http = await ctx.get(Http);
-		// Register the writer immediately so failure or cancellation still joins its cleanup.
-		const writer = ctx.use(await openWriter());
+const DownloadLive = activity.handler(Download, async (ctx) => {
+  await permission.assert(ctx, ReadSource, { url: ctx.input.url });
+  const http = await ctx.get(Http);
+  // Register the writer immediately so failure or cancellation still joins
+  // its cleanup.
+  const writer = ctx.use(await openWriter());
 
-		for await (const chunk of http.get(ctx.input.url, ctx.signal)) {
-			// This is where a cooperative pause can stop admission of the next write.
-			await ctx.checkpoint();
-			await writer.write(chunk);
-			// Await the host's heartbeat reply; a local observation alone cannot renew authority.
-			await ctx.heartbeat({ bytes: chunk.byteLength });
-		}
+  for await (const chunk of http.get(ctx.input.url, ctx.signal)) {
+    // This is where a cooperative pause can stop admission of the next write.
+    await ctx.checkpoint();
+    await writer.write(chunk);
+    // Await the host's heartbeat reply; a local observation alone cannot
+    // renew authority.
+    await ctx.heartbeat({ bytes: chunk.byteLength });
+  }
 
-		// Keep the consequence key stable when this logical download is retried.
-		await effect.emit(ctx, DownloadCommitted, {
-			url: ctx.input.url,
-		}, {
-			key: `download:${ctx.input.id}`,
-		});
+  // Keep the consequence key stable when this logical download is retried.
+  await ctx.emit(DownloadCommitted, {
+    url: ctx.input.url,
+  }, {
+    key: `download:${ctx.input.id}`,
+  });
 
-		return { ok: true };
-	},
+  return { ok: true };
 });
 ```
 
@@ -261,8 +270,8 @@ itself.
 
 ```ts
 const placement = engine.oneOf(
-	engine.prefer(Browser),
-	engine.allow(Server),
+  engine.prefer(Browser),
+  engine.allow(Server),
 );
 ```
 
@@ -312,7 +321,7 @@ After the basic definition/request/run path, these exports cover composition and
 
 | Convenience                                  | Manual equivalent                                                                                                 | Concrete value                                                |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `activity.define()` + `activity.implement()` | freeze metadata, keep a handler map, then validate input/result/failure schemas around every call                 | one activity identity and validation contract                 |
+| `activity.define()` + `activity.handler()` | freeze metadata, keep a handler map, then validate input/result/failure schemas around every call                 | one activity identity and validation contract                 |
 | `activity.request()`                         | construct a typed workflow instruction, suspend the generator, dispatch it, then validate the completion yourself | scheduler-facing request semantics without transport coupling |
 | `activity.try()`                             | catch declared failures separately from unexpected faults and rebuild the discriminated result                    | declared failure stays data instead of becoming an exception  |
 

@@ -3,6 +3,7 @@ import { expect } from '@std/expect';
 import * as codecs from '@okikio/schema/codec';
 import * as schemaCore from '@okikio/schema';
 import * as workflow from '@okikio/workflow';
+import { partition as publicPartition } from '@okikio/workflow';
 import type { AdmissionType, ClientStore, ReferenceType } from '@okikio/workflow';
 import * as partition from './partition.ts';
 
@@ -126,7 +127,7 @@ describe('submission with fair-scheduling options', () => {
 	it('rejects an invalid scope or band before it reaches the store', async () => {
 		const { sent, client } = recording();
 		await expect(client.submit(Text, 'x', { scope: 'acme//sales', key: 'k' })).rejects.toThrow(
-			workflow.partition.ScopeError,
+			publicPartition.ScopeError,
 		);
 		await expect(client.submit(Text, 'x', { scope: 'acme', key: 'k', priority: 9 as never })).rejects.toThrow(
 			RangeError,

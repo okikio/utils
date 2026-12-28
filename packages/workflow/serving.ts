@@ -10,7 +10,16 @@ import * as telemetry from '@okikio/telemetry/instrument';
 import type { ResourceCollection } from '@okikio/capability/resource';
 import type { ExecutionStore, LocalActivity, PolicyType } from './execution.ts';
 import type { WorkflowImplementation } from './types.ts';
-/** Explicit local execution assembly. The store and resource collection remain application-owned. */
+/**
+ * Start a worker with the local handlers it needs. Omit unused handler lists and
+ * the collection when no clients are needed. Each capacity defaults to one.
+ * Specify the full capacity when changing the allocation.
+ */
+export type ServeInput =
+	& Omit<ServeOptions, 'workflows' | 'activities' | 'resources' | 'capacity'>
+	& Partial<Pick<ServeOptions, 'workflows' | 'activities' | 'resources' | 'capacity'>>;
+
+/** Full settings after serve supplies the empty lists, resource collection and one slot per lane. */
 export interface ServeOptions {
 	/** Trusted registered compute path. Register one executor per exact placement target. */
 	readonly compute?: ComputeType;
