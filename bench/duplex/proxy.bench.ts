@@ -39,11 +39,12 @@ async function cancel(): Promise<string> {
 	const result = (await caller.done).find((value) => value.type === 'result')!;
 	return result.result!.type;
 }
-for (const calls of [1, 8, 32]) {
-	group(`trusted TLS edge: ${calls} heartbeats + permission + effect`, () => {
-		bench('cold native caller, TLS and proxied activity', async () => do_not_optimize(await cycle(calls)));
-	});
-}
+group('trusted TLS edge: heartbeats + permission + effect', () => {
+	bench('cold native caller, TLS and proxied activity, $calls heartbeats', function* (state) {
+		const calls = state.get('calls');
+		yield async () => do_not_optimize(await cycle(calls));
+	}).args('calls', [1, 8, 32]);
+});
 group('trusted TLS edge: cancel and join', () => {
 	bench('cold caller, dispatch, cancel and cleanup', async () => do_not_optimize(await cancel()));
 });

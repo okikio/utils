@@ -47,9 +47,10 @@ async function cycle(calls: number): Promise<number> {
 	if (result.type === 'lost') throw result.reason;
 	return heartbeats + permissions + effects;
 }
-for (const calls of [1, 8, 32]) {
-	group(`native container: ${calls} heartbeats + permission + effect`, () => {
-		bench('paired HTTP reverse calls and joined activity cleanup', async () => do_not_optimize(await cycle(calls)));
-	});
-}
+group('native container: heartbeats + permission + effect', () => {
+	bench('paired HTTP reverse calls and joined activity cleanup, $calls heartbeats', function* (state) {
+		const calls = state.get('calls');
+		yield async () => do_not_optimize(await cycle(calls));
+	}).args('calls', [1, 8, 32]);
+});
 await run();
