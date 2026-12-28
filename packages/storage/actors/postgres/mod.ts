@@ -237,7 +237,8 @@ export function open(options: Options): ActorStore {
 				const { next, ready } = due ? await promote(connection, address, row, time, key) : row;
 				// The alarm must stay admitted even if this command cannot follow it.
 				if (next - row.head >= tables.MaximumPending) return new ActorError('backlog', 'The actor mailbox is full.');
-				const reserved = !due && row.alarm_at !== null ? 1 : 0;
+				const pendingAlarm = !due && row.alarm_at !== null;
+				const reserved = pendingAlarm ? 1 : 0;
 				if (next + reserved > tables.MaximumRetained) {
 					return new ActorError('retention', 'The actor has reached its retained admission limit.');
 				}

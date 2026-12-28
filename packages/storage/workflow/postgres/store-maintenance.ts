@@ -162,11 +162,9 @@ async function runRepair(
 			}),
 		);
 		if (job) await exec(transaction, jobs.restart(session.namespace, job.id, options.attempts));
-		const state = job?.finalizer && (run.outcome !== null || run.continuation !== null)
-			? 'settling'
-			: job
-			? 'waiting'
-			: 'ready';
+		let state: 'settling' | 'waiting' | 'ready';
+		if (job?.finalizer && (run.outcome !== null || run.continuation !== null)) state = 'settling';
+		else state = job ? 'waiting' : 'ready';
 		await exec(transaction, runs.repair(session.namespace, run.id, state));
 	});
 }

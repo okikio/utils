@@ -177,10 +177,9 @@ export function insert<C extends Columns>(
 	rows: InsertRow<C> | readonly InsertRow<C>[] | InsertSelect<C>,
 ): Insert<C> {
 	same(dialect, table.dialect);
-	const list = Array.isArray(rows)
-		? rows.map((row) => onInsert(table, row))
-		: brand in (rows as object)
-		? rows as InsertSelect<C>
-		: [onInsert(table, rows as InsertRow<C>)];
+	let list: readonly InsertRow<C>[] | InsertSelect<C>;
+	if (Array.isArray(rows)) list = rows.map((row) => onInsert(table, row));
+	else if (brand in (rows as object)) list = rows as InsertSelect<C>;
+	else list = [onInsert(table, rows as InsertRow<C>)];
 	return new Insert({ table, rows: list, with: [], where: [] });
 }

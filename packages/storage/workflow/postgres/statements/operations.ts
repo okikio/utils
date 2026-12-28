@@ -42,7 +42,10 @@ export interface DispatchType {
 
 /** Add one batch's claims to the current minute's row of each scope prefix, in scope order so two batches cannot deadlock. */
 export function record(namespace: string, entries: readonly DispatchType[], shard: number) {
-	const sorted = [...entries].sort((a, b) => a.scope < b.scope ? -1 : a.scope > b.scope ? 1 : 0);
+	const sorted = [...entries].sort((a, b) => {
+		if (a.scope < b.scope) return -1;
+		return a.scope > b.scope ? 1 : 0;
+	});
 	const added = sql.excluded(dispatches).c;
 	return sql.insert(
 		dispatches,

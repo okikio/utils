@@ -218,7 +218,10 @@ export class Tree {
 	changes(): ChangeType[] {
 		return [...this.#touched]
 			.filter((node) => node.pass !== node.read.pass || node.vtime > node.read.vtime)
-			.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+			.sort((a, b) => {
+				if (a.path < b.path) return -1;
+				return a.path > b.path ? 1 : 0;
+			})
 			.map((node) => ({ path: node.path, pass: node.pass - node.read.pass, vtime: node.vtime }));
 	}
 }

@@ -153,8 +153,9 @@ export async function explain(
 			const detail = row.state === 'claimed' ? `it is claimed by host ${row.host ?? 'unknown'}` : `it is ${row.state}`;
 			checks.push(fail('available', detail, row.state === 'claimed' ? date(row.expires) : null));
 		}
+		const paused = row.paused && !row.finalizer;
 		checks.push(
-			row.paused && !row.finalizer ? fail('paused', 'its run is paused') : pass('paused', 'its run is not paused'),
+			paused ? fail('paused', 'its run is paused') : pass('paused', 'its run is not paused'),
 		);
 		const servers = await sql.rows(transaction, statements.servers(namespace, row.definition, row.policyHash));
 		checks.push(

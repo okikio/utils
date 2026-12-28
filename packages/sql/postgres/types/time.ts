@@ -87,7 +87,8 @@ function utc(value: Temporal.Instant): string {
 	const day = dayOfYear - Math.floor((153 * shifted + 2) / 5) + 1;
 	const month = shifted < 10 ? shifted + 3 : shifted - 9;
 	const year = yearOfCycle + cycle * 400 + (month <= 2 ? 1 : 0);
-	const yearText = year >= 0 && year <= 9999
+	const fourDigitYear = year >= 0 && year <= 9999;
+	const yearText = fourDigitYear
 		? String(year).padStart(4, '0')
 		: `${year < 0 ? '-' : '+'}${String(Math.abs(year)).padStart(6, '0')}`;
 	const seconds = Number(rest / 1_000_000_000n);

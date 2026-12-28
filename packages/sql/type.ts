@@ -46,7 +46,10 @@ export function nullable<T>(type: SqlType<T>): SqlType<T | null> {
 		send: (value: T | null) =>
 			value === null ? join([keyword('cast(null as '), keyword(type.name), keyword(')')]) : type.send(value),
 		read: type.read,
-		decode: (raw: unknown) => raw === null || raw === undefined ? null : type.decode(raw),
+		decode: (raw: unknown) => {
+			if (raw === null || raw === undefined) return null;
+			return type.decode(raw);
+		},
 		// NULL has no text form; arrays and composites write it themselves.
 		...(type.encode ? { encode: (value: T | null) => type.encode!(value as T) } : {}),
 	});

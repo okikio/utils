@@ -165,7 +165,8 @@ class StoreSession {
 		if (location?.session !== undefined && borrow === undefined) return;
 		const originPath = job.path.startsWith('cleanup:') ? job.path.slice(8) : job.path;
 		// Direct activity submissions have no scheduling instruction. Their admission belongs to the run.
-		const origin = run.kind === 'activity' && job.path === 'root'
+		const rootActivity = run.kind === 'activity' && job.path === 'root';
+		const origin = rootActivity
 			? undefined
 			: await one(transaction, history.instruction(this.namespace, run.id, originPath));
 		const admission = origin?.fingerprint ?? locked.fingerprint;

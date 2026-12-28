@@ -54,7 +54,8 @@ function short(error: unknown): string {
 	let current = error;
 	while (current !== undefined && parts.length < 4 && !seen.has(current)) {
 		seen.add(current);
-		const item = current !== null && typeof current === 'object'
+		const record = current !== null && typeof current === 'object';
+		const item = record
 			? current as {
 				readonly message?: unknown;
 				readonly code?: unknown;

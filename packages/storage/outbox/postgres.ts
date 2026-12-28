@@ -260,7 +260,8 @@ export function open(
 			if (!row || row.state !== 'leased' || row.token !== claim.token || (row.expires ?? 0) <= time) {
 				throw new OutboxError('stale');
 			}
-			const state = complete ? 'complete' : row.attempt - row.budget >= attempts ? 'failed' : 'pending';
+			let state: 'complete' | 'failed' | 'pending' = 'complete';
+			if (!complete) state = row.attempt - row.budget >= attempts ? 'failed' : 'pending';
 			await sql.execute(transaction, statements.settle({ ...message, state, due: time + delay, time, failure }));
 		});
 	}
@@ -361,9 +362,10 @@ export function open(
 			);
 			const entries = Object.freeze(rows.slice(0, limit).map((row) => Object.freeze(EntrySchema.parse(row))));
 			const last = entries.at(-1);
+			const hasNext = rows.length > limit && last;
 			return Object.freeze({
 				entries,
-				...(rows.length > limit && last ? { next: Object.freeze({ id: last.id, key: last.key }) } : {}),
+				...(hasNext ? { next: Object.freeze({ id: last.id, key: last.key }) } : {}),
 			});
 		},
 		/** Recovery is an operator decision, not an automatic retry. Payload and occurrence identity remain unchanged. */
