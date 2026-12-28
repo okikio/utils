@@ -21,30 +21,30 @@ export function encode<Fields extends QueryFields>(
 	const parameters = new URLSearchParams();
 	const filter = authoredFilter(value);
 	if (filter !== undefined) {
-		const flat = canonical
-			? undefined
-			: isFilter(filter)
-			? [filter]
-			: filter.kind === 'all' && filter.filters.length > 1 && filter.filters.every(isFilter)
-			? filter.filters
-			: undefined;
+		let flat: readonly QueryFilter<Fields>[] | undefined;
+		if (!canonical) {
+			if (isFilter(filter)) flat = [filter];
+			else if (filter.kind === 'all' && filter.filters.length > 1 && filter.filters.every(isFilter)) {
+				flat = filter.filters;
+			}
+		}
 		const encoded = flat?.map((leaf) => {
 			const nullary = definition.filters[leaf.field]?.find((operator) =>
 				operator.name === leaf.operator
 			)?.value === 'none';
 			const implicit = leaf.operator === 'eq' || leaf.operator === 'isNull' || leaf.operator === 'isNotNull';
 			const name = `filter[${leaf.field}]${implicit ? '' : `[${wireOperator(leaf.operator)}]`}`;
-			const raw = leaf.operator === 'isNull'
-				? 'null'
-				: leaf.operator === 'isNotNull'
-				? 'not_null'
-				: nullary
-				? ''
-				: encodeLegacyValue(
+			let raw: string;
+			if (leaf.operator === 'isNull') raw = 'null';
+			else if (leaf.operator === 'isNotNull') raw = 'not_null';
+			else if (nullary) raw = '';
+			else {
+				raw = encodeLegacyValue(
 					operand(leaf),
 					definition,
 					leaf.operator === 'in' || leaf.operator === 'nin' || leaf.operator === 'between',
 				);
+			}
 			return [name, raw] as const;
 		});
 		if (flat !== undefined && encoded !== undefined && preservesOrder(flat, encoded)) {
@@ -54,12 +54,11 @@ export function encode<Fields extends QueryFields>(
 	/** Explicit indices retain authored sibling order and typed payloads avoid implicit null/list interpretation. */
 	function appendExpression(node: QueryExpression<QueryFilter<Fields>>, name: string): void {
 		if (isFilter(node)) {
-			parameters.append(
-				`${name}[${node.field}][${wireOperator(node.operator)}]`,
-				definition.filters[node.field]?.find((operator) => operator.name === node.operator)?.value === 'none'
-					? ''
-					: encodeValue(operand(node), definition),
-			);
+			const nameWithOperator = `${name}[${node.field}][${wireOperator(node.operator)}]`;
+			const nullary = definition.filters[node.field]?.find((operator) =>
+				operator.name === node.operator
+			)?.value === 'none';
+			parameters.append(nameWithOperator, nullary ? '' : encodeValue(operand(node), definition));
 		} else if (node.kind === 'not') appendExpression(node.filter, `${name}[$not]`);
 		else node.filters.forEach((child, index) => appendExpression(child, `${name}[$${node.kind}][${index}]`));
 	}
@@ -79,9 +78,8 @@ export function encode<Fields extends QueryFields>(
 			}
 			return result;
 		};
-		return leaf.operator === 'in' || leaf.operator === 'nin' || leaf.operator === 'between'
-			? leaf.value.map(write)
-			: write(leaf.value);
+		if (leaf.operator === 'in' || leaf.operator === 'nin' || leaf.operator === 'between') return leaf.value.map(write);
+		return write(leaf.value);
 	}
 	if (!sameOrder(value.order, definition.order)) {
 		parameters.set('sort', value.order.map((entry) => `${entry.field}:${entry.direction}`).join(','));

@@ -175,7 +175,6 @@ export function versioned<const Revisions extends readonly RevisionType<never, u
 /** Return a reader that keeps unknown keys: the same fields in preserve mode for an object, else the reader itself. */
 function tolerantOf(definition: Reader<unknown, unknown>): Reader<unknown, unknown> {
 	const retained = objectDefinitions.get(definition);
-	return retained === undefined || retained.unknownKeys === 'preserve'
-		? definition
-		: strict(retained.fields, { unknownKeys: 'preserve' });
+	if (retained === undefined || retained.unknownKeys === 'preserve') return definition;
+	return strict(retained.fields, { unknownKeys: 'preserve' });
 }

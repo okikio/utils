@@ -32,7 +32,8 @@ export function register(definition: SelectionSource, value: SelectionState): vo
 /** Read only an own data property, then require its original definition identity. @internal */
 function owned(definition: SelectionSource): OwnedState {
 	const descriptor = Object.getOwnPropertyDescriptor(definition, ownership);
-	const value = descriptor !== undefined && 'value' in descriptor ? descriptor.value as OwnedState : undefined;
+	const hasValue = descriptor !== undefined && 'value' in descriptor;
+	const value = hasValue ? descriptor.value as OwnedState : undefined;
 	if (value?.owner !== definition) throw new TypeError('Use a selection produced by query.selection().');
 	return value;
 }

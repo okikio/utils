@@ -60,7 +60,8 @@ const bareVariables = new WeakMap<object, EnvironmentField<ZodEnvironmentSchema,
  */
 function metadata(schema: ZodEnvironmentSchema): Readonly<Record<string, unknown>> | undefined {
 	const value = schema.meta();
-	return typeof value === 'object' && value !== null ? value as Readonly<Record<string, unknown>> : undefined;
+	if (typeof value !== 'object' || value === null) return undefined;
+	return value as Readonly<Record<string, unknown>>;
 }
 
 /**

@@ -9,9 +9,8 @@ const StringSchema: StandardSchemaV1<unknown, string> = {
 		version: 1,
 		vendor: 'test',
 		validate(value) {
-			return typeof value === 'string' && value.length > 0
-				? { value }
-				: { issues: [{ message: 'Expected a string.' }] };
+			if (typeof value === 'string' && value.length > 0) return { value };
+			return { issues: [{ message: 'Expected a string.' }] };
 		},
 	},
 };

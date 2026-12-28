@@ -144,7 +144,7 @@ function operation(value: unknown, policy: json.Options & { readonly maximumDept
 	const ownedPath: (string | number)[] = [];
 	for (let index = 0; index < path.length; index++) {
 		const descriptor = Object.getOwnPropertyDescriptor(path, index);
-		const segment: unknown = descriptor && 'value' in descriptor ? descriptor.value : undefined;
+		const segment: unknown = descriptor?.value;
 		if (
 			typeof segment !== 'string' && typeof segment !== 'number' ||
 			typeof segment === 'number' && (!Number.isSafeInteger(segment) || segment < 0)

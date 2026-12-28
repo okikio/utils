@@ -38,18 +38,28 @@ export function wheel(
 		throw new RangeError('Invalid wheel sample.');
 	}
 	if (policy.unit === 'native') {
+		let unit: 'pixels' | 'lines' | 'pages' = 'pixels';
+		if (event.deltaMode === 1) unit = 'lines';
+		else if (event.deltaMode === 2) unit = 'pages';
 		return Object.freeze({
 			x: event.deltaX,
 			y: event.deltaY,
 			z: event.deltaZ,
-			unit: event.deltaMode === 0 ? 'pixels' : event.deltaMode === 1 ? 'lines' : 'pages',
+			unit,
 		});
 	}
 	if (![policy.lineHeight, policy.pageWidth, policy.pageHeight].every((value) => Number.isFinite(value) && value > 0)) {
 		throw new RangeError('Wheel geometry must be positive finite CSS pixels.');
 	}
-	const x = event.deltaMode === 0 ? 1 : event.deltaMode === 1 ? policy.lineHeight : policy.pageWidth;
-	const y = event.deltaMode === 0 ? 1 : event.deltaMode === 1 ? policy.lineHeight : policy.pageHeight;
+	let x = 1, y = 1;
+	if (event.deltaMode === 1) {
+		x = policy.lineHeight;
+		y = policy.lineHeight;
+	} else if (event.deltaMode === 2) {
+		x = policy.pageWidth;
+		y = policy.pageHeight;
+	}
+
 	const result = { x: event.deltaX * x, y: event.deltaY * y, z: event.deltaZ * y, unit: 'pixels' as const };
 	if (![result.x, result.y, result.z].every(Number.isFinite)) throw new RangeError('Wheel conversion overflow.');
 	return Object.freeze(result);
@@ -83,7 +93,8 @@ export function samples(event: CoalescedType, options: Readonly<{ maximumSamples
 		throw new RangeError('maximumSamples must be positive.');
 	}
 	const native = event.getCoalescedEvents?.();
-	const input = native === undefined || native.length === 0 ? [event] : native;
+	const useEvent = native === undefined || native.length === 0;
+	const input = useEvent ? [event] : native;
 	if (input.length > options.maximumSamples) throw new RangeError('Coalesced events exceed maximumSamples.');
 	const output = input.map((value) => Object.freeze({ x: value.clientX, y: value.clientY, at: value.timeStamp }));
 	velocity(output, options);
@@ -110,9 +121,10 @@ export function velocity(
 		first ??= copy;
 		last = copy;
 	}
-	const elapsed = first === undefined || last === undefined ? 0 : last.at - first.at;
-	const x = elapsed === 0 ? 0 : (last!.x - first!.x) / elapsed;
-	const y = elapsed === 0 ? 0 : (last!.y - first!.y) / elapsed;
+	if (first === undefined || last === undefined) return Object.freeze({ x: 0, y: 0, elapsed: 0 });
+	const elapsed = last.at - first.at;
+	const x = elapsed === 0 ? 0 : (last.x - first.x) / elapsed;
+	const y = elapsed === 0 ? 0 : (last.y - first.y) / elapsed;
 	if (![elapsed, x, y].every(Number.isFinite)) throw new RangeError('Velocity calculation overflow.');
 	return Object.freeze({ x, y, elapsed });
 }

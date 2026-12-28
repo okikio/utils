@@ -58,9 +58,10 @@ function pushRecord(records: SitemapRecord[], indices: Map<string, number>, reco
 			alternates.push(alternate);
 		}
 	}
+	const addLastModified = !existing.lastModified && record.lastModified;
 	records[existingIndex] = {
 		...existing,
-		...(!existing.lastModified && record.lastModified ? { lastModified: record.lastModified } : {}),
+		...(addLastModified ? { lastModified: record.lastModified } : {}),
 		alternates,
 	} as SitemapRecord;
 }

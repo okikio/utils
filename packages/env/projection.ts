@@ -69,11 +69,10 @@ export function requirementReport(
 	return [...projection.variables, ...projection.secrets].map((field) => ({
 		...field,
 		requiredBy: requirements.flatMap((current) =>
-			current.fields.flatMap((selected) =>
-				selected.key === field.key && definition.fields[field.key] === selected.field
-					? [{ requirementId: current.id, reason: selected.reason }]
-					: []
-			)
+			current.fields.flatMap((selected) => {
+				if (selected.key !== field.key || definition.fields[field.key] !== selected.field) return [];
+				return [{ requirementId: current.id, reason: selected.reason }];
+			})
 		),
 	})).toSorted((left, right) => left.key.localeCompare(right.key));
 }

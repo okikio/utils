@@ -15,12 +15,14 @@ export function path(event: { readonly target?: unknown; composedPath?(): readon
 	if (typeof event.composedPath === 'function') {
 		const values = event.composedPath();
 		if (values.length > 0) {
-			return event.target !== undefined && event.target !== null && !values.includes(event.target)
-				? [event.target, ...values]
-				: values;
+			if (event.target !== undefined && event.target !== null && !values.includes(event.target)) {
+				return [event.target, ...values];
+			}
+			return values;
 		}
 	}
-	return event.target === undefined || event.target === null ? [] : [event.target];
+	if (event.target === undefined || event.target === null) return [];
+	return [event.target];
 }
 
 /** Decide whether an unknown value exposes element-like inspection, including small mock elements. */
@@ -73,7 +75,8 @@ export function interactive(target: unknown): boolean {
 
 /** Visible dialogs suppress global shortcuts when the supplied host exposes document queries. */
 export function modal(target: unknown): boolean {
-	const document = object(target) && object(target.document) ? target.document : target;
+	const hasDocument = object(target) && object(target.document);
+	const document = hasDocument ? target.document : target;
 	if (!object(document) || typeof document.querySelectorAll !== 'function') return false;
 	const matches: unknown = Reflect.apply(document.querySelectorAll, document, [
 		'[role=dialog],[role=alertdialog],dialog[open]',

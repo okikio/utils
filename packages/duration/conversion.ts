@@ -87,7 +87,8 @@ export function elapsed(value: DurationInput, unit: ElapsedUnit = 'milliseconds'
 		throw new RangeError('Elapsed output cannot use years or months.');
 	}
 	const parsed = fixed(value);
-	return unit === 'week' || unit === 'weeks' ? parsed.total('days') / 7 : parsed.total(unit);
+	if (unit === 'week' || unit === 'weeks') return parsed.total('days') / 7;
+	return parsed.total(unit);
 }
 
 /**

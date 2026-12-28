@@ -20,7 +20,8 @@ export function string(options: StringOptions = {}): JsonReader<string, string> 
 	return build(
 		(value) => {
 			if (typeof value !== 'string') reject('Expected a string.');
-			const size = minLength === undefined && maxLength === undefined ? 0 : codePointLength(value);
+			const unbounded = minLength === undefined && maxLength === undefined;
+			const size = unbounded ? 0 : codePointLength(value);
 			if (minLength !== undefined && size < minLength) {
 				reject(`Expected at least ${minLength} characters.`);
 			}

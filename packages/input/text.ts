@@ -187,13 +187,16 @@ export function listen<Target extends TextTarget>(
 		}
 		if (owner.handle.closed) return;
 		if (value === previous) return;
+		const inputType = typeof metadata.inputType === 'string' ? metadata.inputType : undefined;
+		let data: string | null | undefined;
+		if (typeof metadata.data === 'string' || metadata.data === null) data = metadata.data;
 		const sample: Change<Event> = {
 			value,
 			previous,
 			composing: active,
 			event: event as Event,
-			inputType: typeof metadata.inputType === 'string' ? metadata.inputType : undefined,
-			data: typeof metadata.data === 'string' || metadata.data === null ? metadata.data : undefined,
+			inputType,
+			data,
 		};
 		// Commit before delivery so reentrant input dispatch cannot publish this same value twice.
 		previous = value;

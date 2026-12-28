@@ -118,14 +118,14 @@ export function inspect(
 		if (command.id.length + command.label.length + (command.description?.length ?? 0) > maximumTextCodeUnits) {
 			throw new RangeError('Command metadata exceeds text limit.');
 		}
-		const selected = availability === undefined ? (dynamic ? 'unknown' : true) : availability(command.id);
+		let selected: boolean | 'unknown';
+		if (availability === undefined) selected = dynamic ? 'unknown' : true;
+		else selected = availability(command.id);
 		if (selected !== 'unknown' && typeof selected !== 'boolean') {
 			throw new TypeError('Command availability must return boolean or unknown.');
 		}
-		return Object.freeze({
-			...command,
-			availability: selected === 'unknown' ? 'unknown' as const : selected ? 'enabled' as const : 'disabled' as const,
-		});
+		if (selected === 'unknown') return Object.freeze({ ...command, availability: 'unknown' as const });
+		return Object.freeze({ ...command, availability: selected ? 'enabled' as const : 'disabled' as const });
 	}));
 }
 

@@ -253,16 +253,19 @@ function overlaps(left: Stroke, right: Stroke): boolean {
 function modifiersOverlap(left: Modifiers, right: Modifiers): boolean {
 	if (!!left.alt !== !!right.alt || !!left.shift !== !!right.shift) return false;
 	// Each bit represents one Ctrl/Meta state; mod:true accepts Ctrl, Meta, or both, excluding neither.
-	const mask = (stroke: Modifiers): number =>
-		stroke.mod === true ? 0b1110 : stroke.mod === false ? 1 : 1 << ((stroke.control ? 1 : 0) | (stroke.meta ? 2 : 0));
+	const mask = (stroke: Modifiers): number => {
+		if (stroke.mod === true) return 0b1110;
+		if (stroke.mod === false) return 1;
+		return 1 << ((stroke.control ? 1 : 0) | (stroke.meta ? 2 : 0));
+	};
 	return (mask(left) & mask(right)) !== 0;
 }
 
 /** Match exact modifier ownership so a shortcut never consumes an unadvertised Alt/Shift chord. */
 function match(stroke: Stroke, event: KeyEvent): boolean {
-	if ('key' in stroke && stroke.key !== undefined ? logical(event.key) !== stroke.key : event.code !== stroke.code) {
-		return false;
-	}
+	if ('key' in stroke && stroke.key !== undefined) {
+		if (logical(event.key) !== stroke.key) return false;
+	} else if (event.code !== stroke.code) return false;
 	if (!!event.altKey !== !!stroke.alt || !!event.shiftKey !== !!stroke.shift) return false;
 	if (stroke.mod !== undefined) return (Boolean(event.ctrlKey) || Boolean(event.metaKey)) === stroke.mod;
 	return !!event.ctrlKey === !!stroke.control && !!event.metaKey === !!stroke.meta;
@@ -335,15 +338,9 @@ export function conflicts<Event extends KeyEvent>(
 				break;
 			}
 			if (matched) {
-				result.push(
-					Object.freeze({
-						left,
-						right,
-						scope: a.scope,
-						priority: a.priority,
-						kind: layout ? 'layout' : a.strokes.length === b.strokes.length ? 'equal' : 'prefix',
-					}),
-				);
+				let kind: 'layout' | 'equal' | 'prefix' = 'layout';
+				if (!layout) kind = a.strokes.length === b.strokes.length ? 'equal' : 'prefix';
+				result.push(Object.freeze({ left, right, scope: a.scope, priority: a.priority, kind }));
 			}
 		}
 	}

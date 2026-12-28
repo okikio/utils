@@ -216,11 +216,9 @@ export function evaluate<Leaf>(
 			return result;
 		}
 		const node = entry as QueryBooleanExpression<Leaf>;
-		return node.kind === 'not'
-			? !visit(node.filter)
-			: node.kind === 'all'
-			? node.filters.every(visit)
-			: node.filters.some(visit);
+		if (node.kind === 'not') return !visit(node.filter);
+		if (node.kind === 'all') return node.filters.every(visit);
+		return node.filters.some(visit);
 	}
 }
 

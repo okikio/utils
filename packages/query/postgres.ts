@@ -294,11 +294,16 @@ export function compile<Fields extends QueryFields>(value: QueryValue<Fields>, o
 				// changes both this boundary test and the physical ordering below.
 				// The final key is guaranteed non-null. Avoid a redundant OR IS NULL
 				// there: PostgreSQL can then plan a single-key boundary as an index range.
-				const compare = key === null
-					? (before ? `${name} IS NOT NULL` : 'FALSE')
-					: `(${name} ${(entry.direction === 'asc') !== before ? '>' : '<'} ${keys[index]}${
-						before || entry.tiebreaker ? '' : ` OR ${name} IS NULL`
-					})`;
+				let compare: string;
+				if (key === null) {
+					compare = before ? `${name} IS NOT NULL` : 'FALSE';
+				} else {
+					const ascending = entry.direction === 'asc';
+					const operator = ascending !== before ? '>' : '<';
+					const includeNull = !before && !entry.tiebreaker;
+					const suffix = includeNull ? ` OR ${name} IS NULL` : '';
+					compare = `(${name} ${operator} ${keys[index]}${suffix})`;
+				}
 				const equalPrefix = value.order.slice(0, index).map((prior, priorIndex) =>
 					`${column(prior.field)} IS NOT DISTINCT FROM ${keys[priorIndex]}`
 				);
@@ -313,7 +318,8 @@ export function compile<Fields extends QueryFields>(value: QueryValue<Fields>, o
 		text += ` ORDER BY ${
 			value.order.map((entry) => {
 				if (entry.direction !== 'asc' && entry.direction !== 'desc') throw new TypeError('Invalid sort direction.');
-				const direction = before ? (entry.direction === 'asc' ? 'desc' : 'asc') : entry.direction;
+				let direction = entry.direction;
+				if (before) direction = direction === 'asc' ? 'desc' : 'asc';
 				return `${column(entry.field, true)} ${direction.toUpperCase()} NULLS ${before ? 'FIRST' : 'LAST'}`;
 			}).join(', ')
 		}`;

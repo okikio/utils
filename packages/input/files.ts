@@ -187,12 +187,17 @@ export function from<Value extends FileValue>(
 	if (accepted?.some((value) => !value || !(value.startsWith('.') || /^[^/\s]+\/(?:[^/\s]+|\*)$/u.test(value)))) {
 		throw new TypeError('File accept values must be extensions or MIME types.');
 	}
-	const values = source === null ? [] : Symbol.iterator in Object(source) ? source as Iterable<Value> : {
-		*[Symbol.iterator]() {
-			const list = source as ArrayLike<Value>;
-			for (let index = 0; index < list.length; index++) yield list[index]!;
-		},
-	};
+	let values: Iterable<Value>;
+	if (source === null) values = [];
+	else if (Symbol.iterator in Object(source)) values = source as Iterable<Value>;
+	else {
+		values = {
+			*[Symbol.iterator]() {
+				const list = source as ArrayLike<Value>;
+				for (let index = 0; index < list.length; index++) yield list[index]!;
+			},
+		};
+	}
 	const files: Value[] = [];
 	let bytes = 0;
 	for (const file of values) {
@@ -204,13 +209,11 @@ export function from<Value extends FileValue>(
 		if (file.size > maxBytes - bytes) throw new SelectionError('bytes', 'File selection exceeds maxBytes.', file);
 		if (
 			accepted?.length &&
-			!accepted.some((value) =>
-				value.startsWith('.')
-					? file.name.toLowerCase().endsWith(value)
-					: value.endsWith('/*')
-					? file.type.toLowerCase().startsWith(value.slice(0, -1))
-					: file.type.toLowerCase() === value
-			)
+			!accepted.some((value) => {
+				if (value.startsWith('.')) return file.name.toLowerCase().endsWith(value);
+				if (value.endsWith('/*')) return file.type.toLowerCase().startsWith(value.slice(0, -1));
+				return file.type.toLowerCase() === value;
+			})
 		) throw new SelectionError('type', `File ${file.name} does not match accept.`, file);
 		bytes += file.size;
 		files.push(file);
@@ -389,8 +392,10 @@ export function drop<Target extends ListenerTarget>(
 		}
 	};
 	owner.defer(clear);
-	const transfer = (event: unknown) =>
-		targets.object(event) && targets.object(event.dataTransfer) ? event.dataTransfer : undefined;
+	const transfer = (event: unknown) => {
+		if (targets.object(event) && targets.object(event.dataTransfer)) return event.dataTransfer;
+		return undefined;
+	};
 	const isFiles = (event: unknown) => {
 		const types = transfer(event)?.types;
 		if (!targets.object(types) || typeof types.length !== 'number') return false;

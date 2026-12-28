@@ -24,11 +24,9 @@ function issues(
 	errors: readonly Partial<ErrorObject>[] | null | undefined,
 ): readonly schema.SchemaValidationError['issues'][number][] {
 	return (errors ?? []).map((error) => {
-		const property = error.keyword === 'required'
-			? error.params?.missingProperty
-			: error.keyword === 'additionalProperties'
-			? error.params?.additionalProperty
-			: undefined;
+		let property: unknown;
+		if (error.keyword === 'required') property = error.params?.missingProperty;
+		else if (error.keyword === 'additionalProperties') property = error.params?.additionalProperty;
 		return {
 			message: error.message ?? `Invalid ${error.keyword ?? 'value'}.`,
 			path: [...path(error.instancePath ?? ''), ...(typeof property === 'string' ? [property] : [])],

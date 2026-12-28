@@ -100,7 +100,8 @@ function getRuntimeValue(key: string): string | undefined {
 	if (deno?.env?.get) return deno.env.get(key);
 
 	const values = (globalThis as typeof globalThis & { process?: ProcessEnvironmentRuntime }).process?.env;
-	return values && Object.hasOwn(values, key) ? values[key] : undefined;
+	if (!values) return undefined;
+	return Object.hasOwn(values, key) ? values[key] : undefined;
 }
 
 /**

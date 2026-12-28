@@ -88,7 +88,8 @@ function order(left: DurationInput, right: DurationInput, options: ArithmeticOpt
 	}
 	const a = elapsedNanoseconds(left);
 	const b = elapsedNanoseconds(right);
-	return a < b ? -1 : a > b ? 1 : 0;
+	if (a < b) return -1;
+	return a > b ? 1 : 0;
 }
 
 /** Fail before source iteration when a JavaScript caller omits the reference or mode. */

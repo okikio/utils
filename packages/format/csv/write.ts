@@ -30,7 +30,8 @@ export const recordEnd = '\r\n';
 
 /** Prefix generated spreadsheet formula markers. Source cells must bypass this opt-in presentation policy. */
 export function spreadsheet(value: string): string {
-	return /^\s*[=+@]/u.test(value) || /^\s*-(?!\d+(?:\.\d+)?$)/u.test(value) ? `'${value}` : value;
+	if (/^\s*[=+@]/u.test(value) || /^\s*-(?!\d+(?:\.\d+)?$)/u.test(value)) return `'${value}`;
+	return value;
 }
 
 /** Standard interoperable export choices. Source-format export passes the captured dialect instead. */

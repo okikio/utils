@@ -69,7 +69,8 @@ function same(a: unknown, b: unknown): boolean {
 
 /** Return a plain object or an empty one. */
 function node(value: unknown): Node {
-	return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Node : {};
+	if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Node;
+	return {};
 }
 
 /** Escape one JSON pointer segment. */
@@ -84,7 +85,8 @@ function compare(before: Node, after: Node, direction: DirectionType, path: stri
 	const input = direction === 'input';
 	for (const key of EXACT) {
 		if (!same(before[key], after[key])) {
-			add(input && key === 'x-rule' && after[key] === undefined ? 'additive' : 'breaking', `${key} changed`);
+			const removedInputRule = input && key === 'x-rule' && after[key] === undefined;
+			add(removedInputRule ? 'additive' : 'breaking', `${key} changed`);
 		}
 	}
 	if (!same(before.default, after.default)) {
@@ -99,7 +101,8 @@ function compare(before: Node, after: Node, direction: DirectionType, path: stri
 		const removed = (oldEnum ?? []).filter((value) => !(newEnum ?? []).some((next) => same(value, next)));
 		const added = (newEnum ?? []).filter((value) => !(oldEnum ?? []).some((old) => same(value, old)));
 		if (newEnum === undefined || removed.length > 0) {
-			add(input && newEnum === undefined ? 'additive' : 'breaking', 'enum values removed');
+			const unrestrictedInput = input && newEnum === undefined;
+			add(unrestrictedInput ? 'additive' : 'breaking', 'enum values removed');
 		}
 		if (oldEnum !== undefined && added.length > 0) add(input ? 'additive' : 'breaking', 'enum values added');
 		if (oldEnum === undefined && newEnum !== undefined) add('breaking', 'enum added');
@@ -135,7 +138,8 @@ function compare(before: Node, after: Node, direction: DirectionType, path: stri
 	for (const name of Object.keys(newProperties).sort()) {
 		if (name in oldProperties) continue;
 		const at = `${path}/properties/${escape(name)}`;
-		add(input && newRequired.has(name) ? 'breaking' : 'additive', 'field added', at);
+		const requiredInput = input && newRequired.has(name);
+		add(requiredInput ? 'breaking' : 'additive', 'field added', at);
 	}
 
 	for (const key of ['items', 'additionalProperties', 'not'] as const) {
@@ -184,7 +188,8 @@ export function diff(before: ContractDocumentType, after: ContractDocumentType):
 		const old = before.limits[key];
 		const next = after.limits[key];
 		if (old === next) continue;
-		contract(next === undefined || (old !== undefined && next > old) ? 'additive' : 'breaking', `limit ${key} changed`);
+		const relaxed = next === undefined || (old !== undefined && next > old);
+		contract(relaxed ? 'additive' : 'breaking', `limit ${key} changed`);
 	}
 	for (const direction of ['input', 'output'] as const) {
 		compare(node(before.directions[direction]), node(after.directions[direction]), direction, '', changes);

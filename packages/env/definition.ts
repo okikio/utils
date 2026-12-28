@@ -53,9 +53,10 @@ function isPromiseLike<Value>(value: Value | PromiseLike<Value>): value is Promi
  */
 function issuePath(issue: StandardSchemaV1.Issue): readonly PropertyKey[] | undefined {
 	if (!issue.path) return undefined;
-	return issue.path.map((segment) =>
-		typeof segment === 'object' && segment !== null && 'key' in segment ? segment.key : segment
-	);
+	return issue.path.map((segment) => {
+		if (typeof segment === 'object' && segment !== null && 'key' in segment) return segment.key;
+		return segment;
+	});
 }
 
 /**

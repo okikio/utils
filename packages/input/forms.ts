@@ -68,8 +68,8 @@ export function read(source: Source<unknown>, options: ReadOptions = {}): readon
 		if (typeof source.read === 'function') entries = Reflect.apply(source.read, source, [options.submitter]);
 		else {
 			const document = targets.object(source.ownerDocument) ? source.ownerDocument : undefined;
-			const view = document && targets.object(document.defaultView) ? document.defaultView : undefined;
-			const constructor = view?.FormData ?? Reflect.get(globalThis, 'FormData');
+			const view = document?.defaultView;
+			const constructor = (targets.object(view) ? view.FormData : undefined) ?? Reflect.get(globalThis, 'FormData');
 			if (typeof constructor !== 'function') {
 				throw new TypeError('Native form collection requires FormData or a supplied read capability.');
 			}
@@ -296,7 +296,8 @@ export function issues(
 				truncated = true;
 				break;
 			}
-			const key = typeof part === 'object' && part !== null ? part.key : part;
+			const hasKey = typeof part === 'object' && part !== null;
+			const key = hasKey ? part.key : part;
 			if (typeof key !== 'string' && (typeof key !== 'number' || !Number.isSafeInteger(key) || key < 0)) {
 				truncated = true;
 				break;
