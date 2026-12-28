@@ -51,10 +51,10 @@ import * as process from '@okikio/worker/process';
 import * as deno from '@okikio/runtime/deno/process';
 await using ctx = context.create({ id: 'tool-output' });
 const exit = await process.exec(ctx, deno.create(), {
-	command: Deno.execPath(),
-	arguments: ['eval', 'console.log("ready")'],
-	stdout: { type: 'capture', maximumBytes: 1024 },
-	stderr: { type: 'discard' },
+  command: Deno.execPath(),
+  arguments: ['eval', 'console.log("ready")'],
+  stdout: { type: 'capture', maximumBytes: 1024 },
+  stderr: { type: 'discard' },
 });
 console.log(new TextDecoder().decode(exit.stdout).trim());
 ```
@@ -95,10 +95,10 @@ import nodeProcess from 'node:process';
 
 await using ctx = context.create({ id: 'tool-version' });
 const result = await process.exec(ctx, node.create(), {
-	command: nodeProcess.execPath,
-	arguments: ['--version'],
-	stdout: { type: 'capture', maximumBytes: 64 * 1024 },
-	stderr: { type: 'capture', maximumBytes: 64 * 1024 },
+  command: nodeProcess.execPath,
+  arguments: ['--version'],
+  stdout: { type: 'capture', maximumBytes: 64 * 1024 },
+  stderr: { type: 'capture', maximumBytes: 64 * 1024 },
 });
 console.log(new TextDecoder().decode(result.stdout).trim());
 ```
@@ -114,10 +114,10 @@ cancelling the parent Context follows the same shutdown steps.
 
 ```ts
 await using child = await process.start(ctx, node.create(), {
-	command: nodeProcess.execPath,
-	arguments: ['-e', 'setTimeout(() => {}, 60_000)'],
-	stdout: { type: 'discard' },
-	stderr: { type: 'capture', maximumBytes: 64 * 1024 },
+  command: nodeProcess.execPath,
+  arguments: ['-e', 'setTimeout(() => {}, 60_000)'],
+  stdout: { type: 'discard' },
+  stderr: { type: 'capture', maximumBytes: 64 * 1024 },
 });
 
 console.log(child.pid);
@@ -136,19 +136,21 @@ consume the Web stream incrementally:
 
 ```ts
 await using child = await process.start(ctx, node.create(), {
-	command: nodeProcess.execPath,
-	arguments: ['large-output.mjs'],
-	stdout: { type: 'stream' },
-	stderr: { type: 'capture', maximumBytes: 64 * 1024 },
+  command: nodeProcess.execPath,
+  arguments: ['large-output.mjs'],
+  stdout: { type: 'stream' },
+  stderr: { type: 'capture', maximumBytes: 64 * 1024 },
 });
 
 if (child.stdout === undefined) throw new Error('stdout was not piped');
 for await (const chunk of child.stdout) {
-	await destination.write(chunk);
+  await destination.write(chunk);
 }
 
 const exit = await child.wait();
-if (!exit.success) throw new Error(`Output command failed with code ${exit.code}.`);
+if (!exit.success) {
+  throw new Error(`Output command failed with code ${exit.code}.`);
+}
 ```
 
 The caller owns consumption of a piped stream. `@okikio/worker/process` still owns the child lifetime and final shutdown

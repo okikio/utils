@@ -42,8 +42,9 @@ import { assertEventName, assertLevel, assertReporter, LEVEL_RANK } from './asse
 /** Reporter that intentionally drops every record. */
 export const noop: Readonly<{ report(): void }> = Object.freeze({ report() {} } satisfies Reporter);
 
-/** Create one explicit telemetry scope around a reporter and stable correlation fields. */
-export function create(reporter: Reporter = noop, options: ScopeOptions = {}): Scope {
+/** Send events to a callback or a reporter with optional flush support. Child scopes reuse the same destination. */
+export function create(destination: Reporter | Reporter['report'] = noop, options: ScopeOptions = {}): Scope {
+	const reporter: Reporter = typeof destination === 'function' ? { report: destination } : destination;
 	assertReporter(reporter);
 	const projection = Object.freeze({ ...options.projection });
 	const fields = freezeFields(options.fields ?? {}, projection);

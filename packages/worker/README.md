@@ -27,6 +27,10 @@ keep the thread under its server lifetime and pass a different request Context f
 
 ## Summarize a report in a separate Worker module
 
+Import `* as worker` from `@okikio/worker/thread`. Use `worker.request` for one call. It closes
+its thread on success or failure. For several calls, use
+`await using thread = worker.open(ctx, options)` and reuse `thread.request(ctx, report)`.
+
 An ordinary function is sufficient for a small string. Choose a Worker when expensive analysis should run in a separate
 JavaScript environment. The parent owns the handle; the companion owns the analysis. The returned value is still an
 ordinary Promise result, not a queue item or durable workflow.
@@ -41,25 +45,26 @@ import * as context from '@okikio/context';
 import * as worker from '@okikio/worker/thread';
 import * as schema from '@okikio/schema';
 await using ctx = context.create({ id: 'thread-owner' });
-// The session owns the thread. Scope exit waits for its cleanup; the module runs in that thread.
-await using thread = worker.open(ctx, {
-	module: new URL('./thread.ts', import.meta.url),
-	protocol: worker.protocol({
-		request: schema.object({ title: schema.string(), text: schema.string() }),
-		response: schema.object({
-			title: schema.string(),
-			words: schema.number({ integer: true, minimum: 0 }),
-			paragraphs: schema.number({ integer: true, minimum: 0 }),
-			characters: schema.number({ integer: true, minimum: 0 }),
-		}),
-	}),
+const options = {
+  module: new URL('./thread.ts', import.meta.url),
+  protocol: worker.protocol({
+    request: schema.object({ title: schema.string(), text: schema.string() }),
+    response: schema.object({
+      title: schema.string(),
+      words: schema.number({ integer: true, minimum: 0 }),
+      paragraphs: schema.number({ integer: true, minimum: 0 }),
+      characters: schema.number({ integer: true, minimum: 0 }),
+    }),
+  }),
+};
+// A single report needs one thread. Wait for the reply and shutdown.
+const summary = await worker.request(ctx, options, {
+  title: 'Family photo notes',
+  text: 'Ada keeps the family photo.\n\nLin records its date.',
 });
-// Only checked data crosses the boundary. The caller's context carries cancellation for this request.
-const summary = await thread.request(ctx, {
-	title: 'Family photo notes',
-	text: 'Ada keeps the family photo.\n\nLin records its date.',
-});
-console.log(`${summary.title}: ${summary.words} words in ${summary.paragraphs} paragraphs`);
+console.log(
+  `${summary.title}: ${summary.words} words in ${summary.paragraphs} paragraphs`,
+);
 console.log(`${summary.characters} characters`);
 ```
 
@@ -76,48 +81,43 @@ Worker module, saved as `thread.ts`:
 import * as worker from '@okikio/worker/thread';
 import * as schema from '@okikio/schema';
 worker.serve({
-	protocol: worker.protocol({
-		request: schema.object({ title: schema.string(), text: schema.string() }),
-		response: schema.object({
-			title: schema.string(),
-			words: schema.number({ integer: true, minimum: 0 }),
-			paragraphs: schema.number({ integer: true, minimum: 0 }),
-			characters: schema.number({ integer: true, minimum: 0 }),
-		}),
-	}),
-	run(request) {
-		const text = request.text.trim();
-		return {
-			title: request.title,
-			words: text.match(/\S+/gu)?.length ?? 0,
-			paragraphs: text.length === 0 ? 0 : text.split(/\n\s*\n/u).length,
-			characters: request.text.length,
-		};
-	},
+  protocol: worker.protocol({
+    request: schema.object({ title: schema.string(), text: schema.string() }),
+    response: schema.object({
+      title: schema.string(),
+      words: schema.number({ integer: true, minimum: 0 }),
+      paragraphs: schema.number({ integer: true, minimum: 0 }),
+      characters: schema.number({ integer: true, minimum: 0 }),
+    }),
+  }),
+  run(request) {
+    const text = request.text.trim();
+    return {
+      title: request.title,
+      words: text.match(/\S+/gu)?.length ?? 0,
+      paragraphs: text.length === 0 ? 0 : text.split(/\n\s*\n/u).length,
+      characters: request.text.length,
+    };
+  },
 });
 ```
 
 The report has nine whitespace-separated words and two blank-line-separated paragraphs. The parent sends
 `{ title, text }`; the Worker validates it, calculates the summary, and replies with the matching request ID.
-`await using thread` joins shutdown when the parent block ends. The count is a display rule, not language-aware
-segmentation or a benchmark.
-
-Follow one summary request through those owners. Progress messages can arrive before the result; they do not settle the
-request. Closing the parent scope joins shutdown before the handle is considered closed.
+`worker.request` waits for the thread to close before returning the summary. The word count splits on
+whitespace. Progress messages can arrive early. Only the checked reply supplies the summary.
 
 ```mermaid
 sequenceDiagram
   participant Parent as main.ts
   participant Handle as Thread handle
   participant Worker as thread.ts
-  Parent->>Handle: request(ctx, report)
+  Parent->>Handle: worker.request(ctx, options, report)
   Handle->>Worker: Validated request with ID
   Worker->>Worker: Count words and paragraphs
   Worker-->>Handle: Validated response with matching ID
-  Handle-->>Parent: Resolve summary Promise
-  Parent->>Handle: Leave await using scope
   Handle->>Worker: Stop and join termination
-  Handle-->>Parent: Disposal completes
+  Handle-->>Parent: Return the summary
 ```
 
 If the call fails, catch its rejection at the caller. Forward cancellation through its Context. An interrupted call may
@@ -277,26 +277,32 @@ await using ctx = context.create({ id: 'byte-owner' });
 const { port1, port2 } = new MessageChannel();
 const policy = { maximumChunkBytes: 64, maximumChunks: 2, maximumBytes: 64 };
 
-// The producer owns its source lifetime. Its cleanup must finish before it confirms completion.
+// The producer owns its source lifetime. Its cleanup must finish before it
+// confirms completion.
 let released = false;
 await using producer = stream.serve(ctx, port1, async function* (owner) {
-	owner.defer(() => {
-		released = true;
-	});
-	yield new TextEncoder().encode('hello ');
-	yield new TextEncoder().encode('world');
+  owner.defer(() => {
+    released = true;
+  });
+  yield new TextEncoder().encode('hello ');
+  yield new TextEncoder().encode('world');
 }, policy);
 
-// The receiver owns the other port. Reading drives production; opening it alone requests no chunks.
-await using receiver = stream.open(ctx, port2, { ...policy, id: 'words', timeout: 1000 });
+// The receiver owns the other port. Reading drives production; opening it alone
+// requests no chunks.
+await using receiver = stream.open(ctx, port2, {
+  ...policy,
+  id: 'words',
+  timeout: 1000,
+});
 const words: string[] = [];
 await receiver.readable.pipeThrough(new TextDecoderStream()).pipeTo(
-	new WritableStream<string>({
-		/** Retain decoded output for this small example, not as a bound on a real consumer's memory. */
-		write(value) {
-			words.push(value);
-		},
-	}),
+  new WritableStream<string>({
+    /** Retain decoded output for this small example, not as a bound on a real consumer's memory. */
+    write(value) {
+      words.push(value);
+    },
+  }),
 );
 console.log(words.join(''));
 console.log((await receiver.closed).status, released);

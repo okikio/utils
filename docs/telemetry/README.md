@@ -40,10 +40,17 @@ From the checkout root, review `mise.toml`, run `mise trust`, `mise install` and
 ```ts runnable
 import * as telemetry from '@okikio/telemetry';
 const output = telemetry.memory();
-// Retain a bounded recent history, then flush it when the failure makes that history useful.
-const buffered = telemetry.buffer(output, { capacity: 2, maximumKeys: 64, maximumRecords: 1024 });
+// Retain a bounded recent history, then flush it when the failure makes that
+// history useful.
+const buffered = telemetry.buffer(output, {
+  capacity: 2,
+  maximumKeys: 64,
+  maximumRecords: 1024,
+});
 // Attach the request ID once so both events can be traced to the same operation.
-const scope = telemetry.create(buffered, { fields: { request_id: 'request-1' } });
+const scope = telemetry.create(buffered, {
+  fields: { request_id: 'request-1' },
+});
 await scope.report({ name: 'import.started', level: 'debug' });
 await scope.report({ name: 'import.failed', level: 'error' });
 console.log(output.records.map((event) => event.name).join(','));
@@ -77,9 +84,9 @@ Ordinary code can log useful information directly:
 ```ts
 console.debug('import started', importId);
 try {
-	await importContacts();
+  await importContacts();
 } catch (error) {
-	console.error('import failed', error);
+  console.error('import failed', error);
 }
 ```
 
@@ -92,10 +99,10 @@ isolation, and buffering policy:
 
 ```ts
 const record = {
-	event: 'import.started',
-	request_id: requestId,
-	trace_id: traceId,
-	import_id: importId,
+  event: 'import.started',
+  request_id: requestId,
+  trace_id: traceId,
+  import_id: importId,
 };
 await sink.write(record);
 ```
@@ -118,16 +125,16 @@ import * as telemetry from '@okikio/telemetry';
 
 const output = telemetry.memory();
 const request = telemetry.create(output, {
-	fields: {
-		request_id: 'req-42',
-		service_id: 'account',
-	},
+  fields: {
+    request_id: 'req-42',
+    service_id: 'account',
+  },
 });
 
 const operation = request.child({ operation_id: 'account.get' });
 await operation.report({
-	name: 'service.request.started',
-	level: 'debug',
+  name: 'service.request.started',
+  level: 'debug',
 });
 ```
 
@@ -141,23 +148,27 @@ automatically:
 
 ```ts
 const output = telemetry.memory();
-const history = telemetry.buffer(output, { capacity: 64, maximumKeys: 64, maximumRecords: 1024 });
+const history = telemetry.buffer(output, {
+  capacity: 64,
+  maximumKeys: 64,
+  maximumRecords: 1024,
+});
 const trace = telemetry.create(history, {
-	fields: { trace_id: 'trace-123' },
+  fields: { trace_id: 'trace-123' },
 });
 
 await trace.report({ name: 'queue.claim.acquired', level: 'debug' });
 await trace.report({ name: 'worker.request.started', level: 'trace' });
 
 try {
-	await remoteWork();
-	history.discard('trace-123');
+  await remoteWork();
+  history.discard('trace-123');
 } catch (error) {
-	await trace.report({
-		name: 'worker.request.failed',
-		level: 'error',
-		error,
-	});
+  await trace.report({
+    name: 'worker.request.failed',
+    level: 'error',
+    error,
+  });
 }
 ```
 
@@ -173,18 +184,26 @@ This independent program keeps only one import's diagnostic history. Save it as 
 import * as telemetry from '@okikio/telemetry';
 const output = telemetry.memory();
 const history = telemetry.buffer(output, {
-	capacity: 2,
-	maximumKeys: 1,
-	maximumRecords: 2,
-	key: (event) => String(event.fields.import_id),
+  capacity: 2,
+  maximumKeys: 1,
+  maximumRecords: 2,
+  key: (event) => String(event.fields.import_id),
 });
-const first = telemetry.create(history, { fields: { import_id: 'contacts-1' } });
-const second = telemetry.create(history, { fields: { import_id: 'contacts-2' } });
+const first = telemetry.create(history, {
+  fields: { import_id: 'contacts-1' },
+});
+const second = telemetry.create(history, {
+  fields: { import_id: 'contacts-2' },
+});
 await first.report({ name: 'import.started', level: 'debug' });
 await second.report({ name: 'import.started', level: 'debug' });
 console.log(JSON.stringify(history.stats()));
 await second.report({ name: 'import.failed', level: 'error' });
-console.log(output.records.map((event) => event.fields.import_id + ':' + event.name).join(','));
+console.log(
+  output.records.map((event) => event.fields.import_id + ':' + event.name).join(
+    ',',
+  ),
+);
 console.log(JSON.stringify(history.stats()));
 ```
 
@@ -216,8 +235,8 @@ import * as telemetry from '@okikio/telemetry';
 await using ctx = context.create({ id: 'import:42', traceId: 'trace-42' });
 // Use the Context identity and clock for this import event.
 const scope = telemetry.create(reporter, {
-	fields: telemetry.contextFields(ctx),
-	now: () => ctx.clock.now().toString(),
+  fields: telemetry.contextFields(ctx),
+  now: () => ctx.clock.now().toString(),
 });
 
 await scope.report({ name: 'import.started', level: 'info' });
@@ -236,14 +255,14 @@ import * as logtape from '@okikio/telemetry/logtape';
 
 // Attach the service identity to the readiness event.
 const scope = telemetry.create(
-	logtape.reporter(getLogger(['app', 'account'])),
-	{ fields: { service_id: 'account' } },
+  logtape.reporter(getLogger(['app', 'account'])),
+  { fields: { service_id: 'account' } },
 );
 
 await scope.report({
-	name: 'service.ready',
-	level: 'info',
-	message: 'Account service is ready.',
+  name: 'service.ready',
+  level: 'info',
+  message: 'Account service is ready.',
 });
 ```
 
@@ -261,14 +280,18 @@ import { context, trace } from '@opentelemetry/api';
 import * as telemetry from '@okikio/telemetry';
 import * as otel from '@okikio/telemetry/otel';
 
-// Combine the active span identity with this request ID for the account-read event.
+// Combine the active span identity with this request ID for the account-read
+// event.
 const scope = telemetry.create(reporter, {
-	fields: {
-		...telemetry.traceFields(otel.active({ context, trace })),
-		request_id: 'req-42',
-	},
+  fields: {
+    ...telemetry.traceFields(otel.active({ context, trace })),
+    request_id: 'req-42',
+  },
 });
-await scope.report({ name: 'account.read', fields: { account_id: 'account-7' } });
+await scope.report({
+  name: 'account.read',
+  fields: { account_id: 'account-7' },
+});
 ```
 
 The host owns the OpenTelemetry dependency and configuration. If there is no active span,
@@ -283,18 +306,23 @@ The server utilities remain unaware of LogTape, OpenTelemetry, or a vendor backe
 import * as telemetry from '@okikio/telemetry';
 import * as serverTelemetry from '@okikio/telemetry/server';
 
-const Diagnostics = service.observer.define({
-	id: 'accounts.diagnostics',
-	description: 'Observe account requests.',
+import { observer } from '@okikio/server/service';
+
+const Diagnostics = observer.define({
+  id: 'accounts.diagnostics',
+  description: 'Observe account requests.',
 });
-// Attach deployment identity to every lifecycle record projected by this observer.
+// Attach deployment identity to every lifecycle record projected by this
+// observer.
 const scope = telemetry.create(reporter, { fields: { deployment_id: 'blue' } });
 
 await using runtime = service.create(compiled, {
-	host,
-	observers: [serverTelemetry.service(Diagnostics, scope)],
+  host,
+  observers: [serverTelemetry.service(Diagnostics, scope)],
 });
-const response = await runtime.fetch(new Request('https://example.test/accounts/account-7'));
+const response = await runtime.fetch(
+  new Request('https://example.test/accounts/account-7'),
+);
 console.log(response.status);
 ```
 
@@ -310,10 +338,10 @@ Queue, Pool, Worker, Process, and process-channel already expose observable life
 import * as lifecycle from '@okikio/telemetry/lifecycle';
 
 using queueLogs = jobs.events.subscribe(
-	lifecycle.queue(scope, { queue_id: 'research' }),
+  lifecycle.queue(scope, { queue_id: 'research' }),
 );
 using workerLogs = worker.events.subscribe(
-	lifecycle.worker(scope, { worker_id: worker.id }),
+  lifecycle.worker(scope, { worker_id: worker.id }),
 );
 ```
 
@@ -346,11 +374,11 @@ state machine:
 
 ```ts
 using subscription = jobs.events.subscribe((event) => {
-	void scope.report({
-		name: `queue.${event.type.replaceAll('-', '.')}`,
-		level: event.type === 'claim-expired' ? 'warning' : 'debug',
-		fields: 'itemId' in event ? { item_id: event.itemId } : {},
-	});
+  void scope.report({
+    name: `queue.${event.type.replaceAll('-', '.')}`,
+    level: event.type === 'claim-expired' ? 'warning' : 'debug',
+    fields: 'itemId' in event ? { item_id: event.itemId } : {},
+  });
 });
 ```
 

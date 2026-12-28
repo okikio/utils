@@ -20,16 +20,22 @@ Run from this checkout after `mise run prepare`. Save the block as `departments.
 import * as fair from '@okikio/scheduler/fair';
 
 const scheduler = fair.create<string>({ capacity: { slot: 8 } });
-for (let i = 0; i < 100; i++) scheduler.add({ id: `sales-${i}`, scope: 'acme/sales', value: 'quote' });
-for (let i = 0; i < 10; i++) scheduler.add({ id: `support-${i}`, scope: 'acme/support', value: 'ticket' });
-for (let i = 0; i < 10; i++) scheduler.add({ id: `zed-${i}`, scope: 'zed', value: 'report' });
+for (let i = 0; i < 100; i++) {
+  scheduler.add({ id: `sales-${i}`, scope: 'acme/sales', value: 'quote' });
+}
+for (let i = 0; i < 10; i++) {
+  scheduler.add({ id: `support-${i}`, scope: 'acme/support', value: 'ticket' });
+}
+for (let i = 0; i < 10; i++) {
+  scheduler.add({ id: `zed-${i}`, scope: 'zed', value: 'report' });
+}
 
 const counts: Record<string, number> = {};
 for (let turn = 0; turn < 8; turn++) {
-	const [lease] = scheduler.take({}, 1);
-	counts[lease!.item.scope] = (counts[lease!.item.scope] ?? 0) + 1;
-	// The job ran for 50 ms. Settling frees its slot and corrects its charge.
-	scheduler.settle(lease!, 50);
+  const [lease] = scheduler.take({}, 1);
+  counts[lease!.item.scope] = (counts[lease!.item.scope] ?? 0) + 1;
+  // The job ran for 50 ms. Settling frees its slot and corrects its charge.
+  scheduler.settle(lease!, 50);
 }
 console.log(JSON.stringify(Object.fromEntries(Object.entries(counts).sort())));
 ```

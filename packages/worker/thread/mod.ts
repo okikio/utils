@@ -1,6 +1,7 @@
 /**
  * Call a standard Worker with validated, correlated requests instead of a hand-built postMessage listener. Correlation, reverse calls, cancellation and shutdown need distinct authority even when messages race.
  *
+ * Call request for one message and automatic shutdown, or open a handle for repeated calls.
  * Save the second module beside the first. Start with request/result, then add notices for progress and reverse calls for host-owned policy. A notice is not completion. Transfer lists move ownership of transferable data; they do not move arbitrary resources. Pause is cooperative and requires handler checkpoints. Cancellation can stop waiting for a schema, but an external validator still owns its resources. The parent owns Worker shutdown; each request has its own cancellation and cleanup lifetime.
  *
  * @example
@@ -31,6 +32,21 @@ export function protocol<Request, Response, Notice = never, CallRequest = never,
 	input: WorkerProtocolOptions<Request, Response, Notice, CallRequest, CallResponse>,
 ): WorkerProtocol<Request, Response, Notice, CallRequest, CallResponse> {
 	return protocolCore.define(input);
+}
+
+/**
+ * Send one checked request and close its worker before returning or rejecting.
+ * Use open instead when several requests should share one worker.
+ */
+export async function request<Request, Response, Notice = never, CallRequest = never, CallResponse = never>(
+	ctx: Context,
+	options: WorkerOpenOptions<Request, Response, Notice, CallRequest, CallResponse>,
+	input: NoInfer<Request>,
+	requestOptions?: import('./types.ts').WorkerRequestOptions,
+): Promise<Response> {
+	await using thread = open(ctx, options);
+	// Await the reply inside the lifetime so disposal cannot race it.
+	return await thread.request(ctx, input, requestOptions);
 }
 
 /**

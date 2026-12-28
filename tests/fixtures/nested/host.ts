@@ -6,6 +6,7 @@ import * as threads from '@okikio/runtime/node/worker';
 import * as processes from '@okikio/runtime/node/process';
 import type { Context } from '@okikio/context';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { Child, ChildLive, Engine, Parent, ParentLive, Work } from './contract.ts';
 
 /** Exactly one physical target per provider; registration can pin that target without pool selection magic. */
@@ -58,7 +59,7 @@ export function scheduler(): workflow.Scheduler {
 					ctx: child,
 					scheduler: selected,
 					implementation: workflow.implement(Child, function* (ctx) {
-						return yield* workflow.placement.scope(command.options.location!, ChildLive.program(ctx));
+						return yield* placement.scope(command.options.location!, ChildLive.program(ctx));
 					}),
 				}),
 			);
@@ -71,7 +72,7 @@ export function scheduler(): workflow.Scheduler {
 export async function run(
 	ctx: Context,
 	scheduler: workflow.Scheduler,
-	location: workflow.placement.SelectionType,
+	location: placement.SelectionType,
 	input = 'value',
 ) {
 	await using parent = await workflow.context({ definition: Parent, input, runId: crypto.randomUUID(), ctx });
@@ -79,7 +80,7 @@ export async function run(
 		ctx: parent,
 		scheduler,
 		implementation: workflow.implement(Parent, function* (ctx) {
-			return yield* workflow.placement.scope(location, ParentLive.program(ctx));
+			return yield* placement.scope(location, ParentLive.program(ctx));
 		}),
 	});
 }

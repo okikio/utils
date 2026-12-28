@@ -8,6 +8,7 @@ import * as postgres from '@okikio/storage/workflow/postgres';
 import * as context from '@okikio/context';
 import * as resource from '@okikio/capability/resource';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { ChildLive, compute, Engine, ParentLive, Policy } from './contract.ts';
 import { open, run, scheduler } from './host.ts';
 
@@ -55,7 +56,7 @@ try {
 			return await run(
 				owner,
 				local,
-				workflow.placement.on({ id: `${kind}:${process.env.PLACEMENT_OWNER}`, generation: 1 }),
+				placement.on({ id: `${kind}:${process.env.PLACEMENT_OWNER}`, generation: 1 }),
 			);
 		})().then((receipts) => {
 			response.setHeader('content-type', 'application/json');

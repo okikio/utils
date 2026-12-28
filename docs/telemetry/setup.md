@@ -62,52 +62,56 @@ const endpoint = process.env.OTEL_URL;
 if (endpoint === undefined) throw new Error('OTEL_URL is required.');
 
 await using collection = await telemetry.open({
-	service: 'imports',
-	endpoint, // For example: http://localhost:4318. Supply the base URL, not /v1/traces.
-	traces: { sample: 0.1 },
-	metrics: { interval: 10_000 },
-	capacity: 2048,
-	shutdown: 5000,
-	onError(error) {
-		console.error('Telemetry export failed:', error);
-	},
+  service: 'imports',
+  endpoint, // For example: http://localhost:4318. Supply the base URL, not /v1/traces.
+  traces: { sample: 0.1 },
+  metrics: { interval: 10_000 },
+  capacity: 2048,
+  shutdown: 5000,
+  onError(error) {
+    console.error('Telemetry export failed:', error);
+  },
 });
 
 try {
-	await configure({
-		contextLocalStorage: collection.storage,
-		sinks: { otlp: collection.sink },
-		loggers: [
-			{ category: ['app'], lowestLevel: 'info', sinks: ['otlp'] },
-			{ category: ['utils'], lowestLevel: 'info', sinks: ['otlp'] },
-			{ category: ['logtape', 'meta'], lowestLevel: 'warning', sinks: [] },
-		],
-	});
-	const log = getLogger(['app']);
-	const server = createServer((_request, response) => {
-		void collection.instrument.span('app.greet', {}, async () => {
-			log.info('Greeting requested');
-			response.end('hello');
-		}).catch(() => response.destroy());
-	});
-	const stopped = Promise.withResolvers<void>();
-	const stop = () => stopped.resolve();
-	process.once('SIGTERM', stop);
-	process.once('SIGINT', stop);
-	try {
-		server.listen(3000, '127.0.0.1');
-		await once(server, 'listening');
-		await stopped.promise;
-	} finally {
-		process.removeListener('SIGTERM', stop);
-		process.removeListener('SIGINT', stop);
-		// Stop admission and join outstanding responses before shutting down diagnostics.
-		await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-	}
+  await configure({
+    contextLocalStorage: collection.storage,
+    sinks: { otlp: collection.sink },
+    loggers: [
+      { category: ['app'], lowestLevel: 'info', sinks: ['otlp'] },
+      { category: ['utils'], lowestLevel: 'info', sinks: ['otlp'] },
+      { category: ['logtape', 'meta'], lowestLevel: 'warning', sinks: [] },
+    ],
+  });
+  const log = getLogger(['app']);
+  const server = createServer((_request, response) => {
+    void collection.instrument.span('app.greet', {}, async () => {
+      log.info('Greeting requested');
+      response.end('hello');
+    }).catch(() => response.destroy());
+  });
+  const stopped = Promise.withResolvers<void>();
+  const stop = () => stopped.resolve();
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
+  try {
+    server.listen(3000, '127.0.0.1');
+    await once(server, 'listening');
+    await stopped.promise;
+  } finally {
+    process.removeListener('SIGTERM', stop);
+    process.removeListener('SIGINT', stop);
+    // Stop admission and join outstanding responses before shutting down
+    // diagnostics.
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve())
+    );
+  }
 } finally {
-	await reset();
+  await reset();
 }
-// Leaving this scope disposes collection after LogTape resets. Explicit collection.close() is equivalent.
+// Leaving this scope disposes collection after LogTape resets. Explicit
+// collection.close() is equivalent.
 ```
 
 Run an OTLP HTTP collector at `OTEL_URL`. Configure its storage and access credentials separately. Supply collector

@@ -1,4 +1,5 @@
 /** Own a private application network, a certificate authority and an actual nginx TLS edge. @module */
+import { env } from 'node:process';
 import '@okikio/dispose/polyfill';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -162,7 +163,7 @@ http {
 		}
 	});
 	// The default policy reuses cached images and pulls this pinned revision when absent.
-	const proxy = started = await new GenericContainer(process.env.UTILS_DUPLEX_PROXY_IMAGE ?? Image)
+	const proxy = started = await new GenericContainer(env.UTILS_DUPLEX_PROXY_IMAGE ?? Image)
 		.withName(name)
 		.withLabels({ 'okikio.owner': 'utils-duplex-proxy-tests' })
 		.withNetworkMode(network).withAutoCleanup(false).withAutoRemove(true)
@@ -192,7 +193,7 @@ http {
 		ca: resolve(directory, 'ca.pem'),
 		configuration,
 		async diagnostics() {
-			return { image: process.env.UTILS_DUPLEX_PROXY_IMAGE ?? Image, version: await proxy.exec(['nginx', '-v']), log };
+			return { image: env.UTILS_DUPLEX_PROXY_IMAGE ?? Image, version: await proxy.exec(['nginx', '-v']), log };
 		},
 		async certificate() {
 			return await readFile(resolve(directory, 'server.pem'), 'utf8');

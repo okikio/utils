@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import process from 'node:process';
 import { expect } from '@std/expect';
 import * as context from '@okikio/context';
-import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { compute, Engine } from '../fixtures/nested/contract.ts';
 import { open, run, scheduler as createScheduler } from '../fixtures/nested/host.ts';
 
@@ -30,7 +30,7 @@ for (const kind of ['thread', 'process'] as const) {
 				compute: compute('right', kind),
 				capacity: 2,
 			});
-			const receipts = await run(owner, scheduler, workflow.placement.on({ id: `${kind}:right`, generation: 1 }));
+			const receipts = await run(owner, scheduler, placement.on({ id: `${kind}:right`, generation: 1 }));
 			expect(receipts).toHaveLength(2);
 			const [a, b] = receipts;
 			expect(a!.owner).toBe('right');

@@ -40,10 +40,10 @@ import * as capacity from '@okikio/scheduler/capacity';
 const host = capacity.create({ browsers: 2, uploads: 4 });
 const lease = await capacity.acquire(host, { browsers: 1, uploads: 3 });
 try {
-	console.log(JSON.stringify(capacity.available(host)));
+  console.log(JSON.stringify(capacity.available(host)));
 } finally {
-	// Release on success or failure so later work can use these counters again.
-	lease.release();
+  // Release on success or failure so later work can use these counters again.
+  lease.release();
 }
 console.log(JSON.stringify(capacity.available(host)));
 ```
@@ -93,13 +93,13 @@ const waiting = capacity.acquire(uploads, { uploads: 1 }, cancellation.signal);
 
 cancellation.abort(stopped);
 try {
-	await waiting;
+  await waiting;
 } catch (error) {
-	// Zero available slots proves caller one still owns its reservation.
-	console.log(error === stopped, capacity.available(uploads).uploads);
+  // Zero available slots proves caller one still owns its reservation.
+  console.log(error === stopped, capacity.available(uploads).uploads);
 } finally {
-	// Caller one is responsible for returning its own reservation.
-	first.release();
+  // Caller one is responsible for returning its own reservation.
+  first.release();
 }
 console.log(capacity.available(uploads).uploads);
 ```
@@ -136,13 +136,16 @@ among the tenants that have requests waiting.
 import * as fair from '@okikio/scheduler/capacity/fair';
 const pool = fair.create({ browsers: 1 });
 fair.configure(pool, 'acme', { weight: 3000 });
-const held = await fair.acquire(pool, { scope: 'acme', demand: { browsers: 1 } });
+const held = await fair.acquire(pool, {
+  scope: 'acme',
+  demand: { browsers: 1 },
+});
 const order: string[] = [];
 const waits = ['acme', 'acme', 'acme', 'zed', 'zed', 'zed'].map((scope) =>
-	fair.acquire(pool, { scope, demand: { browsers: 1 } }).then((lease) => {
-		order.push(scope);
-		queueMicrotask(() => lease.release());
-	})
+  fair.acquire(pool, { scope, demand: { browsers: 1 } }).then((lease) => {
+    order.push(scope);
+    queueMicrotask(() => lease.release());
+  })
 );
 held.release();
 await Promise.all(waits);

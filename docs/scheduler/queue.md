@@ -48,7 +48,8 @@ Run from this checkout after `mise run prepare`. Save the runnable block as a `.
 import * as queue from '@okikio/scheduler/queue';
 await using jobs = queue.fifo(queue.memory<readonly number[], number>());
 const ref = await jobs.add([1999, 500]);
-// Claim one attempt before computing its answer. The queue result is still pending at this point.
+// Claim one attempt before computing its answer. The queue result is still
+// pending at this point.
 const task = await jobs.take();
 if (task === undefined) throw new Error('No work was available.');
 await task.complete(task.value.reduce((cents, price) => cents + price, 0));
@@ -139,13 +140,15 @@ import * as queue from '@okikio/scheduler/queue';
 
 await using jobs = queue.fifo(queue.memory<string, string>());
 try {
-	const task = await jobs.take({ wait: false });
-	if (task === undefined) {
-		throw new Error('No claim is available; do not wait for an unproduced result.');
-	}
-	await task.complete('ready');
+  const task = await jobs.take({ wait: false });
+  if (task === undefined) {
+    throw new Error(
+      'No claim is available; do not wait for an unproduced result.',
+    );
+  }
+  await task.complete('ready');
 } catch (error) {
-	console.log((error as Error).message);
+  console.log((error as Error).message);
 }
 ```
 
@@ -169,11 +172,11 @@ whether two domain values mean the same work.
 
 ```ts
 const first = await jobs.add('render report revision 7', {
-	key: 'report:customer-42:revision-7',
+  key: 'report:customer-42:revision-7',
 });
 
 const retry = await jobs.add('render report revision 7', {
-	key: 'report:customer-42:revision-7',
+  key: 'report:customer-42:revision-7',
 });
 
 // The producer retry reattaches to the first logical item.
@@ -185,7 +188,7 @@ a stable version or fingerprint:
 
 ```ts
 await jobs.add('render report revision 8', {
-	key: 'report:customer-42:revision-8',
+  key: 'report:customer-42:revision-8',
 });
 ```
 
@@ -275,7 +278,10 @@ producer adds item A
 The same simple path in code looks like this:
 
 ```ts
-await using jobs = queue.fifo(queue.memory<string, string>(), { id: 'fifo-basic', owner: 'task-a' });
+await using jobs = queue.fifo(queue.memory<string, string>(), {
+  id: 'fifo-basic',
+  owner: 'task-a',
+});
 
 const ref = await jobs.add('resize image');
 // ref might be: { id: 'item-1' }
@@ -351,7 +357,9 @@ const recovered = await jobs.take({ duration: { seconds: 5 } });
 // recovered?.id might be: 'claim-2'
 
 // task-b publishes the successful terminal result.
-if (recovered === undefined) throw new Error('Expected a claim before settlement.');
+if (recovered === undefined) {
+  throw new Error('Expected a claim before settlement.');
+}
 await recovered.complete('recovered');
 
 // The stable item reference still points at the same logical item.
@@ -369,7 +377,9 @@ The stale write looks like this in code:
 // task-a still holds the old lease object.
 // The queue rejects that stale write because task-b owns the newer lease.
 if (first === undefined) throw new Error('Expected the original claim.');
-await expect(first.complete('late result')).rejects.toThrow(queue.StaleClaimError);
+await expect(first.complete('late result')).rejects.toThrow(
+  queue.StaleClaimError,
+);
 ```
 
 The next situation explains why `result()` is separate from `claim()`.

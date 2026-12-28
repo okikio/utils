@@ -1,4 +1,5 @@
 /** Own the browser origin and a real container endpoint for tests and optional timings. @module */
+import { env } from 'node:process';
 import '@okikio/dispose/polyfill';
 import { createServer } from 'node:http';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -15,7 +16,7 @@ export type BrowserName = 'chromium' | 'firefox' | 'webkit';
 const engines = { chromium, firefox, webkit };
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 /** A retained run can select its own evidence folder; ordinary runs use the test artifact owner. */
-const evidence = process.env.UTILS_DUPLEX_OUTPUT ?? join(root, '.tmp/artifacts/tests/duplex');
+const evidence = env.UTILS_DUPLEX_OUTPUT ?? join(root, '.tmp/artifacts/tests/duplex');
 
 /** Await a real cross-process condition with a finite diagnostic deadline. */
 export async function until(test: () => Promise<boolean>, message: string): Promise<void> {

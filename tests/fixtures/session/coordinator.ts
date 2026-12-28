@@ -1,4 +1,5 @@
 /** Real host coordinator, run directly or bundled in a container. HTTP is a bounded test control surface. */
+import { Buffer } from 'node:buffer';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import process from 'node:process';
@@ -11,6 +12,7 @@ import * as processes from '@okikio/runtime/node/process';
 import * as context from '@okikio/context';
 import * as resources from '@okikio/capability/resource';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import { Child, ChildLive, Engine, InputSchema, Parent, ParentLive, Policy, Work } from './contract.ts';
 
@@ -80,7 +82,7 @@ try {
 					ctx,
 					scheduler,
 					implementation: workflow.implement(Child, function* (ctx) {
-						return yield* workflow.placement.scope(command.options.location!, ChildLive.program(ctx));
+						return yield* placement.scope(command.options.location!, ChildLive.program(ctx));
 					}),
 				}),
 			);
@@ -119,10 +121,10 @@ try {
 				return { status: 'retired' };
 			}
 			const location = input.reference
-				? workflow.placement.session(input.reference)
+				? placement.session(input.reference)
 				: input.host
-				? workflow.placement.host(compute, input.host)
-				: workflow.placement.on(compute);
+				? placement.host(compute, input.host)
+				: placement.on(compute);
 			if (request.url === '/durable') {
 				const ref = await client.trigger(Parent, input, { scope: 'session', key: crypto.randomUUID(), location });
 				return await client.wait(Parent, ref, { signal: AbortSignal.timeout(15000), intervalMs: 10 });
@@ -132,7 +134,7 @@ try {
 				ctx: run,
 				scheduler,
 				implementation: workflow.implement(Parent, function* (ctx) {
-					return yield* workflow.placement.scope(location, ParentLive.program(ctx));
+					return yield* placement.scope(location, ParentLive.program(ctx));
 				}),
 			});
 		})().then((result) => {

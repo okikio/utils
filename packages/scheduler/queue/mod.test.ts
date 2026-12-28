@@ -10,6 +10,16 @@ function ids(...values: string[]): () => string {
 }
 
 describe('memory queue', () => {
+	it('uses the normal claim and result lifecycle on a local queue', async () => {
+		await using jobs = queue.local<number, number>({ capacity: 1 });
+		const ref = await jobs.add(2);
+		await expect(jobs.add(3)).rejects.toThrow();
+		const attempt = await jobs.take();
+		if (!attempt) throw new Error('Expected one queued item.');
+		await attempt.complete(attempt.value * 3);
+		expect(await jobs.result(ref)).toBe(6);
+	});
+
 	it('claims, renews and completes without reading an ambient Temporal provider', async () => {
 		const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Temporal');
 		Object.defineProperty(globalThis, 'Temporal', {

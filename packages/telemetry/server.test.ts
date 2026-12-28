@@ -1,7 +1,7 @@
 import { expect } from '@std/expect';
 import { describe, it } from 'node:test';
-import * as gateway from '@okikio/server/gateway/definition';
-import * as service from '@okikio/server/service/definition';
+import { observer as gatewayObserver } from '@okikio/server/gateway/definition';
+import { observer as serviceObserver } from '@okikio/server/service/definition';
 import * as telemetry from './mod.ts';
 import * as server from './server.ts';
 
@@ -11,7 +11,7 @@ describe('@okikio/telemetry/server', () => {
 	it('projects service lifecycle metadata into stable telemetry records', async () => {
 		const output = telemetry.memory();
 		const scope = telemetry.create(output, { now: fixed });
-		const Diagnostics = service.observer.define({ id: 'service.diagnostics', description: 'Test diagnostics.' });
+		const Diagnostics = serviceObserver.define({ id: 'service.diagnostics', description: 'Test diagnostics.' });
 		const handler = server.service(Diagnostics, scope);
 		await handler.handle(Object.freeze({
 			kind: 'completed',
@@ -45,7 +45,7 @@ describe('@okikio/telemetry/server', () => {
 	it('projects gateway failures without requiring a logging or tracing backend', async () => {
 		const output = telemetry.memory();
 		const scope = telemetry.create(output, { now: fixed });
-		const Diagnostics = gateway.observer.define({ id: 'gateway.diagnostics', description: 'Test diagnostics.' });
+		const Diagnostics = gatewayObserver.define({ id: 'gateway.diagnostics', description: 'Test diagnostics.' });
 		const handler = server.gateway(Diagnostics, scope);
 		await handler.handle(Object.freeze({
 			kind: 'failed',

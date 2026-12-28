@@ -26,7 +26,9 @@ next block as `example.ts` at that root, then run `mise exec -- deno run example
 ```ts runnable
 import * as fair from '@okikio/scheduler/fair';
 const scheduler = fair.create<string>({ capacity: { slot: 4 } });
-for (let i = 0; i < 1000; i++) scheduler.add({ id: `a${i}`, scope: 'acme', value: 'bulk import' });
+for (let i = 0; i < 1000; i++) {
+  scheduler.add({ id: `a${i}`, scope: 'acme', value: 'bulk import' });
+}
 scheduler.add({ id: 'z0', scope: 'zed', value: 'one report' });
 const leases = scheduler.take({}, 2);
 console.log(leases.map((lease) => lease.item.id).join(' '));

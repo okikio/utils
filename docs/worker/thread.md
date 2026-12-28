@@ -30,24 +30,24 @@ launching the Worker.
 import * as worker from '@okikio/worker/thread';
 import * as schema from '@okikio/schema';
 worker.serve({
-	protocol: worker.protocol({
-		request: schema.object({ title: schema.string(), text: schema.string() }),
-		response: schema.object({
-			title: schema.string(),
-			words: schema.number({ integer: true, minimum: 0 }),
-			paragraphs: schema.number({ integer: true, minimum: 0 }),
-			characters: schema.number({ integer: true, minimum: 0 }),
-		}),
-	}),
-	run(request) {
-		const text = request.text.trim();
-		return {
-			title: request.title,
-			words: text.match(/\S+/gu)?.length ?? 0,
-			paragraphs: text.length === 0 ? 0 : text.split(/\n\s*\n/u).length,
-			characters: request.text.length,
-		};
-	},
+  protocol: worker.protocol({
+    request: schema.object({ title: schema.string(), text: schema.string() }),
+    response: schema.object({
+      title: schema.string(),
+      words: schema.number({ integer: true, minimum: 0 }),
+      paragraphs: schema.number({ integer: true, minimum: 0 }),
+      characters: schema.number({ integer: true, minimum: 0 }),
+    }),
+  }),
+  run(request) {
+    const text = request.text.trim();
+    return {
+      title: request.title,
+      words: text.match(/\S+/gu)?.length ?? 0,
+      paragraphs: text.length === 0 ? 0 : text.split(/\n\s*\n/u).length,
+      characters: request.text.length,
+    };
+  },
 });
 ```
 
@@ -59,25 +59,29 @@ import * as context from '@okikio/context';
 import * as worker from '@okikio/worker/thread';
 import * as schema from '@okikio/schema';
 await using ctx = context.create({ id: 'thread-owner' });
-// The session owns the thread. Scope exit waits for its cleanup; the module runs in that thread.
+// The session owns the thread. Scope exit waits for its cleanup; the module
+// runs in that thread.
 await using thread = worker.open(ctx, {
-	module: new URL('./thread.ts', import.meta.url),
-	protocol: worker.protocol({
-		request: schema.object({ title: schema.string(), text: schema.string() }),
-		response: schema.object({
-			title: schema.string(),
-			words: schema.number({ integer: true, minimum: 0 }),
-			paragraphs: schema.number({ integer: true, minimum: 0 }),
-			characters: schema.number({ integer: true, minimum: 0 }),
-		}),
-	}),
+  module: new URL('./thread.ts', import.meta.url),
+  protocol: worker.protocol({
+    request: schema.object({ title: schema.string(), text: schema.string() }),
+    response: schema.object({
+      title: schema.string(),
+      words: schema.number({ integer: true, minimum: 0 }),
+      paragraphs: schema.number({ integer: true, minimum: 0 }),
+      characters: schema.number({ integer: true, minimum: 0 }),
+    }),
+  }),
 });
-// Only checked data crosses the boundary. The caller's context carries cancellation for this request.
+// Only checked data crosses the boundary. The caller's context carries
+// cancellation for this request.
 const summary = await thread.request(ctx, {
-	title: 'Family photo notes',
-	text: 'Ada keeps the family photo.\n\nLin records its date.',
+  title: 'Family photo notes',
+  text: 'Ada keeps the family photo.\n\nLin records its date.',
 });
-console.log(`${summary.title}: ${summary.words} words in ${summary.paragraphs} paragraphs`);
+console.log(
+  `${summary.title}: ${summary.words} words in ${summary.paragraphs} paragraphs`,
+);
 console.log(`${summary.characters} characters`);
 ```
 
@@ -142,11 +146,11 @@ pair above when learning only the request/result path.
 
 ```ts
 await using server = worker.serve({
-	protocol: MediaProtocol,
-	async run(request, ctx, control) {
-		await control.checkpoint();
-		return convert(request, ctx);
-	},
+  protocol: MediaProtocol,
+  async run(request, ctx, control) {
+    await control.checkpoint();
+    return convert(request, ctx);
+  },
 });
 
 await server.closed;
@@ -164,12 +168,14 @@ serialize. It sends later control messages instead of sharing an `AbortSignal`:
 await using requestCtx = context.child(ctx, { id: 'thumbnail-42' });
 
 const pending = handle.request(requestCtx, { assetId: '42' }, {
-	id: 'thumbnail-42',
+  id: 'thumbnail-42',
 });
 
 context.cancel(requestCtx, new Error('caller stopped waiting'));
-// Cooperative acknowledgement rejects with ContextCancelledError; forced retirement uses
-// WorkerStoppedError. Each retains the cancellation cause, rather than throwing this Error unchanged.
+// Cooperative acknowledgement rejects with ContextCancelledError; forced
+// retirement uses
+// WorkerStoppedError. Each retains the cancellation cause, rather than throwing
+// this Error unchanged.
 await pending;
 ```
 

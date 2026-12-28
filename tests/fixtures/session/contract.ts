@@ -7,6 +7,7 @@ import * as engine from '@okikio/activity/engine';
 import * as resource from '@okikio/capability/resource';
 import * as session from '@okikio/capability/resource/session';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { Policy as BasePolicy } from '../nested/contract.ts';
 
 /**
@@ -47,7 +48,7 @@ export const Engine = engine.define({ id: 'sessions.native' });
 /** Portable operations used by the coordinator; crash deliberately bypasses cleanup. */
 export const InputSchema = schema.object({
 	/** Optional exact pool host, forwarded through parent and child workflow placement. */
-	host: schema.optional(workflow.placement.HostSchema),
+	host: schema.optional(placement.HostSchema),
 	/** Choose acquisition, borrowing, cancellation, normal closure or forced owner loss. */
 	op: schema.oneOf(['create', 'use', 'hold', 'cancel', 'close', 'crash']),
 	/** Required for operations on existing state; absent for initial creation and crash. */
@@ -56,7 +57,7 @@ export const InputSchema = schema.object({
 /** Evidence returned by the native activity, not manufactured by the coordinator. */
 export const ResultSchema = schema.object({
 	/** Physical host supplied by provider admission, when that provider exposes it. */
-	host: schema.optional(workflow.placement.HostSchema),
+	host: schema.optional(placement.HostSchema),
 	status: schema.oneOf(['ok', 'lost', 'closed', 'busy', 'owner', 'limit', 'cancelled']),
 	reference: schema.optional(session.ReferenceSchema),
 	/** Unchanged across borrows, different after explicit replacement. */

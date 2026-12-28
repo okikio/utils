@@ -29,7 +29,7 @@ example uses host-specific APIs. [Run an example in your own project](https://gi
 
 Start with an ordinary function for one call. These modules do not create threads. A queue **claim** is temporary
 permission for one item; its **lease** ends at an expiry time. The queue examples below introduce those rules with an
-inspectable calculation. The root exports the three namespaces for applications that combine them.
+inspectable calculation. The root exports the four namespaces for applications that combine them.
 
 From the repository root, run `mise run prepare` once. Save the complete block as the named `.ts` file and run
 `mise exec -- deno run invoice.ts`. These examples use workspace imports; they need no published package or network service.
@@ -54,22 +54,28 @@ cannot publish over the current attempt. None of these counters makes an externa
 
 ## Claim and finish one local item
 
+`queue.local()` owns an in-memory queue. To choose the backing queue yourself,
+pass it to `queue.fifo(queueStore)`. Use `queueStore.claim` directly for batches.
+Disposing the FIFO view closes its queue.
+
 Add a number, claim its queued calculation, and complete it with twice that value. Looking up the result through the
 original reference returns 42. This queue is in memory and needs no background service.
 
 ```ts runnable
 import { queue } from '@okikio/scheduler';
 
-await using jobs = queue.fifo(queue.memory<number, number>());
+await using jobs = queue.local<number, number>();
 
-// Admission creates the logical item; it has no answer yet.
+// Adding the item returns a reference. Its result is still pending.
 const ref = await jobs.add(21);
 
-// Taking an item grants an attempt. The result remains pending until that attempt completes.
+// Taking an item grants an attempt. The result remains pending until that
+// attempt completes.
 const attempt = await jobs.take();
 if (attempt === undefined) throw new Error('Expected the queued item.');
 
-// Commit this attempt's answer to the local queue; this example has no persistent store.
+// Commit this attempt's answer to the local queue; this example has no
+// persistent store.
 await attempt.complete(attempt.value * 2);
 
 console.log(await jobs.result(ref));
@@ -87,13 +93,19 @@ service.
 ```ts runnable=focused-example.ts
 import { mapOrdered } from '@okikio/scheduler/concurrency';
 const values = mapOrdered({
-	items: ['data:text/plain,first', 'data:text/plain,second', 'data:text/plain,third'],
-	concurrency: 2,
-	async map(url, { signal }) {
-		const response = await fetch(url, { signal });
-		if (!response.ok) throw new Error(`Document request failed: ${response.status}`);
-		return (await response.arrayBuffer()).byteLength;
-	},
+  items: [
+    'data:text/plain,first',
+    'data:text/plain,second',
+    'data:text/plain,third',
+  ],
+  concurrency: 2,
+  async map(url, { signal }) {
+    const response = await fetch(url, { signal });
+    if (!response.ok) {
+      throw new Error(`Document request failed: ${response.status}`);
+    }
+    return (await response.arrayBuffer()).byteLength;
+  },
 });
 console.log(JSON.stringify(await Array.fromAsync(values)));
 ```
@@ -153,9 +165,9 @@ The concurrency entry has a short bounded-map API for consumers that need result
 ```ts
 import { map } from '@okikio/scheduler/concurrency';
 const output = map([1, 2, 3], (value) => value * 2, {
-	concurrency: 2,
-	maximumBuffered: 2,
-	ordering: 'input',
+  concurrency: 2,
+  maximumBuffered: 2,
+  ordering: 'input',
 });
 console.log(await Array.fromAsync(output)); // [2, 4, 6]
 ```
@@ -182,10 +194,17 @@ await using jobs = queue.memory<string, string>();
 // Keep this source terminal so its old claims can never become current again.
 const source = await jobs.add(ctx, 'resize');
 await jobs.cancel(ctx, source);
-const page = await jobs.inspect({ state: 'cancelled', limit: 20, maximumScanned: 100 });
+const page = await jobs.inspect({
+  state: 'cancelled',
+  limit: 20,
+  maximumScanned: 100,
+});
 
-// Redrive creates a distinct logical item; the required key deduplicates this operator request.
-const replacement = await jobs.redrive(ctx, source, { key: 'operator-retry-1' });
+// Redrive creates a distinct logical item; the required key deduplicates this
+// operator request.
+const replacement = await jobs.redrive(ctx, source, {
+  key: 'operator-retry-1',
+});
 console.log(page.entries, replacement.id !== source.id);
 ```
 
