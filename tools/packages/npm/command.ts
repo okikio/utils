@@ -1,4 +1,5 @@
 /** Retain subprocess evidence for npm builds and installed consumers. @module */
+import { stderr as hostStderr, stdout as hostStdout } from 'node:process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -44,8 +45,8 @@ export function command(
 		) + '\n',
 	);
 	if (!capture) {
-		process.stdout.write(result.stdout ?? '');
-		process.stderr.write(result.stderr ?? '');
+		hostStdout.write(result.stdout ?? '');
+		hostStderr.write(result.stderr ?? '');
 	}
 	if (result.error) throw result.error;
 	if (result.status !== 0) {

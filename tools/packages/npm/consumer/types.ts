@@ -1,4 +1,5 @@
 /** Check installed declaration resolution and retain the compiler's full diagnostic receipt. @module */
+import { version } from 'node:process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { command } from '../command.ts';
@@ -14,7 +15,7 @@ export async function types(workspace: SourceType, directory: string, paths: rea
 		workspace,
 		'node',
 		[
-			resolve(root, 'node_modules/typescript-native/bin/tsc'),
+			resolve(root, 'node_modules/typescript/bin/tsc'),
 			'--project',
 			resolve(directory, 'tsconfig.json'),
 			'--pretty',
@@ -36,11 +37,10 @@ export async function types(workspace: SourceType, directory: string, paths: rea
 		`${
 			JSON.stringify(
 				{
-					node: process.version,
-					compiler:
-						JSON.parse(await readFile(resolve(root, 'node_modules/typescript-native/package.json'), 'utf8')).version,
+					node: version,
+					compiler: JSON.parse(await readFile(resolve(root, 'node_modules/typescript/package.json'), 'utf8')).version,
 					declarationGenerator:
-						JSON.parse(await readFile(resolve(root, 'node_modules/typescript/package.json'), 'utf8')).version,
+						JSON.parse(await readFile(resolve(root, 'tools/node_modules/typescript/package.json'), 'utf8')).version,
 					subpaths: paths.length,
 					declarationBytes,
 					elapsedMilliseconds,

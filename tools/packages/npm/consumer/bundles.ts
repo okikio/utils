@@ -48,7 +48,7 @@ export async function bundles(workspace: SourceType, directory: string): Promise
 		}
 		const emitted = results.flatMap((result) => result.chunks.filter((chunk) => chunk.type === 'chunk'));
 		if (emitted.length !== 1) throw new Error(`${item.name}: expected one selective consumer chunk.`);
-		sizes.push(Buffer.byteLength(emitted[0]!.code));
+		sizes.push(new TextEncoder().encode(emitted[0]!.code).byteLength);
 		command(workspace, 'node', [resolve(directory, `bundle-${item.name}`, emitted[0]!.fileName)], directory);
 		for (const result of results) await result[Symbol.asyncDispose]();
 	}
