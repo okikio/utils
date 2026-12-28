@@ -217,7 +217,7 @@ export const cases: readonly RequestCaseType[] = [
 		},
 		'operation': 'body-cache',
 		'expected': [
-			{ text: '{"foo":"bar"}', type: nativeRequestMetadata.jsonBlobType },
+			{ text: '{"foo":"bar"}', type: nativeRequestMetadata.jsonBodyType },
 			'{"foo":"bar"}',
 			{ foo: 'bar' },
 			jsonBytes,

@@ -2,6 +2,8 @@ packages:
   - 'packages/*'
   - 'examples/*'
   - 'tools'
+  - 'tests'
+  - 'bench'
   - 'tests/interop'
 
 allowBuilds:
@@ -14,7 +16,7 @@ allowBuilds:
   '@prisma/engines': false
   prisma: false
 
-# Keep LogTape and the selected SDK family on the API version their peer ranges support.
+# Install the matching PGlite extensions for the interop fixture.
 minimumReleaseAgeExclude:
   - '@electric-sql/pglite@0.6.0'
   - '@electric-sql/pglite-age@0.1.0'
@@ -26,15 +28,12 @@ minimumReleaseAgeExclude:
   - '@electric-sql/pglite-pgvector@0.1.0'
   - '@electric-sql/pglite-socket@0.3.0'
 
+# Private SQL and Docker fixtures. Remove each exception when the caller resolves
+# a patched release unaided. Deno resolves a separate graph via package.json.
 overrides:
-  'mysql2': '3.25.0'
-  # Match package.json's Deno overrides for the private ORM fixtures. The pinned callers
-  # use Effect's schema decoding and UUID's CommonJS v1/v4 exports.
+  # GHSA-f763-mv98-7rv9, GHSA-7589-6fvf-x4pw and GHSA-w5hq-g745-h8pq
+  'mysql2@<3.25.0': '3.25.0'
   '@prisma/config@7.10.1>effect': '3.22.1'
   'sequelize@6.37.8>uuid': '11.1.1'
-  '@opentelemetry/api': '1.10.0'
-  # testcontainers 12.2 still uses archiver 7, whose glob and minimatch have advisories
-  # (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). Both newer majors keep the CommonJS API it calls.
-  'archiver-utils>glob': '^14.0.6'
-  'glob>minimatch': '11.0.10'
-  'cross-spawn@7.0.6': '7.1.1'
+  # Testcontainers uses archiver 7 (GHSA-3g3m-2fjr-6pw4, GHSA-c859-jr93-m5j4).
+  'archiver-utils@5.0.2>glob': '14.0.6'

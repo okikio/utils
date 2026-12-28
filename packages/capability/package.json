@@ -52,6 +52,7 @@
 	},
 	"devDependencies": {
 		"@okikio/authz": "workspace:^0.1.4",
+		"@okikio/result": "workspace:*",
 		"@okikio/tools": "workspace:*",
 		"@okikio/workflow": "workspace:^0.1.4",
 		"@standard-schema/spec": "^1.1.0",

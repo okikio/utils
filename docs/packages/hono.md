@@ -15,7 +15,7 @@ a network port until the application passes the resulting handler to its runtime
 
 Run a real Hono route in process before integrating a service runtime. This program supplies its own local input and
 uses public workspace imports. At the checkout root, review `mise.toml`, run `mise trust`, `mise install` and
-`mise run prepare`. Save this as `health-hono.ts` and run `mise exec -- deno run health-hono.ts`.
+`mise run prepare`. Save this as `packages/hono/health-hono.ts` and run `mise exec -- deno run packages/hono/health-hono.ts`.
 
 ```ts runnable=health-hono.ts
 import { Hono } from 'hono';
@@ -25,11 +25,15 @@ import * as http from '@okikio/server/http';
 // Hono owns route registration and route selection.
 const app = new Hono();
 app.get('/health', (ctx) => ctx.json({ status: 'ok' }));
-// Wrap Hono's Fetch entry point. Hono still selects routes; this does not open a listener.
+// Wrap Hono's Fetch entry point. Hono still selects routes; this does not open
+// a listener.
 const fetch = hono.fetch(app, [http.securityHeaders()]);
 // Exercise the app with an ordinary Request, then consume the response body.
 const response = await fetch(new Request('https://service.invalid/health'));
-console.log((await response.json()).status, response.headers.get('x-content-type-options'));
+console.log(
+  (await response.json()).status,
+  response.headers.get('x-content-type-options'),
+);
 ```
 
 Expected output:
@@ -43,7 +47,7 @@ also declares its expected shape so the service can check it.
 
 ## Give the same health route a portable contract
 
-Save this independent program as `health-service.ts` and run `mise exec -- deno run health-service.ts`. A response
+Save this independent program as `packages/hono/health-service.ts` and run `mise exec -- deno run packages/hono/health-service.ts`. A response
 schema describes the JSON, an endpoint names its method/path, and the implementation supplies the actual behavior.
 Compilation checks that those declarations are connected before Hono receives requests.
 
@@ -58,19 +62,24 @@ import * as schema from '@okikio/schema';
 
 // Declare portable response, endpoint and service contracts.
 const Healthy = response.ok(schema.object({ status: schema.string() }), {
-	id: 'health.ok',
-	description: 'Health status.',
+  id: 'health.ok',
+  description: 'Health status.',
 });
-const Health = endpoint.get({ id: 'health.get', path: '/health', responses: [Healthy] });
+const Health = endpoint.get({
+  id: 'health.get',
+  path: '/health',
+  responses: [Healthy],
+});
 const Api = service.define({ id: 'health', path: '/', endpoints: [Health] });
 
 // Bind the declared operation to application behavior.
-const implementation = service.implement(Api, {
-	endpoints: [endpoint.handler(Health, () => response.create(Healthy, { status: 'ok' }))],
-});
+const health = endpoint.handler(
+  Health,
+  () => response.create(Healthy, { status: 'ok' }),
+);
 
-// The application owns this live runtime; mount only borrows it.
-await using runtime = service.create(service.compile(implementation), { host: {} });
+// The application owns the runtime. Hono borrows it until shutdown.
+await using runtime = service.open(Api, health);
 
 // Hono owns route registration and route selection.
 const app = new Hono();
@@ -78,10 +87,14 @@ const app = new Hono();
 // Mount after creating the runtime, then retain it until request work drains.
 hono.mount(app, runtime);
 app.onError(hono.catchErrors());
-// Wrap Hono's Fetch entry point. Hono still selects routes; this does not open a listener.
+// Wrap Hono's Fetch entry point. Hono still selects routes; this does not open
+// a listener.
 const fetch = hono.fetch(app, [http.securityHeaders()]);
 const result = await fetch(new Request('https://service.invalid/health'));
-console.log((await result.json()).status, result.headers.get('x-content-type-options'));
+console.log(
+  (await result.json()).status,
+  result.headers.get('x-content-type-options'),
+);
 ```
 
 ```text output

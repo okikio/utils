@@ -17,6 +17,11 @@ npx jsr add @okikio/hono     # JSR in an npm-compatible project
 npm install @okikio/hono     # npm registry
 ```
 
+Use the same Hono major as the adapter. Version 0.1.4 uses Hono 4. This source checkout uses Hono 5.
+When migrating an existing application, change Hono's `app.mount('/admin', handler)` to
+`app.all('/admin/*', mount(handler))` with `mount` imported from `hono/mount`.
+The Utils `hono.mount(app, runtime)` function still registers a compiled service.
+
 Import the package as `@okikio/hono` after installing it. Select an adapter that your runtime provides when an
 example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
@@ -38,28 +43,36 @@ The wrapper receives a Web `Request` and returns a Promise of a Web `Response`. 
 
 ## Keep a normal Hono route and share its HTTP policy
 
+Keep `app.get` and the existing handlers. Give the host the function returned by `hono.fetch` so
+the middleware sees each request. Calling the original app directly bypasses that wrapper.
+
 Keep a familiar Hono health route and wrap its Fetch entry with the shared security-header policy. Calling it locally
 shows the response body and headers without starting another server.
 
 After the [checkout setup](https://github.com/okikio/utils/blob/main/README.md#work-on-the-repository), run `mise run prepare` from the root.
 Save the next complete TypeScript block as
-`example.ts` at that root, then run `mise exec -- deno run example.ts`.
+`packages/hono/example.ts`, then run `mise exec -- deno run packages/hono/example.ts`.
 
 ```ts runnable
 import { Hono } from 'hono';
 import * as hono from '@okikio/hono';
 import * as http from '@okikio/server/http';
 
-// Hono owns route matching. The wrapper adds HTTP middleware around its Fetch entry.
+// Hono owns route matching. The wrapper adds HTTP middleware around its Fetch
+// entry.
 const app = new Hono();
 app.get('/health', (ctx) => ctx.json({ status: 'ok' }));
 
-// Wrap Hono's Fetch entry point. Hono still selects routes; this does not open a listener.
+// Wrap Hono's Fetch entry point. Hono still selects routes; this does not open
+// a listener.
 const fetch = hono.fetch(app, [http.securityHeaders()]);
 
 // Exercise the app with an ordinary Request, then consume the response body.
 const response = await fetch(new Request('https://service.invalid/health'));
-console.log((await response.json()).status, response.headers.get('x-content-type-options'));
+console.log(
+  (await response.json()).status,
+  response.headers.get('x-content-type-options'),
+);
 ```
 
 Expected output:

@@ -3,12 +3,14 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		"./bench/package": "./bench/package.ts"
+		"./bench/package": "./bench/package.ts",
+		"./*": "./*"
 	},
 	"imports": {
 		"#tools/*": "./*"
 	},
 	"dependencies": {
+		"@arethetypeswrong/cli": "0.18.6",
 		"@okikio/capability": "workspace:*",
 		"@okikio/context": "workspace:*",
 		"@okikio/dispose": "workspace:*",
@@ -23,10 +25,13 @@
 		"@std/jsonc": "npm:@jsr/std__jsonc@1.0.3",
 		"binaryen": "132.0.0",
 		"mitata": "1.0.34",
-		"oxc-parser": "0.159.0",
-		"playwright": "1.65.1",
-		"tsdown": "0.23.7",
+		"oxc-parser": "0.164.0",
+		"playwright": "1.66.1",
+		"postgres": "4.4.0",
+		"publint": "0.3.25",
+		"tsdown": "0.23.13",
 		"typescript": "6.0.3",
+		"vixeny": "0.1.53",
 		"zod": "^4.6.7"
 	},
 	"scripts": {

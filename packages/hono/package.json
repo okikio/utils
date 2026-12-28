@@ -14,11 +14,16 @@
 	},
 	"dependencies": {
 		"@okikio/server": "workspace:^0.1.4",
-		"hono": "^4.13.27"
+		"hono": "^5.0.6"
 	},
 	"devDependencies": {
 		"@okikio/capability": "workspace:^0.2.0",
+		"@okikio/collection": "workspace:*",
+		"@okikio/context": "workspace:*",
+		"@okikio/env": "workspace:*",
 		"@okikio/http": "workspace:^0.1.4",
+		"@okikio/schema": "workspace:*",
+		"@okikio/telemetry": "workspace:*",
 		"@okikio/tools": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"mitata": "^1.0.34"

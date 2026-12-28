@@ -22,7 +22,7 @@
 		"@okikio/schema": "workspace:^0.1.4",
 		"@okikio/tools": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
-		"fast-check": "^4.11.0",
+		"fast-check": "^5.0.1",
 		"mitata": "^1.0.34"
 	},
 	"publishConfig": {
