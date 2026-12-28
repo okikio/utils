@@ -41,6 +41,25 @@ appropriate worker when it could delay request I/O. Configure a bounded busy tim
 a busy error by retrying admission with the original key or by looking up the original ticket after an uncertain reply.
 [SQLite WAL](https://sqlite.org/wal.html) · [SQLite isolation](https://sqlite.org/isolation.html)
 
+A Cloudflare Durable Object refuses `BEGIN` and has its own transaction. Pass it as `atomic`, and wrap `sql.exec` in
+`prepare` and `exec`:
+
+```ts
+const { sql } = this.ctx.storage;
+const database: sqlite.Database = {
+  prepare: (text) => ({
+    get: (...values) => sql.exec(text, ...values).toArray()[0],
+    all: (...values) => sql.exec(text, ...values).toArray(),
+    run(...values) {
+      sql.exec(text, ...values).toArray();
+      return sql.exec('SELECT changes() AS changes').one() as { changes: number };
+    },
+  }),
+  exec: (text) => sql.exec(text).toArray(),
+  atomic: (operation) => this.ctx.storage.transactionSync(operation),
+};
+```
+
 Each actor allows 256 ordinary pending commands, with one additional place available for a due scheduled command.
 Compaction drops old reply payloads and keeps their command keys. Retrying the same key still finds the original
 ticket. Its status is `expired` after its reply is compacted.
