@@ -1,4 +1,5 @@
 /** Use the suite's own compatibility and connection limits to schedule one job per server. @module */
+import { env } from 'node:process';
 import { appendFileSync } from 'node:fs';
 import { reaches } from '../../../tests/interop/cells.ts';
 import { clients } from '../../../tests/interop/clients/mod.ts';
@@ -16,6 +17,6 @@ export function matrix() {
 
 if (import.meta.main) {
 	const shards = JSON.stringify(matrix());
-	if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `shards=${shards}\n`);
+	if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `shards=${shards}\n`);
 	console.log(shards);
 }

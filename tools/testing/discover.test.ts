@@ -4,7 +4,7 @@ import { expect } from '@std/expect';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classify, denoTargets, discover, select, shard, supports, usesBrowser } from '#tools/testing/discover.ts';
+import { classify, denoTargets, discover, select, supports } from '#tools/testing/discover.ts';
 
 describe('test discovery', () => {
 	it('automatically admits a new package test without executing fixtures or following dependency links', async () => {
@@ -82,7 +82,6 @@ describe('test discovery', () => {
 	it('reads the resource from the file name, not from a list', () => {
 		expect(classify('packages/example/store.postgres.test.ts').family).toBe('postgres');
 		expect(classify('tests/example/proxy.containers.test.ts').family).toBe('containers');
-		expect(usesBrowser('tests/example/browser.test.ts')).toBe(true);
 		// A module named after the resource is not a resource test unless the name ends in that token.
 		expect(classify('packages/query/postgres.compile.test.ts').family).toBe('portable');
 		expect(classify('packages/example/postgresql.test.ts').family).toBe('portable');
@@ -98,19 +97,6 @@ describe('test discovery', () => {
 		expect(() => select(files, ['packages/contxt'])).toThrow(TypeError);
 		expect(() => select(files, ['../packages/context'])).toThrow(TypeError);
 		expect(select(files, ['.'])).toHaveLength(files.length);
-	});
-
-	it('deals sorted files across shards so each file runs exactly once', () => {
-		const files = ['d', 'a', 'e', 'c', 'b'].map((name) => classify(`tests/workflows/${name}.test.ts`));
-		const parts = [1, 2, 3].map((index) => shard(files, index, 3).map((file) => file.path.slice(16, 17)));
-		expect(parts).toEqual([['a', 'd'], ['b', 'e'], ['c']]);
-		expect(shard(files, 1, 1).map((file) => file.path)).toEqual(files.map((file) => file.path).toSorted());
-	});
-
-	it('rejects a shard outside 1..total', () => {
-		for (const [index, total] of [[0, 3], [4, 3], [1, 0], [1.5, 3]]) {
-			expect(() => shard([], index!, total!)).toThrow(RangeError);
-		}
 	});
 });
 

@@ -1,3 +1,4 @@
+import { env as hostEnv } from 'node:process';
 import assert from 'node:assert/strict';
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,7 +37,7 @@ function fixture(test: TestContext): Fixture {
 	mkdirSync(root);
 	mkdirSync(temporary);
 	const env = {
-		...process.env,
+		...hostEnv,
 		GIT_CONFIG_NOSYSTEM: '1',
 		GIT_CONFIG_GLOBAL: devNull,
 		GIT_CONFIG_SYSTEM: devNull,

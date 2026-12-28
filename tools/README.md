@@ -7,11 +7,11 @@ checks, resource fixtures and release operations. There is no separate package-s
 After changing how Streams releases a reader, start with its own check and the runtime that exposed the problem:
 
 ```sh
-mise run prepare
+mise run setup
 pnpm --filter ./packages/streams --fail-if-no-match run check
 pnpm --filter ./packages/streams --fail-if-no-match run test:node
 pnpm --filter @okikio/tools --fail-if-no-match run test:bun
-mise run check:lint -- packages/streams
+mise run lint:code -- packages/streams
 mise run build:exports
 mise run release
 ```
@@ -19,7 +19,7 @@ mise run release
 For a unique unscoped name, use `pnpm --filter dispose --fail-if-no-match run test:deno`.
 For a local module edit, `deno test --frozen --related=packages/dispose/mod.ts packages/dispose` follows
 Deno's import graph. Run the full owner when fixtures or runtime loading change. See the
-[migration record](../docs/maintenance/08-mise-migration.md) for coverage and merge requirements.
+[task guide](../docs/maintenance/08-mise-migration.md) for coverage and merge requirements.
 
 Package names are optional selectors. pnpm also accepts paths, globs, dependencies and dependents. For example,
 `pnpm --filter '@okikio/server...' --fail-if-no-match --no-sort run check` checks Server and its workspace dependencies.
@@ -40,9 +40,6 @@ reporting an empty measurement as success.
 | Owner | Responsibility |
 | --- | --- |
 | `tools/package.json`, `tools/deno.jsonc` | Private tooling dependencies, imports and native tasks. |
-| `tools/workspace/ci/plan.ts` | Exact Git changes and resource-lane policy; pnpm supplies dependency reachability. |
-| `tools/workspace/ci/execute.ts` | Execute an admitted CI lane through native package commands and Mise resource tasks. |
-| `tools/workspace/ci/result.ts` | Require successful results for the exact selected candidate and lanes. |
 | `tools/packages/` | Source metadata, Deno/umbrella projections, npm ESM/declarations and installed artifacts. |
 | `tools/releases/` | Sampo planning, npm-to-JSR version projection and validated publication. |
 | `tools/testing/` | Native test-file discovery, host/resource admission and actual execution receipts. |
@@ -96,31 +93,21 @@ These locations are internal test details, not application layout recommendation
 `deno install` can replace pnpm-owned optional dependency links even with the workspace's manual module setting;
 use `pnpm install --frozen-lockfile` to restore the declared installed graph after such an invocation.
 
-The private `tests/interop` package owns the Prisma and Sequelize fixtures. Their reviewed transitive overrides live
-in `pnpm-workspace.yaml` for pnpm and root `package.json` for Deno. Each selector names the exact parent version, so
-it changes only that parent's dependency edge. Deno supports its own overrides; it does not read pnpm's settings.
+The tests workspace owns database drivers, test containers, comparison libraries and the validators used in
+executable documentation. Benchmarks declare their runtime dependencies in `bench/package.json`. The private
+tools workspace prepares Vixeny and runs Playwright, publint and Are the Types Wrong. Keep the root small.
+Its schema dependency serves the generated Rust contract sample. TypeScript 7 runs the workspace and consumer
+checks. The tools that read and emit declarations still use the TypeScript 6 compiler API in `tools/package.json`.
+Before removing it, check `mise run skills:catalog`, `mise run test:npm` and the freeze provenance tools.
 
-| Parent and dependency | Installed version | Caller checked before changing the dependency |
-| --- | --- | --- |
-| `@prisma/config@7.10.1` → `effect` | `3.22.1` | Prisma config loading, schema decoding and invalid-field rejection. |
-| `sequelize@6.37.8` → `uuid` | `11.1.1` | CommonJS UUID v1/v4 defaults, transaction and query IDs, and PostgreSQL function delimiters. |
+The remaining pnpm overrides protect SQL and container fixtures. Each entry in `pnpm-workspace.yaml` names the
+advisory that requires it. When a parent updates, remove its override, regenerate the lock and run
+`mise run check:security` and the affected integration suite. Deno audits its own lock independently.
 
-These versions fix [the Effect advisory](https://github.com/advisories/GHSA-7589-6fvf-x4pw) and
-[the UUID advisory](https://github.com/advisories/GHSA-w5hq-g745-h8pq). They do not add dependencies to the published
-libraries. Review the overrides again when either parent changes, including the actual ORM callers. Config and SQL
-generation probes do not replace the interoperability suite against real databases.
-
-Regenerate pnpm's lock with `pnpm install --lockfile-only`. Deno can retain an old transitive resolution after an
-override changes. If that happens, use a disposable copy of the workspace manifests and existing Deno lock. Remove
-only the affected declarations in that copy, run the native lock-only install, restore the exact manifest bytes and
-run it again. Drizzle's optional Prisma peer can retain Prisma's graph, so this repair also needs to remove and restore
-Drizzle's root and interop declarations in the copy. Inspect the complete generated lock diff before adopting it;
-unrelated package versions must remain stable. Do not edit resolved lock entries by hand. Finish with
-`pnpm install --frozen-lockfile` and `deno install --lockfile-only --frozen-lockfile`, then check both advisory reports.
-Both lockfiles use glob 14.0.6 for archiver-utils and minimatch 11.0.10 for glob. Check these test-only dependencies
-and the cross-spawn override in both graphs after updating the container fixtures or the MCP example.
-
-CI installs pinned tools with the official Mise action and caches pnpm downloads and Deno modules. Check tools are lazy
+The pinned official action checks for the latest stable Mise on every job, including cache hits.
+Locally, use `mise self-update --minimum-release-age 0s` for a standalone install, or your package manager's
+upgrade command. Standalone users can enable `mise settings set self_update.auto true` once.
+The workspace leaves the update schedule of a shared workstation to its owner. Check tools are lazy
 in `mise.toml`, so each one downloads the first time its task runs.
 
 `mise.toml` names exact versions, and `mise.lock` records each version's download URL and SHA-256 for linux-x64,
@@ -131,9 +118,9 @@ and Renovate's both cover them. `mise run check:lock` runs `mise lock --check` o
 `mise lock` in Mise's safe mode when it bumps a tool, and `lockFileMaintenance` refreshes it weekly. The lock reads
 other platforms' checksums from release metadata; each is verified when that platform first installs from it. The source lane runs these repository checks:
 
-- `check:actions` runs jactionlint, zizmor and pinact on the workflows and local actions. zizmor and pinact use their
+- `lint:workflows` runs jactionlint, zizmor and pinact on the workflows. zizmor and pinact use their
   online audits only in GitHub Actions; local runs stay offline.
-- `check:shell` runs shellcheck on every shell script, and `check:lock` validates the Mise task graph.
+- `lint:scripts` runs shellcheck on every shell script, and `check:lock` validates the Mise task graph.
 - `check:lock` runs `mise lock --check`, which fails when a locked install would refuse a pinned tool.
 - `check:secrets` runs the pinned Gitleaks scanner on the available Git history. Git's native Trace2 status must also
   confirm that the selected patch traversal completed. Missing objects or incomplete status evidence fail the task,
@@ -141,41 +128,31 @@ other platforms' checksums from release metadata; each is verified when that pla
   `.gitleaksignore` is one exact fingerprint with a comment that says why it is not a secret. Never allow a whole file
   or a whole rule.
 
-CI selects affected packages with pnpm. The experimental Mise workspace graph includes development dependencies
-and currently rejects a cycle between Schema and Collection. Schema imports Collection in its runtime code,
-and Collection imports Schema in a browser fixture. Both dependencies belong in the package manifests.
+The package tests import one another's fixtures and public types. Mise project inference rejects cycles such
+as Authz and Capability. `check:packages` runs the package scripts through pnpm with `--no-sort` because they
+check source files independently. Keep the test dependencies declared.
 
 ## Install the contributor skills and lint rules
 
-From the Utils root, use Mise 2026.12.8 or newer to install the contributor skills.
+After reviewing the checkout, run `mise trust`, `mise install --locked` and `mise run setup`.
+Mise restores pnpm dependencies from the frozen lock when the inputs change. Run `mise run setup:skills`
+to sync the [work standard](../.agents/START.md) into `.agents/work-standard`. If the link is absent,
+inspect `mise skills ls` and check for an unmanaged directory at that path.
 
-```sh
-mise run prepare:skills
-```
+`mise run lint:code` depends on `setup:lint`. It fetches the Git object named in `mise.lock`,
+verifies its commit identity, and extracts only `standard/lint` into `.tmp/engineering-lint`.
+Run `mise run lint:code -- packages/streams` without installing an agent.
+See the [lint policy](../lint/README.md) for diagnostics.
 
-The task fetches the catalog pinned in `mise.lock`, then links it into `.agents/skills` and `.claude/skills`.
-The pinned [generated install tree](https://github.com/okikio/skills/tree/5b3957f43ea8092d09ecfe3047b8f88677716e66/plugins/okikio-guidance/skills)
-contains 29 self-contained skill directories. The [Skills source tree](https://github.com/okikio/skills/tree/main/skills)
-keeps authored skills under `skills/`. Its publication workflow bundles their shared documents into the generated tree.
-After installation, open the [Utils entrypoint](../.agents/START.md) and follow its links to the shared guides and handbook.
-
-Deno and Oxlint load their plugin from the locked npm archive. For linting, run `mise run prepare`, then `mise run check:lint`.
-Use `mise run check:lint -- packages/streams` for a focused check. See the [lint policy](../lint/README.md)
-for diagnostics. Restore missing lint dependencies with `mise run prepare`. For guidance problems,
-inspect `mise skills ls`. Resolve any unmanaged directory collision before retrying. Do not overwrite
-local work or edit the shared Mise store.
-
-For an upgrade, review the new guidance distribution’s `source.json` and bundled documents. Set `skills.engineering.ref` in `mise.toml` to the full distribution
-commit. Run `MISE_LOCKED=false mise lock` once, review member names, commits and checksums, and run
-`mise lock --check`. Repeat the setup above. Keep both Mise files together when committing or rolling back.
+To update, review upstream main, run `mise lock --bump --minimum-release-age 0s` and inspect the lock diff.
+Both skills and lint rules use the same locked commit. Check `mise run setup`,
+`mise run lint:code` and `mise run check:lock` before committing the lock.
 
 ## Rust toolchain
 
 The root `rust-toolchain.toml` owns the Rust channel, profile, components and target that build the `@okikio/hash`
 WebAssembly modules. `mise.toml` sets `idiomatic_version_file_enable_tools = ["rust"]`, so Mise reads that file and its
-`RUSTUP_TOOLCHAIN` matches it. Workflows set `MISE_DISABLE_TOOLS: rust`; only the `rust` lane installs Rust. That lane
-runs when the toolchain file, `packages/hash/rust/` or `tools/packages/wasm*` changes, or when the plan is broad. It runs
-`check:rust` (`cargo fmt --check` and `cargo clippy` with warnings denied) and `build:wasm -- --verify`, which rebuilds
+`RUSTUP_TOOLCHAIN` matches it. Workflows set `MISE_DISABLE_TOOLS: rust`; only the `verify:rust` job installs Rust. That job checks the Rust crates and rebuilds
 every module and fails when one differs from the committed file.
 
 `tools/security/secrets.ts` forwards native scanner arguments, stdout, stderr and nonzero exit status. For example,
@@ -189,88 +166,59 @@ installing a scanner.
 
 `check:security` runs `deno audit` and osv-scanner in the required source lane. Advisory databases change without a commit,
 so this check never reuses an earlier pass. An exception goes in `osv-scanner.toml` with a reason and an `ignoreUntil`
-date, and the check fails when an exception has expired. `mise run ci:act .github/workflows/ci.yml --event workflow_dispatch`
+date, and the check fails when an exception has expired. `mise run test:actions .github/workflows/ci.yml --event workflow_dispatch`
 runs one workflow locally with act, which needs Docker. Each job shows its setup directly. Restoring downloads does not skip tests, reuse an unverified build or imply a passing check. The release
 workflow reuses exact tested artifacts at the same revision.
 
-Successful work now writes the download cache explicitly. A read-only planner does not save a partially warmed
-store before the test jobs can populate it. Cache identity includes the operating system, CPU architecture, actual
-tool versions and native lockfiles; frozen installation still verifies dependencies after a restore. Every job runs on
-GitHub's hosted `ubuntu-latest` runner. The local actions under `.github/actions/` own the dependency download cache,
-the Deno compiler cache and native stack selection, so each workflow step names what it restores or saves.
+## Reproduce a CI job locally
 
-Browser, installed-package and container jobs also restore native Playwright downloads. Keys include the installed
-Playwright version, operating system release, architecture and selected browser set. Chromium has its own cache;
-the existing package and container preparation share an all-browser cache. Each native installer still runs with
-`--with-deps`, then each selected test runs against the current source. The cache does not contain Ubuntu packages,
-browser profiles or test results. Successful trusted runs can save downloads under GitHub's ordinary ref scope;
-PR cache writes cannot populate main or release caches. Cache failures fall back to normal installation.
+The [CI workflow](../.github/workflows/ci.yml) lists the same Mise tasks you can run locally.
+Start with the task printed on a failing job. Run `mise run verify` for the source, runtime, documentation
+and installed consumer checks. With Docker running, `mise run verify --full` runs the CI tasks in sequence,
+including browser installation, the Rust rebuild and all compatible SQL pairs. This can download large
+images and install system packages. Browser, Docker and database jobs need the resources listed in the
+[testing guide](../docs/maintenance/01-testing.md).
 
-Most jobs have a 10-minute limit. Each SQL target has 30 minutes. Ordinary PRs and the top of a native GitHub stack run every affected lane; the top
-compares its combined candidate with the ultimate stack base. Lower stack layers run only the source checks. A PR
-that joins a native stack after its last push is reselected on its next push or a rerun. Source checks include formatting, both lint engines and security scans. Merge groups, main pushes,
-manual dispatches and release qualification run every lane.
+| Task | What to check |
+| --- | --- |
+| `mise run lint` | Formatting, both code linters, workflows, scripts, security, contracts, locks and test ownership |
+| `mise run check:source` | Package checks, API docs, public types, host-specific type checks and skill drift |
+| `mise run verify:node` | Node tests, comparisons and native examples. Substitute `verify:deno` or `verify:bun` for the other hosts. |
+| `mise run verify:docs` | Runnable README and skill examples and consumer bundles |
+| `mise run verify:rust` | Rust checks and rebuild of committed Wasm |
+| `mise run verify:browser` | Install Chromium and run the native browser suite |
+| `mise run verify:packages` | Install browsers, test npm archives and rehearse JSR publication |
+| `mise run verify:postgres` | Start a disposable database and exercise workflow recovery |
+| `mise run verify:containers` | Install browser engines and run Docker recovery scenarios |
+| `mise run test:interop:targets` | List the compatible clients per server for `mise run test:interop` |
 
-Three changes keep the long lanes inside the limit:
+### Check a stack
 
-- **Shards.** The PostgreSQL and container suites run one test file at a time, so CI splits their files across
-  parallel jobs: two for PostgreSQL and three for containers (`--shard <index>/<total>`). Files are sorted by path
-  and dealt in turn, so each file runs in exactly one shard. Only the container shard that runs a browser test
-  installs the Playwright engines.
-- **Images.** `tests/fixtures/images.ts` pins every image the tests start, including the testcontainers Ryuk
-  sidecar. The container and PostgreSQL jobs load them from one Actions cache entry keyed by that file, and pull
-  only what the archive did not restore (`.github/actions/cache/image`). The PostgreSQL job starts its database
-  from that image each time the database lane runs.
-- **Documentation.** The README example check runs one document per CPU core. Each document keeps its own
-  temporary directory and runs its examples in order.
+Mark the last PR ready and push the complete stack to that branch. CI waits three minutes on a single
+runner before choosing jobs. A newer push cancels the older run. CI reads open PRs again after the wait
+so a newly added child can take over. It follows same-repository head and base branches, including
+ordinary stacked PRs without GitHub stack metadata. Each ready tip of a branching stack runs independently.
+A draft alone leaves its ready parent eligible. If a ready PR builds on that draft, only the ready tip
+runs. Restack and push the tip after changing a parent. If you close a child without merging it, dispatch
+CI on the newly exposed tip. When the relationship cannot be verified, CI runs all checks.
 
-The copyable examples run on Deno, Node and Bun in one job. A failure on one runtime does not hide the others, and any
-failure fails the job. The CI workflow runs no benchmark: tests own correctness, and timings from a
-shared runner are too noisy. Only the Measure workflow runs one, to compare claim throughput with the base.
+For the tip, Mise compares the checked-out merge with the base of the bottom PR. Preview the selection
+locally with `mise run --affected --affected-base origin/main --affected-explain --dry-run 'verify:*'`.
+To run a specific part of a failing test suite, use the shard printed on the job.
 
-Source checks fan out into two jobs after selection. The policy job checks formatting, lint, security and test registration.
-The packages job checks manifests, documentation and types. Both run with task-cache reuse disabled, retain per-task
-timings in their summaries, and must succeed for the shared source result to pass. Full planning starts with Node
-and selects all owners without restoring the workspace dependencies. Selective planning still uses pnpm's workspace graph.
+```sh
+mise run test -- --shard=1/2
+mise run test:node -- --shard=2/2
+mise run --force --task-cache off check:types
+```
 
-Check the repository's protected required check names before you merge a change to a job name.
+The first Deno shard also owns the isolated proxy test. Each host runs comparisons and examples once.
+Test reports list the candidate files and native shard when the runtime divides the work.
+Mise caches successful deterministic checks by their declared files. `outputs = []` lets tasks
+that only declare affected files run afresh when selected. Never cache a security audit, a database,
+a publication decision or the production of release archives. Deno caches downloads and compiler
+state in `DENO_DIR`. A restored Deno directory alone never skips a test. Use `mise run verify --fresh` to bypass Mise results.
 
-For complete checks before landing a stack, dispatch **CI** on its exact top branch. A lower layer reports its
-expensive checks as deferred and skips the required aggregate. It does not certify a passing top. The selected top's
-aggregate requires actual success from every selected lane and rejects missing, failed, cancelled or unexpectedly
-skipped work. Before landing only a lower prefix, dispatch the complete checks on that prefix. Repository branch
-rules must enforce the intended stack landing policy; this workflow does not change those rules.
-
-Affected runtime checks use package manifests to include changed packages and their transitive runtime, peer,
-optional and development consumers. Root compositions, tool tests, benchmarks and library comparisons remain in
-the selection. Empty owner lists mean all packages. Full checks and release checks retain the complete runtime
-matrix and the exact tested npm candidate handoff.
-
-Tests and fixtures declare their cross-package imports as native development dependencies. The import-ownership
-test parses the actual source and verifies that the planner retains each observed consumer, including type imports
-and literal dynamic imports. Computed module addresses require a complete runtime selection. Git renames retain
-both the old and new paths so moving a file cannot hide its previous package's consumers. These development edges
-do not change the runtime dependency graph used to build or publish npm candidates.
-
-The source, runtime and documentation cohorts also use the native Deno compiler cache (`.github/actions/cache/deno`). It stores only Deno's
-module analysis, compiler databases and generated code, separately from dependency downloads. Deno still checks
-current source and executes each selected command. Full CI and release checks reuse this state by default. Select
-**fresh** when dispatching CI or Release to bypass compiler-state restore and save during a diagnostic run.
-Selecting all checks and rebuilding compiler state are separate choices. This cache is neither a test-success
-receipt nor a release artifact.
-
-Pull requests select affected owners and resource lanes. Merge groups, main pushes,
-manual qualification and releases run the full plan. Each selected job executes its
-checks, including all compatible SQL pairs. A failed, skipped or missing selected
-job fails the aggregate. Configure branch protection to require the merge queue
-and its Required checks job. A selective PR check alone cannot enforce this policy.
-
-A new PR run cancels the preceding run for that PR. Ordinary manual CI uses the exact source SHA
-as its concurrency identity, so an automatic PR update cannot interrupt a complete manual check. The single
-pending slot coalesces ordinary requests with the same inputs; it does not skip a request already running or
-reuse its test result. Each **fresh** attempt has its own identity and executes independently. Changeset checks
-restore shared downloads. Only successful main pushes can save them.
-
-Read [testing](../docs/maintenance/01-testing.md), [packaging](../docs/maintenance/02-packaging.md),
-[releases](../docs/maintenance/03-releases.md) and [artifact ownership](../docs/maintenance/05-artifacts.md) for the contracts
-behind these commands. JSR renders API reference from public source comments; longer explanations belong in `docs/`.
+Dispatch **CI** to run all jobs immediately. Main pushes and merge queues always run the full matrix.
+**Release** calls that same workflow with fresh checks and retains the tested npm archives. See
+[release recovery](../docs/maintenance/03-releases.md) before retrying a partial publication.

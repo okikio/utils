@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #MISE description="Check authored shell scripts with shellcheck"
-#MISE hide=true
+#MISE alias="check:shell"
 #MISE depends=[]
 # Authored shell is every tracked or new file ending in .sh, or starting with a shell shebang.
-# Workflow run steps are checked separately, through jactionlint in check:actions.
+# Workflow run steps are checked separately, through jactionlint in lint:workflows.
 set -euo pipefail
 files=()
 while IFS= read -r -d '' path; do

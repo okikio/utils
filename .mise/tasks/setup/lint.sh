@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Install the shared lint rules from the locked work standard"
-#MISE sources=["mise.lock", ".mise/tasks/prepare/lint.sh"]
+#MISE sources=["mise.lock", ".mise/tasks/setup/lint.sh"]
 #MISE outputs=[".tmp/engineering-lint/plugin.ts"]
 set -euo pipefail
 # Keep lint independent of agent installation. Git verifies the fetched tree

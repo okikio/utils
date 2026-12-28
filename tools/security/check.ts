@@ -16,6 +16,7 @@
  * Run it with `mise run check:security`. It needs network access to both advisory databases.
  * @module
  */
+import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

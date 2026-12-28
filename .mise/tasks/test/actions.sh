@@ -2,7 +2,7 @@
 #MISE description="Run a GitHub Actions workflow locally with act"
 #MISE hide=true
 #MISE depends=[]
-# Example: mise run ci:act .github/workflows/ci.yml --event workflow_dispatch
+# Example: mise run test:actions .github/workflows/ci.yml --event workflow_dispatch
 # The first argument is the workflow file. `--event <name>` selects the event
 # (act's default is push); every other argument goes to act unchanged.
 # act needs a running Docker daemon. act is a lazy tool in mise.toml, installed on first use.

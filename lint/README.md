@@ -1,13 +1,16 @@
 # Lint Utils source
 
-Run `mise run prepare` to restore the locked lint package
-before running `mise run check:lint`. To inspect each engine separately, run `deno lint` and
+Run `mise run lint:code` to restore the locked rules and check authored files. To inspect each engine separately, run `deno lint` and
 `oxlint --config lint/oxlint.json` from the repository root. Both accept a file or directory.
 
 | Rule | How to resolve it |
 | --- | --- |
 | `okikio-utils/public-imports` | Replace an internal source filename with the package’s declared public entrypoint. |
 | `okikio-utils/portable-test` | Use a portable API in a shared test. Put cases that require Deno in the suite that owns that host. |
+| `okikio/plain-ternary` | Give compound conditions a name. Use a guard or a switch for more than two outcomes. |
+| `okikio/one-operation` | Declare one operation per `*.definition.ts` and one handler per `*.handler.ts`. |
+| `okikio/every-row` | Scope updates and deletes with `where`. Document deliberate full-table writes with `Every row:`. |
+| `okikio/hover-only` | Make controls reachable without hovering. |
 | `okikio/portable-test` | Use `node:test`, and remove `test.only`. |
 | `okikio/no-skill-import` | Use a project dependency for application code. |
 | `okikio/export-docs` | Explain each publicly exported local declaration in an attached TSDoc comment. |
@@ -25,7 +28,7 @@ explains each one.
 
 `deno.jsonc` lists them below `lint.rules.exclude`, and a test keeps that list equal to `lint/oxlint.json`.
 
-| Rule | Findings on 2026-12-25 | What it needs |
+| Rule | Findings at review | What it needs |
 | --- | ---: | --- |
 | `compact`, `named-types`, `guard` | 994 | `--fix` does all of it. Run it in a change of its own, after the open pull requests merge |
 | `root-import` | 91 | Named mappings such as `#src/*`, because Bun does not read `#/*` |
@@ -35,17 +38,9 @@ explains each one.
 | `file-name`, `folder-prefix`, `typescript` | 31 | New names, and TypeScript for the files in this folder |
 | `std-expect` | 28 | Tests that still use `node:assert` |
 
-Both engines load `lint/engineering.mjs`. It keeps the rules already locked in `package.json` and adds
-only `plain-bench` from [Skills PR 29](https://github.com/okikio/skills/pull/29). The newer plugin also
-changes how existing rules check names and SQL. Adopt those changes separately, then remove the
-adapter and the old dependency together.
-
-`mise run prepare:lint` extracts `standard/lint` from the revision in `mise.lock` before
-`mise run check:lint`. This works without installing agent guidance. After the Skills stack lands,
-set `skills.work-standard.ref` to `main`, run `MISE_LOCKED=false mise lock --bump --minimum-release-age 0s`,
-review the lock diff and run `mise run check:lint`.
-
-Run `mise run check:lint` to test both engines at the 500-line boundary.
+Both engines load the same package from a reviewed revision of
+[okikio/skills](https://github.com/okikio/skills/tree/main/standard/lint). Follow the [Mise update steps](../tools/README.md#install-the-contributor-skills-and-lint-rules) to change the shared revision.
+Run `mise run lint:code` to test both engines at the 500-line boundary.
 Comment presence is mechanical. Review the explanation against the actual contract.
 
 The portable-test rule uses the runner's test classification. A Deno-only test may use Deno APIs, and a portable test

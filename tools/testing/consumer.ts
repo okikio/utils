@@ -1,4 +1,5 @@
 /** Reuse canonical ownership tests against installed JavaScript artifacts outside the source checkout. */
+import { argv, env as hostEnv, execPath, version as hostVersion } from 'node:process';
 import { mkdir, mkdtemp, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { resolver } from './resolve.ts';
 import { createRequire } from 'node:module';
@@ -9,7 +10,7 @@ import { createHash } from 'node:crypto';
 import type ts from 'typescript';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const selected = process.argv[2] ??
+const selected = argv[2] ??
 	(JSON.parse(await readFile(join(root, '.tmp/artifacts/npm/consumer-location.json'), 'utf8')) as { directory: string })
 		.directory;
 const consumer = await realpath(selected);
@@ -17,7 +18,7 @@ if (consumer === resolve(root) || consumer.startsWith(root)) {
 	throw new Error('Artifact tests require an installed consumer outside the source checkout.');
 }
 const resolveInstalled = await resolver(consumer);
-const compiler = createRequire(join(root, 'package.json'))('typescript') as typeof ts;
+const compiler = createRequire(import.meta.url)('typescript') as typeof ts;
 const resolvedArtifacts: Record<string, string> = {};
 for (
 	const name of [
@@ -393,7 +394,7 @@ await writeFile(
 );
 const results = [];
 results.push(
-	await run('deno-public-types', process.env.UTILS_DENO ?? 'deno', [
+	await run('deno-public-types', hostEnv.UTILS_DENO ?? 'deno', [
 		'check',
 		'--config',
 		denoConfig,
@@ -401,7 +402,7 @@ results.push(
 	]),
 );
 results.push(
-	await run('deno-runtime-input-io', process.env.UTILS_DENO ?? 'deno', [
+	await run('deno-runtime-input-io', hostEnv.UTILS_DENO ?? 'deno', [
 		'test',
 		'--config',
 		denoConfig,
@@ -414,8 +415,8 @@ results.push(
 	]),
 );
 results.push(
-	await run('public-types', process.execPath, [
-		join(root, 'node_modules/typescript-native/bin/tsc'),
+	await run('public-types', execPath, [
+		join(root, 'node_modules/typescript/bin/tsc'),
 		'--project',
 		join(directory, 'tsconfig.json'),
 		'--pretty',
@@ -423,13 +424,13 @@ results.push(
 	]),
 );
 results.push(
-	await run('isolated-host-types', process.execPath, [
+	await run('isolated-host-types', execPath, [
 		join(root, 'tools/testing/portable.ts'),
 		consumer,
 	]),
 );
 results.push(
-	await run('node-runtime-input-io', process.execPath, [
+	await run('node-runtime-input-io', execPath, [
 		'--import',
 		'@okikio/duration/polyfill',
 		'--import',
@@ -440,9 +441,9 @@ results.push(
 		...shared,
 	]),
 );
-if (process.env.UTILS_BUN !== undefined) {
+if (hostEnv.UTILS_BUN !== undefined) {
 	results.push(
-		await run('bun-runtime-input-io', process.env.UTILS_BUN, [
+		await run('bun-runtime-input-io', hostEnv.UTILS_BUN, [
 			'test',
 			// Match the source runner: finite retry schedules can exceed Bun's 5s default.
 			'--timeout',
@@ -463,7 +464,7 @@ await writeFile(
 			checkedAt: new Date().toISOString(),
 			consumer,
 			fixtureDirectory: directory,
-			node: process.version,
+			node: hostVersion,
 			resolvedArtifacts,
 			archives,
 			typeChecks: {

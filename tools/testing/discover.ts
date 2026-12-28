@@ -4,7 +4,7 @@ import { join, sep } from 'node:path';
 
 import { classify, Ignored, isTestPath, type Runtime, type TestFile, TestPattern } from './family.ts';
 
-export { classify, usesBrowser } from './family.ts';
+export { classify } from './family.ts';
 export type { Family, Runtime, TestFile } from './family.ts';
 
 /** Native globs traverse only selected source directories; this module classifies the discovered tests. */
@@ -51,23 +51,6 @@ function testPath(filter: string): string {
 	return path;
 }
 
-/**
- * Return the files for CI shard `index` of `total`, counting from 1. Files are sorted by path and
- * dealt in turn, so each shard's list is stable across runs and every file runs in exactly one shard.
- *
- * @example Three shards of the container tests
- * ```ts
- * const mine = shard(files.filter((file) => file.family === 'containers'), 2, 3);
- * ```
- */
-export function shard(files: readonly TestFile[], index: number, total: number): readonly TestFile[] {
-	if (!Number.isSafeInteger(total) || total < 1 || !Number.isSafeInteger(index) || index < 1 || index > total) {
-		throw new RangeError(`A shard is <index>/<total> with 1 <= index <= total; received ${index}/${total}.`);
-	}
-	return files.toSorted((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
-		.filter((_, position) => position % total === index - 1);
-}
-
 /** Select exact files or directory prefixes, rejecting typos instead of silently running an empty suite. */
 export function select(files: readonly TestFile[], filters: readonly string[]): readonly TestFile[] {
 	if (filters.length === 0) return files;
@@ -107,4 +90,16 @@ export function denoTargets(
 	if (excluded.some((path) => path.includes(','))) return ordinary;
 	const ignore = [...excluded, ...Array.from(Ignored, (name) => '**/' + name + '/**')];
 	return ['--ignore=' + ignore.join(','), ...roots, ...ordinary.filter((path) => !path.startsWith('packages/'))];
+}
+
+/** The runtime partitions the admitted files. A separate proxy process belongs to shard one only. */
+export function shard(command: string, value: string | undefined, files: number): { flag?: string; first: boolean } {
+	if (value === undefined) return { first: true };
+	if (command !== 'deno' && command !== 'node') throw new TypeError('Only Deno and Node source tests support --shard.');
+	const match = /^([1-9]\d*)\/([1-9]\d*)$/u.exec(value);
+	if (!match || Number(match[1]) > Number(match[2]) || Number(match[2]) > files) {
+		throw new RangeError('Use --shard=INDEX/COUNT with 1 <= INDEX <= COUNT <= ' + files + ' test files.');
+	}
+	const flag = command === 'deno' ? '--shard=' : '--test-shard=';
+	return { flag: flag + value, first: match[1] === '1' };
 }

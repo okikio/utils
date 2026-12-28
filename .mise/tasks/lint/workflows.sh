@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-#MISE description="Validate the GitHub Actions workflows and local actions"
-#MISE hide=true
+#MISE description="Validate the GitHub Actions workflows"
+#MISE alias="check:actions"
 #MISE depends=[]
 # Three pinned tools, each owning one part of the workflow check:
 # - jactionlint (jdx's actionlint fork): syntax, expressions, permissions and script injection,

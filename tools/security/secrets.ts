@@ -5,6 +5,7 @@
  * and are removed before it returns; their argument records are never included in diagnostics.
  * @module
  */
+import process from 'node:process';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { constants, tmpdir } from 'node:os';

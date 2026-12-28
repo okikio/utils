@@ -1,11 +1,12 @@
 /** Check public consumers with one host's types at a time, optionally against installed npm archives. @module */
+import { argv, execPath, version } from 'node:process';
 import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const consumer = process.argv[2] === undefined ? root : resolve(process.argv[2]);
+const consumer = argv[2] === undefined ? join(root, 'tests') : resolve(argv[2]);
 await mkdir(join(consumer, '.tmp', 'artifacts'), { recursive: true });
 const directory = await mkdtemp(join(consumer, '.tmp/artifacts/portable-types-'));
 await cp(join(root, 'tests/types'), directory, { recursive: true });
@@ -16,7 +17,7 @@ const environments = {
 	worker: { lib: ['esnext', 'webworker'], types: [] },
 	node: { lib: ['esnext'], types: ['node'] },
 } as const;
-const compiler = join(root, 'node_modules/typescript-native/bin/tsc');
+const compiler = join(root, 'node_modules/typescript/bin/tsc');
 const results = [];
 for (const [name, environment] of Object.entries(environments)) {
 	const config = join(directory, `${name}.json`);
@@ -42,7 +43,7 @@ for (const [name, environment] of Object.entries(environments)) {
 			2,
 		) + '\n',
 	);
-	const result = spawnSync(process.execPath, [compiler, '--project', config, '--pretty', 'false'], {
+	const result = spawnSync(execPath, [compiler, '--project', config, '--pretty', 'false'], {
 		cwd: consumer,
 		encoding: 'utf8',
 		timeout: 120_000,
@@ -61,8 +62,8 @@ await writeFile(
 		{
 			consumer,
 			directory,
-			node: process.version,
-			compiler: JSON.parse(await readFile(join(root, 'node_modules/typescript-native/package.json'), 'utf8')).version,
+			node: version,
+			compiler: JSON.parse(await readFile(join(root, 'node_modules/typescript/package.json'), 'utf8')).version,
 			results,
 		},
 		null,

@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import plugin from './engineering.mjs';
+import plugin from '../.tmp/engineering-lint/plugin.ts';
 import { parse } from '@std/jsonc';
 
 const enabled = Object.keys(JSON.parse(readFileSync('lint/oxlint.json', 'utf8')).rules);
@@ -19,13 +19,11 @@ test('both engines enforce the enabled rules without guidance installed', () => 
 	mkdirSync('.tmp', { recursive: true });
 	const root = mkdtempSync('.tmp/lint-');
 	try {
-		for (const shared of ['node_modules/@okikio/engineering-lint', '.tmp/engineering-lint']) {
-			cpSync(shared, join(root, shared), { recursive: true, dereference: true });
-		}
+		const shared = '.tmp/engineering-lint';
+		cpSync(shared, join(root, shared), { recursive: true, dereference: true });
 		for (
 			const path of [
 				'lint/public-imports.mjs',
-				'lint/engineering.mjs',
 				'lint/portable.mjs',
 				'lint/deno.mjs',
 				'lint/oxlint.mjs',
@@ -41,7 +39,7 @@ test('both engines enforce the enabled rules without guidance installed', () => 
 			JSON.stringify({
 				lint: {
 					rules: { exclude: off },
-					plugins: ['./lint/deno.mjs', './lint/engineering.mjs'],
+					plugins: ['./lint/deno.mjs', './.tmp/engineering-lint/plugin.ts'],
 				},
 			}),
 		);
@@ -65,6 +63,13 @@ test('both engines enforce the enabled rules without guidance installed', () => 
 				assert.equal(fix.status, 0, fix.stderr + fix.stdout);
 				assert.equal(readFileSync(join(root, 'api.ts'), 'utf8'), "export * from '@okikio/format/csv';\n");
 			}
+			for (const choice of ['a && b ? 1 : 0', 'a ? 1 : b ? 2 : 3']) {
+				const result = lint(`const pick = (a: boolean, b: boolean) => ${choice};\nvoid pick;\n`);
+				assert.equal(result.status, 1, result.log);
+				assert.match(result.log, /plain-ternary/);
+			}
+			const simple = lint('const pick = (ready: boolean) => ready ? 1 : 0;\nvoid pick;\n');
+			assert.equal(simple.status, 0, simple.log);
 			const valid = lint(existing);
 			assert.equal(valid.status, 0, valid.log);
 			const invalid = lint(

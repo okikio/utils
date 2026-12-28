@@ -1,8 +1,7 @@
-min_version = "2026.12.8"
-
 # Task families are the common local/CI interface. Helpers live under tools/;
 # package source and tests keep their own runtime and resource contracts.
 [settings]
+task.source_freshness_hash_contents = true
 task.output = "keep-order"
 jobs = 4
 experimental = true
@@ -21,7 +20,7 @@ auto_sync = true
 
 [skills.work-standard]
 source = "git::https://github.com/okikio/skills.git"
-# Keep the lint rules and the optional guidance on the same revision until Skills PR 29 merges.
+# Track the review stack until okikio/skills#29 lands. The lock pins the same revision for both consumers.
 ref = "codex/lint-hover"
 path = "standard"
 
@@ -30,36 +29,68 @@ _.file = { path = [".env", ".env.local"], redact = true }
 _.path = ["node_modules/.bin"]
 
 [tools]
-bun = "1.4.5"
-deno = "2.9.8"
-node = "26.13.1"
-pnpm = "12.21.0"
+bun = "1.5.0"
+deno = "2.9.10"
+node = "26.15.1"
+pnpm = "12.31.0"
 
 # Check tools. Mise installs each lazy tool the first time a task runs its command,
 # so a contributor who never runs that check never downloads it.
-act = { version = "0.2.98", lazy = true }
-yq = { version = "4.54.3", lazy = true }
+act = { version = "0.2.99", lazy = true }
+yq = { version = "4.55.1", lazy = true }
 gitleaks = { version = "8.30.1", lazy = true }
-jactionlint = { version = "2.6.0", lazy = true }
-osv-scanner = { version = "2.7.1", lazy = true }
-fnox = { version = "1.53.0", lazy = true, lazy_bins = ["fnox"] }
-"npm:oxlint" = { version = "1.98.0", lazy = true, lazy_bins = ["oxlint"] }
+"github:jdx/arbitre" = { version = "2.7.2", lazy = true, lazy_bins = ["jactionlint"] }
+osv-scanner = { version = "2.8.1", lazy = true }
+fnox = { version = "1.55.0", lazy = true, lazy_bins = ["fnox"] }
+"npm:oxlint" = { version = "1.99.0", lazy = true, lazy_bins = ["oxlint"] }
 pinact = { version = "5.0.2", lazy = true }
-shellcheck = { version = "0.11.0", lazy = true }
-zizmor = { version = "1.32.0", lazy = true }
+shellcheck = { version = "0.12.0", lazy = true }
+zizmor = "1.33.1"
 
-[tasks."prepare"]
-description = "Install the declared workspace dependencies"
-depends = ["prepare:node", "prepare:lint"]
+[deps.pnpm]
+auto = true
+run = "pnpm install --frozen-lockfile"
 
-[tasks."prepare:skills"]
-description = "Fetch and link the locked contributor skills for Codex and Claude"
+# Only checks with no external state can reuse a successful result. Explicit empty
+# outputs without a cache keep a selected integration task fresh on every run.
+[task_templates.code]
+sources = [
+  "to", "mise.lock", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "deno.jsonc", "deno.lock",
+  "tsconfig.json", "tsdown.config.ts", ".gitignore", ".npmrc", ".mise/tasks/**/*", ".github/workflows/*",
+  "packages/**/*", "tests/**/*", "tools/**/*", "bench/**/*", "examples/**/*", "contracts/**/*", "lint/**/*",
+  "!**/*.md", "!**/*.bench.ts", "!@gitignore",
+]
+outputs = []
+
+[tasks."verify:docs"]
+sources = [
+  "to", "mise.lock", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "deno.jsonc", "deno.lock",
+  "tsconfig.json", "tsdown.config.ts", ".gitignore", ".mise/tasks/**/*", ".github/workflows/*", "packages/**/*", "tools/**/*",
+  "docs/**/*", "tests/**/*", "bench/**/*", "examples/**/*", "skills/**/*", "*.md", "contracts/**/*",
+  "!@gitignore",
+]
+outputs = []
+description = "Run the documentation examples and check bundle sizes"
+run = ["mise run test:docs", "mise run test:bundles"]
+
+[tasks."ci:plan"]
+description = "Select checks for the tip of a pull request stack or list the full CI matrix"
+run = "node tools/testing/plan.ts"
+
+[tasks.setup]
+alias = "prepare"
+description = "Install workspace dependencies, shared lint rules and contributor skills"
+depends = ["setup:skills", "setup:lint"]
+
+[tasks."setup:skills"]
+alias = "prepare:skills"
+description = "Fetch and link the locked contributor skills under .agents"
 env = { MISE_SKILLS_FETCH = "true" }
 run = ["mise install --locked", "mise skills sync"]
 
 [tasks."check"]
 description = "Check source contracts, package owners and repository workflows"
-depends = ["check:**"]
+depends = ["lint", "check:source", "check:jsr", "check:rust"]
 
 [tasks."test"]
 alias = "test:deno"
@@ -88,27 +119,6 @@ description = "Build or verify committed Rust/Wasm modules with explicit owner a
 raw_args = true
 run = "node tools/packages/wasm/mod.ts"
 
-[tasks."verify"]
-description = "Check source, portable runtimes and supported installed consumers"
-run = [
-  "mise run --force --task-cache off check",
-  "mise run test:deno",
-  "mise run test:comparisons -- deno",
-  "mise run test:examples -- --runtime deno",
-  "mise run test:node",
-  "mise run test:comparisons -- node",
-  "mise run test:examples -- --runtime node",
-  "mise run test:bun",
-  "mise run test:comparisons -- bun",
-  "mise run test:examples -- --runtime bun",
-  "mise run test:docs",
-  "mise run test:bundles",
-  "mise run test:npm",
-  "mise run test:consumer",
-  "mise run test:browser:artifact",
-  "mise run check:jsr",
-]
-
 [tasks."release"]
 description = "Preview the Sampo release plan without changing versions"
 run = "node tools/releases/plan.ts"
@@ -118,30 +128,72 @@ description = "Record a changeset with native Sampo package selection"
 raw_args = true
 run = "pnpm exec sampo add"
 
+[tasks."release:links"]
+description = "Check the selected JSR repository links"
+run = "node tools/releases/links.ts"
+
 [tasks."release:version"]
+raw_args = true
 description = "Prepare Sampo versions and project them into Deno manifests"
 run = "node tools/releases/plan.ts --write"
 
 [tasks."release:status"]
-description = "Check a tagged release on npm and JSR and show JSR backfill requirements"
+description = "Check tagged or workspace versions, npm downloads and JSR package registration"
 run = "node tools/releases/status.ts"
+
+[tasks."fmt:docs"]
+description = "Format code in Markdown guides with two spaces and rebuild skill references"
+run = "node tools/skills/catalog.ts --format"
+
+[tasks."skills:catalog"]
+description = "Build the umbrella recipes and focused API pages from package skills and TypeScript declarations"
+run = "node tools/skills/catalog.ts"
+
+[tasks."check:skills"]
+sources = [
+  "to", "mise.lock", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "deno.jsonc", "deno.lock",
+  "tsconfig.json", ".gitignore", "packages/**/*", "tools/skills/**/*", "tools/package.json", "docs/**/*",
+  "skills/**/*", "examples/**/*", "tests/**/*", "*.md", ".agents/*.md", "!@gitignore",
+]
+outputs = []
+cache = { enabled = true }
+description = "Check package skills, umbrella recipes and module references for drift"
+run = "node tools/skills/catalog.ts --check"
 
 [tasks."release:publish"]
 description = "Publish one explicit registry target, or inspect it with --check"
 raw_args = true
 run = "node tools/releases/publish.ts"
 
-[tasks."ci:plan"]
-hide = true
-description = "Select CI lanes from exact Git revisions and pnpm's native dependency graph"
-raw_args = true
-run = "node tools/workspace/ci/plan.ts"
+[tasks."test:interop:targets"]
+description = "List independent PostgreSQL interoperability jobs"
+run = "node tools/testing/interop/matrix.ts"
 
-[tasks."ci:run"]
-hide = true
-description = "Execute one admitted CI lane through native package and task owners"
-raw_args = true
-run = "node tools/workspace/ci/execute.ts"
+[tasks."verify:rust"]
+sources = [
+  "to", "mise.lock", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "deno.jsonc", "deno.lock",
+  "tsconfig.json", ".gitignore", "rust-toolchain.toml", "Cargo.toml", "Cargo.lock", "crates/**/*",
+  "packages/hash/**/*", "tools/packages/wasm/**/*",
+  "tools/package.json", ".mise/tasks/test/crates.sh", "!@gitignore",
+]
+outputs = []
+description = "Check Rust contracts and reproduce the committed WebAssembly"
+run = ["mise run check:rust", "mise run test:crates", "mise run build:wasm -- --verify"]
+
+[tasks."verify:browser"]
+extends = "code"
+description = "Install Chromium and check native browser contracts"
+run = ["mise run prepare:browser -- chromium --with-deps", "mise run test:browser"]
+
+[tasks."verify:packages"]
+sources = [
+  "to", "mise.lock", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "deno.jsonc", "deno.lock",
+  "tsconfig.json", "tsdown.config.ts", ".gitignore", ".npmrc", "LICENSE", ".mise/tasks/**/*", ".github/workflows/*",
+  "packages/**/*", "tools/**/*", "tests/**/*", "bench/**/*", "examples/**/*", "contracts/**/*", "!@gitignore",
+]
+outputs = []
+description = "Exercise installed archives and rehearse JSR publication"
+run = ["mise run prepare:browser -- --with-deps", "mise run test:packages", "mise run check:jsr"]
 
 [tasks."build:exports"]
 description = "Regenerate umbrella forwarding modules from focused package exports"
@@ -160,18 +212,26 @@ raw_args = true
 run = "node tools/contracts/check.ts"
 
 [tasks."check:docs"]
+extends = "code"
+cache = { enabled = true }
 description = "Check the TSDoc of every public export with deno doc --lint"
 hide = true
 raw_args = true
 run = "deno run --frozen --allow-read --allow-env --allow-run=deno tools/packages/docs.ts"
 
-[tasks."check:format"]
-alias = "fmt"
+[tasks."lint:format"]
+alias = ["fmt", "check:format"]
 description = "Check formatting without modifying authored files"
 raw_args = true
 run = "deno fmt --check"
 
 [tasks."check:lock"]
+sources = [
+  "to", "mise.lock", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "deno.jsonc", "deno.lock",
+  "tsconfig.json", ".gitignore", ".mise/**/*", "rust-toolchain.toml", "!@gitignore",
+]
+outputs = []
+cache = { enabled = true, command_inputs = ["mise --version"] }
 description = "Check tool pins and validate the Mise task graph"
 hide = true
 run = [
@@ -180,16 +240,26 @@ run = [
 ]
 
 [tasks."check:packages"]
+sources = [
+  "to", "mise.lock", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "deno.jsonc", "deno.lock",
+  "tsconfig.json", ".gitignore", "packages/**/*", "tools/**/*", "tests/**/*", "bench/**/*", "examples/**/*",
+  "contracts/**/*", ".sampo/**/*", "*.md", "!@gitignore",
+]
+outputs = []
+cache = { enabled = true }
 description = "Check package ownership, public exports and versions before checking each workspace member"
 hide = true
 run = [
   "deno run --frozen --allow-read --allow-env --allow-run=pnpm tools/packages/check.ts",
   "deno run --frozen --allow-read --allow-env --allow-ffi --allow-run=pnpm tools/packages/exports.ts --check",
   "node tools/releases/versions.ts check",
-  "pnpm --config.verifyDepsBeforeRun=error --filter \"./packages/**\" --filter ./tools --fail-if-no-match --no-sort --workspace-concurrency 4 -r exec pnpm --config.verifyDepsBeforeRun=error run check",
+  # Test dependencies form cycles. pnpm can check each member once without sorting them.
+  'pnpm --filter "./packages/**" --filter ./tools --fail-if-no-match --no-sort --workspace-concurrency 4 -r run check',
 ]
 
 [tasks."check:portable"]
+extends = "code"
+cache = { enabled = true }
 description = "Compile browser, worker and Node consumer views without unrelated runtime globals"
 hide = true
 run = "node tools/testing/portable.ts"
@@ -211,6 +281,8 @@ hide = true
 run = "node tools/security/check.ts"
 
 [tasks."check:tests"]
+extends = "code"
+cache = { enabled = true }
 description = "Check test ownership and pinned Hono fixture coverage"
 hide = true
 run = [
@@ -219,17 +291,19 @@ run = [
 ]
 
 [tasks."check:types"]
+extends = "code"
+cache = { enabled = true }
 description = "Compile source and public inference fixtures"
 hide = true
-run = "node node_modules/typescript-native/bin/tsc --pretty false --project tsconfig.json"
+run = "node node_modules/typescript/bin/tsc --pretty false --project tsconfig.json"
 
 [tasks."check:wasm"]
 description = "Check that committed hash WebAssembly modules match their Rust source"
 hide = true
-# Byte comparison only. Rebuilds, benchmarks and execution tests always run.
+# Byte comparison only. Rebuilds and benchmarks have separate tasks.
 cache = { enabled = true }
 sources = [
-  "mise.toml", "mise.lock", "package.json", "pnpm-lock.yaml", "rust-toolchain.toml",
+  "to", "mise.lock", "package.json", "pnpm-lock.yaml", "rust-toolchain.toml",
   "tools/package.json", "tools/packages/wasm/*.ts", "packages/hash/rust/**/*",
   "packages/hash/rust/.cargo/**/*", "packages/hash/rust/.gitignore",
   "packages/hash/wasm/manifest.json", "packages/hash/wasm/raw/*.wasm", "packages/hash/wasm/packed/*.ts",
@@ -318,31 +392,25 @@ hide = true
 raw_args = true
 run = "node tools/testing/run.ts soak"
 
-[tasks."ci:source"]
-description = "Qualify source before runtime and artifact checks"
-hide = true
-depends = ["ci:source:policy", "ci:source:packages"]
-
-[tasks."ci:source:policy"]
+[tasks."lint"]
 description = "Check source policy, workflow security and test registration"
-hide = true
 depends = [
-  "check:format",
-  "check:lint",
+  "lint:format",
+  "lint:code",
   "check:security",
   "check:tests",
   "check:wasm",
   "check:contracts",
-  "check:actions",
-  "check:shell",
+  "lint:workflows",
+  "lint:scripts",
   "check:lock",
   "check:secrets",
 ]
 
-[tasks."ci:source:packages"]
+[tasks."check:source"]
 description = "Check package declarations, public docs and runtime type compatibility"
 hide = true
-depends = ["check:packages", "check:docs", "check:types", "check:portable"]
+depends = ["check:packages", "check:docs", "check:types", "check:portable", "check:skills"]
 
 [tasks."bench:challengers"]
 description = "Record counterbalanced independent HTTP implementation measurements"
@@ -355,7 +423,6 @@ run = "node tools/bench/challenger/repeat.ts"
 description = "Measure concurrent PostgreSQL workflow claims against an explicit disposable database"
 hide = true
 raw_args = true
-depends = ["prepare:node"]
 run = "deno run --frozen -A tools/bench/claim.ts"
 
 [tasks."bench:compare"]
@@ -413,14 +480,13 @@ run = "node tools/bench/profile/mod.ts"
 description = "Measure bounded PostgreSQL queue completion batches against an explicit disposable database"
 hide = true
 raw_args = true
-depends = ["prepare:node"]
 run = "deno run --frozen -A tools/bench/queue.ts"
 
 [tasks."prepare:browser"]
 description = "Install selected browser revisions from the pinned Playwright package"
 hide = true
 raw_args = true
-run = "node node_modules/playwright/cli.js install"
+run = "node tools/node_modules/playwright/cli.js install"
 
 [tasks."prepare:challengers"]
 description = "Emit the pinned competitor fixture for comparison tests and benchmarks"
@@ -428,7 +494,56 @@ hide = true
 run = "node tools/bench/challenger/prepare.ts"
 
 [tasks."test:interop"]
+extends = "code"
 description = "Run the SQL package through every ORM, driver, pooler and PostgreSQL-compatible server with Docker"
 hide = true
 raw_args = true
 run = "node tools/testing/run.ts interop"
+
+[tasks."verify:postgres"]
+extends = "code"
+description = "Exercise queue and workflow recovery on a fresh database"
+run = "mise run db:fixture -- mise run test:postgres"
+
+[tasks."verify:containers"]
+extends = "code"
+description = "Run all container tests with the pinned cleanup sidecar"
+run = """
+mise run prepare:browser -- chromium firefox webkit --with-deps
+export RYUK_CONTAINER_IMAGE="$(node --input-type=module -e 'import { Ryuk } from "./tests/fixtures/images.ts"; console.log(Ryuk)')"
+mise run test:containers
+"""
+
+[tasks."verify:deno"]
+extends = "code"
+cache = { enabled = true, env = ["UTILS_TEST_SHARD", "CI", "NODE_OPTIONS", "DENO_BIN", "UTILS_TEST_NODE", "UTILS_BUN"] }
+description = "Run source tests, comparison fixtures and examples on deno"
+shell = "bash -ec"
+run = """
+mise run test:deno -- ${UTILS_TEST_SHARD:+--shard="$UTILS_TEST_SHARD"}
+if [[ -z "${UTILS_TEST_SHARD:-}" || "$UTILS_TEST_SHARD" == 1/* ]]; then
+  mise run test:comparisons -- deno
+  mise run test:examples -- --runtime deno
+fi
+"""
+
+
+[tasks."verify:node"]
+extends = "code"
+cache = { enabled = true, env = ["UTILS_TEST_SHARD", "CI", "NODE_OPTIONS", "DENO_BIN", "UTILS_TEST_NODE", "UTILS_BUN"] }
+description = "Run source tests, comparison fixtures and examples on node"
+shell = "bash -ec"
+run = """
+mise run test:node -- ${UTILS_TEST_SHARD:+--shard="$UTILS_TEST_SHARD"}
+if [[ -z "${UTILS_TEST_SHARD:-}" || "$UTILS_TEST_SHARD" == 1/* ]]; then
+  mise run test:comparisons -- node
+  mise run test:examples -- --runtime node
+fi
+"""
+
+
+[tasks."verify:bun"]
+extends = "code"
+cache = { enabled = true, env = ["UTILS_TEST_SHARD", "CI", "NODE_OPTIONS", "DENO_BIN", "UTILS_TEST_NODE", "UTILS_BUN"] }
+description = "Run source tests, comparison fixtures and examples on bun"
+run = ["mise run test:bun", "mise run test:comparisons -- bun", "mise run test:examples -- --runtime bun"]
