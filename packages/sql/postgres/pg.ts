@@ -67,6 +67,10 @@ interface CancellerType {
 
 /** A checked-out pool client, which must be released. `release(error)` discards a broken connection. */
 export interface PoolClient extends Client {
+	/** A disconnected client reports an error event as well as rejecting its outstanding query. */
+	on?(event: 'error', listener: (error: Error) => void): unknown;
+	/** Detach the checkout listener before returning the client to its pool. */
+	removeListener?(event: 'error', listener: (error: Error) => void): unknown;
 	/** Release for this pool client. */
 	release(error?: Error | boolean): void;
 }
@@ -173,6 +177,11 @@ export function executor(client: Client, pool?: Pool): Executor {
 async function using<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
 	const client = await pool.connect();
 	let broken: Error | undefined;
+	// pg also emits an error outside the query promise. Observe it while the pool's idle listener is detached.
+	const disconnected = (error: Error) => {
+		broken = error;
+	};
+	if (client.removeListener) client.on?.('error', disconnected);
 	try {
 		return await work(client);
 	} catch (error) {
@@ -180,6 +189,7 @@ async function using<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): P
 		if ((error as { broken?: boolean } | null)?.broken) broken = error as Error;
 		throw error;
 	} finally {
+		client.removeListener?.('error', disconnected);
 		client.release(broken);
 	}
 }
