@@ -9,7 +9,9 @@ group('explicit line wheel conversion', () => {
 	bench('validated detached wheel', () => do_not_optimize(pointer.wheel(wheel, pixels)));
 	bench('trusted arithmetic alone', () => do_not_optimize(wheel.deltaY * pixels.lineHeight));
 });
-for (const count of [64, 1024]) {
+
+const counts = [64, 1024];
+const samples = new Map(counts.map((count) => {
 	const positions = Array.from({ length: count }, (_, at) => ({ x: at * 2, y: at, at }));
 	const entries = Array.from({ length: count }, (_, index) => ({ name: String(index), kind: 'file' as const }));
 	const adapter = {
@@ -32,19 +34,32 @@ for (const count of [64, 1024]) {
 		}
 		return total;
 	};
-	group(`pointer and file metadata ${count} values`, () => {
-		bench('bounded velocity scan', () => do_not_optimize(pointer.velocity(positions, { maximumSamples: count })));
-		bench(
-			'trusted velocity endpoint arithmetic',
-			() => do_not_optimize((positions[count - 1]!.x - positions[0]!.x) / (count - 1)),
-		);
-		bench('lazy bounded directory metadata', async () => do_not_optimize(await walk()));
-		bench('direct file metadata calls; no traversal policy', async () => {
+	return [count, { count, positions, entries, adapter, walk }] as const;
+}));
+
+group('pointer and file metadata', () => {
+	bench('bounded velocity scan, $count values', function* (state) {
+		const { count, positions } = samples.get(state.get('count'))!;
+		yield () => do_not_optimize(pointer.velocity(positions, { maximumSamples: count }));
+	}).args('count', counts);
+	bench('trusted velocity endpoint arithmetic, $count values', function* (state) {
+		const { count, positions } = samples.get(state.get('count'))!;
+		yield () => do_not_optimize((positions[count - 1]!.x - positions[0]!.x) / (count - 1));
+	}).args('count', counts);
+	bench('lazy bounded directory metadata, $count values', function* (state) {
+		const { walk } = samples.get(state.get('count'))!;
+		yield async () => do_not_optimize(await walk());
+	}).args('count', counts);
+	bench('direct file metadata calls; no traversal policy, $count values', function* (state) {
+		const { entries, adapter } = samples.get(state.get('count'))!;
+		yield async () => {
 			for (const entry of entries) do_not_optimize(await adapter.file(entry));
-		});
-	});
-}
-for (const length of [1024, 1024 * 1024]) {
+		};
+	}).args('count', counts);
+});
+
+const lengths = [1024, 1024 * 1024];
+const targets = new Map(lengths.map((length) => {
 	const original = 'a'.repeat(length);
 	const target = {
 		value: original,
@@ -53,18 +68,27 @@ for (const length of [1024, 1024 * 1024]) {
 		},
 	};
 	const options = { composing: false, selection: 'end' as const, maximumLength: length };
-	group(`structural text capability ${length} code units; no DOM`, () => {
-		bench('bounded native-capability edit policy', () => {
+	return [length, { original, target, options }] as const;
+}));
+
+group('structural text capability, no DOM', () => {
+	bench('bounded native-capability edit policy, $length code units', function* (state) {
+		const { original, target, options } = targets.get(state.get('length'))!;
+		yield () => {
 			target.value = original;
 			do_not_optimize(text.edit(target, { start: 0, end: 1 }, 'b', options));
-		});
-		bench('direct capability mutation; no bounds', () => {
+		};
+	}).args('length', lengths);
+	bench('direct capability mutation; no bounds, $length code units', function* (state) {
+		const { original, target } = targets.get(state.get('length'))!;
+		yield () => {
 			target.value = original;
 			target.setRangeText('b', 0, 1);
 			do_not_optimize(target.value);
-		});
-	});
-}
+		};
+	}).args('length', lengths);
+});
+
 const item = {
 	types: ['text/plain', 'text/html'],
 	async getType() {

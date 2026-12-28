@@ -2,7 +2,8 @@
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import * as sitemap from '@okikio/format/sitemap';
-for (const count of [1, 1_000, 10_000]) {
+
+const documents = new Map([1, 1_000, 10_000].map((count) => {
 	const text = '<urlset>' + Array.from({ length: count }, (_, index) =>
 		`<url><loc>https://example.com/${index}</loc></url>`).join('') +
 		'</urlset>';
@@ -31,22 +32,29 @@ for (const count of [1, 1_000, 10_000]) {
 		});
 		return seen;
 	};
-	group(`sitemap ${count} distinct locations: ${bytes.length} UTF-8 bytes`, () => {
-		bench('complete inspection retaining records', () => {
-			do_not_optimize(sitemap.inspect(input, limits));
-		});
-		bench('streamed callbacks, no retained records', async () => {
-			do_not_optimize(await stream());
-		});
-	});
-}
+	return [`${count} distinct locations: ${bytes.length} UTF-8 bytes`, { input, limits, stream }] as const;
+}));
+const sizes = [...documents.keys()];
 
-for (const count of [1000, 10000]) {
-	const text = '<urlset>' + ('<url><loc>https://example.com/repeated</loc></url>'.repeat(count)) + '</urlset>';
-	const input = { text, url: 'https://example.com/sitemap.xml' };
-	const limits = { maximumCodeUnits: text.length, maximumRecords: 1, maximumUrlLength: 200, maximumProblems: 2 };
-	group(`duplicate-heavy complete XML ${count}, one retained identity`, () => {
-		bench('bounded identity merging with complete XML tree', () => do_not_optimize(sitemap.inspect(input, limits)));
-	});
-}
+group('sitemap', () => {
+	bench('complete inspection retaining records, $size', function* (state) {
+		const { input, limits } = documents.get(state.get('size'))!;
+		yield () => do_not_optimize(sitemap.inspect(input, limits));
+	}).args('size', sizes);
+	bench('streamed callbacks, no retained records, $size', function* (state) {
+		const { stream } = documents.get(state.get('size'))!;
+		yield async () => do_not_optimize(await stream());
+	}).args('size', sizes);
+});
+
+group('duplicate-heavy complete XML, one retained identity', () => {
+	bench('bounded identity merging with complete XML tree, $count records', function* (state) {
+		const count: number = state.get('count');
+		const text = '<urlset>' + ('<url><loc>https://example.com/repeated</loc></url>'.repeat(count)) + '</urlset>';
+		const input = { text, url: 'https://example.com/sitemap.xml' };
+		const limits = { maximumCodeUnits: text.length, maximumRecords: 1, maximumUrlLength: 200, maximumProblems: 2 };
+		yield () => do_not_optimize(sitemap.inspect(input, limits));
+	}).args('count', [1_000, 10_000]);
+});
+
 await run();
