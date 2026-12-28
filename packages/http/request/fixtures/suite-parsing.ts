@@ -6,6 +6,14 @@ import { expectAsyncIssue, expectIssue } from './suite-fixture.ts';
 /** Register the suite parsing cases in the parent suite. */
 export function registerCases() {
 	describe('request wire parsing', () => {
+		it('reads flags from the URL without consuming the incoming request body', async () => {
+			const url = new URL('https://example.test/?tag&tag=');
+			const input = new Request(url, { method: 'POST', body: 'unchanged' });
+			for (const query of [url, input]) {
+				expect(request.parseQuery(query, { bareQueryParameters: 'flag' })).toEqual({ tag: ['true', ''] });
+			}
+			expect(await input.text()).toBe('unchanged');
+		});
 		it('keeps prepared parsing budgets independent of later authored option changes', () => {
 			const options = { maximumQueryParameters: 1 };
 			const policy = request.limits(options);

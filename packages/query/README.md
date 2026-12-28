@@ -50,6 +50,10 @@ resist changes: a signature checks the token, while the application still checks
 
 ## Select records without a page
 
+For a filter without paging, create the selection once and evaluate it against each row. Test a
+missing field and an explicit `false` separately. A truthiness check would accidentally combine
+the two.
+
 A calculation over observations needs every matching record. Use `query.selection()` when the caller needs filters
 without sorting, projection or pagination. It reuses the same fields, schemas, operators and Boolean builders as
 `query.define()`.
@@ -63,18 +67,18 @@ import * as query from '@okikio/query';
 import * as schema from '@okikio/schema';
 
 const Requests = query.selection({
-	fields: { success: query.field(schema.boolean()) },
-	filters: { success: [query.eq, query.exists, query.isMissing] },
+  fields: { success: query.field(schema.boolean()) },
+  filters: { success: [query.eq, query.exists, query.isMissing] },
 });
 
 const pending = await Requests.create({
-	filter: Requests.condition('success', 'isMissing'),
+  filter: Requests.condition('success', 'isMissing'),
 });
 console.log(await query.evaluate(Requests, pending, {}));
 console.log(await Requests.evaluate(pending, { success: false }));
 
 const unsuccessful = await Requests.create({
-	filter: query.not(Requests.condition('success', 'eq', true)),
+  filter: query.not(Requests.condition('success', 'eq', true)),
 });
 console.log(await Requests.evaluate(unsuccessful, {}));
 ```
@@ -99,14 +103,14 @@ import * as query from '@okikio/query';
 import * as schema from '@okikio/schema';
 
 const Tags = query.selection({
-	fields: { tags: query.field(schema.array(schema.string())) },
-	filters: { tags: [query.eq, query.in] },
+  fields: { tags: query.field(schema.array(schema.string())) },
+  filters: { tags: [query.eq, query.in] },
 });
 const exact = await Tags.create({
-	filter: Tags.condition('tags', 'eq', ['software', 'canada']),
+  filter: Tags.condition('tags', 'eq', ['software', 'canada']),
 });
 const candidates = await Tags.create({
-	filter: Tags.condition('tags', 'in', [['software', 'canada'], ['hardware']]),
+  filter: Tags.condition('tags', 'in', [['software', 'canada'], ['hardware']]),
 });
 console.log(await Tags.evaluate(exact, { tags: ['software', 'canada'] }));
 console.log(await Tags.evaluate(candidates, { tags: ['hardware'] }));
@@ -147,11 +151,13 @@ import * as query from '@okikio/query';
 import * as schema from '@okikio/schema';
 
 const Item = query.selection({
-	fields: { quantity: query.field(schema.number()) },
-	filters: { quantity: [query.gte] },
+  fields: { quantity: query.field(schema.number()) },
+  filters: { quantity: [query.gte] },
 });
 const Orders = query.selection({ fields: {}, collections: { items: Item } });
-const selected = await Orders.create({ filter: Orders.some('items', Item.condition('quantity', 'gte', 2)) });
+const selected = await Orders.create({
+  filter: Orders.some('items', Item.condition('quantity', 'gte', 2)),
+});
 console.log(await Orders.evaluate(selected, { items: [{ quantity: 3 }] }));
 console.log(await Orders.evaluate(selected, { items: [] }));
 console.log(await Orders.evaluate(selected, {}));
@@ -190,37 +196,37 @@ import * as schema from '@okikio/schema';
 
 // This is the public search vocabulary, not the database table definition.
 const Search = query.define({
-	fields: {
-		name: query.field(schema.string()),
-	},
-	filters: { name: [query.eq] },
-	pagination: query.offset({ defaultLimit: 2, maximumLimit: 10 }),
+  fields: {
+    name: query.field(schema.string()),
+  },
+  filters: { name: [query.eq] },
+  pagination: query.offset({ defaultLimit: 2, maximumLimit: 10 }),
 });
 
 // Treat URL parameters as untrusted input. parse() checks the field, operator,
 // operand and page limit, then returns data that this provider understands.
 const checked = await Search.parse(
-	new URL('https://example.test/people?filter[name]=Ada&limit=2'),
+  new URL('https://example.test/people?filter[name]=Ada&limit=2'),
 );
 
 if (checked.pagination.kind !== 'offset') {
-	throw new Error('This provider supports offset pages.');
+  throw new Error('This provider supports offset pages.');
 }
 
 // conjunction() reads a list of conditions that must ALL match.
 // This definition permits AND groups only; never flatten OR or NOT into AND.
 const conditions = query.conjunction(checked.filter);
 if (conditions === undefined) {
-	throw new Error('This provider needs an AND-only filter.');
+  throw new Error('This provider needs an AND-only filter.');
 }
 
 // Parsing does not retrieve people. These array operations are the provider.
 const people = [
-	{ name: 'Ada' },
-	{ name: 'Lin' },
+  { name: 'Ada' },
+  { name: 'Lin' },
 ];
 const matches = people.filter((person) => {
-	return conditions.every((condition) => person.name === condition.value);
+  return conditions.every((condition) => person.name === condition.value);
 });
 const { offset, limit } = checked.pagination;
 const rows = matches.slice(offset, offset + limit);
@@ -229,10 +235,12 @@ console.log(JSON.stringify(rows));
 
 // A disallowed field is rejected before it reaches the provider.
 try {
-	await Search.parse(new URL('https://example.test/people?filter[password]=secret'));
+  await Search.parse(
+    new URL('https://example.test/people?filter[password]=secret'),
+  );
 } catch (error) {
-	if (!(error instanceof query.QueryValidationError)) throw error;
-	console.log('Unknown filter rejected before searching');
+  if (!(error instanceof query.QueryValidationError)) throw error;
+  console.log('Unknown filter rejected before searching');
 }
 ```
 
@@ -277,25 +285,26 @@ flowchart TD
 import * as query from '@okikio/query';
 import * as schema from '@okikio/schema';
 
-// Expose only the supported fields and operators; a client cannot name arbitrary data fields.
+// Expose only the supported fields and operators; a client cannot name
+// arbitrary data fields.
 const Search = query.define({
-	fields: {
-		name: query.field(schema.string()),
-		score: query.field(schema.number()),
-	},
-	filters: { name: [query.eq], score: [query.gte, query.between] },
-	expressions: ['all', 'any', 'not'],
-	pagination: query.offset(),
+  fields: {
+    name: query.field(schema.string()),
+    score: query.field(schema.number()),
+  },
+  filters: { name: [query.eq], score: [query.gte, query.between] },
+  expressions: ['all', 'any', 'not'],
+  pagination: query.offset(),
 });
 
 // Build and validate the request using the same definition as URL callers.
 const value = await Search.create({
-	filter: query.or(
-		Search.condition('name', 'eq', 'Ada'),
-		Search.condition('score', 'gte', 90),
-	),
-	pagination: { kind: 'offset', limit: 10 },
-	fields: ['name'],
+  filter: query.or(
+    Search.condition('name', 'eq', 'Ada'),
+    Search.condition('score', 'gte', 90),
+  ),
+  pagination: { kind: 'offset', limit: 10 },
+  fields: ['name'],
 });
 // Inspection counts conditions. It does not count matching people.
 console.log(Search.inspect(value).expression.leafCount);
@@ -367,25 +376,32 @@ import * as pg from '@okikio/query/postgres';
 import * as schema from '@okikio/schema';
 
 const Search = query.define({
-	fields: {
-		id: query.field(schema.number(), { sortable: true }),
-		name: query.field(schema.string()),
-	},
-	filters: { name: [query.contains] },
-	order: [query.asc('id', { tiebreaker: true })],
-	pagination: query.offset({ defaultLimit: 20, maximumLimit: 100 }),
+  fields: {
+    id: query.field(schema.number(), { sortable: true }),
+    name: query.field(schema.string()),
+  },
+  filters: { name: [query.contains] },
+  order: [query.asc('id', { tiebreaker: true })],
+  pagination: query.offset({ defaultLimit: 20, maximumLimit: 100 }),
 });
 
 // Check this once when binding an endpoint, before it accepts client requests.
 const support = Search.validateAdapter(pg.capabilities);
-if (!support.valid) throw new Error('This query requests unsupported PostgreSQL adapter features.');
+if (!support.valid) {
+  throw new Error(
+    'This query requests unsupported PostgreSQL adapter features.',
+  );
+}
 
-const checked = await Search.parse(new URLSearchParams('filter[name][contains]=Ada'));
+const checked = await Search.parse(
+  new URLSearchParams('filter[name][contains]=Ada'),
+);
 
 const statement = pg.compile(checked, {
-	// The application chooses the relation and private columns; clients choose only public fields.
-	table: ['public', 'people'],
-	columns: { id: 'person_id', name: 'display_name' },
+  // The application chooses the relation and private columns; clients choose
+  // only public fields.
+  table: ['public', 'people'],
+  columns: { id: 'person_id', name: 'display_name' },
 });
 
 console.log(statement.text, statement.values);
@@ -448,42 +464,49 @@ import * as hmac from '@okikio/hash/hmac';
 import * as schema from '@okikio/schema';
 
 const Search = query.define({
-	fields: { id: query.field(schema.number(), { sortable: true }) },
-	order: [query.asc('id', { tiebreaker: true })],
-	pagination: query.cursor({ defaultLimit: 20 }),
+  fields: { id: query.field(schema.number(), { sortable: true }) },
+  order: [query.asc('id', { tiebreaker: true })],
+  pagination: query.cursor({ defaultLimit: 20 }),
 });
 
 // Demo key only. In a service, borrow a persistent signing key from its owner.
-const signer = await hmac.create('sha256', crypto.getRandomValues(new Uint8Array(32)));
+const signer = await hmac.create(
+  'sha256',
+  crypto.getRandomValues(new Uint8Array(32)),
+);
 
-// A token is valid only for this contract, order, provider policy and authorized context.
+// A token is valid only for this contract, order, provider policy and
+// authorized context.
 const binding = {
-	contract: 'people.v1',
-	order: Search.order,
-	semantics: 'postgres;nulls-last;immutable-unique-id',
-	context: 'authorized-tenant-and-filter-digest',
-	values: schema.array(schema.number(), { minLength: 1, maxLength: 1 }),
+  contract: 'people.v1',
+  order: Search.order,
+  semantics: 'postgres;nulls-last;immutable-unique-id',
+  context: 'authorized-tenant-and-filter-digest',
+  values: schema.array(schema.number(), { minLength: 1, maxLength: 1 }),
 };
 
 // The application owns key rotation, token size, expiry and the clock.
 const keyPolicy = {
-	keys: [{ id: 'current', signer }],
-	activeKey: 'current',
-	maximumKeys: 1,
-	maximumTokenBytes: 4096,
-	expiresIn: 60_000,
-	now: Date.now,
+  keys: [{ id: 'current', signer }],
+  activeKey: 'current',
+  maximumKeys: 1,
+  maximumTokenBytes: 4096,
+  expiresIn: 60_000,
+  now: Date.now,
 };
 const cursor = cursors.create(binding, keyPolicy);
 
 // Use the last fetched row's ordered keys to create the next token.
 const token = await cursor.encode([42]);
-const checked = await Search.create({ pagination: { kind: 'cursor', cursor: token, limit: 20 } });
+const checked = await Search.create({
+  pagination: { kind: 'cursor', cursor: token, limit: 20 },
+});
 
-// Authenticate the token before returning SQL and separately bound parameter values.
+// Authenticate the token before returning SQL and separately bound parameter
+// values.
 const statement = await pg.compilePage(checked, {
-	table: ['public', 'people'],
-	columns: { id: 'person_id' },
+  table: ['public', 'people'],
+  columns: { id: 'person_id' },
 }, cursor);
 
 console.log(statement.text, statement.values);
@@ -574,33 +597,33 @@ import * as pg from '@okikio/query/postgres';
 import * as schema from '@okikio/schema';
 
 const Search = query.define({
-	fields: {
-		id: query.field(schema.number(), { sortable: true }),
-		name: query.field(schema.nullable(schema.string())),
-	},
-	order: [query.asc('id', { tiebreaker: true })],
-	pagination: query.offset({ defaultLimit: 20 }),
+  fields: {
+    id: query.field(schema.number(), { sortable: true }),
+    name: query.field(schema.nullable(schema.string())),
+  },
+  order: [query.asc('id', { tiebreaker: true })],
+  pagination: query.offset({ defaultLimit: 20 }),
 });
 
 const checked = await Search.create();
 
 const statement = pg.compile(checked, {
-	table: ['public', 'people'],
-	alias: 'p',
-	columns: {
-		id: 'person_id',
-		name: { relation: 'a', column: 'display_name' },
-	},
-	joins: [{
-		table: ['public', 'accounts'],
-		alias: 'a',
-		kind: 'left',
-		cardinality: 'one',
-		on: [{
-			left: { relation: 'p', column: 'account_id' },
-			right: { relation: 'a', column: 'id' },
-		}],
-	}],
+  table: ['public', 'people'],
+  alias: 'p',
+  columns: {
+    id: 'person_id',
+    name: { relation: 'a', column: 'display_name' },
+  },
+  joins: [{
+    table: ['public', 'accounts'],
+    alias: 'a',
+    kind: 'left',
+    cardinality: 'one',
+    on: [{
+      left: { relation: 'p', column: 'account_id' },
+      right: { relation: 'a', column: 'id' },
+    }],
+  }],
 });
 ```
 
@@ -769,22 +792,25 @@ import { create } from '@okikio/query/cursor';
 import * as hmac from '@okikio/hash/hmac';
 
 // A local demonstration key; a service must borrow a persistent signing key.
-const signer = await hmac.create('sha256', crypto.getRandomValues(new Uint8Array(32)));
+const signer = await hmac.create(
+  'sha256',
+  crypto.getRandomValues(new Uint8Array(32)),
+);
 
 // Bind this bookmark to the query, its ordered keys and the authorized context.
 const cursor = create({
-	contract: 'people.v1',
-	order: [asc('id', { tiebreaker: true })],
-	semantics: 'binary-text;nulls-last;unique-id',
-	context: 'authorized-tenant-7|active-only',
-	values: schema.string({ maxLength: 128 }),
+  contract: 'people.v1',
+  order: [asc('id', { tiebreaker: true })],
+  semantics: 'binary-text;nulls-last;unique-id',
+  context: 'authorized-tenant-7|active-only',
+  values: schema.string({ maxLength: 128 }),
 }, {
-	keys: [{ id: 'current', signer }],
-	activeKey: 'current',
-	maximumKeys: 2,
-	maximumTokenBytes: 4096,
-	expiresIn: 60000,
-	now: Date.now,
+  keys: [{ id: 'current', signer }],
+  activeKey: 'current',
+  maximumKeys: 2,
+  maximumTokenBytes: 4096,
+  expiresIn: 60000,
+  now: Date.now,
 });
 
 // Signing produces a bookmark; decoding verifies it and returns the original key.

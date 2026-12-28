@@ -44,30 +44,37 @@ No network is used. Plain Node does not supply the same global Worker constructo
 supply the [Node Worker adapter](../../runtime/node/worker.ts) through `create`, and test that host separately.
 Do not run this command under an arbitrary Node version and assume Deno's host contract exists there.
 
+For one request, `await worker.request(ctx, options, report)` opens a thread, waits for its reply,
+then closes it. The example below keeps the handle so another call can reuse the same thread.
+
 ```ts runnable=main.ts
 import * as context from '@okikio/context';
 import * as worker from '@okikio/worker/thread';
 import * as schema from '@okikio/schema';
 await using ctx = context.create({ id: 'thread-owner' });
-// The session owns the thread. Scope exit waits for its cleanup; the module runs in that thread.
+// The session owns the thread. Scope exit waits for its cleanup; the module
+// runs in that thread.
 await using thread = worker.open(ctx, {
-	module: new URL('./thread.ts', import.meta.url),
-	protocol: worker.protocol({
-		request: schema.object({ title: schema.string(), text: schema.string() }),
-		response: schema.object({
-			title: schema.string(),
-			words: schema.number({ integer: true, minimum: 0 }),
-			paragraphs: schema.number({ integer: true, minimum: 0 }),
-			characters: schema.number({ integer: true, minimum: 0 }),
-		}),
-	}),
+  module: new URL('./thread.ts', import.meta.url),
+  protocol: worker.protocol({
+    request: schema.object({ title: schema.string(), text: schema.string() }),
+    response: schema.object({
+      title: schema.string(),
+      words: schema.number({ integer: true, minimum: 0 }),
+      paragraphs: schema.number({ integer: true, minimum: 0 }),
+      characters: schema.number({ integer: true, minimum: 0 }),
+    }),
+  }),
 });
-// Only checked data crosses the boundary. The caller's context carries cancellation for this request.
+// Only checked data crosses the boundary. The caller's context carries
+// cancellation for this request.
 const summary = await thread.request(ctx, {
-	title: 'Family photo notes',
-	text: 'Ada keeps the family photo.\n\nLin records its date.',
+  title: 'Family photo notes',
+  text: 'Ada keeps the family photo.\n\nLin records its date.',
 });
-console.log(`${summary.title}: ${summary.words} words in ${summary.paragraphs} paragraphs`);
+console.log(
+  `${summary.title}: ${summary.words} words in ${summary.paragraphs} paragraphs`,
+);
 console.log(`${summary.characters} characters`);
 ```
 
@@ -84,24 +91,24 @@ Worker module, saved as `thread.ts`:
 import * as worker from '@okikio/worker/thread';
 import * as schema from '@okikio/schema';
 worker.serve({
-	protocol: worker.protocol({
-		request: schema.object({ title: schema.string(), text: schema.string() }),
-		response: schema.object({
-			title: schema.string(),
-			words: schema.number({ integer: true, minimum: 0 }),
-			paragraphs: schema.number({ integer: true, minimum: 0 }),
-			characters: schema.number({ integer: true, minimum: 0 }),
-		}),
-	}),
-	run(request) {
-		const text = request.text.trim();
-		return {
-			title: request.title,
-			words: text.match(/\S+/gu)?.length ?? 0,
-			paragraphs: text.length === 0 ? 0 : text.split(/\n\s*\n/u).length,
-			characters: request.text.length,
-		};
-	},
+  protocol: worker.protocol({
+    request: schema.object({ title: schema.string(), text: schema.string() }),
+    response: schema.object({
+      title: schema.string(),
+      words: schema.number({ integer: true, minimum: 0 }),
+      paragraphs: schema.number({ integer: true, minimum: 0 }),
+      characters: schema.number({ integer: true, minimum: 0 }),
+    }),
+  }),
+  run(request) {
+    const text = request.text.trim();
+    return {
+      title: request.title,
+      words: text.match(/\S+/gu)?.length ?? 0,
+      paragraphs: text.length === 0 ? 0 : text.split(/\n\s*\n/u).length,
+      characters: request.text.length,
+    };
+  },
 });
 ```
 
@@ -147,11 +154,17 @@ This extension continues the parent module above with its existing `thread` and 
 
 ```ts
 const reports = [
-	{ title: 'Photo notes', text: 'Ada keeps the family photo.' },
-	{ title: 'Date notes', text: 'Lin records its date.' },
+  { title: 'Photo notes', text: 'Ada keeps the family photo.' },
+  { title: 'Date notes', text: 'Lin records its date.' },
 ];
-const summaries = await Promise.all(reports.map((report) => thread.request(ctx, report)));
-console.log(summaries.map((summary) => `${summary.title}: ${summary.words} words`).join('\n'));
+const summaries = await Promise.all(
+  reports.map((report) => thread.request(ctx, report)),
+);
+console.log(
+  summaries.map((summary) => `${summary.title}: ${summary.words} words`).join(
+    '\n',
+  ),
+);
 // Photo notes: 5 words
 // Date notes: 4 words
 ```
@@ -215,49 +228,72 @@ import * as context from '@okikio/context';
 import * as thread from '@okikio/worker/thread';
 import * as supervisor from '@okikio/worker/supervisor';
 import * as schema from '@okikio/schema';
-const Request = schema.object({ title: schema.string(), text: schema.string(), hold: schema.boolean() });
-const Response = schema.object({ title: schema.string(), words: schema.number({ integer: true }) });
+const Request = schema.object({
+  title: schema.string(),
+  text: schema.string(),
+  hold: schema.boolean(),
+});
+const Response = schema.object({
+  title: schema.string(),
+  words: schema.number({ integer: true }),
+});
 
-// Separate evidence that the old request started from evidence that a replacement is ready.
+// Separate evidence that the old request started from evidence that a
+// replacement is ready.
 await using owner = context.create({ id: 'supervised-report' });
 const entered = Promise.withResolvers<void>();
 const replacement = Promise.withResolvers<void>();
-let current: thread.WorkerHandle<schema.Output<typeof Request>, schema.Output<typeof Response>> | undefined;
+let current:
+  | thread.WorkerHandle<
+    schema.Output<typeof Request>,
+    schema.Output<typeof Response>
+  >
+  | undefined;
 
-// Each restart calls this factory to open a new native Worker with the same checked protocol.
+// Each restart calls this factory to open a new native Worker with the same
+// checked protocol.
 await using lifecycle = supervisor.create(owner, () => {
-	current = thread.open(owner, {
-		module: new URL('./supervised-thread.ts', import.meta.url),
-		protocol: thread.protocol({ request: Request, response: Response, notice: schema.string() }),
-		notice: () => {
-			entered.resolve();
-		},
-		shutdownMs: 100,
-	});
-	return current;
+  current = thread.open(owner, {
+    module: new URL('./supervised-thread.ts', import.meta.url),
+    protocol: thread.protocol({
+      request: Request,
+      response: Response,
+      notice: schema.string(),
+    }),
+    notice: () => {
+      entered.resolve();
+    },
+    shutdownMs: 100,
+  });
+  return current;
 }, { maximumRestarts: 1, maximumRequests: 1, backoff: 0 });
 
 using listener = lifecycle.events.subscribe((event) => {
-	if (event.status === 'ready' && event.generation === 1) replacement.resolve();
+  if (event.status === 'ready' && event.generation === 1) replacement.resolve();
 });
 await lifecycle.ready;
 
 // Hold the first request so the example can interrupt it before a reply exists.
-const failed = lifecycle.request(owner, { title: 'Photo notes', text: 'Ada keeps the family photo.', hold: true })
-	.then(() => {
-		throw new Error('Interrupted report unexpectedly completed.');
-	}, () => 'Report interrupted');
+const failed = lifecycle.request(owner, {
+  title: 'Photo notes',
+  text: 'Ada keeps the family photo.',
+  hold: true,
+})
+  .then(() => {
+    throw new Error('Interrupted report unexpectedly completed.');
+  }, () => 'Report interrupted');
 await entered.promise;
 await current!.stop('controlled generation loss');
 console.log(await failed);
 await replacement.promise;
 console.log('Ready generation:', lifecycle.status.generation);
 
-// Counting words is safe to repeat. The application explicitly submits it to the new generation.
+// Counting words is safe to repeat. The application explicitly submits it to
+// the new generation.
 const summary = await lifecycle.request(owner, {
-	title: 'Photo notes',
-	text: 'Ada keeps the family photo.',
-	hold: false,
+  title: 'Photo notes',
+  text: 'Ada keeps the family photo.',
+  hold: false,
 });
 console.log(`${summary.title}: ${summary.words} words`);
 await lifecycle.stop('example complete');
@@ -276,23 +312,35 @@ import * as thread from '@okikio/worker/thread';
 import * as schema from '@okikio/schema';
 
 const server = thread.serve({
-	protocol: thread.protocol({
-		request: schema.object({ title: schema.string(), text: schema.string(), hold: schema.boolean() }),
-		response: schema.object({ title: schema.string(), words: schema.number({ integer: true }) }),
-		notice: schema.string(),
-	}),
-	/** Hold only the test request until cancellation; ordinary requests return a word count. */
-	async run(report, ctx, control) {
-		if (report.hold) {
-			await control.notify('report received');
-			// Cooperate with the old generation's shutdown instead of leaving an unfinished callback.
-			await new Promise<never>((_, reject) => {
-				if (ctx.signal.aborted) reject(ctx.signal.reason);
-				else ctx.signal.addEventListener('abort', () => reject(ctx.signal.reason), { once: true });
-			});
-		}
-		return { title: report.title, words: report.text.match(/\S+/gu)?.length ?? 0 };
-	},
+  protocol: thread.protocol({
+    request: schema.object({
+      title: schema.string(),
+      text: schema.string(),
+      hold: schema.boolean(),
+    }),
+    response: schema.object({
+      title: schema.string(),
+      words: schema.number({ integer: true }),
+    }),
+    notice: schema.string(),
+  }),
+  /** Hold only the test request until cancellation; ordinary requests return a word count. */
+  async run(report, ctx, control) {
+    if (report.hold) {
+      await control.notify('report received');
+      // Cooperate with the old generation's shutdown instead of leaving an
+      // unfinished callback.
+      await new Promise<never>((_, reject) => {
+        if (ctx.signal.aborted) reject(ctx.signal.reason);
+        else {ctx.signal.addEventListener('abort', () =>
+            reject(ctx.signal.reason), { once: true });}
+      });
+    }
+    return {
+      title: report.title,
+      words: report.text.match(/\S+/gu)?.length ?? 0,
+    };
+  },
 });
 await server.closed;
 ```

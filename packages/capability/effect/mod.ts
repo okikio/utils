@@ -19,11 +19,11 @@
  * const Saved = effect.define({ id: 'asset.saved', value: schema.object({ id: schema.string() }) });
  * await using owner = context.create({ id: 'save' });
  * const accepted: string[] = [];
- * const ctx = effect.scope(owner, {
- *   effects: [Saved],
- *   emitter: { async emit(_ctx, occurrence) { accepted.push(occurrence.key); } },
+ * const remember = effect.handler(Saved, (_ctx, occurrence) => {
+ *   accepted.push(occurrence.key);
  * });
- * await effect.emit(ctx, Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
+ * const ctx = effect.scope(owner, effect.handlers(remember));
+ * await ctx.emit(Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
  * console.log(accepted.join(','));
  * ```
  *
@@ -64,6 +64,7 @@ export {
 } from './errors.ts';
 export { outbox } from './outbox.ts';
 export {
+	add,
 	catalog,
 	compose,
 	create,
@@ -73,7 +74,9 @@ export {
 	emit,
 	emitter,
 	encode,
+	handlers,
 	implement,
+	implement as handler,
 	is,
 	isOccurrence,
 	scope,

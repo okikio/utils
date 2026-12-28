@@ -53,7 +53,7 @@ export function define<const Id extends string>(input: GatewayDefinitionInput<Id
 	}
 	for (const value of observers) {
 		if (value.kind !== 'gateway-observer') {
-			throw new TypeError('Gateway observers must be created with gateway.observer.define().');
+			throw new TypeError('Gateway observers must be created with observer.define().');
 		}
 	}
 	return Object.freeze({

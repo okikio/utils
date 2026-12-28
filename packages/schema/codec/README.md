@@ -17,7 +17,8 @@ From a checkout of this experimental workspace, run `mise trust`, `mise install`
 import * as codec from '@okikio/schema/codec';
 import { DateSchema } from '@okikio/schema/time';
 
-// Decode transport text into a Date, then encode the application value back to the declared wire format.
+// Decode transport text into a Date, then encode the application value back to
+// the declared wire format.
 const value = await codec.decode(DateSchema, '2026-01-01T00:00:00.000Z');
 console.log(await codec.encode(DateSchema, value));
 ```
@@ -38,38 +39,40 @@ import * as codec from '@okikio/schema/codec';
 
 // Accept one canonical spelling and reject dates that JavaScript would normalize.
 const UtcTextSchema = schema.refine(
-	schema.string(),
-	(text) =>
-		/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(text) &&
-		Number.isFinite(Date.parse(text)) && new Date(text).toISOString() === text,
-	'Use a valid millisecond UTC timestamp.',
+  schema.string(),
+  (text) =>
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(text) &&
+    Number.isFinite(Date.parse(text)) && new Date(text).toISOString() === text,
+  'Use a valid millisecond UTC timestamp.',
 );
 
 // Author both directions: decoding alone cannot supply the inverse policy.
 const TimestampCodec = codec.define({
-	decode: schema.transform(UtcTextSchema, (text) => new Date(text)),
-	encode: schema.transform(
-		schema.refine(
-			schema.date(),
-			(date) => date.getUTCFullYear() >= 0 && date.getUTCFullYear() <= 9999,
-			'Use a four-digit UTC year.',
-		),
-		(date) => date.toISOString(),
-	),
+  decode: schema.transform(UtcTextSchema, (text) => new Date(text)),
+  encode: schema.transform(
+    schema.refine(
+      schema.date(),
+      (date) => date.getUTCFullYear() >= 0 && date.getUTCFullYear() <= 9999,
+      'Use a four-digit UTC year.',
+    ),
+    (date) => date.toISOString(),
+  ),
 });
 
 // Compose the conversion into a record, then use the decoded Date.
 const record = codec.object({ savedAt: TimestampCodec });
-const profile = await codec.decode(record, { savedAt: '2026-01-01T00:00:00.000Z' });
+const profile = await codec.decode(record, {
+  savedAt: '2026-01-01T00:00:00.000Z',
+});
 console.log(profile.savedAt instanceof Date);
 console.log(JSON.stringify(await codec.encode(record, profile)));
 
 // A bad saved field produces a path the caller can show beside that field.
 try {
-	await codec.decode(record, { savedAt: 'yesterday' });
+  await codec.decode(record, { savedAt: 'yesterday' });
 } catch (error) {
-	if (!(error instanceof schema.SchemaValidationError)) throw error;
-	console.log(JSON.stringify(error.issues[0]?.path));
+  if (!(error instanceof schema.SchemaValidationError)) throw error;
+  console.log(JSON.stringify(error.issues[0]?.path));
 }
 ```
 
@@ -105,13 +108,16 @@ import * as schema from '@okikio/schema';
 import * as codec from '@okikio/schema/codec';
 
 const ProfileCodec = codec.object({
-	id: codec.identity(schema.string()),
+  id: codec.identity(schema.string()),
 }, {
-	decode: { unknownKeys: 'preserve' },
-	encode: { unknownKeys: 'reject' },
+  decode: { unknownKeys: 'preserve' },
+  encode: { unknownKeys: 'reject' },
 });
 
-const profile = await codec.decode(ProfileCodec, { id: 'a', providerVersion: 2 });
+const profile = await codec.decode(ProfileCodec, {
+  id: 'a',
+  providerVersion: 2,
+});
 // profile.id is string; profile.providerVersion is unknown.
 const outbound = await codec.encode(ProfileCodec, { id: profile.id });
 console.log(profile.id, profile.providerVersion);

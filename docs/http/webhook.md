@@ -18,21 +18,31 @@ save the block as `verify-payment-event.ts` at the checkout root and run `mise e
 ```ts runnable=verify-payment-event.ts
 import * as webhook from '@okikio/http/webhook';
 import * as standard from '@okikio/http/webhook/standard';
-// Public demonstration key only. A deployed receiver supplies its own securely stored secret.
-const demoSecret = 'whsec_' + btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
+// Public demonstration key only. A deployed receiver supplies its own securely
+// stored secret.
+const demoSecret = 'whsec_' +
+  btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
 const verifier = standard.create({ secret: demoSecret });
 
-// Sign the exact text that will be sent. Reformatting equivalent JSON would change its signature.
+// Sign the exact text that will be sent. Reformatting equivalent JSON would
+// change its signature.
 
 const body = '{"kind":"payment.received","invoiceId":"invoice-42"}';
 const headers = await verifier.sign({ id: 'event-1', timestamp: 1000, body });
-const request = new Request('https://service.invalid/webhook', { method: 'POST', headers, body });
+const request = new Request('https://service.invalid/webhook', {
+  method: 'POST',
+  headers,
+  body,
+});
 
 // Authenticate the exact bytes before decoding the application event.
-const verified = await webhook.verifyRequest(request, verifier, { now: new Date(1000_000) });
+const verified = await webhook.verifyRequest(request, verifier, {
+  now: new Date(1000_000),
+});
 if (!verified.ok) throw new Error(`Payment event rejected: ${verified.code}`);
 
-// Verification reads a bounded clone, leaving the original request available for parsing.
+// Verification reads a bounded clone, leaving the original request available
+// for parsing.
 const event = await request.json();
 console.log(verified.id, event.kind, event.invoiceId);
 ```
@@ -126,19 +136,26 @@ timeout and retry policy belong to the application.
 import * as webhook from '@okikio/http/webhook';
 import * as standard from '@okikio/http/webhook/standard';
 
-// Public demonstration key only. A deployed receiver supplies its own securely stored secret.
-const demoSecret = 'whsec_' + btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
+// Public demonstration key only. A deployed receiver supplies its own securely
+// stored secret.
+const demoSecret = 'whsec_' +
+  btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
 const verifier = standard.create({ secret: demoSecret });
 
-const body = JSON.stringify({ kind: 'payment.received', invoiceId: 'invoice-42' });
+const body = JSON.stringify({
+  kind: 'payment.received',
+  invoiceId: 'invoice-42',
+});
 const signed = await verifier.sign({ id: 'event-1', timestamp: 1000, body });
 const outgoing = new Request('https://receiver.invalid/webhook', {
-	method: 'POST',
-	headers: { 'content-type': 'application/json', ...signed },
-	body,
+  method: 'POST',
+  headers: { 'content-type': 'application/json', ...signed },
+  body,
 });
 // The receiver reads exactly the bytes the sender placed in its request.
-const accepted = await webhook.verifyRequest(outgoing, verifier, { now: new Date(1000_000) });
+const accepted = await webhook.verifyRequest(outgoing, verifier, {
+  now: new Date(1000_000),
+});
 if (!accepted.ok) throw new Error(`Local message rejected: ${accepted.code}`);
 console.log(outgoing.method, accepted.id);
 ```

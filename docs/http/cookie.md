@@ -16,20 +16,24 @@ save the block as `theme-cookie.ts` at the checkout root and run `mise exec -- d
 import * as cookie from '@okikio/http/cookie';
 import * as schema from '@okikio/schema';
 const Theme = cookie.define({
-	id: 'display.theme',
-	name: 'theme',
-	description: 'Preferred display theme.',
-	value: schema.oneOf(['light', 'dark']),
-	attributes: { path: '/', sameSite: 'lax' },
+  id: 'display.theme',
+  name: 'theme',
+  description: 'Preferred display theme.',
+  value: schema.oneOf(['light', 'dark']),
+  attributes: { path: '/', sameSite: 'lax' },
 });
-const incoming = new Request('https://service.invalid/settings', { headers: { cookie: 'theme=light' } });
+const incoming = new Request('https://service.invalid/settings', {
+  headers: { cookie: 'theme=light' },
+});
 console.log(await cookie.get(incoming, Theme));
 const output = new Headers();
 output.append('Set-Cookie', 'notice=seen; Path=/');
 cookie.set(output, Theme, 'dark');
 const outgoing = new Response('Preference saved', { headers: output });
 console.log(outgoing.headers.getSetCookie().length);
-console.log((await cookie.safeGet(new Headers({ cookie: 'theme=blue' }), Theme)).success);
+console.log(
+  (await cookie.safeGet(new Headers({ cookie: 'theme=blue' }), Theme)).success,
+);
 ```
 
 Expected output:
@@ -92,11 +96,11 @@ values from the same definition.
 
 ```typescript
 const WorkspaceCookie = cookie.define({
-	id: 'workspace',
-	name: 'test-workspace',
-	description: 'Selected workspace identifier.',
-	value: schema.string({ minLength: 1 }),
-	attributes: { httpOnly: true, secure: true, sameSite: 'lax', path: '/' },
+  id: 'workspace',
+  name: 'test-workspace',
+  description: 'Selected workspace identifier.',
+  value: schema.string({ minLength: 1 }),
+  attributes: { httpOnly: true, secure: true, sameSite: 'lax', path: '/' },
 });
 ```
 

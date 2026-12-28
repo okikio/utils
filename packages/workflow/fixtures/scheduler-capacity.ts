@@ -3,6 +3,7 @@ import { it } from 'node:test';
 import * as context from '@okikio/context';
 import * as resilience from '@okikio/capability/resilience';
 import * as workflow from '../mod.ts';
+import { placement as location } from '../mod.ts';
 import { activity, deferred, engine, placement, program, StringSchema } from './scheduler-fixture.ts';
 
 /** Register the scheduler capacity cases in the parent suite. */
@@ -68,7 +69,7 @@ export function registerCases() {
 		await using parent = context.create({ id: 'scheduler-location' });
 		const setup = await program(parent, Activity, function* () {
 			return yield* workflow.activity<string, never>(Activity, 'value', {
-				location: workflow.placement.within({ id: 'pod', generation: 1 }),
+				location: location.within({ id: 'pod', generation: 1 }),
 			});
 		}, StringSchema);
 		await using workflowCtx = setup.ctx;

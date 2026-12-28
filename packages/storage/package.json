@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/storage",
 	"version": "0.2.0",
-	"description": "Give state, job queues, workflows, and durable actors storage with explicit recovery rules. Keep a draft saved, a job claim accountable, and interrupted work available to its next worker.",
+	"description": "Store application state, queues, and workflow progress in memory or a database.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

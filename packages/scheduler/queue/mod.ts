@@ -1,7 +1,7 @@
 /**
  * Give queued work an expiring claim and fenced completion. Removing an item from an array loses it when a worker dies; leaving it in place without a claim permits concurrent duplicate ownership.
  *
- * Start with FIFO convenience for a small local producer, then use explicit claims for multiple executors, priority or expiry recovery. Renewal extends an attempt; completion must present the exact live claim. Expired claims can be recovered and stale owners cannot replace the result. memory() loses all state when the process exits. A storage adapter must make admission, claiming and fenced completion atomic for durable or distributed work.
+ * Start with local() for one item at a time in memory. Use fifo(store) for an existing queue, then use explicit claims for multiple executors, priority or expiry recovery. Renewal extends an attempt; completion must present the exact live claim. Expired claims can be recovered and stale owners cannot replace the result. memory() loses all state when the process exits. A storage adapter must make admission, claiming and fenced completion atomic for durable or distributed work.
  *
  * @example
  * ```ts
@@ -64,7 +64,8 @@ import {
 	QueueItemNotFoundError,
 } from './errors.ts';
 
-export { fifo } from './fifo.ts';
+import { fifo } from './fifo.ts';
+export { fifo };
 
 /**
  * Create a process-local queue that implements the same ownership contract as durable adapters.
@@ -107,6 +108,15 @@ export { fifo } from './fifo.ts';
  */
 export function memory<Input, Output>(options: MemoryQueueOptions = {}): Queue<Input, Output> {
 	return new Runtime<Input, Output>(options).queue;
+}
+
+/**
+ * Open an in-memory FIFO queue for one item at a time. Its view owns the queue.
+ * Pass the clock to both layers so delayed work and waits share one timeline.
+ * Use fifo(store) to supply storage or memory(options) for batched claims.
+ */
+export function local<Input, Output>(options: MemoryQueueOptions = {}): import('./types.ts').FifoQueue<Input, Output> {
+	return fifo(memory<Input, Output>(options), options.clock ? { clock: options.clock } : {});
 }
 
 /**

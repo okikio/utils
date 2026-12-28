@@ -15,8 +15,18 @@ Disallow: /private
 Allow: /private/public
 Sitemap: https://example.com/sitemap.xml
 `);
-console.log(robots.match(rules, { userAgent: 'ExampleBot/1.0', url: 'https://example.com/private/a' }));
-console.log(robots.match(rules, { userAgent: 'ExampleBot/1.0', url: 'https://example.com/private/public/a' }));
+console.log(
+  robots.match(rules, {
+    userAgent: 'ExampleBot/1.0',
+    url: 'https://example.com/private/a',
+  }),
+);
+console.log(
+  robots.match(rules, {
+    userAgent: 'ExampleBot/1.0',
+    url: 'https://example.com/private/public/a',
+  }),
+);
 console.log(JSON.stringify(robots.getSitemapUrls(rules)));
 ```
 

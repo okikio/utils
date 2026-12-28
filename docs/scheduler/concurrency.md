@@ -24,16 +24,23 @@ Run from this checkout after `mise run prepare`. Save the runnable block as `exa
 ```ts runnable
 import { mapOrdered } from '@okikio/scheduler/concurrency';
 const values = mapOrdered({
-	items: ['data:text/plain,first', 'data:text/plain,second', 'data:text/plain,third'],
-	concurrency: 2,
-	/** Forward mapper cancellation to I/O so early consumer exit can stop outstanding reads. */
-	async map(url, { signal }) {
-		const response = await fetch(url, { signal });
-		if (!response.ok) throw new Error(`Document request failed: ${response.status}`);
-		return (await response.arrayBuffer()).byteLength;
-	},
+  items: [
+    'data:text/plain,first',
+    'data:text/plain,second',
+    'data:text/plain,third',
+  ],
+  concurrency: 2,
+  /** Forward mapper cancellation to I/O so early consumer exit can stop outstanding reads. */
+  async map(url, { signal }) {
+    const response = await fetch(url, { signal });
+    if (!response.ok) {
+      throw new Error(`Document request failed: ${response.status}`);
+    }
+    return (await response.arrayBuffer()).byteLength;
+  },
 });
-// Collect only this small finite example; a large consumer can instead process each yielded value.
+// Collect only this small finite example; a large consumer can instead process
+// each yielded value.
 console.log(JSON.stringify(await Array.fromAsync(values)));
 ```
 
@@ -53,20 +60,21 @@ const releaseFirst = Promise.withResolvers<void>();
 const tailsFinished = Promise.withResolvers<void>();
 const completed: string[] = [];
 
-// Collecting starts iteration. All three calls fit, but the first cannot finish yet.
+// Collecting starts iteration. All three calls fit, but the first cannot finish
+// yet.
 const delivered = Array.fromAsync(mapOrdered({
-	items: ['first', 'second', 'third'],
-	concurrency: 3,
-	async map(name) {
-		if (name === 'first') {
-			await releaseFirst.promise;
-		}
-		completed.push(name);
-		if (completed.length === 2) {
-			tailsFinished.resolve();
-		}
-		return name;
-	},
+  items: ['first', 'second', 'third'],
+  concurrency: 3,
+  async map(name) {
+    if (name === 'first') {
+      await releaseFirst.promise;
+    }
+    completed.push(name);
+    if (completed.length === 2) {
+      tailsFinished.resolve();
+    }
+    return name;
+  },
 }));
 
 await tailsFinished.promise;
@@ -106,7 +114,7 @@ A batch API often starts with `Promise.all()`:
 
 ```ts
 const results = await Promise.all(
-	urls.map(async (url) => await fetch(url).then((response) => response.text())),
+  urls.map(async (url) => await fetch(url).then((response) => response.text())),
 );
 ```
 
@@ -122,16 +130,16 @@ close it when you stop. Choose whether the reader gets results in input order or
 import * as concurrency from '@okikio/scheduler/concurrency';
 
 for await (
-	const html of concurrency.mapOrdered({
-		items: urls,
-		concurrency: 8,
-		async map(url, { signal }) {
-			const response = await fetch(url, { signal });
-			return await response.text();
-		},
-	})
+  const html of concurrency.mapOrdered({
+    items: urls,
+    concurrency: 8,
+    async map(url, { signal }) {
+      const response = await fetch(url, { signal });
+      return await response.text();
+    },
+  })
 ) {
-	await save(html);
+  await save(html);
 }
 ```
 
@@ -142,15 +150,15 @@ Use `mapUnordered()` when completed work should be handled immediately:
 
 ```ts
 for await (
-	const result of concurrency.mapUnordered({
-		items: urls,
-		concurrency: 8,
-		async map(url, { signal }) {
-			return await inspect(url, signal);
-		},
-	})
+  const result of concurrency.mapUnordered({
+    items: urls,
+    concurrency: 8,
+    async map(url, { signal }) {
+      return await inspect(url, signal);
+    },
+  })
 ) {
-	await persist(result);
+  await persist(result);
 }
 ```
 
@@ -187,17 +195,17 @@ import * as context from '@okikio/context';
 await using ctx = context.create({ id: 'asset-discovery' });
 
 for await (
-	const asset of concurrency.mapUnordered({
-		items: urls,
-		concurrency: 6,
-		signal: ctx.signal,
-		async map(url, { signal }) {
-			context.check(ctx);
-			return await discoverAsset(url, signal);
-		},
-	})
+  const asset of concurrency.mapUnordered({
+    items: urls,
+    concurrency: 6,
+    signal: ctx.signal,
+    async map(url, { signal }) {
+      context.check(ctx);
+      return await discoverAsset(url, signal);
+    },
+  })
 ) {
-	await store(asset);
+  await store(asset);
 }
 ```
 

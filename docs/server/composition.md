@@ -24,35 +24,34 @@ import * as service from '@okikio/server/service';
 import * as schema from '@okikio/schema';
 
 const Saved = response.ok(schema.object({ title: schema.string() }), {
-	id: 'note.saved',
-	description: 'Saved note title.',
+  id: 'note.saved',
+  description: 'Saved note title.',
 });
 const Save = endpoint.post({
-	id: 'note.save',
-	path: '/notes',
-	json: schema.object({ title: schema.string({ minLength: 1 }) }),
-	responses: [Saved],
+  id: 'note.save',
+  path: '/notes',
+  json: schema.object({ title: schema.string({ minLength: 1 }) }),
+  responses: [Saved],
 });
 const Api = service.define({ id: 'notes', path: '/', endpoints: [Save] });
 const notes: string[] = [];
-const implementation = service.implement(Api, {
-	endpoints: [endpoint.handler(Save, ({ input }) => {
-		const title = input.json.title.trim();
-		notes.push(title);
-		return response.create(Saved, { title });
-	})],
+const save = endpoint.handler(Save, ({ input }) => {
+  const title = input.json.title.trim();
+  notes.push(title);
+  return response.create(Saved, { title });
 });
-await using runtime = service.create(service.compile(implementation), { host: {} });
+await using runtime = service.open(Api, save);
+
 for (const title of [' First note ', 42]) {
-	const outgoing = await runtime.fetch(
-		new Request('https://service.invalid/notes', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ title }),
-		}),
-	);
-	const body = await outgoing.json();
-	console.log(outgoing.status, body.title);
+  const outgoing = await runtime.fetch(
+    new Request('https://service.invalid/notes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title }),
+    }),
+  );
+  const body = await outgoing.json();
+  console.log(outgoing.status, body.title);
 }
 console.log(notes.length);
 ```
@@ -125,8 +124,8 @@ The common path looks like this:
 import * as http from '@okikio/server/http';
 
 const plan = http.prepareRoutes([
-	{ kind: 'route', method: 'GET', path: '/companies/:id' },
-	{ kind: 'route', method: 'GET', path: '/health' },
+  { kind: 'route', method: 'GET', path: '/companies/:id' },
+  { kind: 'route', method: 'GET', path: '/health' },
 ]);
 ```
 

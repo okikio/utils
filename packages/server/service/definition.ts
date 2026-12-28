@@ -38,7 +38,7 @@ export function define<
 	const observers = Object.freeze([...(input.observers ?? [])]);
 	for (const value of observers) {
 		if (value.kind !== 'service-observer') {
-			throw new TypeError('Service observers must be created with service.observer.define().');
+			throw new TypeError('Service observers must be created with observer.define().');
 		}
 	}
 	return Object.freeze({

@@ -37,16 +37,18 @@ import * as http from '@okikio/server/http';
 
 /** Validate this route's query before building a greeting; route selection itself does not validate the name. */
 export function greet(request: Request): Response {
-	const url = new URL(request.url);
-	const name = url.searchParams.get('name');
-	if (name === null || name.trim() === '') {
-		return Response.json({ error: 'Supply a name in ?name=Sam.' }, { status: 400 });
-	}
-	return Response.json({ message: `Hello, ${name.trim()}!` });
+  const url = new URL(request.url);
+  const name = url.searchParams.get('name');
+  if (name === null || name.trim() === '') {
+    return Response.json({ error: 'Supply a name in ?name=Sam.' }, {
+      status: 400,
+    });
+  }
+  return Response.json({ message: `Hello, ${name.trim()}!` });
 }
 
 export const app = http.create({
-	routes: [http.route('GET', '/greeting', greet)],
+  routes: [http.route('GET', '/greeting', greet)],
 });
 ```
 
@@ -59,7 +61,9 @@ To try it without a running server, save this second file beside it as `greeting
 ```ts runnable=greeting-check.ts
 import { app } from './greeting.ts';
 
-const response = await app.fetch(new Request('http://localhost/greeting?name=Sam'));
+const response = await app.fetch(
+  new Request('http://localhost/greeting?name=Sam'),
+);
 console.log(response.status, await response.text());
 
 const invalid = await app.fetch(new Request('http://localhost/greeting'));
@@ -150,8 +154,8 @@ Keep `greet` unchanged. Replace only the final `app` declaration in `greeting.ts
 
 ```ts
 export const app = http.create({
-	routes: [http.route('GET', '/greeting', greet)],
-	middleware: [http.catchErrors(), http.securityHeaders()],
+  routes: [http.route('GET', '/greeting', greet)],
+  middleware: [http.catchErrors(), http.securityHeaders()],
 });
 ```
 

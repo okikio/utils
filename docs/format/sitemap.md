@@ -19,8 +19,8 @@ For a small complete source, use `parse()` or `locations()`:
 import * as sitemap from '@okikio/format/sitemap';
 
 const records = sitemap.parse({
-	url: 'https://example.com/sitemap.xml',
-	text: `<?xml version="1.0"?>
+  url: 'https://example.com/sitemap.xml',
+  text: `<?xml version="1.0"?>
     <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
       <url><loc>https://example.com/a</loc></url>
       <url><loc>https://example.com/b</loc></url>
@@ -80,23 +80,25 @@ Save the next complete TypeScript block as
 import * as sitemap from '@okikio/format/sitemap';
 
 const text = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-	'<url><loc>https://example.com/guide</loc></url>' +
-	'</urlset>';
+  '<url><loc>https://example.com/guide</loc></url>' +
+  '</urlset>';
 const candidates: string[] = [];
 {
-	const url = 'https://example.com/sitemap.xml';
-	const parsed = await sitemap.parseStream({
-		stream: new Response(text).body!,
-		url,
-		contentType: 'application/xml',
-		maxBytes: 20_000,
-		onRecord(record) {
-			if (record.kind === 'url') {
-				candidates.push(record.loc);
-			}
-		},
-	});
-	if (parsed.capped) throw new Error('The discovery source exceeded its byte budget.');
+  const url = 'https://example.com/sitemap.xml';
+  const parsed = await sitemap.parseStream({
+    stream: new Response(text).body!,
+    url,
+    contentType: 'application/xml',
+    maxBytes: 20_000,
+    onRecord(record) {
+      if (record.kind === 'url') {
+        candidates.push(record.loc);
+      }
+    },
+  });
+  if (parsed.capped) {
+    throw new Error('The discovery source exceeded its byte budget.');
+  }
 }
 console.log(JSON.stringify(candidates));
 ```

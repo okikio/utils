@@ -40,7 +40,8 @@ import { catalog } from '@okikio/collection';
 const Read = { id: 'asset.read', kind: 'permission' } as const;
 const Write = { id: 'asset.write', kind: 'permission' } as const;
 const available = catalog.create('assets', { Read, Write });
-// Narrow the available definitions without cloning them or inventing new identities.
+// Narrow the available definitions without cloning them or inventing new
+// identities.
 const deployment = catalog.select(available, ['Read']);
 const endpoint = catalog.select(deployment, ['Read']);
 console.log(endpoint.Read === Read);
@@ -59,6 +60,10 @@ global registry. Catalog checks conflict and membership rules; an application st
 
 ## Copy and update ordinary data
 
+Use `json.copy` alone for a detached snapshot. If you also need a change list, keep that snapshot
+as the base for both `change.diff` and `change.patch`. A newer base can change what an edit
+means.
+
 Record's JSON functions accept finite JSON values. A diff records additions, replacements, and removals explicitly, so
 deleting a property cannot be confused with assigning an undefined value. The patch owns its returned data and leaves
 both inputs unchanged.
@@ -66,15 +71,16 @@ both inputs unchanged.
 Save this complete variation as `update-settings.ts` and run `mise exec -- deno run update-settings.ts` after the same checkout setup.
 
 ```ts runnable=update-settings.ts
-import { record } from '@okikio/collection';
+import * as change from '@okikio/collection/record/change';
+import * as json from '@okikio/collection/record/json';
 
 const budget = { maximumNodes: 1000, maximumStringCodeUnits: 10_000 };
-const before = record.json.copy({ title: 'Draft', tags: ['review'] }, budget);
+const before = json.copy({ title: 'Draft', tags: ['review'] }, budget);
 const after = { title: 'Published', tags: [] };
-const changes = record.change.diff(before, after, budget);
-const updated = record.change.patch(before, changes, budget);
+const changes = change.diff(before, after, budget);
+const updated = change.patch(before, changes, budget);
 console.log(JSON.stringify(updated));
-console.log(record.change.equal(updated, after));
+console.log(change.equal(updated, after));
 ```
 
 ```text output
@@ -161,15 +167,16 @@ import { chunk, index } from '@okikio/collection/iterable';
 
 // Lazy chunking reads only the next group needed by this loop.
 for (const values of chunk([1, 2, 3], 2)) {
-	console.log(JSON.stringify(values));
+  console.log(JSON.stringify(values));
 }
 const rows = [{ id: 'a', value: 1 }, { id: 'a', value: 2 }];
 
-// Indexing instead collects a Map, so both input and retained-key limits are required.
+// Indexing instead collects a Map, so both input and retained-key limits are
+// required.
 const selected = index(rows, (row) => row.id, {
-	maximumItems: 2,
-	maximumKeys: 1,
-	duplicates: 'last',
+  maximumItems: 2,
+  maximumKeys: 1,
+  duplicates: 'last',
 });
 console.log(selected.get('a')?.value);
 ```

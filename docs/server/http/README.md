@@ -50,22 +50,24 @@ import * as http from '@okikio/server/http';
 import type { Middleware } from '@okikio/server/http';
 
 export function greet(request: Request): Response {
-	const url = new URL(request.url);
-	const name = url.searchParams.get('name');
-	if (name === null || name.trim() === '') {
-		return Response.json({ error: 'Supply a name in ?name=Sam.' }, { status: 400 });
-	}
-	return Response.json({ message: `Hello, ${name.trim()}!` });
+  const url = new URL(request.url);
+  const name = url.searchParams.get('name');
+  if (name === null || name.trim() === '') {
+    return Response.json({ error: 'Supply a name in ?name=Sam.' }, {
+      status: 400,
+    });
+  }
+  return Response.json({ message: `Hello, ${name.trim()}!` });
 }
 
 const version: Middleware = async (request, next) => {
-	const response = await next(request);
-	return http.withHeaders(response, { 'x-api-version': '1' });
+  const response = await next(request);
+  return http.withHeaders(response, { 'x-api-version': '1' });
 };
 
 export const app = http.create({
-	routes: [http.route('GET', '/greeting', greet)],
-	middleware: [http.catchErrors(), version],
+  routes: [http.route('GET', '/greeting', greet)],
+  middleware: [http.catchErrors(), version],
 });
 ```
 
@@ -84,8 +86,12 @@ To verify the behavior, save this as `greeting-check.ts` beside `greeting.ts`:
 import { app } from './greeting.ts';
 
 for (const path of ['/greeting?name=Sam', '/greeting', '/missing']) {
-	const response = await app.fetch(new Request(`http://localhost${path}`));
-	console.log(response.status, await response.text(), response.headers.get('x-api-version'));
+  const response = await app.fetch(new Request(`http://localhost${path}`));
+  console.log(
+    response.status,
+    await response.text(),
+    response.headers.get('x-api-version'),
+  );
 }
 ```
 
@@ -139,12 +145,14 @@ substitutes a failing handler for the same route; leave your application's `gree
 import * as http from '@okikio/server/http';
 
 const failing = http.create({
-	routes: [http.route('GET', '/greeting', () => {
-		throw new Error('Private dependency detail');
-	})],
-	middleware: [http.catchErrors()],
+  routes: [http.route('GET', '/greeting', () => {
+    throw new Error('Private dependency detail');
+  })],
+  middleware: [http.catchErrors()],
 });
-const response = await failing.fetch(new Request('http://localhost/greeting?name=Sam'));
+const response = await failing.fetch(
+  new Request('http://localhost/greeting?name=Sam'),
+);
 const body = await response.text();
 console.log(response.status, response.headers.get('content-type'));
 console.log(body.includes('Private dependency detail'));
@@ -183,7 +191,7 @@ import * as http from '@okikio/server/http';
 import { app } from './greeting.ts';
 
 export const root = http.create({
-	routes: [http.mount('/api', app.fetch, { requestPath: 'strip-prefix' })],
+  routes: [http.mount('/api', app.fetch, { requestPath: 'strip-prefix' })],
 });
 ```
 
@@ -195,9 +203,13 @@ Check the mounted path with `greeting-mount-check.ts`:
 ```ts runnable=greeting-mount-check.ts
 import { root } from './greeting-root.ts';
 
-const response = await root.fetch(new Request('http://localhost/api/greeting?name=Sam'));
+const response = await root.fetch(
+  new Request('http://localhost/api/greeting?name=Sam'),
+);
 console.log(response.status, await response.text());
-const missing = await root.fetch(new Request('http://localhost/greeting?name=Sam'));
+const missing = await root.fetch(
+  new Request('http://localhost/greeting?name=Sam'),
+);
 console.log(missing.status, await missing.text());
 ```
 
@@ -270,9 +282,18 @@ For that use case, save this complete variant as `greeting-plan.ts`:
 import * as http from '@okikio/server/http';
 import { greet } from './greeting.ts';
 
-const plan = http.prepareRoutes([{ kind: 'route', method: 'GET', path: '/greeting' }]);
-const app = http.create({ routes: [http.route('GET', '/greeting', greet)], plan });
-const response = await app.fetch(new Request('http://localhost/greeting?name=Sam'));
+const plan = http.prepareRoutes([{
+  kind: 'route',
+  method: 'GET',
+  path: '/greeting',
+}]);
+const app = http.create({
+  routes: [http.route('GET', '/greeting', greet)],
+  plan,
+});
+const response = await app.fetch(
+  new Request('http://localhost/greeting?name=Sam'),
+);
 console.log(response.status, await response.text());
 ```
 

@@ -2,7 +2,7 @@
  * Define one named operation with checked input and output. For example, a photo activity can require a
  * storage resource, save a label, and return the new photo ID.
  *
- * A definition describes the operation. Its implementation performs the work. A local call runs one
+ * A definition describes the operation. Its implementation performs the work. Use handler for one callback. A local call runs one
  * attempt; a workflow executor can run the same definition as a saved job. The activity owns its attempt
  * context and borrows its resources.
  *
@@ -20,8 +20,8 @@
  * 	input: schema.string(),
  * 	result: schema.string(),
  * });
- * const UpperLive = activity.implement(Upper, { run: (ctx) => ctx.input.toUpperCase() });
- * const value = await activity.runLocal(UpperLive, 'hello');
+ * const UpperLive = activity.handler(Upper, (ctx) => ctx.input.toUpperCase());
+ * const value = await activity.invoke(UpperLive, 'hello');
  * console.log(value);
  * ```
  *
@@ -100,7 +100,16 @@ export function define<const Authoring extends ActivityOptions>(input: Authoring
 	}) as ActivityDefinition<Authoring>;
 }
 
-/** Bind concrete behavior to one exact activity contract without selecting placement. */
+/** Give the worker a callback for one activity. Binding preserves the definition's input and
+ * result types and starts no work. Use invoke to run it locally. */
+export function handler<Activity extends ActivityDefinition>(
+	definition: Activity,
+	run: ActivityImplementation<Activity>['run'],
+): ActivityImplementation<Activity> {
+	return implement(definition, { run });
+}
+
+/** Bind an existing options object. For a single callback use handler(definition, run). */
 export function implement<Activity extends ActivityDefinition>(
 	definition: Activity,
 	input: ActivityImplementationOptions<Activity>,

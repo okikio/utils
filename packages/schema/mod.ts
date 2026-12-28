@@ -11,8 +11,8 @@
  *
  * @example
  * ```ts
- * import * as schema from '@okikio/schema';
- * const PortSchema = schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 });
+ * import { coerce } from '@okikio/schema';
+ * const PortSchema = coerce.number({ integer: true, minimum: 1, maximum: 65535 });
  * console.log(PortSchema.parse('8787'));
  * ```
  * @module

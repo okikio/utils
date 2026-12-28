@@ -29,83 +29,111 @@ import * as streams from '@okikio/streams';
 // Immutable fixture: the retained feed contains sequence numbers 2 and 3.
 // Sequence 1 has expired. A real application must persist its log and epoch.
 const retained = [
-	{ sequence: 2, name: 'Jo' },
-	{ sequence: 3, name: 'Lee' },
+  { sequence: 2, name: 'Jo' },
+  { sequence: 3, name: 'Lee' },
 ];
 /** Own one app instance and its per-response completion observations. */
 export function createGreetingStreams() {
-	let closed = 0;
-	const deliveries = new WeakMap<Response, Promise<string>>();
-	/** Yield application records; finally marks this generator's owned work as closed. */
-	async function* greetings() {
-		try {
-			for (const name of ['Sam', 'Jo', 'Lee']) {
-				yield { message: `Hello, ${name}!` };
-			}
-		} finally {
-			closed += 1;
-		}
-	}
+  let closed = 0;
+  const deliveries = new WeakMap<Response, Promise<string>>();
+  /** Yield application records; finally marks this generator's owned work as closed. */
+  async function* greetings() {
+    try {
+      for (const name of ['Sam', 'Jo', 'Lee']) {
+        yield { message: `Hello, ${name}!` };
+      }
+    } finally {
+      closed += 1;
+    }
+  }
 
-	// The routes adapt application records into two different wire formats.
-	const app = http.create({
-		routes: [
-			// NDJSON has one JSON value per line; body completion and source cleanup are separate.
-			http.route('GET', '/greeting/lines', (request) => {
-				const response = jsonl(streams.readable(greetings()), {
-					maximumBytes: 1024,
-					maximumRecordBytes: 256,
-					maximumItems: 3,
-					projection: { maximumDepth: 3, maximumNodes: 10, maximumStringCodeUnits: 80 },
-					signal: request.signal,
-				});
-				// Observe the exact factory Response before any middleware replaces its identity.
-				deliveries.set(
-					response,
-					jsonlCompletion(response).then(async (outcome) => {
-						await outcome.cleanup;
-						return outcome.outcome;
-					}),
-				);
-				return response;
-			}),
+  // The routes adapt application records into two different wire formats.
+  const app = http.create({
+    routes: [
+      // NDJSON has one JSON value per line; body completion and source cleanup
+      // are separate.
+      http.route('GET', '/greeting/lines', (request) => {
+        const response = jsonl(streams.readable(greetings()), {
+          maximumBytes: 1024,
+          maximumRecordBytes: 256,
+          maximumItems: 3,
+          projection: {
+            maximumDepth: 3,
+            maximumNodes: 10,
+            maximumStringCodeUnits: 80,
+          },
+          signal: request.signal,
+        });
+        // Observe the exact factory Response before any middleware replaces its
+        // identity.
+        deliveries.set(
+          response,
+          jsonlCompletion(response).then(async (outcome) => {
+            await outcome.cleanup;
+            return outcome.outcome;
+          }),
+        );
+        return response;
+      }),
 
-			// SSE adds event IDs so an application can ask for a later retained sequence.
-			http.route('GET', '/greeting/events', (request) => {
-				// Decide whether replay is possible before sending 200 or acquiring a source reader.
-				const raw = request.headers.get('last-event-id');
-				let after = 1; // No cursor: start with currently retained events, not full history.
-				if (raw !== null) {
-					const match = /^greeting-v1:(0|[1-9][0-9]*)$/.exec(raw);
-					if (!match) return Response.json({ error: 'Invalid greeting cursor.' }, { status: 400 });
-					after = Number(match[1]);
-					if (!Number.isSafeInteger(after) || after > 3) {
-						return Response.json({ error: 'Unknown future cursor.' }, { status: 400 });
-					}
-					if (after < 1) return Response.json({ error: 'History expired; obtain a fresh snapshot.' }, { status: 410 });
-				}
-				const source = streams.readable(
-					retained.filter((item) => item.sequence > after).map((item) => ({
-						id: `greeting-v1:${item.sequence}`,
-						event: 'greeting',
-						data: JSON.stringify({ message: `Hello, ${item.name}!` }),
-					})),
-				);
-				return new Response(
-					streams.readable(events.write(source, {
-						maximumBytes: 1024,
-						maximumEventBytes: 256,
-						maximumEvents: 2,
-						signal: request.signal,
-					})),
-					{ headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } },
-				);
-			}),
-		],
-	});
+      // SSE adds event IDs so an application can ask for a later retained
+      // sequence.
+      http.route('GET', '/greeting/events', (request) => {
+        // Decide whether replay is possible before sending 200 or acquiring a
+        // source reader.
+        const raw = request.headers.get('last-event-id');
+        let after = 1; // No cursor: start with currently retained events, not full history.
+        if (raw !== null) {
+          const match = /^greeting-v1:(0|[1-9][0-9]*)$/.exec(raw);
+          if (!match) {
+            return Response.json({ error: 'Invalid greeting cursor.' }, {
+              status: 400,
+            });
+          }
+          after = Number(match[1]);
+          if (!Number.isSafeInteger(after) || after > 3) {
+            return Response.json({ error: 'Unknown future cursor.' }, {
+              status: 400,
+            });
+          }
+          if (after < 1) {
+            return Response.json({
+              error: 'History expired; obtain a fresh snapshot.',
+            }, { status: 410 });
+          }
+        }
+        const source = streams.readable(
+          retained.filter((item) => item.sequence > after).map((item) => ({
+            id: `greeting-v1:${item.sequence}`,
+            event: 'greeting',
+            data: JSON.stringify({ message: `Hello, ${item.name}!` }),
+          })),
+        );
+        return new Response(
+          streams.readable(events.write(source, {
+            maximumBytes: 1024,
+            maximumEventBytes: 256,
+            maximumEvents: 2,
+            signal: request.signal,
+          })),
+          {
+            headers: {
+              'content-type': 'text/event-stream',
+              'cache-control': 'no-store',
+            },
+          },
+        );
+      }),
+    ],
+  });
 
-	// Keep observations on the exact Response identities created by the NDJSON factory.
-	return { app, completion: (response: Response) => deliveries.get(response), closed: () => closed };
+  // Keep observations on the exact Response identities created by the NDJSON
+  // factory.
+  return {
+    app,
+    completion: (response: Response) => deliveries.get(response),
+    closed: () => closed,
+  };
 }
 ```
 
@@ -133,32 +161,39 @@ const lines = await app.fetch(new Request('http://localhost/greeting/lines'));
 console.log((await lines.text()).trim());
 console.log('body', await completion(lines), 'closed', closed());
 const partial = await app.fetch(new Request('http://localhost/greeting/lines'));
-// Reading one chunk does not finish the response. Cancel explicitly when the consumer has enough.
+// Reading one chunk does not finish the response. Cancel explicitly when the
+// consumer has enough.
 const reader = partial.body!.getReader();
-console.log('first', new TextDecoder().decode((await reader.read()).value).trim());
+console.log(
+  'first',
+  new TextDecoder().decode((await reader.read()).value).trim(),
+);
 await reader.cancel('Reader has enough.');
-// Release the reader lock after cancellation; the body completion receipt below reports producer cleanup.
+// Release the reader lock after cancellation; the body completion receipt below
+// reports producer cleanup.
 reader.releaseLock();
 console.log('body', await completion(partial), 'closed', closed());
 
 /** Read one finite replay. The caller supplies the cursor it has already applied. */
 async function replay(cursor: string) {
-	const response = await app.fetch(
-		new Request('http://localhost/greeting/events', { headers: { 'last-event-id': cursor } }),
-	);
-	if (!response.ok) {
-		console.log(cursor, response.status);
-		await response.body?.cancel();
-		return;
-	}
-	for await (
-		const event of events.read(response.body!, {
-			maximumBytes: 1024,
-			maximumChunkBytes: 1024,
-			maximumEventBytes: 256,
-			maximumEvents: 2,
-		})
-	) console.log(event.id, JSON.parse(event.data!).message);
+  const response = await app.fetch(
+    new Request('http://localhost/greeting/events', {
+      headers: { 'last-event-id': cursor },
+    }),
+  );
+  if (!response.ok) {
+    console.log(cursor, response.status);
+    await response.body?.cancel();
+    return;
+  }
+  for await (
+    const event of events.read(response.body!, {
+      maximumBytes: 1024,
+      maximumChunkBytes: 1024,
+      maximumEventBytes: 256,
+      maximumEvents: 2,
+    })
+  ) console.log(event.id, JSON.parse(event.data!).message);
 }
 await replay('greeting-v1:1');
 await replay('greeting-v1:2');

@@ -4,6 +4,18 @@ import { describe, it } from 'node:test';
 import * as context from './mod.ts';
 
 describe('context', () => {
+	it('binds view operations to each derived view even when destructured', async () => {
+		await using owner = context.create({ id: 'read' });
+		const first = context.view(owner, {
+			label: 'a',
+			read: context.method((ctx: context.Context & { label: string }) => ctx.label),
+		});
+		const second = context.view(first, { label: 'b' });
+		const { read } = second;
+		expect(read()).toBe('b');
+		expect(first.read()).toBe('a');
+		expect(second.read).toBe(read);
+	});
 	it('recognizes explicit cancellation and deadline errors without treating arbitrary failures as cancellation', () => {
 		const deadline = Temporal.Instant.from('2000-01-01T00:00:00Z');
 		expect(context.cancelled(new context.ContextCancelledError('stopped'))).toBe(true);

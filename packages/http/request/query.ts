@@ -3,7 +3,7 @@ import type { RequestParsingOptions, WireRecord } from './types.ts';
 import { RequestTransportError } from './types.ts';
 
 /** Raw query source accepted by {@link parseQuery}. */
-export type QueryInput = string | URLSearchParams;
+export type QueryInput = string | URLSearchParams | URL | Request;
 
 /**
  * Preserve repeated query values without applying endpoint-specific schema semantics.
@@ -15,7 +15,8 @@ export type QueryInput = string | URLSearchParams;
  * `reject` rejects bare syntax. Explicit values remain unchanged and repeated
  * occurrences preserve wire order.
  *
- * Pass the raw `URL.search` string when that distinction matters. Supplying an
+ * Pass a Request, URL or the raw `URL.search` string to preserve that distinction. Reading a
+ * request's query leaves its body untouched. Supplying an
  * already-created `URLSearchParams` keeps its native semantics, where `?flag`
  * and `?flag=` are both represented as an empty string.
  */
@@ -77,6 +78,8 @@ function* queryEntries(
 		for (const entry of input.entries()) yield entry;
 		return;
 	}
+	// Preserve the raw search string so '?flag' and '?flag=' remain distinguishable.
+	if (typeof input !== 'string') input = input instanceof URL ? input.search : new URL(input.url).search;
 	const source = input.startsWith('?') ? input.slice(1) : input;
 	let start = 0;
 	while (start <= source.length) {

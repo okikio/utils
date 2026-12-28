@@ -33,6 +33,9 @@ Parsing configuration does not start the configured service.
 
 ## Convert port text into a checked startup value
 
+Pass an ordinary record straight to `Service.parseSync`. Use `merge` when an override should win
+over a deployment value. Read the merged result through the same definition.
+
 Supply port text explicitly and parse it before service startup. The definition owns the conversion and allowed range;
 the application retains the choice of configuration source and when to open its listener.
 
@@ -42,17 +45,22 @@ For the JSR installation, also run `deno add jsr:@okikio/schema`.
 ```ts runnable
 import * as env from '@okikio/env';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 
 // Define validation once. Parsing reads only the explicit source supplied below.
 const Service = env.define({
-	PORT: env.variable(
-		schema.defaults(schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 }), () => 8787),
-		{ description: 'TCP port used by the service.' },
-	),
+  PORT: env.variable(
+    schema.defaults(
+      coerce.number({ integer: true, minimum: 1, maximum: 65535 }),
+      () => 8787,
+    ),
+    { description: 'TCP port used by the service.' },
+  ),
 });
 
-// The source contains text; the schema converts and checks it before application use.
-const values = Service.parseSync(env.record({ PORT: '4321' }));
+// The source contains text; the schema converts and checks it before
+// application use.
+const values = Service.parseSync({ PORT: '4321' });
 console.log('Listen on port', values.PORT);
 ```
 
@@ -88,15 +96,19 @@ Save this complete variation as `startup-config.ts` and run `mise exec -- deno r
 ```ts runnable=startup-config.ts
 import { define, merge, record, variable } from '@okikio/env';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 
 const Service = define({
-	HOST: variable(schema.defaults(schema.string(), () => 'localhost'), {
-		description: 'Address on which the service listens.',
-	}),
-	PORT: variable(
-		schema.defaults(schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 }), () => 8787),
-		{ description: 'Port on which the service listens.' },
-	),
+  HOST: variable(schema.defaults(schema.string(), () => 'localhost'), {
+    description: 'Address on which the service listens.',
+  }),
+  PORT: variable(
+    schema.defaults(
+      coerce.number({ integer: true, minimum: 1, maximum: 65535 }),
+      () => 8787,
+    ),
+    { description: 'Port on which the service listens.' },
+  ),
 });
 
 const deployment = record({ HOST: '127.0.0.1', PORT: '8787' });
@@ -173,22 +185,29 @@ Save this complete variation as `port-provenance.ts` and run `mise exec -- deno 
 ```ts runnable=port-provenance.ts
 import * as env from '@okikio/env';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 import { inspect, resolve } from '@okikio/env/resolve';
 
 // Define validation once. Parsing reads only the explicit source supplied below.
 const Service = env.define({
-	PORT: env.variable(schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 }), {
-		description: 'TCP port used by the service.',
-	}),
+  PORT: env.variable(
+    coerce.number({ integer: true, minimum: 1, maximum: 65535 }),
+    {
+      description: 'TCP port used by the service.',
+    },
+  ),
 });
 const sources = [
-	{ name: 'deployment', source: { PORT: '8787' } },
-	{ name: 'test', source: { PORT: '4321', PORRT: '9000' } },
+  { name: 'deployment', source: { PORT: '8787' } },
+  { name: 'test', source: { PORT: '4321', PORRT: '9000' } },
 ];
 const limits = { maximumKeys: 4, maximumSources: 2 };
 const resolved = await resolve(Service, sources, limits);
 console.log(resolved.values.PORT, resolved.provenance[0]?.source);
-const report = await inspect(Service, sources, { ...limits, unknownKeys: 'reject' });
+const report = await inspect(Service, sources, {
+  ...limits,
+  unknownKeys: 'reject',
+});
 console.log(report.valid, JSON.stringify(report.unknown));
 ```
 

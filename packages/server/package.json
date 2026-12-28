@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/server",
 	"version": "0.1.4",
-	"description": "Build Fetch services with checked request inputs, HTTP responses, and scoped cleanup. Share an endpoint contract across handlers and mount the same service on different hosts.",
+	"description": "Build Fetch APIs with shared endpoint contracts and request validation.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

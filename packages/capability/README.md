@@ -41,59 +41,60 @@ For the JSR installation, also run `deno add jsr:@okikio/context jsr:@okikio/sch
 ```ts runnable=save-note.ts
 import * as context from '@okikio/context';
 import * as capability from '@okikio/capability';
+import * as effect from '@okikio/capability/effect';
+import * as requirement from '@okikio/capability/requirement';
+import * as resource from '@okikio/capability/resource';
 import * as schema from '@okikio/schema';
 
-const Store = capability.resource.define<Map<string, string>>()({ id: 'notes', description: 'Saved notes.' });
-const CanSave = capability.requirement.define({ family: 'notes', action: 'save', definition: Store });
-const Saved = capability.effect.define({ id: 'note.saved', value: schema.object({ id: schema.string() }) });
+const Store = resource.define<Map<string, string>>({
+  id: 'notes',
+  description: 'Saved notes.',
+});
+const CanSave = requirement.define({
+  family: 'notes',
+  action: 'save',
+  definition: Store,
+});
+const Saved = effect.define({
+  id: 'note.saved',
+  value: schema.object({ id: schema.string() }),
+});
 
 // The host supplies the concrete store and its cleanup.
-const live = capability.resource.implement(Store, {
-	/** Tie the demo store to the resource context so scope exit also releases its contents. */
-	create({ ctx }) {
-		const notes = new Map<string, string>();
-		ctx.defer(() => notes.clear());
-		return notes;
-	},
+const live = resource.handler(Store, ({ ctx }) => {
+  const notes = new Map<string, string>();
+  ctx.defer(() => notes.clear());
+  return notes;
 });
 
 await using owner = context.create({ id: 'save-note' });
-await using clients = await capability.resource.open(live, { ctx: owner });
+await using clients = await resource.open(live, { ctx: owner });
 
-// Attach this account policy and announcement recipient to a borrowed scope.
+// A request supplies the account. Only a successful check allows this write.
 const account = { canWrite: true };
-const accepted: string[] = [];
-const ctx = capability.scope(owner, {
-	resources: { collection: clients.collection, allowed: [Store] },
-	requirements: {
-		interpreters: {
-			notes: {
-				/** Interpret the declared requirement using this application's account policy. */
-				async apply() {
-					if (!account.canWrite) throw new Error('Account cannot save notes.');
-				},
-			},
-		},
-	},
-	effects: {
-		effects: [Saved],
-		emitter: {
-			async emit(_ctx, occurrence) {
-				accepted.push(occurrence.key);
-			},
-		},
-	},
-});
+const allowWrite = requirement.handler(CanSave, () => account.canWrite);
+const requirements = requirement.handlers(allowWrite);
 
-// Check permission before changing the store. Declaring a requirement alone does not enforce it.
-await capability.requirement.check(ctx, [CanSave]);
+const accepted: string[] = [];
+const remember = effect.handler(Saved, (_ctx, occurrence) => {
+  accepted.push(occurrence.key);
+});
+const effects = effect.handlers(remember);
+
+const resources = { collection: clients.collection, allowed: [Store] };
+const ctx = capability.scope(owner, { resources, requirements, effects });
+
+// Check permission before changing the store. Declaring a requirement alone
+// does not enforce it.
+await ctx.check(CanSave);
 
 // First use creates the lazy Map; the collection retains ownership.
 const store = await ctx.get(Store);
 store.set('note-1', 'Remember the photo');
 
-// This receiver records an occurrence in memory; it does not make the preceding write durable.
-await capability.effect.emit(ctx, Saved, { id: 'note-1' }, { key: 'save:note-1' });
+// This receiver records an occurrence in memory; it does not make the preceding
+// write durable.
+await ctx.emit(Saved, { id: 'note-1' }, { key: 'save:note-1' });
 console.log(store.get('note-1'));
 console.log(accepted.join(','));
 ```
@@ -103,8 +104,33 @@ Remember the photo
 save:note-1
 ```
 
+## Use just one part
+
+Start with one rule, then add a recipient only to the path that writes.
+The original reader stays unchanged.
+
+```ts
+const reader = requirement.add(owner, allowWrite);
+await reader.check(CanSave);
+
+const writer = effect.add(reader, remember);
+await writer.emit(Saved, { id: 'note-2' }, { key: 'save:note-2' });
+```
+
+Add another effect with `effect.add(writer, notify)` or pass both handlers to
+`effect.add(reader, remember, notify)`. You can also spread arrays of handlers
+from different modules. Duplicate bindings throw before any callback runs.
+Choose one parent so cancellation and cleanup still belong to one operation.
+Never copy fields between live contexts. Pass the handlers you want to share.
+
+Build handlers once per owner of their captured data. A handler that closes over
+an account belongs to that request. Reuse the definitions across requests.
+For several rules or effects, pass the handlers together to `requirement.handlers`
+or `effect.handlers`. Supplying a new set replaces the old one. A new
+`capability.scope` grants no resource access unless you pass an allowlist.
+
 `scope` returns immediately and acquires nothing. `get` checks the allowlist and the resource's use requirements, then
-borrows its lazily acquired value. `requirement.apply` activates the explicit save rule. `effect.emit` waits for the
+borrows its lazily acquired value. `ctx.check` evaluates the explicit save rule. `ctx.emit` waits for the
 supplied recipient to accept the validated occurrence. These are distinct actions: constructing a scope does not apply
 rules, save data, or accept an effect.
 
@@ -142,13 +168,17 @@ import { attempt, resilience } from '@okikio/capability';
 const temporary = new Error('Temporary read failure.');
 let calls = 0;
 const value = await attempt(() => {
-	calls++;
-	if (calls === 1) throw temporary;
-	return 'Report ready';
+  calls++;
+  if (calls === 1) throw temporary;
+  return 'Report ready';
 }, {
-	signal: new AbortController().signal,
-	policy: resilience.retry({ maximumAttempts: 2, initialDelay: { milliseconds: 1 }, jitter: false }),
-	isRetryable: (error) => error === temporary,
+  signal: new AbortController().signal,
+  policy: resilience.retry({
+    maximumAttempts: 2,
+    initialDelay: { milliseconds: 1 },
+    jitter: false,
+  }),
+  isRetryable: (error) => error === temporary,
 });
 console.log(value, calls);
 ```
@@ -236,23 +266,28 @@ import * as context from '@okikio/context';
 import * as requirement from '@okikio/capability/requirement';
 await using owner = context.create({ id: 'deployment-evidence' });
 const needed = requirement.define({
-	family: 'feature',
-	action: 'require',
-	definition: { kind: 'feature', id: 'export' },
+  family: 'feature',
+  action: 'require',
+  definition: { kind: 'feature', id: 'export' },
 });
-console.log(await requirement.explain(owner, [needed], { mode: 'inspect', maximumRequirements: 1 }));
+console.log(
+  await requirement.explain(owner, [needed], {
+    mode: 'inspect',
+    maximumRequirements: 1,
+  }),
+);
 ```
 
 Inspect mode reads configuration only and invokes no interpreter. An absent family is `unsupported`, or `ignored` when
-the scope explicitly selects that permissive policy. An own interpreter entry is `configured`, which is declaration
-evidence, not proof that a future operation runs through it. Prototype names never configure an interpreter. Pass a flat
-definition array; the entry limit is checked before normalization or application. Compose trusted catalogs at their
-declaration owner.
+the scope explicitly selects that permissive policy. A family interpreter covers the whole family. With `requirement.handlers`,
+every requested declaration needs its own handler. A missing one reports `unsupported` even when another
+action in the family has a handler. `configured` means a check is available. Only running it can give an answer.
+Pass a flat array so the entry limit applies before any checks run.
 
 `mode: 'apply'` deliberately activates real requirements through the ordinary application path. It can have side
 effects. Each family receives one deduplicated batch, and the first rejection stops later families, reported as
-`unreached`. The caller's `denied(error, family)` classifier recognizes expected family denials; omission classifies
-interpreter exceptions as `fault`. Reports contain public requirement identities and outcomes, excluding raw evaluator
+`unreached`. A false decision reports `denied`. Other exceptions report `fault` by default.
+Supply `denied(error, family)` to override how the report recognizes denials. Reports contain public requirement identities and outcomes, excluding raw evaluator
 errors, targets and runtime objects. Cancellation and classifier defects still throw. `allowed` means this activation
 completed; it is not a reusable access grant.
 
@@ -288,16 +323,16 @@ await using owner = context.create({ id: 'meter-batch' });
 const Bytes = meter.define({ id: 'bytes', unit: 'byte' });
 const accepted: string[] = [];
 const ctx = effect.scope(owner, {
-	effects: [meter.effect(Bytes)],
-	emitter: {
-		async emit(_ctx, occurrence) {
-			accepted.push(occurrence.key);
-		},
-	},
+  effects: [meter.effect(Bytes)],
+  emitter: {
+    async emit(_ctx, occurrence) {
+      accepted.push(occurrence.key);
+    },
+  },
 });
 const result = await meter.recordBatch(ctx, Bytes, [
-	{ key: 'asset:one', value: 128, unit: 'byte' },
-	{ key: 'asset:two', value: 256, unit: 'byte' },
+  { key: 'asset:one', value: 128, unit: 'byte' },
+  { key: 'asset:two', value: 256, unit: 'byte' },
 ], { maximumItems: 2, maximumBytes: 1024 });
 console.log(result.status, result.accepted.length);
 console.log(accepted.join(','));

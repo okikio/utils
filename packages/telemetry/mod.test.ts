@@ -5,6 +5,21 @@ import * as telemetry from './mod.ts';
 const fixed = () => '2026-09-09T00:00:00.000Z';
 
 describe('@okikio/telemetry', () => {
+	it('routes callbacks through the same field projection and reporter failure path', async () => {
+		const seen: unknown[] = [];
+		const log = telemetry.create((event) => {
+			seen.push(event.fields.request);
+			throw new Error('offline');
+		}, {
+			fields: { request: 'one' },
+			onReporterError: () => {
+				seen.push('failure');
+			},
+		});
+		await log.report({ name: 'note.saved' });
+		expect(seen).toEqual(['one', 'failure']);
+	});
+
 	it('merges explicit scope fields and projects faults without throwing through reporter failures', async () => {
 		const failures: unknown[] = [];
 		const scope = telemetry.create({

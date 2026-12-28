@@ -5,6 +5,28 @@ import * as worker from './mod.ts';
 import { FakeWorker, open, requestId, RequestSchema, ResponseSchema } from './fixtures/protocol.ts';
 
 describe('Worker handle', () => {
+	it('closes a one-shot worker on success and invalid input', async () => {
+		await using owner = context.create({ id: 'single' });
+		for (const valid of [true, false]) {
+			const fake = new FakeWorker();
+			fake.onPost = (message) => {
+				const { type } = message as { type: string };
+				if (type === 'shutdown') fake.message({ type: 'stopped' });
+				if (type === 'request') {
+					queueMicrotask(() => fake.message({ type: 'result', id: requestId(message), response: { upper: 'OK' } }));
+				}
+			};
+			const reply = worker.request(owner, {
+				module: new URL('file:///one.ts'),
+				protocol: worker.protocol({ request: RequestSchema, response: ResponseSchema }),
+				create: () => fake,
+			}, valid ? { value: 'ok' } : { value: 0 } as never);
+			if (valid) expect(await reply).toEqual({ upper: 'OK' });
+			else await expect(reply).rejects.toThrow();
+			expect(fake.terminated).toBe(1);
+		}
+	});
+
 	it('shares shutdown with an observer that calls stop during the stopping notification', async () => {
 		await using ctx = context.create({ id: 'reentrant-worker-stop' });
 		const fake = new FakeWorker();

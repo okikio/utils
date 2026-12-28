@@ -18,12 +18,8 @@
  * const TargetSchema = schema.object({ id: schema.string() });
  * const Read = permission.define({ id: 'asset.read', target: TargetSchema });
  * await using owner = context.create({ id: 'reader' });
- * const ctx = permission.scope(owner, {
- *   permissions: [Read],
- *   checker: { maximumChecks: 10, async check(_ctx, requests) {
- *     return requests.map((entry) => ({ allowed: permission.matches(entry, Read) && entry.target.id === 'public' }));
- *   } },
- * });
+ * const canRead = permission.handler(Read, (_ctx, photo) => photo.id === 'public');
+ * const ctx = permission.scope(owner, canRead);
  * console.log(await permission.check(ctx, Read, { id: 'public' }));
  * console.log(await permission.check(ctx, Read, { id: 'private' }));
  * ```
@@ -145,6 +141,35 @@ export function all(...checks: readonly PermissionExpressionInput[]): Permission
 export function any(...checks: readonly PermissionExpressionInput[]): PermissionAny {
 	const expressions = normalizeExpressions(checks, 'permission.any');
 	return Object.freeze({ kind: 'permission-any', checks: expressions });
+}
+
+/**
+ * Bind one action to a decision for a single validated target. The callback can
+ * close over the current actor. Use a batch checker for compound questions.
+ */
+export function handler<Permission extends PermissionDefinition>(
+	definition: Permission,
+	decide: (
+		ctx: contextCore.Context,
+		target: import('./types.ts').PermissionTarget<Permission>,
+	) => boolean | Promise<boolean>,
+): PermissionScopeOptions {
+	if (!isDeclaredDefinition(definition) || typeof decide !== 'function') {
+		throw new TypeError('Expected a permission and a decision function.');
+	}
+	const checker: PermissionChecker = {
+		maximumChecks: 1,
+		async check(ctx, requests) {
+			const request = requests[0];
+			if (requests.length !== 1 || !request || !matches(request, definition)) {
+				throw new TypeError('Expected one matching permission request.');
+			}
+			const allowed = await decide(ctx, request.target);
+			if (typeof allowed !== 'boolean') throw new TypeError('Permission decisions must be boolean.');
+			return [{ allowed }];
+		},
+	};
+	return Object.freeze({ permissions: Object.freeze([definition]), checker: Object.freeze(checker) });
 }
 
 /**

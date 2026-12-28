@@ -1,4 +1,5 @@
 /** Real HTTP requests verify credential, bounded admission, and uncertain-result behavior. */
+import { Buffer } from 'node:buffer';
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import { createServer } from 'node:http';
@@ -105,17 +106,27 @@ function client(url: string, headers: HeadersInit = credentials) {
 }
 
 describe('authenticated unary HTTP activities', () => {
+	it('reports a missing resource before accepting requests', () => {
+		const Store = resource.define<string>({ id: 'store', description: 'Stored value.' });
+		const Read = activity.define({
+			id: 'read',
+			version: '1',
+			input: schema.string(),
+			result: schema.string(),
+			resources: [Store],
+			placement: engine.require(Engine),
+		});
+		const read = activity.handler(Read, async (ctx) => await ctx.get(Store));
+		expect(() => local.create({ engine: Engine, implementations: [read] })).toThrow(
+			resource.MissingImplementationError,
+		);
+	});
+
 	it('executes a real request and validates the exact result contract', async () => {
 		await using ctx = context.create({ id: 'http-success' });
-		await using resources = resource.create(resource.implementations(), { ctx, host: {} });
 		const live = local.create({
 			engine: Engine,
-			implementations: [activity.implement(Add, {
-				async run(ctx) {
-					return ctx.input + 1;
-				},
-			})],
-			resources,
+			implementations: [activity.handler(Add, async (ctx) => ctx.input + 1)],
 		});
 		await using server = await listen(
 			http.handler({

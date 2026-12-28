@@ -32,19 +32,34 @@ Input from untrusted callers, such as an HTTP body or a command-line flag, keeps
 import * as schema from '@okikio/schema';
 import * as wire from '@okikio/schema/wire';
 
-const Job = wire.versioned('job', [
-	{ revision: 1, schema: wire.object({ name: schema.string(), zone: schema.optional(schema.string()) }) },
-	{
-		revision: 2,
-		schema: wire.object({
-			name: schema.string(),
-			priority: schema.number({ integer: true, minimum: 1, maximum: 5 }),
-			zone: wire.deprecated(schema.optional(schema.string()), { since: '1.1.0', use: 'region' }),
-			region: schema.optional(schema.string()),
-		}),
-		up: (previous: { name: string; zone?: string }) => ({ ...previous, priority: 3 }),
-	},
-] as const);
+const Job = wire.versioned(
+  'job',
+  [
+    {
+      revision: 1,
+      schema: wire.object({
+        name: schema.string(),
+        zone: schema.optional(schema.string()),
+      }),
+    },
+    {
+      revision: 2,
+      schema: wire.object({
+        name: schema.string(),
+        priority: schema.number({ integer: true, minimum: 1, maximum: 5 }),
+        zone: wire.deprecated(schema.optional(schema.string()), {
+          since: '1.1.0',
+          use: 'region',
+        }),
+        region: schema.optional(schema.string()),
+      }),
+      up: (previous: { name: string; zone?: string }) => ({
+        ...previous,
+        priority: 3,
+      }),
+    },
+  ] as const,
+);
 
 Job.parse({ name: 'resize', zone: 'eu' }); // { name: 'resize', zone: 'eu', priority: 3, region: 'eu' }
 Job.encode(Job.parse({ name: 'resize', zone: 'eu' })); // { name: 'resize', priority: 3, region: 'eu', revision: 2 }

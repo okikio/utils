@@ -37,7 +37,7 @@
  * 	result: TextSchema,
  * 	activities: [Echo],
  * });
- * const EchoLive = workflow.implement(EchoWorkflow, function* (ctx) {
+ * const EchoLive = workflow.handler(EchoWorkflow, function* (ctx) {
  * 	return yield* activity.request(Echo, ctx.input);
  * });
  *
@@ -129,7 +129,9 @@ export function define<const Authoring extends WorkflowOptions>(input: Authoring
 	}) as WorkflowDefinition<Authoring>;
 }
 
-/** Bind one exact workflow definition to its deterministic generator program. */
+/** Bind a deterministic generator to one workflow definition. Use workflow.handler in the worker.
+ * Yield activity requests for I/O so replay can reuse recorded answers. Binding starts no work.
+ * The existing implement export accepts the same arguments. */
 export function implement<Workflow extends WorkflowDefinition>(
 	definition: Workflow,
 	program: WorkflowImplementation<Workflow>['program'],
@@ -137,6 +139,8 @@ export function implement<Workflow extends WorkflowDefinition>(
 	if (typeof program !== 'function') throw new TypeError('Workflow implementation must provide a generator program.');
 	return Object.freeze({ definition, program });
 }
+
+export { implement as handler };
 
 /** Create a named immutable workflow catalog. */
 export function catalog<
@@ -297,7 +301,7 @@ export { executor } from './jobs.ts';
 export { client, ExitError } from './client.ts';
 export type { Admission, Client, ClientOptions, ClientStore, SubmitType } from './client.ts';
 export { serve } from './serve.ts';
-export type { ServeOptions, Serving } from './serve.ts';
+export type { ServeInput, ServeOptions, Serving } from './serve.ts';
 export type { EngineBinding } from './engines.ts';
 export {
 	ControlOptionsSchema,

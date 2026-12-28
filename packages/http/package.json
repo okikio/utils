@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/http",
 	"version": "0.1.4",
-	"description": "Read and write HTTP without losing repeated values, request limits, or cookies. Build Fetch handlers and clients with helpers for problem responses, webhooks, and conditional requests.",
+	"description": "Build Fetch clients and handlers with helpers for headers, cookies, and webhooks.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/runtime",
 	"version": "0.1.4",
-	"description": "Give the same work different host adapters. Connect workers, subprocesses, file access, and resource measurements to shared contracts without baking one host into your application logic.",
+	"description": "Run the same worker code on different hosts with runtime-specific adapters.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

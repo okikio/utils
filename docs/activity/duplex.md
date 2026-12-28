@@ -35,34 +35,38 @@ Defaults remain available to direct local calls whose control supplies no corres
 ```ts
 import * as duplex from '@okikio/activity/http/duplex';
 
-// Mount this callable at one dedicated route. The application owns TLS and the listener.
+// Mount this callable at one dedicated route. The application owns TLS and the
+// listener.
 const accept = duplex.handler({
-	provider,
-	activities: [Length],
-	authenticate: verifyCredentials,
-	// This runs for start, reply and cancel. Validate the actor against the exact attempt,
-	// including tenant, registration, generation and the authoritative current claim.
-	authorize: authorizeAttempt,
-	concurrency: 8,
-	maximumPending: 4,
-	maximumCalls: 128,
-	timeoutMs: 30_000,
-	cleanupMs: 5_000,
+  provider,
+  activities: [Length],
+  authenticate: verifyCredentials,
+  // This runs for start, reply and cancel. Validate the actor against the exact
+  // attempt,
+  // including tenant, registration, generation and the authoritative current
+  // claim.
+  authorize: authorizeAttempt,
+  concurrency: 8,
+  maximumPending: 4,
+  maximumCalls: 128,
+  timeoutMs: 30_000,
+  cleanupMs: 5_000,
 });
 const client = duplex.create({
-	engine: Engine,
-	activities: [Length],
-	url: endpoint,
-	headers: readCredentials,
-	maximumPending: 4,
-	maximumCalls: 128,
-	timeoutMs: 30_000,
-	cleanupMs: 5_000,
+  engine: Engine,
+  activities: [Length],
+  url: endpoint,
+  headers: readCredentials,
+  maximumPending: 4,
+  maximumCalls: 128,
+  timeoutMs: 30_000,
+  cleanupMs: 5_000,
 });
 
 // Register client with the Scheduler. Its run(ctx, attempt, control) receives
 // the original control; each reverse call uses that exact control and Context.
-// During shutdown, stop/drain the listener first, then cancel and join owned sessions.
+// During shutdown, stop/drain the listener first, then cancel and join owned
+// sessions.
 await accept.close();
 ```
 

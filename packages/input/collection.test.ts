@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 import { clipboard, commands, files, forms, text } from './mod.ts';
 import { Surface } from './fixtures/target.ts';
 
@@ -145,7 +146,7 @@ describe('collecting values independently of a browser runtime', () => {
 		expect(forms.read(captured).at(-1)?.[1]).toBe(captured.at(-1)?.[1]);
 		const ProfileSchema = schema.object({
 			name: schema.string(),
-			age: schema.coerce.number({ integer: true }),
+			age: coerce.number({ integer: true }),
 			tags: schema.array(schema.string()),
 		}, { unknownKeys: 'strip' });
 		const checked = await forms.validate(ProfileSchema, source, { multiple: ['tags'] });

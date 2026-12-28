@@ -1,4 +1,5 @@
 /** Own a separate native Fetch process so test CA trust never alters the runner's global environment. @module */
+import { env as hostEnv, execPath } from 'node:process';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
@@ -23,13 +24,13 @@ export function call(options: {
 }) {
 	const { ca, ...request } = options;
 	const environment: NodeJS.ProcessEnv = {
-		...process.env,
+		...hostEnv,
 		NODE_TLS_REJECT_UNAUTHORIZED: '1',
 		DUPLEX_CALLER: JSON.stringify(request),
 	};
 	// An untrusted control must not inherit trust from the surrounding shell.
 	delete environment.NODE_EXTRA_CA_CERTS;
-	const child = spawn(process.execPath, [fileURLToPath(new URL('./caller.tls.ts', import.meta.url))], {
+	const child = spawn(execPath, [fileURLToPath(new URL('./caller.tls.ts', import.meta.url))], {
 		stdio: ['pipe', 'pipe', 'pipe'],
 		env: { ...environment, ...(ca ? { NODE_EXTRA_CA_CERTS: ca } : {}) },
 	});

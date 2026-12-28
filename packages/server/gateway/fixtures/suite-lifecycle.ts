@@ -1,6 +1,7 @@
 import { expect } from '@std/expect';
 import { describe, it } from 'node:test';
 import * as gateway from '../mod.ts';
+import { observer } from '../mod.ts';
 import { adapters, compiledService, gatewayDefinition, Observer, serviceDefinition, settle } from './suite-fixture.ts';
 
 /** Register the suite lifecycle cases in the parent suite. */
@@ -49,7 +50,7 @@ export function registerCases() {
 			const events: gateway.GatewayObserverEvent[] = [];
 			const runtime = gateway.create(compiled, {
 				adapters: adapters(),
-				observers: [gateway.observer.handler(Observer, (event) => {
+				observers: [observer.handler(Observer, (event) => {
 					events.push(event);
 				})],
 				fetch: () => Promise.resolve(new Response('streamed')),
@@ -74,7 +75,7 @@ export function registerCases() {
 		});
 
 		it('delivers a completion-only subscription after consuming the response', async () => {
-			const Completed = gateway.observer.define({
+			const Completed = observer.define({
 				id: 'gateway.completed',
 				description: 'Records only completed response delivery.',
 				events: ['completed'],
@@ -87,7 +88,7 @@ export function registerCases() {
 			const completed = Promise.withResolvers<gateway.GatewayObserverEvent>();
 			const events: gateway.GatewayObserverEvent[] = [];
 			const runtime = gateway.create(gateway.compile(definition, { services: [compiledService] }), {
-				observers: [gateway.observer.handler(Completed, (event) => {
+				observers: [observer.handler(Completed, (event) => {
 					events.push(event);
 					completed.resolve(event);
 				})],
@@ -214,7 +215,7 @@ export function registerCases() {
 
 		for (const kind of ['failed', 'aborted'] as const) {
 			it(`tracks a ${kind}-only subscription through response delivery`, { timeout: 15_000 }, async (test) => {
-				const Terminal = gateway.observer.define({
+				const Terminal = observer.define({
 					id: `gateway.${kind}.only`,
 					description: 'One terminal delivery outcome.',
 					events: [kind],
@@ -246,7 +247,7 @@ export function registerCases() {
 				};
 				test.signal.addEventListener('abort', stop, { once: true });
 				const runtime = gateway.create(gateway.compile(definition), {
-					observers: [gateway.observer.handler(Terminal, (event) => {
+					observers: [observer.handler(Terminal, (event) => {
 						events.push(event);
 						observed.resolve(event);
 					})],
@@ -405,7 +406,7 @@ export function registerCases() {
 			test.signal.addEventListener('abort', stop, { once: true });
 			const runtime = gateway.create(compiled, {
 				adapters: adapters(),
-				observers: [gateway.observer.handler(Observer, (event) => {
+				observers: [observer.handler(Observer, (event) => {
 					events.push(event);
 					if (event.kind === 'aborted') observed.resolve(event);
 				})],
@@ -476,7 +477,7 @@ export function registerCases() {
 			const events: gateway.GatewayObserverEvent[] = [];
 			const runtime = gateway.create(compiled, {
 				adapters: adapters(),
-				observers: [gateway.observer.handler(Observer, (event) => {
+				observers: [observer.handler(Observer, (event) => {
 					events.push(event);
 				})],
 			});

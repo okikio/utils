@@ -26,20 +26,24 @@ const grants = new Set(['photo-1']);
 
 await using owner = context.create({ id: 'asset-download' });
 const ctx = permission.scope(owner, {
-	permissions: [Read],
-	checker: {
-		maximumChecks: 10,
-		/** Apply this demo actor's grants to each concrete asset target. Authentication happens elsewhere. */
-		async check(_ctx, requests) {
-			return requests.map((entry) => ({ allowed: grants.has(TargetSchema.parse(entry.target).id) }));
-		},
-	},
+  permissions: [Read],
+  checker: {
+    maximumChecks: 10,
+    /** Apply this demo actor's grants to each concrete asset target. Authentication happens elsewhere. */
+    async check(_ctx, requests) {
+      return requests.map((entry) => ({
+        allowed: grants.has(TargetSchema.parse(entry.target).id),
+      }));
+    },
+  },
 });
 
 /** Check the target before returning its contents; denial must not enter the read path. */
 async function download(id: string): Promise<Response> {
-	if (!await permission.check(ctx, Read, { id })) return new Response('Forbidden', { status: 403 });
-	return new Response(`Contents of ${id}`);
+  if (!await permission.check(ctx, Read, { id })) {
+    return new Response('Forbidden', { status: 403 });
+  }
+  return new Response(`Contents of ${id}`);
 }
 // Exercise both branches without starting a web server.
 const allowed = await download('photo-1');
@@ -93,8 +97,15 @@ another policy. `batch()` returns answers in input order, so the filter preserve
 
 ```ts
 const pictures = [{ id: 'photo-1' }, { id: 'photo-2' }];
-const decisions = await permission.batch(ctx, pictures.map((picture) => permission.on(Read, picture)));
-console.log(pictures.filter((_picture, index) => decisions[index]).map((picture) => picture.id));
+const decisions = await permission.batch(
+  ctx,
+  pictures.map((picture) => permission.on(Read, picture)),
+);
+console.log(
+  pictures.filter((_picture, index) => decisions[index]).map((picture) =>
+    picture.id
+  ),
+);
 // ['photo-1']
 ```
 
@@ -114,14 +125,14 @@ Append this to the gallery program. It asks whether both pictures are readable, 
 ```ts
 // Must this actor be able to read both pictures?
 const both = permission.all(
-	permission.on(Read, { id: 'photo-1' }),
-	permission.on(Read, { id: 'photo-2' }),
+  permission.on(Read, { id: 'photo-1' }),
+  permission.on(Read, { id: 'photo-2' }),
 );
 
 // Is access to at least one picture enough?
 const either = permission.any(
-	permission.on(Read, { id: 'photo-1' }),
-	permission.on(Read, { id: 'photo-2' }),
+  permission.on(Read, { id: 'photo-1' }),
+  permission.on(Read, { id: 'photo-2' }),
 );
 console.log(await permission.check(ctx, both)); // false
 console.log(await permission.check(ctx, either)); // true

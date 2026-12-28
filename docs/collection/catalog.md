@@ -18,7 +18,8 @@ const Read = Object.freeze({ id: 'asset.read', kind: 'permission' });
 const Write = Object.freeze({ id: 'asset.write', kind: 'permission' });
 const Assets = catalog.create('assets', { Read, Write });
 
-// Selection narrows the available set while preserving each definition's object identity.
+// Selection narrows the available set while preserving each definition's object
+// identity.
 const ReadOnly = catalog.select(Assets, ['Read']);
 
 // Lookup returns the declaration itself, rather than a same-shaped replacement.
@@ -58,11 +59,14 @@ fields cannot grant the authority associated with the original declaration.
 import * as catalog from '@okikio/collection/catalog';
 
 const NotFound = Object.freeze({ id: 'problem:not-found', kind: 'problem' });
-const InvalidInput = Object.freeze({ id: 'problem:invalid-input', kind: 'problem' });
+const InvalidInput = Object.freeze({
+  id: 'problem:invalid-input',
+  kind: 'problem',
+});
 
 const Problems = catalog.create('problems', {
-	NotFound,
-	InvalidInput,
+  NotFound,
+  InvalidInput,
 });
 
 const PublicProblems = catalog.select(Problems, ['NotFound'] as const);

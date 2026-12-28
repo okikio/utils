@@ -5,16 +5,14 @@ description alone cannot answer a request. A service joins the route description
 the live resources the function needs. The service compiler checks those links before you send the first request.
 
 ```text
-Endpoint + response descriptions -> service.define
-Exact handler + resource bindings -> service.implement -> compile
-                                                       -> create runtime
-Request -> parse and validate -> declared handler -> validate result -> Response
+Endpoint and response descriptions -> service.define
+Endpoint handlers -> service.open -> Fetch runtime
+Request -> validate input -> run handler -> validate result -> Response
 Runtime disposal -> finish owned resource cleanup
 ```
 
-Definitions describe behavior; implementations supply code and resource factories. `compile()` links them into a checked
-plan before requests arrive. `create()` supplies the live host and starts the service's runtime ownership, without
-opening a listener. An injected host is borrowed; the service owns the resources its runtime constructs.
+Use `service.open` when the endpoints only need their handlers. It checks the bindings
+and returns a runtime with a `fetch` method. Your application decides how to listen for requests.
 
 ## Save a note and reject an invalid title
 
@@ -32,37 +30,37 @@ import * as service from '@okikio/server/service';
 import * as schema from '@okikio/schema';
 
 const Saved = response.ok(schema.object({ title: schema.string() }), {
-	id: 'note.saved',
-	description: 'Saved note title.',
+  id: 'note.saved',
+  description: 'Saved note title.',
 });
 const Save = endpoint.post({
-	id: 'note.save',
-	path: '/notes',
-	json: schema.object({ title: schema.string({ minLength: 1 }) }),
-	responses: [Saved],
+  id: 'note.save',
+  path: '/notes',
+  json: schema.object({ title: schema.string({ minLength: 1 }) }),
+  responses: [Saved],
 });
 const Api = service.define({ id: 'notes', path: '/', endpoints: [Save] });
-// This demo storage belongs to the process. The service contract does not make it durable.
+// This demo storage belongs to the process. The service contract does not make
+// it durable.
 const notes: string[] = [];
-const implementation = service.implement(Api, {
-	endpoints: [endpoint.handler(Save, ({ input }) => {
-		// Transport validation checked the schema; trimming here is the application's normalization rule.
-		const title = input.json.title.trim();
-		notes.push(title);
-		return response.create(Saved, { title });
-	})],
+const save = endpoint.handler(Save, ({ input }) => {
+  // Transport validation checked the schema; trimming here is the
+  // application's normalization rule.
+  const title = input.json.title.trim();
+  notes.push(title);
+  return response.create(Saved, { title });
 });
-await using runtime = service.create(service.compile(implementation), { host: {} });
+await using runtime = service.open(Api, save);
 for (const title of [' First note ', 42]) {
-	const outgoing = await runtime.fetch(
-		new Request('https://service.invalid/notes', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ title }),
-		}),
-	);
-	const body = await outgoing.json();
-	console.log(outgoing.status, body.title);
+  const outgoing = await runtime.fetch(
+    new Request('https://service.invalid/notes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title }),
+    }),
+  );
+  const body = await outgoing.json();
+  console.log(outgoing.status, body.title);
 }
 console.log(notes.length);
 ```
@@ -83,13 +81,14 @@ The local array makes the example reproducible and is not persistent storage: it
 A deployed application supplies its chosen storage as a declared resource. `await using` disposes this runtime when the
 scope ends; no listener or network connection is opened.
 
-The four setup calls serve different lifetimes. Keep `Saved`, `Save` and `Api` with the reusable API description;
-bind the saving callback with `implement()` in the application. `compile()` checks those bindings once before traffic,
-and `create()` owns the live runtime. Compilation produces ordinary JavaScript data, not another executable file.
+Keep `Saved`, `Save` and `Api` with the API description. Bind `Save` to the function that writes
+the note with `endpoint.handler`. Pass that handler to `service.open` at startup.
 
-`host: {}` means this example borrows no application clients. It is not a request context, a hostname or a listener.
-When factories need an application-owned client, pass it through the typed host and keep its shutdown with its owner.
-Omit `resources` and `middleware` when neither is needed; `implement()` already supplies empty collections.
+For middleware or resources, call `service.handler(Api, bindings)` to supply them alongside the
+endpoints. Pass the result to `service.compile` to check the bindings and inspect the routes.
+Then use `service.create(compiled, { host })`. Your application closes any clients it lends
+through `host`. The runtime closes the resources it creates.
+
 For a single native `Request -> Response` function, [HTTP](../http/README.md) avoids these declaration stages entirely.
 
 ## Choose adjacent capabilities

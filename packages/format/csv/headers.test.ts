@@ -5,6 +5,14 @@ import * as fc from 'fast-check';
 import * as csv from './mod.ts';
 
 describe('CSV headers', () => {
+	it('requires the exact parsed header key and returns its existing column', () => {
+		const doc = csv.parse('Name,Name\nAda,Lin', { headerRow: 1 });
+		const second = doc.columns[1]!;
+		expect(csv.column(doc, second.key)).toBe(second);
+		expect(doc.rows[0]!.values[second.index]).toBe('Lin');
+		expect(() => csv.column(doc, 'missing')).toThrow('missing');
+	});
+
 	it('normalizes Unicode, punctuation, case, and whitespace deterministically', () => {
 		expect(csv.normalizeHeader('\ufeff Company:Website_URL ')).toEqual('company website url');
 		expect(csv.normalizeHeader('Person—Email (Work)')).toEqual('person email work');

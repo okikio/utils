@@ -5,6 +5,92 @@ import * as schema from '@okikio/schema';
 import { effect, requirement, resource, scope } from './mod.ts';
 
 describe('borrowed capability composition', () => {
+	it('extends a borrowed view without changing siblings or replacing a handler', async () => {
+		await using owner = context.create({ id: 'notes' });
+		const Record = resource.define<string>({ id: 'note', description: 'Current note' });
+		const Read = requirement.define({ family: 'notes', action: 'read', definition: Record });
+		const Write = requirement.define({ family: 'notes', action: 'write', definition: Record });
+		const Saved = effect.define({ id: 'note.saved', value: schema.string() });
+		const Sent = effect.define({ id: 'note.sent', value: schema.string() });
+		const seen: string[] = [];
+		const read = requirement.handler(Read, () => true);
+		const write = requirement.handler(Write, () => false);
+		const save = effect.handler(Saved, (_ctx, event) => {
+			seen.push(event.value);
+		});
+		const send = effect.handler(Sent, (_ctx, event) => {
+			seen.push(event.value);
+		});
+		const reader = requirement.add(context.view(owner, { account: 'Ada' }), read);
+		const writer = requirement.add(reader, write);
+		const first = effect.add(writer, save);
+		const both = effect.add(first, send);
+		expect(both.account).toBe('Ada');
+		expect(both.signal).toBe(owner.signal);
+		await both.check(Read);
+		await expect(both.check(Write)).rejects.toBeInstanceOf(requirement.RequirementDeniedError);
+		await expect(requirement.check(reader, Write)).rejects.toBeInstanceOf(requirement.UnsupportedRequirementError);
+		await expect(effect.emit(first, Sent, 'absent', { key: 'x' })).rejects.toBeInstanceOf(effect.UndeclaredEffectError);
+		await effect.emit(both, Saved, 'saved', { key: 'a' });
+		await both.emit(Sent, 'sent', { key: 'b' });
+		expect(seen).toEqual(['saved', 'sent']);
+		expect(() => effect.add(both, save)).toThrow(effect.DuplicateEffectHandlerError);
+		expect(() => requirement.add(reader, read)).toThrow(TypeError);
+		const external = requirement.scope(owner, {
+			interpreters: {
+				notes: {
+					async apply() {
+						throw new Error('denied');
+					},
+				},
+			},
+		});
+		expect(() => requirement.add(external, read)).toThrow(TypeError);
+	});
+
+	it('shares the same bindings between independent and combined scopes without leaking access', async () => {
+		await using owner = context.create({ id: 'writer' });
+		const Store = resource.define<string>({ id: 'store', description: 'Read a saved label.' });
+		const Read = requirement.define({ family: 'notes', action: 'read', definition: Store });
+		const Save = requirement.define({ family: 'notes', action: 'save', definition: Store });
+		const Saved = effect.define({ id: 'note.saved', value: schema.string() });
+		const Other = effect.define({ id: 'note.other', value: schema.string() });
+		const seen: string[] = [];
+		let allow = false;
+		const requirements = requirement.handlers(
+			requirement.handler(Read, (_ctx, rule) => {
+				seen.push(rule.action);
+				return true;
+			}),
+			requirement.handler(Save, async (_ctx, rule) => {
+				seen.push(rule.action);
+				return allow;
+			}),
+		);
+		const remember = effect.handler(Saved, (_ctx, event) => {
+			const label: string = event.value;
+			seen.push(label);
+		});
+		const effects = effect.handlers(remember);
+		const reader = requirement.scope(owner, requirements);
+		const listener = effect.scope(owner, effects);
+		expect(seen).toEqual([]);
+		await requirement.check(reader, Read);
+		await expect(requirement.check(reader, Save)).rejects.toBeInstanceOf(requirement.RequirementDeniedError);
+		await expect(requirement.check(listener, Read)).rejects.toBeInstanceOf(requirement.UnsupportedRequirementError);
+		await effect.emit(listener, Saved, 'first', { key: 'one' });
+		await expect(effect.emit(listener, Other, 'wrong', { key: 'two' })).rejects.toBeInstanceOf(
+			effect.UndeclaredEffectError,
+		);
+		expect(() => effect.handlers(remember, remember)).toThrow(effect.DuplicateEffectHandlerError);
+		allow = true;
+		const request = scope(owner, { requirements, effects });
+		await request.check([Read, Save, Read]);
+		await request.emit(Saved, 'second', { key: 'three' });
+		expect(request.signal).toBe(owner.signal);
+		expect(seen).toEqual(['read', 'save', 'first', 'read', 'save', 'second']);
+	});
+
 	it('applies the borrower policy and effect recipient while one collection owns the client', async () => {
 		const Store = resource.define<Map<string, string>>()({ id: 'notes', description: 'Saved notes.' });
 		const Other = resource.define<number>()({ id: 'other', description: 'Not declared by this operation.' });

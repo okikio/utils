@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/activity",
 	"version": "0.1.4",
-	"description": "Define background jobs with checked inputs and outputs. Run the same named job inline, in a worker, or across HTTP without changing what callers send or receive.",
+	"description": "Define background jobs with validated inputs and outputs for local, worker, or HTTP execution.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

@@ -146,7 +146,7 @@ export interface ServiceImplementation<
 	readonly hostType?: Host;
 }
 
-/** Input accepted by `service.implement()`. */
+/** Input accepted by `service.handler()`. */
 export interface ServiceImplementationInput<Host extends object = EmptyEndpointHost> {
 	/** Exact endpoint handler bindings supplied for this service. */
 	readonly endpoints?: readonly (AnyEndpointHandlerBinding | readonly AnyEndpointHandlerBinding[])[];

@@ -98,7 +98,7 @@ describe('pg binding', () => {
 	it('opens a transaction at an isolation level, commits, and rolls back on error', async () => {
 		const { pool, log, released } = fake();
 		const db = database(pool);
-		await db.begin((tx) => sql.rows(tx, one), { isolation: 'serializable' });
+		await db.begin((transaction) => sql.rows(transaction, one), { isolation: 'serializable' });
 		await expect(db.begin(() => Promise.reject(new Error('stop')))).rejects.toThrow('stop');
 		expect(log.filter((line) => !line.startsWith('select'))).toEqual([
 			'begin isolation level serializable',

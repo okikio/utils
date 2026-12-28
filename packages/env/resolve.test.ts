@@ -1,12 +1,13 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 import * as env from './mod.ts';
 import { EnvironmentSourceError, inspect, resolve } from './resolve.ts';
 
 const limits = { maximumKeys: 8, maximumSources: 4 };
 const Definition = env.define({
-	PORT: env.variable(schema.coerce.number(), {
+	PORT: env.variable(coerce.number(), {
 		description: 'Listener port',
 		deprecated: true,
 		replacement: 'HTTP_PORT',

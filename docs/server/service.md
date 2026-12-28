@@ -1,11 +1,8 @@
 # Server: service
 
-A service groups request contracts with the code and dependencies that satisfy
-them. Defining says what can be called; implementing supplies the functions;
-compiling checks that those pieces fit; creating acquires the live runtime.
-Compilation here prepares ordinary JavaScript data, not a new executable file.
-The first program follows one note through all four stages and sends actual
-requests directly to the resulting Fetch application.
+Use `service.open` to serve a set of endpoints with their handlers. It checks the
+connections before the first request. The notes example calls the resulting
+Fetch application directly. No listening port or empty host object is needed.
 
 Start with the [complete package example](../../packages/server/service/README.md). The sections below continue that
 example.
@@ -25,35 +22,34 @@ import * as service from '@okikio/server/service';
 import * as schema from '@okikio/schema';
 
 const Saved = response.ok(schema.object({ title: schema.string() }), {
-	id: 'note.saved',
-	description: 'Saved note title.',
+  id: 'note.saved',
+  description: 'Saved note title.',
 });
 const Save = endpoint.post({
-	id: 'note.save',
-	path: '/notes',
-	json: schema.object({ title: schema.string({ minLength: 1 }) }),
-	responses: [Saved],
+  id: 'note.save',
+  path: '/notes',
+  json: schema.object({ title: schema.string({ minLength: 1 }) }),
+  responses: [Saved],
 });
 const Api = service.define({ id: 'notes', path: '/', endpoints: [Save] });
 const notes: string[] = [];
-const implementation = service.implement(Api, {
-	endpoints: [endpoint.handler(Save, ({ input }) => {
-		const title = input.json.title.trim();
-		notes.push(title);
-		return response.create(Saved, { title });
-	})],
+const save = endpoint.handler(Save, ({ input }) => {
+  const title = input.json.title.trim();
+  notes.push(title);
+  return response.create(Saved, { title });
 });
-await using runtime = service.create(service.compile(implementation), { host: {} });
+await using runtime = service.open(Api, save);
+
 for (const title of [' First note ', 42]) {
-	const outgoing = await runtime.fetch(
-		new Request('https://service.invalid/notes', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ title }),
-		}),
-	);
-	const body = await outgoing.json();
-	console.log(outgoing.status, body.title);
+  const outgoing = await runtime.fetch(
+    new Request('https://service.invalid/notes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title }),
+    }),
+  );
+  const body = await outgoing.json();
+  console.log(outgoing.status, body.title);
 }
 console.log(notes.length);
 ```
@@ -69,14 +65,15 @@ Expected output:
 The first request reaches the save callback. The numeric title gets a `400` before the callback runs,
 so the final count is one. Saving here means appending to an array; restarting the program loses that note.
 
-## Why four setup calls?
+## Add middleware, resources or a host
 
-The calls separate reusable API facts from live application behavior. Each produces a concrete value:
+Use the following steps separately when you need to supply dependencies or inspect the routes
+before opening the runtime. `service.open(Api, save)` performs them for a service with just endpoints.
 
 | Call                                                     | Value returned          | Work done now                                                                                           |
 | -------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------- |
 | `define({ id, path, endpoints, ... })`                   | `ServiceDefinition`     | Snapshots the API description; starts no work                                                           |
-| `implement(Api, { endpoints, middleware?, resources? })` | `ServiceImplementation` | Associates exact definitions with callbacks/factories                                                   |
+| `handler(Api, { endpoints, middleware?, resources? })`   | `ServiceImplementation` | Associates exact definitions with callbacks/factories                                                   |
 | `compile(implementation)`                                | `CompiledService`       | Checks the graph and prepares routes, operation plans and a JSON-safe manifest                          |
 | `create(compiled, { host, ... })`                        | `ServiceRuntime`        | Creates an owned context/resource collection and exposes `fetch`, `routes`, `resources`, async disposal |
 
@@ -117,12 +114,9 @@ For a public edge in front of the service, import its definition into a
 cancel response bodies, then await runtime disposal to join owned cleanup. Later sections explain requirements, effects,
 observers and resilience after this basic request flow.
 
-## Define, implement, compile, create
+## Give the notes handler a database
 
-The note program performs four steps. `Api` describes the service without starting it. The implementation connects
-`Save` to the function that saves a note. `service.compile(implementation)` checks the connections between the
-declared parts. `service.create(..., { host: {} })` gives you a live handler and an object to close when you finish.
-The example passes an empty host because it needs no application clients.
+The example stores notes in an array. The handler loses them when the process ends.
 
 To keep notes after a restart, add a Resource definition for your database and connect it to the code that opens
 the client. Defining the resource does not open the database. The service opens it when code first asks for it.
@@ -165,15 +159,15 @@ This type excerpt names the smallest application value a private notes handler m
 
 ```typescript
 interface NoteRequestValues extends service.ServiceRequestValues {
-	readonly principal: { readonly id: string };
+  readonly principal: { readonly id: string };
 }
 const PrivateSaveHandler = endpoint.handler<
-	typeof Save,
-	endpoint.EmptyEndpointHost,
-	NoteRequestValues
+  typeof Save,
+  endpoint.EmptyEndpointHost,
+  NoteRequestValues
 >(Save, ({ principal, input }) => {
-	const title = `${principal.id}: ${input.json.title.trim()}`;
-	return response.create(Saved, { title });
+  const title = `${principal.id}: ${input.json.title.trim()}`;
+  return response.create(Saved, { title });
 });
 ```
 
@@ -216,15 +210,15 @@ For the running example, a required announcement would mean “this note save wa
 ```typescript
 import * as effect from '@okikio/capability/effect';
 const NoteSaved = effect.define({
-	id: 'note.save-accepted',
-	value: schema.object({ title: schema.string() }),
+  id: 'note.save-accepted',
+  value: schema.object({ title: schema.string() }),
 });
 const TrackedSave = endpoint.post({
-	id: 'note.save-tracked',
-	path: '/notes',
-	json: schema.object({ title: schema.string({ minLength: 1 }) }),
-	effects: [NoteSaved],
-	responses: [Saved],
+  id: 'note.save-tracked',
+  path: '/notes',
+  json: schema.object({ title: schema.string({ minLength: 1 }) }),
+  effects: [NoteSaved],
+  responses: [Saved],
 });
 ```
 
@@ -256,25 +250,33 @@ service response, cancellation, or cleanup.
 This integration excerpt assumes an application-owned `host` and `telemetryScope`, plus the `serverTelemetry` adapter. Declare the same `Diagnostics` in the service before compilation; the observer handler belongs to the live host. For an executable adapter setup, use the [Telemetry README](../../packages/telemetry/README.md).
 
 ```typescript
-const Diagnostics = service.observer.define({
-	id: 'notes.diagnostics',
-	description: 'Observe notes request lifecycle.',
+import { observer } from '@okikio/server/service';
+
+const Diagnostics = observer.define({
+  id: 'notes.diagnostics',
+  description: 'Observe notes request lifecycle.',
 });
-// Select the declaration before compilation; the live host binds that exact observer below.
+// Select the declaration before compilation; the live host binds that exact
+// observer below.
 const ObservedApi = service.define({
-	id: 'notes-observed',
-	path: '/',
-	endpoints: [Save],
-	observers: [Diagnostics],
+  id: 'notes-observed',
+  path: '/',
+  endpoints: [Save],
+  observers: [Diagnostics],
 });
-const observed = service.implement(ObservedApi, {
-	endpoints: [endpoint.handler(Save, ({ input }) => response.create(Saved, { title: input.json.title.trim() }))],
+const observed = service.handler(ObservedApi, {
+  endpoints: [
+    endpoint.handler(
+      Save,
+      ({ input }) => response.create(Saved, { title: input.json.title.trim() }),
+    ),
+  ],
 });
 const compiled = service.compile(observed);
 
 await using runtime = service.create(compiled, {
-	host,
-	observers: [serverTelemetry.service(Diagnostics, telemetryScope)],
+  host,
+  observers: [serverTelemetry.service(Diagnostics, telemetryScope)],
 });
 ```
 
@@ -405,7 +407,7 @@ declared response/problem values so validation, OpenAPI, generated clients, and 
 
 `compileDefinition(definition)` resolves effective routes, effects, requirements, resource declarations, policies and a
 manifest without handlers, environment reads or resource factories. Pass that result to `openapi` or `document`. Runtime
-execution still uses `compile(implement(definition, bindings))`, which verifies exact handler and resource coverage.
+execution still uses `compile(handler(definition, bindings))`, which verifies exact handler and resource coverage.
 Both paths resolve the same static contract.
 
 `routes`, `route` and `routePath` derive method/path data from canonical service and endpoint objects. A multi-method

@@ -36,21 +36,31 @@ Save the following module as `example.ts` and run `mise exec -- deno run example
 ```ts runnable
 import * as webhook from '@okikio/http/webhook';
 import * as standard from '@okikio/http/webhook/standard';
-// Public demonstration key only. A deployed receiver supplies its own securely stored secret.
-const demoSecret = 'whsec_' + btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
+// Public demonstration key only. A deployed receiver supplies its own securely
+// stored secret.
+const demoSecret = 'whsec_' +
+  btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
 const verifier = standard.create({ secret: demoSecret });
 
-// Sign the exact text that will be sent. Reformatting equivalent JSON would change its signature.
+// Sign the exact text that will be sent. Reformatting equivalent JSON would
+// change its signature.
 
 const body = '{"kind":"payment.received","invoiceId":"invoice-42"}';
 const headers = await verifier.sign({ id: 'event-1', timestamp: 1000, body });
-const request = new Request('https://service.invalid/webhook', { method: 'POST', headers, body });
+const request = new Request('https://service.invalid/webhook', {
+  method: 'POST',
+  headers,
+  body,
+});
 
 // Authenticate the exact bytes before decoding the application event.
-const verified = await webhook.verifyRequest(request, verifier, { now: new Date(1000_000) });
+const verified = await webhook.verifyRequest(request, verifier, {
+  now: new Date(1000_000),
+});
 if (!verified.ok) throw new Error(`Payment event rejected: ${verified.code}`);
 
-// Verification reads a bounded clone, leaving the original request available for parsing.
+// Verification reads a bounded clone, leaving the original request available
+// for parsing.
 const event = await request.json();
 console.log(verified.id, event.kind, event.invoiceId);
 ```
@@ -110,33 +120,46 @@ import * as standard from '@okikio/http/webhook/standard';
 const now = new Date(1000_000);
 const retained = new Map<string, number>();
 let claims = 0;
-// Public demonstration key only. A deployed receiver supplies its own securely stored secret.
-const demoSecret = 'whsec_' + btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
+// Public demonstration key only. A deployed receiver supplies its own securely
+// stored secret.
+const demoSecret = 'whsec_' +
+  btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
 const verifier = standard.create({ secret: demoSecret });
 
 const guarded = webhook.protect(verifier, {
-	namespace: 'payments:invoice-service',
-	maximumIdentityBytes: 256,
-	maximumAgeSeconds: 10,
-	maximumFutureSeconds: 1,
-	store: {
-		claim(identity, expiresAt) {
-			claims++;
-			if ((retained.get(identity) ?? 0) > now.getTime()) return false;
-			retained.set(identity, expiresAt);
-			return true;
-		},
-	},
+  namespace: 'payments:invoice-service',
+  maximumIdentityBytes: 256,
+  maximumAgeSeconds: 10,
+  maximumFutureSeconds: 1,
+  store: {
+    claim(identity, expiresAt) {
+      claims++;
+      if ((retained.get(identity) ?? 0) > now.getTime()) return false;
+      retained.set(identity, expiresAt);
+      return true;
+    },
+  },
 });
 
 const body = '{"kind":"payment.received","invoiceId":"invoice-42"}';
 const headers = await verifier.sign({ id: 'event-1', timestamp: 1000, body });
 for (const delivered of [body, body, body + ' ']) {
-	const request = new Request('https://service.invalid/webhook', { method: 'POST', headers, body: delivered });
-	const result = await webhook.verifyRequest(request, guarded, { maximumBodyBytes: 1024, now });
-	console.log(
-		result.ok ? 'Accepted event-1' : result.code === 'duplicate' ? 'Duplicate rejected' : 'Changed bytes rejected',
-	);
+  const request = new Request('https://service.invalid/webhook', {
+    method: 'POST',
+    headers,
+    body: delivered,
+  });
+  const result = await webhook.verifyRequest(request, guarded, {
+    maximumBodyBytes: 1024,
+    now,
+  });
+  console.log(
+    result.ok
+      ? 'Accepted event-1'
+      : result.code === 'duplicate'
+      ? 'Duplicate rejected'
+      : 'Changed bytes rejected',
+  );
 }
 console.log('Store claims:', claims);
 ```

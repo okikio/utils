@@ -12,11 +12,8 @@
  * const Healthy = response.ok(schema.object({ ok: schema.boolean() }), { id: 'health.ok', description: 'Service health.' });
  * const Health = endpoint.get({ id: 'health.read', path: '/health', responses: [Healthy] });
  * const Api = service.define({ id: 'health-api', path: '/api', endpoints: [Health] });
- * // The endpoint has no dependencies; implement() supplies the empty resource collection.
- * const live = service.implement(Api, {
- *   endpoints: [endpoint.handler(Health, () => response.create(Healthy, { ok: true }))],
- * });
- * await using runtime = service.create(service.compile(live), { host: {} });
+ * const health = endpoint.handler(Health, () => response.create(Healthy, { ok: true }));
+ * await using runtime = service.open(Api, health);
  * const result = await runtime.fetch(new Request('https://service.invalid/api/health'));
  * console.log(result.status, (await result.json()).ok);
  * ```
@@ -25,7 +22,20 @@
  */
 export { compose, define, leafEndpoints, observer, policy, select } from './definition.ts';
 export { joinPath } from '../endpoint/path.ts';
-export { implement } from './implementation.ts';
+import { implement } from './implementation.ts';
+import { compile } from './compile.ts';
+import { create } from './runtime.ts';
+import type { ServiceDefinition, ServiceImplementationInput, ServiceRuntime } from './types.ts';
+export { implement, implement as handler };
+
+/** Compile endpoint bindings and open their Fetch runtime. Dispose it after consuming
+ * responses. For custom resources, middleware or host state, use handler, compile and create. */
+export function open<Definition extends ServiceDefinition>(
+	definition: Definition,
+	...endpoints: NonNullable<ServiceImplementationInput['endpoints']>
+): ServiceRuntime {
+	return create(compile(implement(definition, { endpoints })), { host: {} });
+}
 export { authenticated, compile, compileDefinition, document, ServiceCompilationError, validate } from './compile.ts';
 export { create, ServiceRuntimeConfigurationError } from './runtime.ts';
 export { resilience, retry, RetryableOperationError } from './resilience.ts';

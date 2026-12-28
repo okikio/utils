@@ -30,8 +30,12 @@ import * as entitlement from '@okikio/authz/entitlement';
 import * as requirement from '@okikio/capability/requirement';
 
 // Name the feature independently of any account or subscription plan.
-const Export = entitlement.define({ id: 'export.csv', description: 'Export rows as CSV.' });
-// This describes a requirement. An application interpreter still decides whether to allow the export.
+const Export = entitlement.define({
+  id: 'export.csv',
+  description: 'Export rows as CSV.',
+});
+// This describes a requirement. An application interpreter still decides
+// whether to allow the export.
 console.log(requirement.document(entitlement.require(Export))[0]?.definition);
 ```
 
@@ -90,30 +94,32 @@ const enabled = new Set<string>([Export.id]);
 // The policy view borrows this operation's cancellation and cleanup lifetime.
 await using owner = context.create({ id: 'account-export' });
 const ctx = requirement.scope(owner, {
-	interpreters: {
-		entitlement: entitlement.interpreter({
-			async check(_ctx, definitions) {
-				return definitions.map((definition) => ({ allowed: enabled.has(definition.id) }));
-			},
-		}),
-	},
+  interpreters: {
+    entitlement: entitlement.interpreter({
+      async check(_ctx, definitions) {
+        return definitions.map((definition) => ({
+          allowed: enabled.has(definition.id),
+        }));
+      },
+    }),
+  },
 });
 
 // Do not produce the export until the account policy accepts the feature.
-await requirement.check(ctx, [entitlement.require(Export)]);
+await ctx.check([entitlement.require(Export)]);
 const download = new Response('name,asset\nAda,photo.png\n', {
-	headers: { 'content-type': 'text/csv' },
+  headers: { 'content-type': 'text/csv' },
 });
 console.log((await download.text()).trim());
 
 // Removing a feature changes the policy; the next admission must reject.
 enabled.delete(Export.id);
 try {
-	await requirement.check(ctx, [entitlement.require(Export)]);
-	throw new Error('A disabled feature must not be accepted.');
+  await ctx.check([entitlement.require(Export)]);
+  throw new Error('A disabled feature must not be accepted.');
 } catch (error) {
-	if (!(error instanceof entitlement.EntitlementDeniedError)) throw error;
-	console.log('Export rejected');
+  if (!(error instanceof entitlement.EntitlementDeniedError)) throw error;
+  console.log('Export rejected');
 }
 ```
 

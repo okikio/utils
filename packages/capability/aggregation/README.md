@@ -49,7 +49,9 @@ const result = await aggregation.evaluate(Transfer, [
 console.log(result.groups[0]!.dimensions.browser);
 console.log(result.groups[0]!.measures.requests.value);
 console.log(result.groups[0]!.measures.bytes.value);
-const unattributed = result.groups.find((group) => group.kind === 'unattributed');
+const unattributed = result.groups.find((group) =>
+  group.kind === 'unattributed'
+);
 console.log(unattributed!.measures.bytes.value);
 ```
 
@@ -159,7 +161,9 @@ second.record(100n, { weight: 10n });
 first.merge(second);
 const mean = first.result();
 if (mean === null) throw new Error('No weighted observations.');
-console.log(typeof mean === 'number' ? mean : `${mean.numerator}/${mean.denominator}`);
+console.log(
+  typeof mean === 'number' ? mean : `${mean.numerator}/${mean.denominator}`,
+);
 ```
 
 ```text output
@@ -276,7 +280,7 @@ const report = funnel([
   { subject: 'order-1', at: 1000, name: 'reserved' },
   { subject: 'order-2', at: 1000, name: 'accepted' },
 ], { steps: ['accepted', 'reserved'], within: { seconds: 5 } });
-console.log(report.steps.map((step) => step.subjects).join(", "));
+console.log(report.steps.map((step) => step.subjects).join(', '));
 ```
 
 ```text output

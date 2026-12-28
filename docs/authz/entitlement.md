@@ -25,44 +25,43 @@ import * as entitlement from '@okikio/authz/entitlement';
 import * as requirement from '@okikio/capability/requirement';
 import * as context from '@okikio/context';
 
-
 // Name the feature independently of any account or subscription plan.
 const Export = entitlement.define({ id: 'export.csv' });
 
 // The policy view borrows this operation's cancellation and cleanup lifetime.
 await using owner = context.create({ id: 'export' });
 const ctx = requirement.scope(owner, {
-	interpreters: {
-		entitlement: entitlement.interpreter({
-			maximumChecks: 20,
-			async check(_ctx, definitions) {
-				// Replace this example decision with the account's actual feature lookup.
-				return definitions.map(() => ({ allowed: true as const }));
-			},
-		}),
-	},
+  interpreters: {
+    entitlement: entitlement.interpreter({
+      maximumChecks: 20,
+      async check(_ctx, definitions) {
+        // Replace this example decision with the account's actual feature lookup.
+        return definitions.map(() => ({ allowed: true as const }));
+      },
+    }),
+  },
 });
 
 // Do not produce the export until the account policy accepts the feature.
-await requirement.check(ctx, [entitlement.require(Export)]);
+await ctx.check([entitlement.require(Export)]);
 console.log('Export feature accepted');
 
 // A second account policy refuses the same declared feature.
 const denied = requirement.scope(owner, {
-	interpreters: {
-		entitlement: entitlement.interpreter({
-			maximumChecks: 20,
-			async check(_ctx, definitions) {
-				return definitions.map(() => ({ allowed: false as const }));
-			},
-		}),
-	},
+  interpreters: {
+    entitlement: entitlement.interpreter({
+      maximumChecks: 20,
+      async check(_ctx, definitions) {
+        return definitions.map(() => ({ allowed: false as const }));
+      },
+    }),
+  },
 });
 try {
-	await requirement.check(denied, [entitlement.require(Export)]);
+  await requirement.check(denied, [entitlement.require(Export)]);
 } catch (error) {
-	if (!(error instanceof entitlement.EntitlementDeniedError)) throw error;
-	console.log('Plan does not include CSV export');
+  if (!(error instanceof entitlement.EntitlementDeniedError)) throw error;
+  console.log('Plan does not include CSV export');
 }
 ```
 
@@ -84,8 +83,8 @@ Group related definitions when callers need selection by key. This continues the
 
 ```ts
 export const Features = entitlement.catalog('features', {
-	ExportCsv: Export,
-	BulkImport: entitlement.define({ id: 'import.bulk' }),
+  ExportCsv: Export,
+  BulkImport: entitlement.define({ id: 'import.bulk' }),
 });
 
 export const ExportFeatures = entitlement.select(Features, ['ExportCsv']);
@@ -107,17 +106,19 @@ it is enforced. This package never queries billing or persistence by itself.
 
 ```ts
 const Reporting = entitlement.catalog('reporting', {
-	ExportCsv: entitlement.define({ id: 'report.export.csv' }),
-	History: entitlement.define({ id: 'report.history' }),
-	Evidence: entitlement.define({ id: 'report.evidence' }),
+  ExportCsv: entitlement.define({ id: 'report.export.csv' }),
+  History: entitlement.define({ id: 'report.history' }),
+  Evidence: entitlement.define({ id: 'report.evidence' }),
 });
 
 const RequiredForAnalyst = entitlement.compose(
-	entitlement.select(Reporting, ['History', 'Evidence']),
+  entitlement.select(Reporting, ['History', 'Evidence']),
 );
 
 const requirements = RequiredForAnalyst.map(entitlement.require);
-console.log(requirement.document(requirements).map((entry) => entry.definition).join(','));
+console.log(
+  requirement.document(requirements).map((entry) => entry.definition).join(','),
+);
 ```
 
 The definitions remain plain immutable metadata. Product policy can change without changing the utility.

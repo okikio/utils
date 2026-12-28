@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as schema from './mod.ts';
+import { coerce } from './mod.ts';
 import * as codec from './codec/mod.ts';
 
 describe('native schema authoring', () => {
@@ -151,10 +152,10 @@ describe('native schema authoring', () => {
 	});
 
 	it('provides deliberate coercion without object conversion or truthiness', () => {
-		expect(schema.coerce.number({ integer: true, minimum: 1 }).parse(' 12 ')).toBe(12);
-		expect(schema.coerce.boolean().parse('false')).toBe(false);
-		for (const input of ['', 'NaN', '0x10', {}, null]) expect(() => schema.coerce.number().parse(input)).toThrow();
-		expect(() => schema.coerce.boolean().parse('yes')).toThrow();
+		expect(coerce.number({ integer: true, minimum: 1 }).parse(' 12 ')).toBe(12);
+		expect(coerce.boolean().parse('false')).toBe(false);
+		for (const input of ['', 'NaN', '0x10', {}, null]) expect(() => coerce.number().parse(input)).toThrow();
+		expect(() => coerce.boolean().parse('yes')).toThrow();
 	});
 
 	it('has explicit asynchronous authoring and rejects thenables from synchronous readers', async () => {

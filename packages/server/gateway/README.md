@@ -32,14 +32,25 @@ import * as gateway from '@okikio/server/gateway';
 import * as schema from '@okikio/schema';
 
 const Healthy = response.ok(schema.object({ ok: schema.boolean() }), {
-	id: 'health.ok',
-	description: 'Service health.',
+  id: 'health.ok',
+  description: 'Service health.',
 });
-const Health = endpoint.get({ id: 'health.read', path: '/health', responses: [Healthy] });
+const Health = endpoint.get({
+  id: 'health.read',
+  path: '/health',
+  responses: [Healthy],
+});
 
 // Collect the declared routes before attaching their behavior.
-const Api = service.define({ id: 'health-api', path: '/api', endpoints: [Health] });
-const Edge = gateway.define({ id: 'edge', services: [gateway.mount(Api, { origin: 'https://upstream.invalid' })] });
+const Api = service.define({
+  id: 'health-api',
+  path: '/api',
+  endpoints: [Health],
+});
+const Edge = gateway.define({
+  id: 'edge',
+  services: [gateway.mount(Api, { origin: 'https://upstream.invalid' })],
+});
 
 // Prepare route ownership once, before any request can be forwarded.
 const compiled = gateway.compile(Edge);
@@ -47,25 +58,32 @@ const compiled = gateway.compile(Edge);
 // Inject a local upstream so forwarding is visible without network traffic.
 let forwarded = 0;
 const runtime = gateway.create(compiled, {
-	// Replace network I/O with a local upstream response so the example can inspect forwarding.
-	fetch: async (input, init) => {
-		forwarded++;
-		const incoming = new Request(input, init);
-		console.log(incoming.method, new URL(incoming.url).pathname, incoming.headers.has('cookie'));
-		return Response.json({ ok: true });
-	},
+  // Replace network I/O with a local upstream response so the example can
+  // inspect forwarding.
+  fetch: async (input, init) => {
+    forwarded++;
+    const incoming = new Request(input, init);
+    console.log(
+      incoming.method,
+      new URL(incoming.url).pathname,
+      incoming.headers.has('cookie'),
+    );
+    return Response.json({ ok: true });
+  },
 });
 
 // Exercise a matched request and consume its body.
 const outgoing = await runtime.fetch(
-	new Request('https://public.invalid/api/health', {
-		headers: { cookie: 'session=private' },
-	}),
+  new Request('https://public.invalid/api/health', {
+    headers: { cookie: 'session=private' },
+  }),
 );
 console.log(outgoing.status, await outgoing.text());
 
 // An unmatched public route must not make another upstream call.
-const unmatched = await runtime.fetch(new Request('https://public.invalid/private'));
+const unmatched = await runtime.fetch(
+  new Request('https://public.invalid/private'),
+);
 console.log('Unmatched', unmatched.status, 'upstream calls', forwarded);
 await unmatched.body?.cancel();
 ```

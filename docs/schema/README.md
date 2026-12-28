@@ -23,15 +23,19 @@ After `mise trust`, `mise install`, and `mise run prepare` in this checkout, sav
 import * as schema from '@okikio/schema';
 
 const ProfileSchema = schema.object({
-	name: schema.string({ minLength: 1 }),
-	age: schema.number({ integer: true, minimum: 0 }),
+  name: schema.string({ minLength: 1 }),
+  age: schema.number({ integer: true, minimum: 0 }),
 });
-// parse() returns checked data or throws, which suits a path that cannot proceed with invalid input.
+// parse() returns checked data or throws, which suits a path that cannot
+// proceed with invalid input.
 const profile = await schema.parse(ProfileSchema, { name: 'Ada', age: 36 });
 console.log(profile.name, profile.age);
-// validate() instead returns issues, so a form can ask the user to correct the input.
+// validate() instead returns issues, so a form can ask the user to correct the
+// input.
 const rejected = await schema.validate(ProfileSchema, { name: 'Ada', age: -1 });
-console.log(rejected.issues === undefined ? 'accepted' : 'Correct the age before saving');
+console.log(
+  rejected.issues === undefined ? 'accepted' : 'Correct the age before saving',
+);
 ```
 
 ```text output
@@ -60,14 +64,18 @@ const row: { status: unknown } = { status: 'paused' };
 const PersistedStatusSchema = schema.string();
 
 const KnownStatusSchema = schema.oneOf([
-	'queued',
-	'running',
-	'completed',
+  'queued',
+  'running',
+  'completed',
 ]);
 
 const persisted = await schema.parse(PersistedStatusSchema, row.status);
 const known = await schema.validate(KnownStatusSchema, persisted);
-console.log(known.issues === undefined ? known.value : `Unrecognized status: ${persisted}`);
+console.log(
+  known.issues === undefined
+    ? known.value
+    : `Unrecognized status: ${persisted}`,
+);
 ```
 
 ```text output

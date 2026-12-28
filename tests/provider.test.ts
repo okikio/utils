@@ -7,6 +7,7 @@ import * as response from '@okikio/http/response';
 import * as resource from '@okikio/capability/resource';
 import * as endpoint from '@okikio/server/endpoint';
 import * as service from '@okikio/server/service';
+import { observer } from '@okikio/server/service';
 
 /** Build the smallest Standard Schema value needed by service/OpenAPI scenario fixtures. */
 function schema<Output>(
@@ -65,7 +66,7 @@ const Execute = endpoint.post({
 	responses: [ExecutionResponse],
 });
 /** Service definition shared by all provider-isolation assertions. */
-const Diagnostics = service.observer.define({
+const Diagnostics = observer.define({
 	id: 'scenario-provider-diagnostics',
 	description: 'Observe provider acquisition failures without exposing their details to clients.',
 	events: ['failed'],
@@ -106,7 +107,7 @@ test('service contracts keep optional providers lazy and isolate failed acquisit
 
 	await using runtime = service.create(compiled, {
 		host: Object.freeze({}),
-		observers: [service.observer.handler(Diagnostics, (event) => {
+		observers: [observer.handler(Diagnostics, (event) => {
 			if (event.error !== undefined) failures.push(new Error(event.error.message));
 		})],
 	});

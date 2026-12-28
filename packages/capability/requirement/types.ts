@@ -21,6 +21,14 @@ export interface RequirementDefinition<
 	readonly definition: Entry;
 }
 
+/** One decision bound to the declaration the caller must check. */
+export interface RequirementHandler<Entry extends RequirementDefinition = RequirementDefinition> {
+	/** Only this exact declaration can use the check. */
+	readonly requirement: Entry;
+	/** Evaluate the current request. Only true allows the operation. */
+	allows(ctx: BaseContext): boolean | Promise<boolean>;
+}
+
 /** Key-preserving requirement entries projected from one definition catalog. */
 export type RequirementCatalogEntries<
 	Family extends string,
@@ -123,8 +131,12 @@ export interface RequirementRuntime {
 
 /** Execution context view that can apply active requirements. */
 export type RequirementContext<Base extends BaseContext = BaseContext> =
-	& Omit<Base, 'requirements'>
-	& Readonly<{ readonly requirements: RequirementRuntime }>;
+	& Omit<Base, 'requirements' | 'check'>
+	& Readonly<{
+		readonly requirements: RequirementRuntime;
+		/** Check the supplied rules against this view before doing the protected work. */
+		check(input: RequirementInput): Promise<void>;
+	}>;
 
 /** Options accepted by `requirements.scope()`. */
 export interface RequirementScopeOptions {

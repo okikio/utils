@@ -41,28 +41,26 @@ import * as resource from '@okikio/capability/resource';
 
 // The caller knows this contract without choosing a database or opening a client.
 const Store = resource.define<{
-	save(id: string, text: string): void;
-	read(id: string): string | undefined;
-}>()({ id: 'store', description: 'Save and read notes.' });
+  save(id: string, text: string): void;
+  read(id: string): string | undefined;
+}>({ id: 'store', description: 'Save and read notes.' });
 
 // Only the application factory decides how the store is created and closed.
-const StoreLive = resource.implement(Store, {
-	/** Tie the demo store to the resource context so scope exit also releases its contents. */
-	create({ ctx }) {
-		const notes = new Map<string, string>();
-		ctx.defer(() => notes.clear());
-		return {
-			save(id: string, text: string): void {
-				notes.set(id, text);
-			},
-			read(id: string): string | undefined {
-				return notes.get(id);
-			},
-		};
-	},
+const StoreLive = resource.handler(Store, ({ ctx }) => {
+  const notes = new Map<string, string>();
+  ctx.defer(() => notes.clear());
+  return {
+    save(id: string, text: string): void {
+      notes.set(id, text);
+    },
+    read(id: string): string | undefined {
+      return notes.get(id);
+    },
+  };
 });
 
-// open() owns the default lifetime. The Store binding stays lazy until the first get().
+// open() owns the default lifetime. The Store binding stays lazy until the
+// first get().
 await using stores = await resource.open(StoreLive);
 
 // Borrowing does not transfer the collection's cleanup responsibility.
@@ -100,10 +98,9 @@ When Activity or Service supplies that caller context for you, pass `stores.coll
 The lower-level `create(implementations, { ctx, host })` remains available for a host that already owns its lifetime and
 native construction capabilities. Its `get(ctx, Store)` makes the borrower explicit. See the table below for that contract.
 
-The curried call `resource.define<Value>()({ id, description })` separates the TypeScript value type from the runtime
-metadata and retains the literal resource ID, so equal-shaped resources remain distinct in declarations. The first
-parentheses tell the compiler what a consumer will receive. The second create a definition; they do not connect to
-storage. `implement()` binds that exact definition to a factory. `open()` owns the lazy collection and supplies its
+Use `resource.define<Value>({ id, description })` for a standalone resource. It describes the value without
+opening it. Use `resource.define<Value>()({ id, description, dependencies })` only when TypeScript must also
+infer the dependency map or retain a literal resource ID. `implement()` binds that exact definition to a factory. `open()` owns the lazy collection and supplies its
 lifetime; `create()` is the lower-level constructor when the host already supplies that lifetime. The
 [source contracts](./types.ts) give the full generic signatures; the local model is:
 
@@ -139,25 +136,26 @@ the registered cleanup, making ownership visible in the final line.
 import * as resource from '@okikio/capability/resource';
 
 // The caller knows this contract without choosing a database or opening a client.
-const Store = resource.define<Map<string, string>>()({ id: 'notes', description: 'Share saved notes.' });
+const Store = resource.define<Map<string, string>>({
+  id: 'notes',
+  description: 'Share saved notes.',
+});
 let opened = 0;
 const retained = new Map<string, string>();
 
 // Only the application factory decides how the store is created and closed.
-const StoreLive = resource.implement(Store, {
-	create({ ctx }) {
-		opened++;
-		ctx.defer(() => retained.clear());
-		return retained;
-	},
+const StoreLive = resource.handler(Store, ({ ctx }) => {
+  opened++;
+  ctx.defer(() => retained.clear());
+  return retained;
 });
 {
-	await using stores = await resource.open(StoreLive);
-	const writer = await stores.get(Store);
-	writer.set('note-1', 'Remember the photo');
-	const reader = await stores.get(Store);
-	console.log(reader.get('note-1'));
-	console.log(writer === reader, opened);
+  await using stores = await resource.open(StoreLive);
+  const writer = await stores.get(Store);
+  writer.set('note-1', 'Remember the photo');
+  const reader = await stores.get(Store);
+  console.log(reader.get('note-1'));
+  console.log(writer === reader, opened);
 }
 console.log(retained.size);
 ```
@@ -191,9 +189,11 @@ on public borrowing. Remote work must reconstruct its local resources rather tha
 
 ## Borrow an existing client explicitly
 
-Use `ownership: 'borrowed'` on an implementation whose returned value already has an application owner. The collection
-can share that value and apply its requirements, but will not dispose the returned client. Cleanup explicitly registered
-by the factory still belongs to that acquisition.
+Pass `resource.borrow(Store, store)` to `resource.open` when your application already owns the client.
+Use `resource.handler(Store, create)` when the collection should create and own it.
+Use `resource.implement` for extra construction requirements or an explicit ownership setting.
+A borrowed client still goes through the normal access checks. The original owner closes it after
+all borrowers finish. Cleanup registered by the factory still belongs to that acquisition.
 
 Values supplied through `dependencies` are always borrowed. Returning a dependency from a derived resource does not
 adopt it a second time. Attempting to register that dependency with `ctx.use()` or `ctx.adopt()` rejects. Repeated

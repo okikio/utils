@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/hono",
 	"version": "0.1.4",
-	"description": "Bring Utils service contracts and Fetch middleware into an existing Hono app. Reuse request rules and mount a service while keeping the routes you already have.",
+	"description": "Mount Utils services and reuse Fetch middleware in Hono apps.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

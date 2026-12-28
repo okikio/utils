@@ -32,7 +32,8 @@ export async function text(path: string): Promise<string | undefined> {
 
 /** Parse decimal integer text, or give `'unavailable'` when it is not one. */
 export function counter(value: string | undefined): CounterType {
-	return value !== undefined && /^\d+$/u.test(value) ? BigInt(value) : 'unavailable';
+	if (value === undefined || !/^\d+$/u.test(value)) return 'unavailable';
+	return BigInt(value);
 }
 
 /**
@@ -92,8 +93,8 @@ export function parseNetDev(
 	input: string | undefined,
 ): { readonly rxBytes: CounterType; readonly txBytes: CounterType } {
 	if (input === undefined) return { rxBytes: 'unavailable', txBytes: 'unavailable' };
-	let rx = 0n;
-	let tx = 0n;
+	let receivedBytes = 0n;
+	let sentBytes = 0n;
 	for (const line of input.split('\n').slice(2)) {
 		const colon = line.indexOf(':');
 		if (colon < 0 || line.slice(0, colon).trim() === 'lo') continue;
@@ -101,10 +102,10 @@ export function parseNetDev(
 		const received = counter(fields[0]);
 		const sent = counter(fields[8]);
 		if (received === 'unavailable' || sent === 'unavailable') return { rxBytes: 'unavailable', txBytes: 'unavailable' };
-		rx += received;
-		tx += sent;
+		receivedBytes += received;
+		sentBytes += sent;
 	}
-	return { rxBytes: rx, txBytes: tx };
+	return { rxBytes: receivedBytes, txBytes: sentBytes };
 }
 
 /** Read every process file of one pid under a root. */

@@ -33,25 +33,24 @@ import * as effect from '@okikio/capability/effect';
 import * as schema from '@okikio/schema';
 
 // Define the announcement before choosing who will accept it.
-const Saved = effect.define({ id: 'asset.saved', value: schema.object({ id: schema.string() }) });
+const Saved = effect.define({
+  id: 'asset.saved',
+  value: schema.object({ id: schema.string() }),
+});
 
 // This lifetime owns cancellation and cleanup, not downstream delivery.
 await using owner = context.create({ id: 'save' });
 
 // This recipient accepts into memory only; restart would lose these records.
 const accepted: string[] = [];
-const ctx = effect.scope(owner, {
-	effects: [Saved],
-	emitter: {
-		/** Accept the occurrence in this local demo; production persistence belongs to the receiver. */
-		async emit(_ctx, occurrence) {
-			accepted.push(occurrence.key);
-		},
-	},
+const remember = effect.handler(Saved, (_ctx, occurrence) => {
+  accepted.push(occurrence.key);
 });
+const ctx = effect.add(owner, remember);
 
-// The stable key identifies this occurrence. An in-memory receiver alone cannot deduplicate across restarts.
-await effect.emit(ctx, Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
+// The stable key identifies this occurrence. An in-memory receiver alone cannot
+// deduplicate across restarts.
+await ctx.emit(Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
 console.log(accepted.join(','));
 ```
 
@@ -105,8 +104,13 @@ import * as effect from '@okikio/capability/effect';
 import * as schema from '@okikio/schema';
 
 // Define the announcement before choosing who will accept it.
-const Saved = effect.define({ id: 'asset.saved', value: schema.object({ id: schema.string() }) });
-const occurrence = await effect.create(Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
+const Saved = effect.define({
+  id: 'asset.saved',
+  value: schema.object({ id: schema.string() }),
+});
+const occurrence = await effect.create(Saved, { id: 'asset-1' }, {
+  key: 'save:asset-1',
+});
 console.log(occurrence.key, occurrence.value.id);
 ```
 
@@ -147,31 +151,38 @@ announcements, use the [transactional outbox guide](../../../docs/storage/outbox
 ```ts runnable=queued-save.ts
 import * as context from '@okikio/context';
 import * as effect from '@okikio/capability/effect';
-import type { EffectEncoded, EffectReceiptType } from '@okikio/capability/effect';
+import type {
+  EffectEncoded,
+  EffectReceiptType,
+} from '@okikio/capability/effect';
 import * as queue from '@okikio/scheduler/queue';
 import * as schema from '@okikio/schema';
 
-
 // Define the announcement before choosing who will accept it.
-const Saved = effect.define({ id: 'asset.saved', value: schema.object({ id: schema.string() }) });
+const Saved = effect.define({
+  id: 'asset.saved',
+  value: schema.object({ id: schema.string() }),
+});
 
 // This lifetime owns cancellation and cleanup, not downstream delivery.
 await using owner = context.create({ id: 'save-asset-1' });
 await using pending = queue.memory<EffectEncoded, EffectReceiptType>();
 const delivered: string[] = [];
 await using box = effect.outbox({
-	queue: pending,
-	handlers: [
-		effect.implement(Saved, (_ctx, occurrence) => {
-			// A real recipient must make this business action safe to repeat after a lost acknowledgement.
-			delivered.push(occurrence.value.id);
-		}),
-	],
+  queue: pending,
+  handlers: [
+    effect.handler(Saved, (_ctx, occurrence) => {
+      // A real recipient must make this business action safe to repeat after a
+      // lost acknowledgement.
+      delivered.push(occurrence.value.id);
+    }),
+  ],
 });
 const ctx = effect.scope(owner, { effects: [Saved], emitter: box });
-await effect.emit(ctx, Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
+await ctx.emit(Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
 console.log('Delivered before drain:', delivered.length);
-// No background loop runs implicitly. The owner explicitly admits one queued delivery.
+// No background loop runs implicitly. The owner explicitly admits one queued
+// delivery.
 const result = await box.drain(owner, { limit: 1 });
 console.log('Delivered after drain:', delivered.join(','), result.accepted);
 ```

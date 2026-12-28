@@ -11,7 +11,11 @@
  * @example
  * ```ts
  * import * as sitemap from '@okikio/format/sitemap';
- * const text = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/guide</loc></url></urlset>';
+ * const text = [
+ *   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+ *   '<url><loc>https://example.com/guide</loc></url>',
+ *   '</urlset>',
+ * ].join('');
  * console.log(JSON.stringify(sitemap.locations({ url: 'https://example.com/sitemap.xml', contentType: 'application/xml', text })));
  * ```
  *

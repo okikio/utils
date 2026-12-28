@@ -24,19 +24,21 @@ const saved: string[] = [];
 
 // Start the import; the Task owns its Context and any cleanup registered there.
 await using work = task.start(async (ctx) => {
-	for (const name of names) {
-		// Pause takes effect here, before the next record changes application state.
-		await ctx.checkpoint();
-		saved.push(name.trim());
-	}
-	return saved;
+  for (const name of names) {
+    // Pause takes effect here, before the next record changes application state.
+    await ctx.checkpoint();
+    saved.push(name.trim());
+  }
+  return saved;
 }, { id: 'contact-import' });
 
-// Wait until the operation reaches a checkpoint; a pause request cannot interrupt arbitrary code.
+// Wait until the operation reaches a checkpoint; a pause request cannot
+// interrupt arbitrary code.
 await work.pause();
 console.log('Saved while paused:', saved.length);
 
-// Resume permits the next checkpoint to continue; it does not itself produce a result.
+// Resume permits the next checkpoint to continue; it does not itself produce a
+// result.
 work.resume();
 
 // done settles after task cleanup, so the owner can use the final result.
@@ -59,21 +61,25 @@ import * as task from '@okikio/task';
 
 // Register the URL immediately, so a failed Fetch also releases it.
 await using work = task.start(async (ctx) => {
-	const url = ctx.adopt(URL.createObjectURL(new Blob(['Name\nAda\nGrace\n'])), URL.revokeObjectURL);
-	const response = await fetch(url, { signal: ctx.signal });
-	return { text: await response.text(), url };
+  const url = ctx.adopt(
+    URL.createObjectURL(new Blob(['Name\nAda\nGrace\n'])),
+    URL.revokeObjectURL,
+  );
+  const response = await fetch(url, { signal: ctx.signal });
+  return { text: await response.text(), url };
 }, { id: 'contact-preview' });
 
 // The result arrives after registered cleanup, including URL revocation.
 const exportFile = await work.done;
 console.log(exportFile.text.trim());
 
-// This second read checks release; an application would use exportFile.text instead.
+// This second read checks release; an application would use exportFile.text
+// instead.
 try {
-	await fetch(exportFile.url);
+  await fetch(exportFile.url);
 } catch (error) {
-	if (!(error instanceof TypeError)) throw error;
-	console.log('Temporary URL released');
+  if (!(error instanceof TypeError)) throw error;
+  console.log('Temporary URL released');
 }
 ```
 
@@ -113,11 +119,11 @@ example above demonstrates the same control sequence:
 
 ```ts
 await using operation = task.start(async (ctx) => {
-	for (const item of items) {
-		// Pause takes effect here, before the next record changes application state.
-		await ctx.checkpoint();
-		await processItem(item, ctx.signal);
-	}
+  for (const item of items) {
+    // Pause takes effect here, before the next record changes application state.
+    await ctx.checkpoint();
+    await processItem(item, ctx.signal);
+  }
 });
 
 // Request a pause, then wait for acknowledgement at a checkpoint.
@@ -138,19 +144,19 @@ A Task can borrow an existing resource collection while owning only its local ex
 
 ```ts
 await using conversion = task.start(async (ctx) => {
-	const input = await ctx.get(MediaInput);
+  const input = await ctx.get(MediaInput);
 
-	for await (const segment of input.segments()) {
-		// Pause takes effect here, before the next record changes application state.
-		await ctx.checkpoint();
-		await convertSegment(segment, ctx.signal);
-	}
+  for await (const segment of input.segments()) {
+    // Pause takes effect here, before the next record changes application state.
+    await ctx.checkpoint();
+    await convertSegment(segment, ctx.signal);
+  }
 
-	return { converted: true };
+  return { converted: true };
 }, {
-	ctx: requestContext,
-	resources,
-	allowed: [MediaInput],
+  ctx: requestContext,
+  resources,
+  allowed: [MediaInput],
 });
 
 await conversion.pause();

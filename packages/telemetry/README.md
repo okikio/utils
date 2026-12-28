@@ -19,6 +19,8 @@ npm install @okikio/telemetry     # npm registry
 Import the package as `@okikio/telemetry` after installing it. Select an adapter that your runtime provides when an
 example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
+The [Telemetry skill](./skills/use-utils-telemetry/SKILL.md) helps an agent choose a reporter and wire collection and shutdown.
+
 **Telemetry** is information your program emits so you can understand its execution. A log describes an event, a trace
 connects timed steps of one operation, and a metric summarizes many observations, such as a request count. None of these
 is the saved business record itself: a “saved” log can be emitted before a database commit later fails.
@@ -62,6 +64,10 @@ an optional delivery policy, rather than prerequisites for emitting a diagnostic
 
 ## Keep the events that explain a failed import
 
+For one destination, pass a callback to `telemetry.create`. Use a reporter object when the
+destination also needs `flush`. Use `telemetry.fanout` to send the same event to multiple
+reporters.
+
 Keep the start event in a small history buffer, then report the import failure. The error flushes its recent history to
 the memory reporter with the same request ID, making the preceding work inspectable.
 
@@ -70,10 +76,17 @@ After installing the package, save this example as `example.ts` and run `deno ru
 ```ts runnable
 import * as telemetry from '@okikio/telemetry';
 const output = telemetry.memory();
-// Retain a bounded recent history, then flush it when the failure makes that history useful.
-const buffered = telemetry.buffer(output, { capacity: 2, maximumKeys: 64, maximumRecords: 1024 });
+// Retain a bounded recent history, then flush it when the failure makes that
+// history useful.
+const buffered = telemetry.buffer(output, {
+  capacity: 2,
+  maximumKeys: 64,
+  maximumRecords: 1024,
+});
 // Attach the request ID once so both events can be traced to the same operation.
-const scope = telemetry.create(buffered, { fields: { request_id: 'request-1' } });
+const scope = telemetry.create(buffered, {
+  fields: { request_id: 'request-1' },
+});
 await scope.report({ name: 'import.started', level: 'debug' });
 await scope.report({ name: 'import.failed', level: 'error' });
 console.log(output.records.map((event) => event.name).join(','));
@@ -129,9 +142,12 @@ const output = telemetry.memory();
 const log = telemetry.create(output, { fields: { request_id: 'request-1' } });
 const notes = new Map<string, string>();
 async function save(log: Scope, id: string, text: string): Promise<string> {
-	notes.set(id, text);
-	await log.child({ note_id: id }).report({ name: 'note.saved', fields: { characters: text.length } });
-	return id;
+  notes.set(id, text);
+  await log.child({ note_id: id }).report({
+    name: 'note.saved',
+    fields: { characters: text.length },
+  });
+  return id;
 }
 console.log(await save(log, 'note-7', 'Remember the photo'));
 const saved = output.records[0];
@@ -162,19 +178,28 @@ This independent program keeps only one import's diagnostic history. Save it as 
 import * as telemetry from '@okikio/telemetry';
 const output = telemetry.memory();
 const history = telemetry.buffer(output, {
-	capacity: 2,
-	maximumKeys: 1,
-	maximumRecords: 2,
-	key: (event) => String(event.fields.import_id),
+  capacity: 2,
+  maximumKeys: 1,
+  maximumRecords: 2,
+  key: (event) => String(event.fields.import_id),
 });
-const first = telemetry.create(history, { fields: { import_id: 'contacts-1' } });
-const second = telemetry.create(history, { fields: { import_id: 'contacts-2' } });
+const first = telemetry.create(history, {
+  fields: { import_id: 'contacts-1' },
+});
+const second = telemetry.create(history, {
+  fields: { import_id: 'contacts-2' },
+});
 await first.report({ name: 'import.started', level: 'debug' });
 await second.report({ name: 'import.started', level: 'debug' });
 console.log(JSON.stringify(history.stats()));
-// Error reaches the default trigger: deliver contacts-2's history before this failure record.
+// Error reaches the default trigger: deliver contacts-2's history before this
+// failure record.
 await second.report({ name: 'import.failed', level: 'error' });
-console.log(output.records.map((event) => event.fields.import_id + ':' + event.name).join(','));
+console.log(
+  output.records.map((event) => event.fields.import_id + ':' + event.name).join(
+    ',',
+  ),
+);
 console.log(JSON.stringify(history.stats()));
 ```
 
@@ -237,14 +262,14 @@ import { observe } from '@okikio/telemetry/observe';
 using progress = create(0);
 const diagnostics: unknown[] = [];
 const display = observe(progress.reader.changes, {
-	onError: (error) => {
-		diagnostics.push(error);
-	},
+  onError: (error) => {
+    diagnostics.push(error);
+  },
 });
 using subscription = display.subscribe({
-	next: () => {
-		throw new Error('Display unavailable.');
-	},
+  next: () => {
+    throw new Error('Display unavailable.');
+  },
 });
 progress.set(1);
 console.log(progress.reader.get());
@@ -327,13 +352,15 @@ scope's reporter failure remains observational; invalid authored fields remain c
 import * as telemetry from '@okikio/telemetry';
 import { queued } from '@okikio/telemetry/json';
 await using output = queued({
-	write: (line) => console.log(line.trimEnd()),
-	maximumBytes: 4096,
-	maximumRecords: 64,
-	maximumQueuedBytes: 131072,
-	overflow: 'drop-oldest',
+  write: (line) => console.log(line.trimEnd()),
+  maximumBytes: 4096,
+  maximumRecords: 64,
+  maximumQueuedBytes: 131072,
+  overflow: 'drop-oldest',
 });
-output.report(telemetry.event({ name: 'import.finished', fields: { rows: 12 } }));
+output.report(
+  telemetry.event({ name: 'import.finished', fields: { rows: 12 } }),
+);
 await output.flush();
 ```
 

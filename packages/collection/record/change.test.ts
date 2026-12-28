@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import * as change from './change.ts';
 import * as json from './json.ts';
 

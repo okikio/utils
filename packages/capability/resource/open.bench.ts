@@ -4,12 +4,10 @@ import { run } from '@okikio/tools/bench/package';
 import * as context from '@okikio/context';
 import * as resource from './mod.ts';
 
-const Notes = resource.define<Map<string, string>>()({ id: 'bench.notes', description: 'Save one note.' });
-const binding = resource.implement(Notes, {
-	create({ ctx }) {
-		ctx.defer(() => {});
-		return new Map<string, string>();
-	},
+const Notes = resource.define<Map<string, string>>({ id: 'bench.notes', description: 'Save one note.' });
+const binding = resource.handler(Notes, ({ ctx }) => {
+	ctx.defer(() => {});
+	return new Map<string, string>();
 });
 const bindings = resource.implementations(binding);
 

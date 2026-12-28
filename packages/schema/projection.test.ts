@@ -4,6 +4,7 @@ import { Ajv } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import * as TypeBoxSchema from 'typebox/schema';
 import * as schema from './mod.ts';
+import { coerce } from './mod.ts';
 
 /** Validate emitted JSON independently from the owned reader, after transport has removed object identity. */
 function compare(definition: schema.JsonReader<unknown>, values: readonly unknown[]): void {
@@ -130,12 +131,12 @@ describe('native JSON Schema consumer conformance', () => {
 		) {
 			expect(() => schema.jsonSchema(definition)).toThrow(TypeError);
 		}
-		for (const definition of [schema.coerce.number({ minimum: 1 }), schema.coerce.string({ maxLength: 3 })]) {
+		for (const definition of [coerce.number({ minimum: 1 }), coerce.string({ maxLength: 3 })]) {
 			expect(() => schema.jsonSchema(definition, 'input')).toThrow('coercion');
 			const output = new Ajv2020({ strict: true }).compile(schema.jsonSchema(definition, 'output'));
 			expect(output(definition.parse(12))).toBe(true);
 		}
-		const booleanInput = new Ajv2020({ strict: true }).compile(schema.jsonSchema(schema.coerce.boolean(), 'input'));
+		const booleanInput = new Ajv2020({ strict: true }).compile(schema.jsonSchema(coerce.boolean(), 'input'));
 		for (const value of [true, false, 'true', 'false']) expect(booleanInput(value)).toBe(true);
 		for (const value of [1, 'TRUE', null]) expect(booleanInput(value)).toBe(false);
 	});

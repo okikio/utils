@@ -40,6 +40,10 @@ For coding agents, see the [Import CSV records skill](./skills/import-csv-with-o
 
 ## Preserve a quoted CSV field
 
+Use `csv.column` for a required key. It throws if the key is missing. For optional data use
+`document.columns.find` and handle absence. Reuse the index for every row, including streamed
+rows.
+
 Parse one CSV record whose company name contains a comma. Quoting keeps that comma inside the name, and the parsed
 header lets the application select a field without hard-coding its position.
 
@@ -47,10 +51,13 @@ After installing the package, save this example as `example.ts` and run `deno ru
 
 ```ts runnable=example.ts
 import * as csv from '@okikio/format/csv';
-const document = csv.parse('Company,Email,Note\n"Ada, Inc.",ada@example.com,"hello, world"\n', { headerRow: 1 });
-// Select by the parsed header key so a changed column order does not select the wrong field.
-const email = document.columns.find((column) => column.key === 'email');
-if (email === undefined) throw new Error('The contact file needs an Email column.');
+const document = csv.parse(
+  'Company,Email,Note\n"Ada, Inc.",ada@example.com,"hello, world"\n',
+  { headerRow: 1 },
+);
+// Select by the parsed header key so a changed column order does not select the
+// wrong field.
+const email = csv.column(document, 'email');
 console.log(document.columns.map((column) => column.key).join(','));
 console.log(document.rows[0]?.values[email.index]);
 ```
@@ -75,7 +82,11 @@ const text = `
     <loc>https://example.com/guide</loc>
   </url>
 </urlset>`;
-const source = { url: 'https://example.com/sitemap.xml', contentType: 'application/xml', text };
+const source = {
+  url: 'https://example.com/sitemap.xml',
+  contentType: 'application/xml',
+  text,
+};
 // locations() reads supplied XML. It does not fetch the page named by loc.
 console.log(JSON.stringify(sitemap.locations(source)));
 ```
@@ -136,17 +147,17 @@ const source = new Response('Name\nAda\n').body!;
 // The document owns the reader even if validation fails before the loop finishes.
 await using document = await csv.parseStream(source, { headerRow: 1 });
 for await (
-	const result of rows(RowSchema, document.rows, {
-		columns: { name: 0 },
-		maximumColumns: 10,
-		maximumRows: 1000,
-		maximumIssues: 4,
-		maximumPathLength: 8,
-		onInvalid: 'yield',
-	})
+  const result of rows(RowSchema, document.rows, {
+    columns: { name: 0 },
+    maximumColumns: 10,
+    maximumRows: 1000,
+    maximumIssues: 4,
+    maximumPathLength: 8,
+    onInvalid: 'yield',
+  })
 ) {
-	if (result.kind === 'value') console.log(result.value.name);
-	else console.log(result.row, result.kind);
+  if (result.kind === 'value') console.log(result.value.name);
+  else console.log(result.row, result.kind);
 }
 ```
 

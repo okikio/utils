@@ -42,16 +42,23 @@ consumption with `for await`, which can write results incrementally.
 ```ts runnable=count-documents.ts
 import { mapOrdered } from '@okikio/scheduler/concurrency';
 const values = mapOrdered({
-	items: ['data:text/plain,first', 'data:text/plain,second', 'data:text/plain,third'],
-	concurrency: 2,
-	/** Forward mapper cancellation to I/O so early consumer exit can stop outstanding reads. */
-	async map(url, { signal }) {
-		const response = await fetch(url, { signal });
-		if (!response.ok) throw new Error(`Document request failed: ${response.status}`);
-		return (await response.arrayBuffer()).byteLength;
-	},
+  items: [
+    'data:text/plain,first',
+    'data:text/plain,second',
+    'data:text/plain,third',
+  ],
+  concurrency: 2,
+  /** Forward mapper cancellation to I/O so early consumer exit can stop outstanding reads. */
+  async map(url, { signal }) {
+    const response = await fetch(url, { signal });
+    if (!response.ok) {
+      throw new Error(`Document request failed: ${response.status}`);
+    }
+    return (await response.arrayBuffer()).byteLength;
+  },
 });
-// Collect only this small finite example; a large consumer can instead process each yielded value.
+// Collect only this small finite example; a large consumer can instead process
+// each yielded value.
 console.log(JSON.stringify(await Array.fromAsync(values)));
 ```
 
@@ -92,19 +99,24 @@ application's HTTP URLs to keep the same call shape.
 
 ```ts runnable=fetch-documents.ts
 import { mapOrdered } from '@okikio/scheduler/concurrency';
-const documents = ['data:text/plain,first%20document', 'data:text/plain,second%20document'];
+const documents = [
+  'data:text/plain,first%20document',
+  'data:text/plain,second%20document',
+];
 for await (
-	const text of mapOrdered({
-		items: documents,
-		concurrency: 2,
-		async map(url, { signal }) {
-			const response = await fetch(url, { signal });
-			if (!response.ok) throw new Error(`Document request failed: ${response.status}`);
-			return await response.text();
-		},
-	})
+  const text of mapOrdered({
+    items: documents,
+    concurrency: 2,
+    async map(url, { signal }) {
+      const response = await fetch(url, { signal });
+      if (!response.ok) {
+        throw new Error(`Document request failed: ${response.status}`);
+      }
+      return await response.text();
+    },
+  })
 ) {
-	console.log(text);
+  console.log(text);
 }
 ```
 
@@ -146,28 +158,28 @@ let sourceClosed = 0;
 
 /** Supply more input than the budget; finally proves early return closes this source. */
 async function* documents() {
-	try {
-		for (let index = 0; index < 100; index++) {
-			yield { index, url: 'data:text/plain,first' };
-		}
-	} finally {
-		sourceClosed++;
-	}
+  try {
+    for (let index = 0; index < 100; index++) {
+      yield { index, url: 'data:text/plain,first' };
+    }
+  } finally {
+    sourceClosed++;
+  }
 }
 
 const values = map(documents(), async (document, { signal }) => {
-	if (++started === 3) {
-		admitted.resolve();
-	}
-	if (document.index === 0) {
-		await releaseFirst.promise;
-	}
-	const response = await fetch(document.url, { signal });
-	const bytes = (await response.arrayBuffer()).byteLength;
-	if (document.index !== 0 && ++finishedTail === 2) {
-		tailFinished.resolve();
-	}
-	return bytes;
+  if (++started === 3) {
+    admitted.resolve();
+  }
+  if (document.index === 0) {
+    await releaseFirst.promise;
+  }
+  const response = await fetch(document.url, { signal });
+  const bytes = (await response.arrayBuffer()).byteLength;
+  if (document.index !== 0 && ++finishedTail === 2) {
+    tailFinished.resolve();
+  }
+  return bytes;
 }, { concurrency: 3, maximumBuffered: 3, ordering: 'input' });
 
 const iterator = values[Symbol.asyncIterator]();
@@ -179,8 +191,9 @@ console.log('Admitted behind slow first document:', started);
 releaseFirst.resolve();
 console.log('First bytes:', (await first).value);
 if (iterator.return) {
-	// Return joins admitted work and closes the source instead of reading the remaining 97 inputs.
-	await iterator.return();
+  // Return joins admitted work and closes the source instead of reading the
+  // remaining 97 inputs.
+  await iterator.return();
 }
 console.log('Total admitted:', started, 'source closed:', sourceClosed);
 ```

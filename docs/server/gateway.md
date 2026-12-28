@@ -26,14 +26,25 @@ import * as gateway from '@okikio/server/gateway';
 import * as schema from '@okikio/schema';
 
 const Healthy = response.ok(schema.object({ ok: schema.boolean() }), {
-	id: 'health.ok',
-	description: 'Service health.',
+  id: 'health.ok',
+  description: 'Service health.',
 });
-const Health = endpoint.get({ id: 'health.read', path: '/health', responses: [Healthy] });
+const Health = endpoint.get({
+  id: 'health.read',
+  path: '/health',
+  responses: [Healthy],
+});
 
 // Collect the declared routes before attaching their behavior.
-const Api = service.define({ id: 'health-api', path: '/api', endpoints: [Health] });
-const Edge = gateway.define({ id: 'edge', services: [gateway.mount(Api, { origin: 'https://upstream.invalid' })] });
+const Api = service.define({
+  id: 'health-api',
+  path: '/api',
+  endpoints: [Health],
+});
+const Edge = gateway.define({
+  id: 'edge',
+  services: [gateway.mount(Api, { origin: 'https://upstream.invalid' })],
+});
 
 // Prepare route ownership once, before any request can be forwarded.
 const compiled = gateway.compile(Edge);
@@ -41,24 +52,30 @@ const compiled = gateway.compile(Edge);
 // Inject a local upstream so forwarding is visible without network traffic.
 let forwarded = 0;
 const runtime = gateway.create(compiled, {
-	fetch: async (input, init) => {
-		forwarded++;
-		const incoming = new Request(input, init);
-		console.log(incoming.method, new URL(incoming.url).pathname, incoming.headers.has('cookie'));
-		return Response.json({ ok: true });
-	},
+  fetch: async (input, init) => {
+    forwarded++;
+    const incoming = new Request(input, init);
+    console.log(
+      incoming.method,
+      new URL(incoming.url).pathname,
+      incoming.headers.has('cookie'),
+    );
+    return Response.json({ ok: true });
+  },
 });
 
 // Exercise a matched request and consume its body.
 const outgoing = await runtime.fetch(
-	new Request('https://public.invalid/api/health', {
-		headers: { cookie: 'session=private' },
-	}),
+  new Request('https://public.invalid/api/health', {
+    headers: { cookie: 'session=private' },
+  }),
 );
 console.log(outgoing.status, await outgoing.text());
 
 // An unmatched public route must not make another upstream call.
-const unmatched = await runtime.fetch(new Request('https://public.invalid/private'));
+const unmatched = await runtime.fetch(
+  new Request('https://public.invalid/private'),
+);
 console.log('Unmatched', unmatched.status, 'upstream calls', forwarded);
 await unmatched.body?.cancel();
 ```
@@ -145,22 +162,22 @@ The successful example uses secure defaults. If the health response must not be 
 
 ```ts
 const HealthPolicy = gateway.policy({
-	id: 'health-forwarding',
-	endpoints: [Health],
-	bodyLimit: 1024,
-	timeout: 'PT30S',
-	cache: gateway.noStore(),
-	credentials: gateway.credentials({
-		requestCookies: 'strip',
-		requestAuthorization: 'strip',
-		responseCookies: 'strip',
-	}),
-	redirects: gateway.redirects({ mode: 'rewrite-origin' }),
+  id: 'health-forwarding',
+  endpoints: [Health],
+  bodyLimit: 1024,
+  timeout: 'PT30S',
+  cache: gateway.noStore(),
+  credentials: gateway.credentials({
+    requestCookies: 'strip',
+    requestAuthorization: 'strip',
+    responseCookies: 'strip',
+  }),
+  redirects: gateway.redirects({ mode: 'rewrite-origin' }),
 });
 const Edge = gateway.define({
-	id: 'edge',
-	services: [gateway.mount(Api, { origin: 'https://upstream.invalid' })],
-	policies: [HealthPolicy],
+  id: 'edge',
+  services: [gateway.mount(Api, { origin: 'https://upstream.invalid' })],
+  policies: [HealthPolicy],
 });
 ```
 
@@ -245,13 +262,15 @@ metrics, not cloned request/response bodies or credential-bearing URLs:
 The observer declaration below is import-safe; the handler is a separate binding. This excerpt records only event kinds in a local array. To attach it, add `Diagnostics` to the gateway definition before compilation and pass `[DiagnosticsHandler]` as the runtime's `observers`. It does not replace the forwarding policy or produce a durable audit log.
 
 ```ts
-const Diagnostics = gateway.observer.define({
-	id: 'health.diagnostics',
-	description: 'Observe the health forwarding lifecycle.',
+import { observer } from '@okikio/server/gateway';
+
+const Diagnostics = observer.define({
+  id: 'health.diagnostics',
+  description: 'Observe the health forwarding lifecycle.',
 });
 const observed: string[] = [];
-const DiagnosticsHandler = gateway.observer.handler(Diagnostics, (event) => {
-	observed.push(event.kind);
+const DiagnosticsHandler = observer.handler(Diagnostics, (event) => {
+  observed.push(event.kind);
 });
 ```
 
@@ -334,26 +353,46 @@ import * as gateway from '@okikio/server/gateway';
 import * as schema from '@okikio/schema';
 
 const Healthy = response.ok(schema.object({ ok: schema.boolean() }), {
-	id: 'health.ok',
-	description: 'Service health.',
+  id: 'health.ok',
+  description: 'Service health.',
 });
-const Health = endpoint.get({ id: 'health.read', path: '/health', responses: [Healthy] });
+const Health = endpoint.get({
+  id: 'health.read',
+  path: '/health',
+  responses: [Healthy],
+});
 
 // Collect the declared routes before attaching their behavior.
-const Api = service.define({ id: 'health-api', path: '/api', endpoints: [Health] });
-const owner = service.compileDefinition(Api);
-const document = await service.openapi(owner, { title: 'Health owner', version: '1' });
-const route = owner.manifest.routes.find((candidate) => candidate.method === 'GET' && candidate.path === '/api/health');
-if (route === undefined) throw new Error('The owner must publish GET /api/health.');
-const remote = gateway.mountArtifact({ manifest: owner.manifest, document }, {
-	origin: 'https://upstream.invalid',
-	routes: [route.id],
-	authentication: {},
-	security: {},
-	bodyLimit: 1024,
+const Api = service.define({
+  id: 'health-api',
+  path: '/api',
+  endpoints: [Health],
 });
-const edge = gateway.compile(gateway.define({ id: 'edge', services: [], artifacts: [remote] }));
-const publicDocument = await gateway.openapi(edge, { title: 'Health edge', version: '1' });
+const owner = service.compileDefinition(Api);
+const document = await service.openapi(owner, {
+  title: 'Health owner',
+  version: '1',
+});
+const route = owner.manifest.routes.find((candidate) =>
+  candidate.method === 'GET' && candidate.path === '/api/health'
+);
+if (route === undefined) {
+  throw new Error('The owner must publish GET /api/health.');
+}
+const remote = gateway.mountArtifact({ manifest: owner.manifest, document }, {
+  origin: 'https://upstream.invalid',
+  routes: [route.id],
+  authentication: {},
+  security: {},
+  bodyLimit: 1024,
+});
+const edge = gateway.compile(
+  gateway.define({ id: 'edge', services: [], artifacts: [remote] }),
+);
+const publicDocument = await gateway.openapi(edge, {
+  title: 'Health edge',
+  version: '1',
+});
 console.log(Object.keys(publicDocument.paths).join(','));
 ```
 

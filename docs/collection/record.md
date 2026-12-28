@@ -18,17 +18,19 @@ Save the next complete TypeScript block as
 ```ts runnable=checked-options.ts
 import * as record from '@okikio/collection/record';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 
 const options = record.snapshot({ host: 'localhost', port: '4321' });
-const PortSchema = schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 });
+const PortSchema = coerce.number({ integer: true, minimum: 1, maximum: 65535 });
 const port = await schema.parse(PortSchema, options.port);
 console.log(`${options.host}:${port}`);
-// A getter can run code. A plain-data check must reject this object without invoking that getter.
+// A getter can run code. A plain-data check must reject this object without
+// invoking that getter.
 const accessor = Object.defineProperty({}, 'port', {
-	enumerable: true,
-	get() {
-		throw new Error('Must not run.');
-	},
+  enumerable: true,
+  get() {
+    throw new Error('Must not run.');
+  },
 });
 console.log(record.is(accessor));
 ```

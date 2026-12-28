@@ -29,12 +29,12 @@ import * as capacity from '@okikio/scheduler/capacity';
 const host = capacity.create({ browsers: 2, uploads: 4 });
 const lease = await capacity.acquire(host, { browsers: 1, uploads: 3 });
 try {
-	// Waiting for asynchronous work does not return this upload's reservation.
-	await Promise.resolve();
-	console.log(JSON.stringify(capacity.available(host)));
+  // Waiting for asynchronous work does not return this upload's reservation.
+  await Promise.resolve();
+  console.log(JSON.stringify(capacity.available(host)));
 } finally {
-	// Release on success or failure so later work can use these counters again.
-	lease.release();
+  // Release on success or failure so later work can use these counters again.
+  lease.release();
 }
 console.log(JSON.stringify(capacity.available(host)));
 ```
@@ -54,19 +54,32 @@ some units separately. `maximumPending` bounds retained waiters; it does not lim
 ```ts runnable=waiting-upload.ts
 import * as capacity from '@okikio/scheduler/capacity';
 
-const host = capacity.create({ browsers: 1, uploads: 3 }, { maximumPending: 1 });
+const host = capacity.create({ browsers: 1, uploads: 3 }, {
+  maximumPending: 1,
+});
 
 // The first caller owns both limits until it explicitly releases them.
 const first = await capacity.acquire(host, { browsers: 1, uploads: 3 });
 
-// The second caller waits for all its limits; cancellation removes only this waiter.
+// The second caller waits for all its limits; cancellation removes only this
+// waiter.
 const stop = new AbortController();
-const waiting = capacity.acquire(host, { browsers: 1, uploads: 3 }, stop.signal);
-const observed = waiting.then(() => 'unexpected admission', (reason) => String(reason));
+const waiting = capacity.acquire(
+  host,
+  { browsers: 1, uploads: 3 },
+  stop.signal,
+);
+const observed = waiting.then(
+  () => 'unexpected admission',
+  (reason) => String(reason),
+);
 console.log('Waiting:', capacity.snapshot(host).queuedRequests);
 stop.abort('upload cancelled');
 console.log(await observed);
-console.log('Active upload still owns:', JSON.stringify(capacity.available(host)));
+console.log(
+  'Active upload still owns:',
+  JSON.stringify(capacity.available(host)),
+);
 
 // Another caller can wait while the first upload is still active.
 const replacement = capacity.acquire(host, { browsers: 1, uploads: 3 });
@@ -126,33 +139,39 @@ import * as capacity from '@okikio/scheduler/capacity';
 import * as schema from '@okikio/schema';
 
 const count = capacity.unit('count', {
-	description: 'A discrete number of items.',
-	symbol: 'items',
+  description: 'A discrete number of items.',
+  symbol: 'items',
 });
 
-const Count = capacity.field(schema.number({ integer: true, minimum: 0 }), count, {
-	description: 'A non-negative item count.',
-});
+const Count = capacity.field(
+  schema.number({ integer: true, minimum: 0 }),
+  count,
+  {
+    description: 'A non-negative item count.',
+  },
+);
 
-type Host = Readonly<{ cores: number; threads: number; threadsPerCore: number }>;
+type Host = Readonly<
+  { cores: number; threads: number; threadsPerCore: number }
+>;
 const ThreadsPerCore = capacity.constraint<Host, typeof count>({
-	id: 'threads-per-core',
-	description: 'Threads must fit the host core topology.',
-	unit: count,
-	used: (host) => host.threads,
-	maximum: (host) => host.cores * host.threadsPerCore,
+  id: 'threads-per-core',
+  description: 'Threads must fit the host core topology.',
+  unit: count,
+  used: (host) => host.threads,
+  maximum: (host) => host.cores * host.threadsPerCore,
 });
 
 const HostCapacity = capacity.define({
-	cores: Count,
-	threads: Count,
-	threadsPerCore: Count,
+  cores: Count,
+  threads: Count,
+  threadsPerCore: Count,
 }, { constraints: [ThreadsPerCore] });
 
 const result = await capacity.check(HostCapacity, {
-	cores: 4,
-	threads: 8,
-	threadsPerCore: 2,
+  cores: 4,
+  threads: 8,
+  threadsPerCore: 2,
 });
 console.log(result.status);
 ```
@@ -172,8 +191,8 @@ Schema failures remain schema failures.
 const work = capacity.create({ browserContexts: 4, uploadParts: 8 });
 
 await using lease = await capacity.acquire(work, {
-	browserContexts: 1,
-	uploadParts: 2,
+  browserContexts: 1,
+  uploadParts: 2,
 }, ctx);
 ```
 
@@ -213,20 +232,20 @@ import * as capacity from '@okikio/scheduler/capacity';
 const host = capacity.create({ transforms: 1 });
 const urls = ['data:text/plain,first', 'data:text/plain,second'];
 const counts = await Promise.all(urls.map(async (url) => {
-	// This wait consumes no transform reservation. A large input should also
-	// have its own bounded download concurrency and per-response byte limit.
-	const response = await fetch(url);
-	if (!response.ok) throw new Error(`Download failed: ${response.status}`);
-	const bytes = new Uint8Array(await response.arrayBuffer());
+  // This wait consumes no transform reservation. A large input should also
+  // have its own bounded download concurrency and per-response byte limit.
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Download failed: ${response.status}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
 
-	const lease = await capacity.acquire(host, { transforms: 1 });
-	try {
-		// Put only work protected by this counter here. For real parallel CPU
-		// execution, dispatch to a worker and retain the lease until it settles.
-		return bytes.byteLength;
-	} finally {
-		lease.release();
-	}
+  const lease = await capacity.acquire(host, { transforms: 1 });
+  try {
+    // Put only work protected by this counter here. For real parallel CPU
+    // execution, dispatch to a worker and retain the lease until it settles.
+    return bytes.byteLength;
+  } finally {
+    lease.release();
+  }
 }));
 console.log(JSON.stringify(counts));
 console.log(JSON.stringify(capacity.available(host)));

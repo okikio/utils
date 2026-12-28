@@ -31,7 +31,9 @@ import * as state from '@okikio/context/state';
 const field = Object.assign(new EventTarget(), { value: '' });
 const screen = new AbortController();
 using query = state.create(text.read(field));
-using observation = text.observe(field, { signal: screen.signal }).subscribe(({ value }) => query.set(value));
+using observation = text.observe(field, { signal: screen.signal }).subscribe((
+  { value },
+) => query.set(value));
 
 field.value = 'Ada';
 field.dispatchEvent(new Event('input'));
@@ -61,20 +63,22 @@ import * as text from '@okikio/input/text';
 import * as state from '@okikio/context/state';
 
 export function mountSearch(field: HTMLInputElement) {
-	const screen = new AbortController();
-	const query = state.create(text.read(field));
-	const subscription = text.observe(field, { signal: screen.signal }).subscribe({
-		next: ({ value }) => query.set(value),
-		error: (error) => console.error(error),
-	});
-	return {
-		query: query.reader,
-		close() {
-			screen.abort();
-			subscription.unsubscribe();
-			query[Symbol.dispose]();
-		},
-	};
+  const screen = new AbortController();
+  const query = state.create(text.read(field));
+  const subscription = text.observe(field, { signal: screen.signal }).subscribe(
+    {
+      next: ({ value }) => query.set(value),
+      error: (error) => console.error(error),
+    },
+  );
+  return {
+    query: query.reader,
+    close() {
+      screen.abort();
+      subscription.unsubscribe();
+      query[Symbol.dispose]();
+    },
+  };
 }
 ```
 
@@ -117,27 +121,33 @@ const screen = new AbortController();
 // A request has a shorter lifetime: the next committed edit replaces it.
 let current: AbortController | undefined;
 
-const observation = text.observe(field, { signal: screen.signal }).subscribe(({ value }) => {
-	// Cancel earlier I/O as well as guarding its eventual result against stale display.
-	current?.abort('new search');
-	const request = new AbortController();
-	current = request;
-	// A data URL keeps this demo local. Use your search endpoint with the same signal.
-	void fetch(`data:text/plain,${encodeURIComponent(value)}`, { signal: request.signal })
-		.then((response) => response.text())
-		.then((result) => {
-			if (!request.signal.aborted) output.textContent = `Search: ${result}`;
-		})
-		.catch((error: unknown) => {
-			if (!request.signal.aborted) console.error(error);
-		});
-});
+const observation = text.observe(field, { signal: screen.signal }).subscribe(
+  ({ value }) => {
+    // Cancel earlier I/O as well as guarding its eventual result against stale
+    // display.
+    current?.abort('new search');
+    const request = new AbortController();
+    current = request;
+    // A data URL keeps this demo local. Use your search endpoint with the same
+    // signal.
+    void fetch(`data:text/plain,${encodeURIComponent(value)}`, {
+      signal: request.signal,
+    })
+      .then((response) => response.text())
+      .then((result) => {
+        if (!request.signal.aborted) output.textContent = `Search: ${result}`;
+      })
+      .catch((error: unknown) => {
+        if (!request.signal.aborted) console.error(error);
+      });
+  },
+);
 
 /** Stop both request work and future input notifications when the screen leaves. */
 function close(): void {
-	current?.abort('screen closed');
-	screen.abort();
-	observation.unsubscribe();
+  current?.abort('screen closed');
+  screen.abort();
+  observation.unsubscribe();
 }
 window.addEventListener('pagehide', close, { once: true });
 ```

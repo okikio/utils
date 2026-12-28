@@ -248,12 +248,12 @@ function environmentFieldKeys<const Fields extends EnvironmentFields>(
  * @example
  * ```ts
  * import * as env from '@okikio/env';
- * import * as schema from '@okikio/schema';
+ * import { coerce } from '@okikio/schema';
  *
  * const Service = env.define({
- * 	PORT: env.variable(schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 }), { description: 'TCP listener port.' }),
+ * 	PORT: env.variable(coerce.number({ integer: true, minimum: 1, maximum: 65535 }), { description: 'TCP listener port.' }),
  * });
- * const { PORT } = Service.parseSync(env.record({ PORT: '4321' }));
+ * const { PORT } = Service.parseSync({ PORT: '4321' });
  * console.log(PORT, typeof PORT); // 4321 number
  * ```
  */

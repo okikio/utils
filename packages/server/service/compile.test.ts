@@ -11,6 +11,7 @@ import * as problem from '@okikio/http/problem';
 import * as resource from '@okikio/capability/resource';
 import * as permissions from '@okikio/authz/permission';
 import * as service from './mod.ts';
+import { observer } from './mod.ts';
 
 /** Supply fixed JSON Schema for compiler fixtures; the cast-only validator is not evidence of runtime input validation. */
 function schema<Output>(
@@ -79,7 +80,7 @@ const policy = service.policy({
 	endpoints: [GetWidget],
 	requirements: [ReadWidgetsRequirement],
 });
-const Diagnostics = service.observer.define({ id: 'widgets.diagnostics', description: 'Observe widget requests.' });
+const Diagnostics = observer.define({ id: 'widgets.diagnostics', description: 'Observe widget requests.' });
 const definition = service.define({
 	id: 'widgets',
 	path: '/api/dashboard/v1',

@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/worker",
 	"version": "0.1.4",
-	"description": "Move work into a thread or process and keep request, reply, cancellation, and shutdown explicit. Give the UI its breathing room back without inventing another message protocol.",
+	"description": "Run work in threads or subprocesses with typed requests, replies, and shutdown.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

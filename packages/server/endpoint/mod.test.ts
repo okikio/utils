@@ -5,6 +5,7 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/sp
 import * as response from '@okikio/http/response';
 import * as problem from '@okikio/http/problem';
 import * as endpoint from './mod.ts';
+import { operation as routeOperation } from './mod.ts';
 
 /** Pair a test validator with fixed input/output JSON Schema so endpoint validation and documentation can be checked together. */
 function schema<Output>(
@@ -48,7 +49,7 @@ const NotFound = problem.define({
 	description: 'The requested widget does not exist.',
 });
 
-const GetWidget = endpoint.operation.get({
+const GetWidget = routeOperation.get({
 	id: 'widgets.get',
 	operationId: 'getWidget',
 	query: Query,
@@ -64,7 +65,7 @@ const WidgetById = endpoint.define({
 
 describe('endpoint definitions and handlers', () => {
 	it('binds operations by direct identity and requires exhaustive multi-method maps', () => {
-		const Update = endpoint.operation.patch({ id: 'widgets.update', json: Widget, responses: [Detail] });
+		const Update = routeOperation.patch({ id: 'widgets.update', json: Widget, responses: [Detail] });
 		const definition = endpoint.define({
 			id: 'widgets.item',
 			path: '/:widgetId',
@@ -81,7 +82,7 @@ describe('endpoint definitions and handlers', () => {
 	});
 
 	it('preserves exact authored input slot types after record validation', () => {
-		const operation = endpoint.operation.get({
+		const operation = routeOperation.get({
 			id: 'widgets.exact-inputs',
 			query: Query,
 			responses: [Detail],
@@ -136,7 +137,7 @@ describe('endpoint definitions and handlers', () => {
 	});
 
 	it('rejects accessor-backed handler maps without invoking handlers during classification', () => {
-		const Update = endpoint.operation.patch({ id: 'widgets.safe-map-update', json: Widget, responses: [Detail] });
+		const Update = routeOperation.patch({ id: 'widgets.safe-map-update', json: Widget, responses: [Detail] });
 		const definition = endpoint.define({
 			id: 'widgets.safe-map',
 			path: '/:widgetId',

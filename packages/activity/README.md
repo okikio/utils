@@ -25,14 +25,23 @@ what input is accepted, what result comes back, which dependencies are available
 caller cancels. Declare those rules once, then attach the function that saves the title.
 
 An activity definition is a description. Its implementation is a function. A queued job requests that activity for one
-input. An attempt is one invocation of its implementation. Neither `define()` nor `implement()` runs the work. Use
+input. An attempt is one invocation of its implementation. Neither `define()` nor `handler()` runs the work. Use
 `activity.invoke()` for a local call or `client.submit()` for saved background work with an explicit store and policy. The
 [background-work guide](https://github.com/okikio/utils/blob/main/docs/workflows/01-basics.md) explains that service-to-worker path.
+
+A `local.create` provider can run handlers without a resource collection.
+For a job that needs a client, pass `resources: clients.collection` after
+opening the bindings with `resource.open`. Keep that collection alive until
+the provider finishes its last call.
 
 The same title-saving function can run in either setting. The application still chooses whether to use a queue,
 starts any background worker, and makes the save safe to repeat if a failed attempt can run again.
 
 ## Save a photo title with a supplied store
+
+For one local call, pass the live binding to `activity.invoke`. To queue it, submit the
+definition and install the handler in the worker. Use the returned reference to check the job
+across attempts.
 
 Save a submitted title, then reject a blank submission before it reaches the store. The store is an in-memory array, so
 it needs no account, network, database or credentials. The result is a receipt: the saved ID plus the normalized label.
@@ -48,6 +57,12 @@ it itself. Placement defaults to the current process; no worker, queue or saved 
 From the repository root, run `mise run prepare` once. Save the complete block as the named `.ts` file and run
 `mise exec -- deno run save-title.ts`. These examples use workspace imports; they need no published package or network service.
 
+Use `activity.define` to name a job and its input and result. Bind its callback
+with `activity.handler(definition, run)` in the worker. `activity.invoke` runs it
+locally and waits for the result. To save it for a worker, submit the definition
+through a workflow client. Existing `activity.implement(definition, { run })`
+calls still work.
+
 ```ts runnable=save-title.ts
 import * as activity from '@okikio/activity';
 import * as resource from '@okikio/capability/resource';
@@ -55,55 +70,60 @@ import { SchemaValidationError } from '@okikio/schema';
 import * as schema from '@okikio/schema';
 
 const InputSchema = schema.object({ title: schema.string({ pattern: /\S/ }) });
-const ReceiptSchema = schema.object({ id: schema.string(), label: schema.string() });
+const ReceiptSchema = schema.object({
+  id: schema.string(),
+  label: schema.string(),
+});
 
-// Describe the dependency first; the implementation below decides where its values live.
-const Store = resource.define<{ save(label: string): Promise<string> }>()({
-	id: 'photo.store',
-	description: 'Save a photo label and return its ID.',
+// Describe the dependency first; the implementation below decides where its
+// values live.
+const Store = resource.define<{ save(label: string): Promise<string> }>({
+  id: 'photo.store',
+  description: 'Save a photo label and return its ID.',
 });
 
 const labels: string[] = [];
-// Supply a local demo store. The declaration above describes the resource; this implementation creates it.
-const StoreLive = resource.implement(Store, {
-	create: () => ({
-		/** Keep demo data in memory; this method does not persist across process loss. */
-		async save(label) {
-			labels.push(label);
-			return `asset-${labels.length}`;
-		},
-	}),
-});
+// Supply a local demo store. The declaration above describes the resource; this
+// implementation creates it.
+const StoreLive = resource.handler(Store, () => ({
+  /** Keep demo data in memory; this method does not persist across process loss. */
+  async save(label) {
+    labels.push(label);
+    return `asset-${labels.length}`;
+  },
+}));
 
 const SaveTitle = activity.define({
-	id: 'photo.save-title',
-	version: '1',
-	input: InputSchema,
-	result: ReceiptSchema,
-	resources: [Store],
+  id: 'photo.save-title',
+  version: '1',
+  input: InputSchema,
+  result: ReceiptSchema,
+  resources: [Store],
 });
 
 // Bind behavior to the checked activity definition before running an attempt.
-const SaveTitleLive = activity.implement(SaveTitle, {
-	/** Borrow the declared store through this attempt's context, then return the declared result. */
-	async run(ctx) {
-		const store = await ctx.get(Store);
-		const label = ctx.input.title.trim().toUpperCase();
-		return { id: await store.save(label), label };
-	},
+const SaveTitleLive = activity.handler(SaveTitle, async (ctx) => {
+  const store = await ctx.get(Store);
+  const label = ctx.input.title.trim().toUpperCase();
+  return { id: await store.save(label), label };
 });
 
 // Share one lazily opened store across both calls; this scope owns its cleanup.
 await using stores = await resource.open(StoreLive);
-const receipt = await activity.invoke(SaveTitleLive, { title: 'Summer trip' }, { resources: stores.collection });
+const receipt = await activity.invoke(SaveTitleLive, { title: 'Summer trip' }, {
+  resources: stores.collection,
+});
 console.log(receipt.id, receipt.label);
 
-// Check the rejected path too: validation must keep a blank title out of the store.
+// Check the rejected path too: validation must keep a blank title out of the
+// store.
 try {
-	await activity.invoke(SaveTitleLive, { title: '   ' }, { resources: stores.collection });
+  await activity.invoke(SaveTitleLive, { title: '   ' }, {
+    resources: stores.collection,
+  });
 } catch (error) {
-	if (!(error instanceof SchemaValidationError)) throw error;
-	console.log('Empty title rejected');
+  if (!(error instanceof SchemaValidationError)) throw error;
+  console.log('Empty title rejected');
 }
 console.log('Saved labels:', labels.join(','));
 ```
@@ -115,7 +135,7 @@ Saved labels: SUMMER TRIP
 ```
 
 The first line is the checked receipt. The next two lines show that whitespace-only input is rejected and the store
-still contains only the accepted title. `call()` returns `Promise<{ id: string; label: string }>` for this definition.
+still contains only the accepted title. `invoke()` returns `Promise<{ id: string; label: string }>` for this definition.
 The definition's `resources: [Store]` lets the implementation ask for that store through `ctx.get(Store)`. Changing the
 store implementation can change where the label is saved without changing the activity's input or result contract. The
 activity borrows the store; the `stores` collection closes its acquired resources.
@@ -132,7 +152,7 @@ and never closes it. These options change ownership, not the input and result ch
 | Describe work for a workflow to schedule | `activity.request(definition, input)` | The workflow scheduler owns when and where it runs; creating the request starts no work. |
 
 Omitting placement selects `engine.local`, the exported identity for this process. A definition with explicit placement
-keeps that restriction: a local call rejects if its engine is not allowed. Passing an engine to `call()` identifies this
+keeps that restriction: a local call rejects if its engine is not allowed. Passing an engine to `invoke()` identifies this
 host; it does not launch or contact that engine. Remote execution belongs to the provider and workflow paths below.
 
 Try changing the input title to `Family visit`. Both output labels become `FAMILY VISIT`. An empty title fails the input
@@ -191,7 +211,7 @@ flowchart TD
     J --> E[Record outcome or retire lost host]
 ```
 
-This is the hosted scheduling path, not an extra requirement for the local `call()` example. See
+This is the hosted scheduling path, not an extra requirement for the local `invoke()` example. See
 [physical hosts](https://github.com/okikio/utils/blob/main/docs/workflows/19-hosts.md) for the registration, claim and retirement owners.
 
 Before sending an attempt to a Worker or child process, Activity checks that both sides speak
@@ -217,7 +237,7 @@ Node compatibility APIs. `--check` runs independent receipt and lease-release or
 Clean cancellation reuses its host. A disposer failure retires the host, so those trials include replacement startup
 and must not be compared as equivalent work. Timings do not establish leak freedom or a shutdown latency guarantee.
 
-The attempt benchmark compares `run()` and `call()` with direct arithmetic under the same input/result number
+The attempt benchmark compares `run()` and `invoke()` with direct arithmetic under the same input/result number
 validation. The direct path omits attempt identity and cleanup ownership. A separate placement benchmark compares
 `engine.inspect()` across 10–1,000 hosts with a selection-only scan of the same fixture, where earlier hosts are full
 and the last matching host is free. That scan omits diagnostic report construction and does not cover every production
@@ -244,8 +264,8 @@ The optional [duplex HTTP adapter](https://github.com/okikio/utils/blob/main/doc
 ## Select a host inside a provider
 
 Worker and process providers expose `hosts()` for live references and
-`retire(reference)` for joined graceful removal. Use
-`workflow.placement.host(executor, reference)` to select one pool entry in memory
+`retire(reference)` for joined graceful removal. Import `{ placement }` from `@okikio/workflow`.
+Use `placement.host(executor, reference)` to select one pool entry in memory
 or saved work; busy/lost selection never falls back to another host. Activities
 can return `ctx.physicalHost` with their result for later work.
 See the [complete physical-host example](https://github.com/okikio/utils/blob/main/docs/workflows/19-hosts.md) for

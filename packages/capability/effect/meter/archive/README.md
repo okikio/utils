@@ -12,14 +12,25 @@ import * as archive from '@okikio/capability/effect/meter/archive';
 import * as context from '@okikio/context';
 import * as schema from '@okikio/schema';
 
-const Browser = attribute.define({ id: 'browser', value: schema.oneOf(['http', 'chromium']) });
-const Bytes = meter.define({ id: 'download.bytes', unit: 'byte', attributes: [attribute.use(Browser, { required: true })] });
+const Browser = attribute.define({
+  id: 'browser',
+  value: schema.oneOf(['http', 'chromium']),
+});
+const Bytes = meter.define({
+  id: 'download.bytes',
+  unit: 'byte',
+  attributes: [attribute.use(Browser, { required: true })],
+});
 const writer = await archive.create([Bytes]);
 const saved: archive.RecordType[] = [];
 await using owner = context.create({ id: 'archive-demo' });
 const ctx = effect.scope(owner, {
   effects: [meter.effect(Bytes)],
-  emitter: { async emit(_ctx, occurrence) { saved.push(await writer.record(occurrence)); } },
+  emitter: {
+    async emit(_ctx, occurrence) {
+      saved.push(await writer.record(occurrence));
+    },
+  },
 });
 
 await meter.record(ctx, Bytes, 100, { key: 'download:asset-1' });

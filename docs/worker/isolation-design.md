@@ -28,18 +28,18 @@ operation before running it.
 
 ```ts
 const ExtractPage = worker.program({
-  id: "media.extract-page",
+  id: 'media.extract-page',
   version: 1,
   entry: {
-    module: new URL("./extract-page.worker.js", import.meta.url),
-    export: "extractPage",
+    module: new URL('./extract-page.worker.js', import.meta.url),
+    export: 'extractPage',
   },
   request: PageRequest,
   reply: PageArtifact,
 });
 
 await using extractor = await worker.open(service, ExtractPage, {
-  runIn: "thread",
+  runIn: 'thread',
   adapter: nodeThread,
 });
 
@@ -80,7 +80,7 @@ const text = yield * runActivity(ExtractPageActivity, {
 serveActivities({
   activities: [ExtractPageActivity],
   programs: [ExtractPage],
-  runIn: "process",
+  runIn: 'process',
   pool: { workers: 8, maxWaiting: 0 },
 });
 ```

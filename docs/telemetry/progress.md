@@ -35,9 +35,17 @@ import * as instrument from '@okikio/telemetry/instrument';
 import * as telemetry from '@okikio/telemetry';
 import * as progress from '@okikio/telemetry/progress';
 
-const snapshots = progress.latest({ bytesPerRun: 16_384, write: (key, snapshot) => store.save(key, snapshot) });
+const snapshots = progress.latest({
+  bytesPerRun: 16_384,
+  write: (key, snapshot) => store.save(key, snapshot),
+});
 const trace = telemetry.memory();
-const ctx = { id: 'crawl-1', instrument: instrument.create({ reporter: telemetry.fanout(trace, snapshots) }) };
+const ctx = {
+  id: 'crawl-1',
+  instrument: instrument.create({
+    reporter: telemetry.fanout(trace, snapshots),
+  }),
+};
 
 await using _stage = progress.stage(ctx, 'http');
 progress.report(ctx, { done: 120, total: 400, stage: 'http' });

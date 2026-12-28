@@ -34,16 +34,20 @@ import * as schema from '@okikio/schema';
 
 // Many calls can share this definition; each call supplies its own body.
 const Saved = response.ok(schema.object({ id: schema.string() }), {
-	id: 'asset.saved',
-	description: 'Saved asset.',
+  id: 'asset.saved',
+  description: 'Saved asset.',
 });
-// Validate and materialize the declared body before adapting it to a Web Response.
+// Validate and materialize the declared body before adapting it to a Web
+// Response.
 const occurrence = response.create(Saved, { id: 'asset-1' });
 const value = await response.materialize(occurrence);
 console.log(value.status);
 
 // Encode the checked JSON value as the native response the caller consumes.
-const outgoing = Response.json(value.body, { status: value.status, headers: response.toHeaders(value.headers) });
+const outgoing = Response.json(value.body, {
+  status: value.status,
+  headers: response.toHeaders(value.headers),
+});
 console.log(await outgoing.text());
 ```
 
@@ -81,7 +85,10 @@ import * as response from '@okikio/http/response';
 
 const upstream = response.json({ saved: true }, { status: 202 });
 const saved = await upstream.json();
-const result = response.withBody(upstream, JSON.stringify({ ...saved, inspected: true }));
+const result = response.withBody(
+  upstream,
+  JSON.stringify({ ...saved, inspected: true }),
+);
 console.log(result.status, await result.text());
 ```
 
@@ -129,10 +136,10 @@ open a file. Save as `asset-download.ts` and run `mise exec -- deno run asset-do
 ```ts runnable=asset-download.ts
 import { attachmentDisposition } from '@okikio/http/response';
 const outgoing = new Response('id\nasset-1\n', {
-	headers: {
-		'content-type': 'text/csv',
-		'content-disposition': attachmentDisposition('reports/assets.csv'),
-	},
+  headers: {
+    'content-type': 'text/csv',
+    'content-disposition': attachmentDisposition('reports/assets.csv'),
+  },
 });
 console.log(outgoing.headers.get('content-disposition'));
 console.log((await outgoing.text()).trim());

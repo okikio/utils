@@ -11,6 +11,7 @@ const Denied = problem.define({
 	description: 'The test caller was denied.',
 });
 import * as endpoint from '@okikio/server/endpoint';
+import { operation as routeOperation } from '@okikio/server/endpoint';
 import * as service from '../service/mod.ts';
 import * as gateway from './mod.ts';
 
@@ -378,7 +379,7 @@ describe('portable gateway artifact admission', () => {
 					path: input.path,
 					...(input.path.includes(':') ? { param: ParameterSchema } : {}),
 					operations: [
-						endpoint.operation.define({
+						routeOperation.define({
 							id: 'local.operation',
 							method: input.method.toLowerCase() as 'get' | 'post',
 							operationId: input.operationId,

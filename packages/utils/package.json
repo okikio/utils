@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/utils",
 	"version": "0.2.0",
-	"description": "Install the Utils suite once, then import just the capability you need. Parse data, serve HTTP, or run recoverable work through focused TypeScript entry points.",
+	"description": "Install the Utils suite once and import tools for HTTP, data, and background work.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

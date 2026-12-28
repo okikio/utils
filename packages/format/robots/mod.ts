@@ -14,7 +14,12 @@
  * @example
  * ```ts
  * import * as robots from '@okikio/format/robots';
- * const rules = robots.parse('User-agent: *\nDisallow: /private\nAllow: /private/public\nSitemap: https://example.com/sitemap.xml');
+ * const rules = robots.parse([
+ *   'User-agent: *',
+ *   'Disallow: /private',
+ *   'Allow: /private/public',
+ *   'Sitemap: https://example.com/sitemap.xml',
+ * ].join('\n'));
  * console.log(robots.match(rules, { userAgent: 'ExampleBot', url: 'https://example.com/private/a' }));
  * console.log(robots.match(rules, { userAgent: 'ExampleBot', url: 'https://example.com/private/public/a' }));
  * console.log(robots.getSitemapUrls(rules));

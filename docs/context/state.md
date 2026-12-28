@@ -21,24 +21,29 @@ import * as state from '@okikio/context/state';
 import * as stores from '@okikio/storage/state';
 import * as schema from '@okikio/schema';
 
-// This store outlives each state view, but its data still belongs to this process.
+// This store outlives each state view, but its data still belongs to this
+// process.
 const store = stores.memory();
 
 {
-	// This owner loads the cursor and is the only writer exposed to this operation.
-	await using cursor = await state.open({
-		store,
-		contract: 'crawl.cursor.v1',
-		value: schema.string(),
-		initial: () => 'page-1',
-	});
-	// Await the save acknowledgement before relying on the reader's new value.
-	await cursor.set('page-2');
-	console.log(cursor.reader.get());
+  // This owner loads the cursor and is the only writer exposed to this operation.
+  await using cursor = await state.open({
+    store,
+    contract: 'crawl.cursor.v1',
+    value: schema.string(),
+    initial: () => 'page-1',
+  });
+  // Await the save acknowledgement before relying on the reader's new value.
+  await cursor.set('page-2');
+  console.log(cursor.reader.get());
 }
 
 // A new owner reads the retained snapshot; the old owner's lifetime has ended.
-await using reopened = await state.open({ store, contract: 'crawl.cursor.v1', value: schema.string() });
+await using reopened = await state.open({
+  store,
+  contract: 'crawl.cursor.v1',
+  value: schema.string(),
+});
 console.log(reopened.reader.get());
 ```
 
@@ -86,20 +91,34 @@ import * as schema from '@okikio/schema';
 import * as codec from '@okikio/schema/codec';
 import { DateSchema } from '@okikio/schema/time';
 
-// This store outlives each state view, but its data still belongs to this process.
+// This store outlives each state view, but its data still belongs to this
+// process.
 const store = stores.memory();
-const value = codec.object({ cursor: codec.identity(schema.string()), savedAt: DateSchema });
+const value = codec.object({
+  cursor: codec.identity(schema.string()),
+  savedAt: DateSchema,
+});
 {
-	await using first = await state.open({
-		store,
-		contract: 'crawl.cursor.v1',
-		value,
-		initial: () => ({ cursor: 'page-1', savedAt: new Date('2026-11-01T00:00:00.000Z') }),
-	});
-	await first.update((current) => ({ ...current, cursor: 'page-2' }));
+  await using first = await state.open({
+    store,
+    contract: 'crawl.cursor.v1',
+    value,
+    initial: () => ({
+      cursor: 'page-1',
+      savedAt: new Date('2026-11-01T00:00:00.000Z'),
+    }),
+  });
+  await first.update((current) => ({ ...current, cursor: 'page-2' }));
 }
-await using resumed = await state.open({ store, contract: 'crawl.cursor.v1', value });
-console.log(resumed.reader.get().cursor, resumed.reader.get().savedAt instanceof Date);
+await using resumed = await state.open({
+  store,
+  contract: 'crawl.cursor.v1',
+  value,
+});
+console.log(
+  resumed.reader.get().cursor,
+  resumed.reader.get().savedAt instanceof Date,
+);
 ```
 
 ```text output

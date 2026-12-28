@@ -13,16 +13,25 @@ import * as schema from '@okikio/schema';
 import * as wire from '@okikio/schema/wire';
 import * as contract from '@okikio/schema/contract';
 
-export const Policy = contract.define('session.policy', 1, wire.object({
-	leaseMs: contract.safeInteger({ minimum: 1 }),
-	maximumBorrows: schema.defaults(contract.safeInteger({ minimum: 1 }), 1),
-}), {
-	limits: { bytes: 4096 },
-	fixtures: {
-		accept: [{ name: 'default borrows', input: { leaseMs: 30 }, output: { leaseMs: 30, maximumBorrows: 1 } }],
-		reject: [{ name: 'zero lease', input: { leaseMs: 0 } }],
-	},
-});
+export const Policy = contract.define(
+  'session.policy',
+  1,
+  wire.object({
+    leaseMs: contract.safeInteger({ minimum: 1 }),
+    maximumBorrows: schema.defaults(contract.safeInteger({ minimum: 1 }), 1),
+  }),
+  {
+    limits: { bytes: 4096 },
+    fixtures: {
+      accept: [{
+        name: 'default borrows',
+        input: { leaseMs: 30 },
+        output: { leaseMs: 30, maximumBorrows: 1 },
+      }],
+      reject: [{ name: 'zero lease', input: { leaseMs: 0 } }],
+    },
+  },
+);
 
 Policy.document(); // the portable form; throws ContractError when the profile does not allow a place
 ```
@@ -66,7 +75,11 @@ A contract that only TypeScript reads can use `profile: 'typescript'`. Its docum
 import * as schema from '@okikio/schema';
 import * as contract from '@okikio/schema/contract';
 
-contract.scan(schema.object({ at: schema.defaults(schema.string(), () => new Date().toISOString()) })).issues;
+contract.scan(
+  schema.object({
+    at: schema.defaults(schema.string(), () => new Date().toISOString()),
+  }),
+).issues;
 // [{ kind: 'closure-default', direction: 'input', path: '/properties/at' }]
 ```
 
@@ -79,8 +92,8 @@ validator. A plain `schema.jsonSchema()` call does not add the contract keywords
 import * as contract from '@okikio/schema/contract';
 
 const { index, documents } = await contract.bundle([Policy], {
-	source: { repository: 'github.com/owner/repo', commit: 'abc1234' },
-	generator: { name: 'contracts', version: '1.0.0' },
+  source: { repository: 'github.com/owner/repo', commit: 'abc1234' },
+  generator: { name: 'contracts', version: '1.0.0' },
 });
 // index.entries[0].path === 'session/session.policy.json'
 // index.entries[0].digest === 'sha256:…' (canonical JSON of the document)

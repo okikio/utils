@@ -18,18 +18,22 @@ import { toHeaders } from '@okikio/http/response';
 
 // Declare the reusable rejection before describing any individual missing asset.
 const Missing = problem.define({
-	id: 'asset.missing',
-	type: problem.url('https://problems.invalid/v1', 'asset-missing'),
-	status: 404,
-	title: 'Asset missing',
-	description: 'The asset could not be found.',
+  id: 'asset.missing',
+  type: problem.url('https://problems.invalid/v1', 'asset-missing'),
+  status: 404,
+  title: 'Asset missing',
+  description: 'The asset could not be found.',
 });
 
-// This occurrence retains the generated headers as well as its safe public detail.
-const [body, status, headers] = problem.create(Missing, { detail: 'No asset has that ID.' });
+// This occurrence retains the generated headers as well as its safe public
+// detail.
+const [body, status, headers] = problem.create(Missing, {
+  detail: 'No asset has that ID.',
+});
 console.log(status, body.type);
 
-// Convert the occurrence to HTTP without dropping its cache or content-type headers.
+// Convert the occurrence to HTTP without dropping its cache or content-type
+// headers.
 const outgoing = Response.json(body, { status, headers: toHeaders(headers) });
 console.log(await outgoing.text());
 ```

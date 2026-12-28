@@ -100,8 +100,18 @@ export interface EffectRuntime {
 
 /** Execution-context view with declared-effect delivery available. */
 export type EffectContext<Base extends BaseContext = BaseContext> =
-	& Omit<Base, 'effects'>
-	& Readonly<{ readonly effects: EffectRuntime }>;
+	& Omit<Base, 'effects' | 'emit'>
+	& Readonly<{
+		readonly effects: EffectRuntime;
+		/** Wait for the declared recipient to accept this occurrence. */
+		emit<Effect extends EffectDefinition>(occurrence: EffectOccurrence<Effect>): Promise<EffectOccurrence<Effect>>;
+		/** Validate a value and wait for acceptance on this view. */
+		emit<Effect extends EffectDefinition>(
+			definition: Effect,
+			value: EffectValueInput<Effect>,
+			options?: EffectCreateOptions,
+		): Promise<EffectOccurrence<Effect>>;
+	}>;
 
 /** Options accepted by `effects.scope()`. */
 export interface EffectScopeOptions {

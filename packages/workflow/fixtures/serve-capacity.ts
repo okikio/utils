@@ -3,6 +3,9 @@ import '@okikio/dispose/polyfill';
 import { describe, it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { expect } from '@std/expect';
+import * as activity from '@okikio/activity';
+import * as engine from '@okikio/activity/engine';
+import * as schema from '@okikio/schema';
 import * as context from '@okikio/context';
 import * as resource from '@okikio/capability/resource';
 import * as workflow from '@okikio/workflow';
@@ -13,6 +16,49 @@ import { claimed, Engine, Policy, queue, until, Work } from './serve-fixture.ts'
 /** Register the serve capacity cases in the parent suite. */
 export function registerCases() {
 	describe('durable worker capacity', () => {
+		it('runs one activity with default slots and no empty collections', async () => {
+			const completed: string[] = [];
+			const job = claimed();
+			const inputs: string[] = [];
+			const handleWork = activity.handler(Work, async (ctx) => {
+				inputs.push(ctx.input);
+				return ctx.input;
+			});
+			await using worker = await workflow.serve({
+				store: queue([job], completed),
+				engine: Engine,
+				activities: [handleWork],
+				hostId: 'host',
+				policies: [Policy],
+				shutdown: new AbortController().signal,
+			});
+			await until(() => completed.length === 1);
+			expect(inputs).toEqual(['held']);
+			expect(completed).toEqual([job.claim.jobId]);
+			for (const slot of Object.values(worker.state().slots)) expect(slot.capacity).toBe(1);
+		});
+
+		it('rejects a missing resource before registering a worker', async () => {
+			const Store = resource.define<string>({ id: 'notes', description: 'Saved text.' });
+			const Read = activity.define({
+				id: 'notes.read',
+				version: '1',
+				input: schema.string(),
+				result: schema.string(),
+				placement: engine.require(Engine),
+				resources: [Store],
+			});
+			const read = activity.handler(Read, async (ctx) => await ctx.get(Store));
+			await expect(workflow.serve({
+				store: queue([], []),
+				engine: Engine,
+				activities: [read],
+				hostId: 'host',
+				policies: [Policy],
+				shutdown: new AbortController().signal,
+			})).rejects.toThrow('Missing resource notes');
+		});
+
 		it('uses elapsed host time for scan health while keeping a wall-time observation timestamp', async () => {
 			await using ctx = context.create({ id: 'coordinator-monotonic' });
 			await using resources = resource.create(resource.implementations(), { ctx, host: {} });

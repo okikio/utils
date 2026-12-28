@@ -4,6 +4,7 @@ import * as response from '@okikio/http/response';
 import * as resource from '@okikio/capability/resource';
 import * as service from '../../service/mod.ts';
 import * as gateway from '../mod.ts';
+import { observer } from '../mod.ts';
 
 const Body: StandardSchemaV1<unknown, { ok: boolean }> = {
 	'~standard': { version: 1, vendor: 'test', validate: (value) => ({ value: value as { ok: boolean } }) },
@@ -32,7 +33,7 @@ const authentication = Object.freeze({ id: 'gateway.authentication', kind: 'auth
 const assertion = Object.freeze({ id: 'gateway.assertion', kind: 'authentication' });
 
 /** Observer definition for recording gateway lifecycle events. */
-const Observer = gateway.observer.define({
+const Observer = observer.define({
 	id: 'gateway.telemetry',
 	description: 'Records redacted gateway lifecycle events.',
 });

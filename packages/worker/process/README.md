@@ -41,12 +41,13 @@ import * as context from '@okikio/context';
 import * as process from '@okikio/worker/process';
 import * as deno from '@okikio/runtime/deno/process';
 await using ctx = context.create({ id: 'tool-output' });
-// Bound captured output before starting the child. The returned exit includes the collected stdout bytes.
+// Bound captured output before starting the child. The returned exit includes
+// the collected stdout bytes.
 const exit = await process.exec(ctx, deno.create(), {
-	command: Deno.execPath(),
-	arguments: ['eval', 'console.log("ready")'],
-	stdout: { type: 'capture', maximumBytes: 1024 },
-	stderr: { type: 'discard' },
+  command: Deno.execPath(),
+  arguments: ['eval', 'console.log("ready")'],
+  stdout: { type: 'capture', maximumBytes: 1024 },
+  stderr: { type: 'discard' },
 });
 console.log(new TextDecoder().decode(exit.stdout).trim());
 ```
@@ -96,10 +97,10 @@ import * as process from '@okikio/worker/process';
 import * as deno from '@okikio/runtime/deno/process';
 await using owner = context.create({ id: 'converter-check' });
 const exit = await process.exec(owner, deno.create(), {
-	command: Deno.execPath(),
-	arguments: ['eval', 'console.error("Unsupported input"); Deno.exit(7);'],
-	stdout: { type: 'discard' },
-	stderr: { type: 'capture', maximumBytes: 1024 },
+  command: Deno.execPath(),
+  arguments: ['eval', 'console.error("Unsupported input"); Deno.exit(7);'],
+  stdout: { type: 'discard' },
+  stderr: { type: 'capture', maximumBytes: 1024 },
 });
 console.log(exit.success, exit.code);
 console.log(new TextDecoder().decode(exit.stderr).trim());
@@ -142,17 +143,25 @@ import * as context from '@okikio/context';
 import * as process from '@okikio/worker/process';
 import * as deno from '@okikio/runtime/deno/process';
 await using ctx = context.create({ id: 'build-step' });
-// The leader exits at once; the helper it starts in the background exits 100 ms later.
-// The system group host probes the group with /bin/kill: `--allow-run=sh,/bin/kill --allow-env=NODE_V8_COVERAGE`.
-await using child = await process.start(ctx, deno.create({ groupHost: 'system-kill' }), {
-	command: 'sh',
-	arguments: ['-c', 'sleep 0.1 & exit 0'],
-	tree: 'posix-process-group',
-	stdout: { type: 'discard' },
-	stderr: { type: 'discard' },
-});
+// The leader exits at once; the helper it starts in the background exits 100 ms
+// later.
+// The system group host probes the group with /bin/kill:
+// `--allow-run=sh,/bin/kill --allow-env=NODE_V8_COVERAGE`.
+await using child = await process.start(
+  ctx,
+  deno.create({ groupHost: 'system-kill' }),
+  {
+    command: 'sh',
+    arguments: ['-c', 'sleep 0.1 & exit 0'],
+    tree: 'posix-process-group',
+    stdout: { type: 'discard' },
+    stderr: { type: 'discard' },
+  },
+);
 await child.wait();
-if (!(await child.joinTree(5_000))) throw new Error('A build helper outlived its parent.');
+if (!(await child.joinTree(5_000))) {
+  throw new Error('A build helper outlived its parent.');
+}
 console.log('joined');
 ```
 
