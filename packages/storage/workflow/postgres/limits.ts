@@ -40,8 +40,8 @@ export function due(policy: Pick<PolicyType, 'rateMilli' | 'burst'>, wait: numbe
 }
 
 /** Read policies by path, or up to the given limit for a wide queue. */
-export async function scopePolicies(tx: Tx, namespace: string, paths: readonly string[] | { limit: number }) {
-	const found = await rows(tx, limits.policies(namespace, paths));
+export async function scopePolicies(transaction: Tx, namespace: string, paths: readonly string[] | { limit: number }) {
+	const found = await rows(transaction, limits.policies(namespace, paths));
 	return new Map(found.map((row) => [row.path, row]));
 }
 
@@ -55,7 +55,7 @@ export function held(policy: PolicyType): boolean {
  * after a take, or the first scope that holds the path now.
  */
 export async function admitPath(
-	tx: Tx,
+	transaction: Tx,
 	namespace: string,
 	scope: string,
 	policies: ReadonlyMap<string, PolicyType>,
@@ -66,10 +66,10 @@ export async function admitPath(
 		// A sweep reads old jobs directly, including leaves skipped by the tree walk.
 		if (policy?.paused) return { blocked: path };
 		if (policy === undefined || (policy.maxActive === null && policy.rateMilli === null)) continue;
-		const locked = await one(tx, limits.lockScope(namespace, path));
+		const locked = await one(transaction, limits.lockScope(namespace, path));
 		if (locked === undefined || !due(policy, locked.wait)) return { blocked: path };
 		if (policy.maxActive !== null) {
-			const active = (await one(tx, limits.scopeActive(namespace, path)))!.count;
+			const active = (await one(transaction, limits.scopeActive(namespace, path)))!.count;
 			if (active >= policy.maxActive) return { blocked: path };
 		}
 		if (policy.rateMilli !== null) spend.push(path);
@@ -78,17 +78,21 @@ export async function admitPath(
 }
 
 /** Check a job's constraint keys. Returns the keys to spend after a take, or `undefined` when one holds the job. */
-export async function admitKeys(tx: Tx, namespace: string, keys: readonly string[]): Promise<string[] | undefined> {
+export async function admitKeys(
+	transaction: Tx,
+	namespace: string,
+	keys: readonly string[],
+): Promise<string[] | undefined> {
 	if (keys.length === 0) return [];
-	const policies = await rows(tx, limits.keyPolicies(namespace, [...keys].sort()));
+	const policies = await rows(transaction, limits.keyPolicies(namespace, [...keys].sort()));
 	const spend: string[] = [];
 	for (const policy of policies) {
 		if (policy.paused) return undefined;
 		if (policy.maxActive === null && policy.rateMilli === null) continue;
-		const locked = await one(tx, limits.lockKey(namespace, policy.key));
+		const locked = await one(transaction, limits.lockKey(namespace, policy.key));
 		if (locked === undefined || !due(policy, locked.wait)) return undefined;
 		if (policy.maxActive !== null) {
-			const active = (await one(tx, limits.keyActive(namespace, policy.key)))!.count;
+			const active = (await one(transaction, limits.keyActive(namespace, policy.key)))!.count;
 			if (active >= policy.maxActive) return undefined;
 		}
 		if (policy.rateMilli !== null) spend.push(policy.key);
@@ -98,17 +102,17 @@ export async function admitKeys(tx: Tx, namespace: string, keys: readonly string
 
 /** Record one start on each rate a take used. */
 export async function spend(
-	tx: Tx,
+	transaction: Tx,
 	namespace: string,
 	used: { readonly scopes: readonly string[]; readonly keys: readonly string[] },
 	scopePolicy: ReadonlyMap<string, PolicyType>,
 ): Promise<void> {
 	for (const path of used.scopes) {
-		await exec(tx, limits.spendScope(namespace, path, emission(scopePolicy.get(path)!.rateMilli!)));
+		await exec(transaction, limits.spendScope(namespace, path, emission(scopePolicy.get(path)!.rateMilli!)));
 	}
 	if (used.keys.length === 0) return;
-	const keys = await rows(tx, limits.keyPolicies(namespace, used.keys));
-	for (const key of keys) await exec(tx, limits.spendKey(namespace, key.key, emission(key.rateMilli!)));
+	const keys = await rows(transaction, limits.keyPolicies(namespace, used.keys));
+	for (const key of keys) await exec(transaction, limits.spendKey(namespace, key.key, emission(key.rateMilli!)));
 }
 
 /** The limits of one constraint key in this store. Every field is optional; a field left out has no limit. */

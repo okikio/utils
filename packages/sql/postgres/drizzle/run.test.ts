@@ -39,7 +39,7 @@ describe('Drizzle binding', () => {
 
 	it('passes the isolation level to db.transaction', async () => {
 		const { db, tag, log } = fake('rows');
-		await database(db, tag).begin((tx) => sql.rows(tx, query), { isolation: 'serializable' });
+		await database(db, tag).begin((transaction) => sql.rows(transaction, query), { isolation: 'serializable' });
 		expect(log[0]).toEqual({ config: { isolationLevel: 'serializable' } });
 	});
 

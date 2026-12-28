@@ -36,12 +36,12 @@ export const RecordExitLive = activity.implement(RecordExit, {
 			key: 'exit-v1',
 			input: ctx.input,
 			result: ExitResultSchema,
-		}, async (tx, receipt) => {
+		}, async (transaction, receipt) => {
 			const prior = await receipt.get();
 			if (prior !== undefined) return prior;
-			await tx`insert into exits (run, scope, definition, outcome)
+			await transaction`insert into exits (run, scope, definition, outcome)
         values (${ctx.input.run.id}, ${ctx.input.run.scope},
-          ${ctx.input.run.definition.id}, ${tx.json(ctx.input.exit)})
+          ${ctx.input.run.definition.id}, ${transaction.json(ctx.input.exit)})
         on conflict (run) do nothing`;
 			return await receipt.save({ recorded: true });
 		});
@@ -69,17 +69,17 @@ export const ResolveLive = activity.implement(Resolve, {
 			key: 'batch-v1',
 			input,
 			result: BatchResultSchema,
-		}, async (tx, receipt) => {
+		}, async (transaction, receipt) => {
 			const prior = await receipt.get();
 			if (prior !== undefined) return prior;
-			const sources = await tx`select revision, digest, parsed from sources
+			const sources = await transaction`select revision, digest, parsed from sources
         where scope = ${input.scope} and id = ${input.source} for update`;
 			const source = sources[0];
 			if (!source || source.revision !== input.revision || source.digest !== input.digest) {
 				return await receipt.save({ status: 'superseded', after: input.after, count: 0, complete: true });
 			}
 			if (!source.parsed) throw new Error('invariant: resolution before source publication');
-			const rows = await tx`insert into accounts (scope, source, position, revision, value)
+			const rows = await transaction`insert into accounts (scope, source, position, revision, value)
         select scope, source, position, ${input.revision}, coalesce(correction, original[1], '')
           from source_rows where scope = ${input.scope} and source = ${input.source}
           and position > ${input.after} order by position limit 1000
@@ -138,15 +138,15 @@ export const VerifyLive = activity.implement(Verify, {
       and id = ${input.source} and digest = ${input.digest}`;
 		const source = rows[0];
 		if (!source || await digest(source.body) !== input.digest) throw new Error('invariant: original bytes differ');
-		const saved = await store.transaction(ctx.claim, write, async (tx, receipt) => {
+		const saved = await store.transaction(ctx.claim, write, async (transaction, receipt) => {
 			const existing = await receipt.get();
 			if (existing !== undefined) return existing;
-			const current = await tx`select revision, digest from sources
+			const current = await transaction`select revision, digest from sources
         where scope = ${input.scope} and id = ${input.source} for update`;
 			if (current[0]?.revision !== input.revision || current[0]?.digest !== input.digest) {
 				return await receipt.save({ status: 'superseded', rows: 0, next: null });
 			}
-			await tx`update sources set verified = true where scope = ${input.scope} and id = ${input.source}`;
+			await transaction`update sources set verified = true where scope = ${input.scope} and id = ${input.source}`;
 			return await receipt.save({ status: 'verified', rows: 0, next: null });
 		});
 		return saved.value;
@@ -202,15 +202,17 @@ export function bindParse(importClient: workflow.Client) {
 					key: `rows-v1:${start}`,
 					input: { ...input, batchDigest: await digest(JSON.stringify(batch)) },
 					result: BatchResultSchema,
-				}, async (tx, receipt) => {
+				}, async (transaction, receipt) => {
 					const prior = await receipt.get();
 					if (prior !== undefined) return prior;
-					const current = await tx`select revision, digest from sources
+					const current = await transaction`select revision, digest from sources
             where scope = ${input.scope} and id = ${input.source} for update`;
 					if (current[0]?.revision !== input.revision || current[0]?.digest !== input.digest) {
 						return await receipt.save({ status: 'superseded', after: start, count: 0, complete: true });
 					}
-					const inserted = await tx`insert into source_rows ${tx(batch, 'scope', 'source', 'position', 'original')}
+					const inserted = await transaction`insert into source_rows ${
+						transaction(batch, 'scope', 'source', 'position', 'original')
+					}
             on conflict (scope, source, position) do update set original = excluded.original
               where source_rows.original = excluded.original`;
 					if (inserted.count !== batch.length) throw new Error('invariant: immutable parsed row differs');
@@ -226,17 +228,17 @@ export function bindParse(importClient: workflow.Client) {
 				if (saved.value.status === 'superseded') return { status: 'superseded' as const, rows: start, next: null };
 				await gate.reach('import.rows.committed', { job: ctx.jobId, after: saved.value.after });
 			}
-			const saved = await store.transaction(ctx.claim, publication, async (tx, receipt) => {
+			const saved = await store.transaction(ctx.claim, publication, async (transaction, receipt) => {
 				const prior = await receipt.get();
 				if (prior !== undefined) return prior;
-				const current = await tx`select revision, digest from sources
+				const current = await transaction`select revision, digest from sources
           where scope = ${input.scope} and id = ${input.source} for update`;
 				if (current[0]?.revision !== input.revision || current[0]?.digest !== input.digest) {
 					return await receipt.save({ status: 'superseded', rows: rows.length, next: null });
 				}
-				await tx`update sources set parsed = ${document !== undefined}, rejected = ${document === undefined},
+				await transaction`update sources set parsed = ${document !== undefined}, rejected = ${document === undefined},
           verified = ${document !== undefined} where scope = ${input.scope} and id = ${input.source}`;
-				const next = await importClient.in(tx, { claim: ctx.claim }).submit(
+				const next = await importClient.in(transaction, { claim: ctx.claim }).submit(
 					document === undefined ? Verify : Resolution,
 					input,
 					{

@@ -68,12 +68,12 @@ export async function fanout(
 	if (new Set(targets.map(({ name }) => name)).size !== targets.length) throw new ExecutionError('fanout_targets');
 	const members = targets.map(({ name, definition, input }) => ({ name, definition: identity(definition), input }));
 	const write = { key: 'fanout:' + key, contract: 'fanout-v1', input: { version, members }, result: Deliveries };
-	const saved = await store.transaction(claim, write, async (tx, receipt) => {
+	const saved = await store.transaction(claim, write, async (transaction, receipt) => {
 		const prior = await receipt.get();
 		if (prior) return prior;
 		// The guarded transaction has locked this run. Each submission sees previous charges in the same transaction.
-		const parent = await readRun(scope, tx, claim.runId);
-		const admission = client({ store, policy: parent.policy }).in(tx, { claim });
+		const parent = await readRun(scope, transaction, claim.runId);
+		const admission = client({ store, policy: parent.policy }).in(transaction, { claim });
 		const deliveries: DeliveryType[] = [];
 		for (const { name, definition, input } of targets) {
 			const ref = await admission.trigger(definition, decode(input), {

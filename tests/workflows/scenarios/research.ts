@@ -102,16 +102,16 @@ export const CaptureLive = activity.implement(Capture, {
 		// No database transaction is held while HTTP is in flight.
 		const manifest = await provider.capture(input, ctx.signal);
 		await gate.reach('research.remote.committed', { job: ctx.jobId, version: manifest.version });
-		const saved = await store.transaction(ctx.claim, write, async (tx, receipt) => {
+		const saved = await store.transaction(ctx.claim, write, async (transaction, receipt) => {
 			const existing = await receipt.get();
 			if (existing !== undefined) return existing;
-			const rows = await tx`select id from research where scope = ${input.scope} and id = ${input.research}
+			const rows = await transaction`select id from research where scope = ${input.scope} and id = ${input.research}
         and grant_id = ${input.grant} and not closed and expires_at > clock_timestamp() for update`;
 			if (rows.length !== 1) throw new Error('authorization: capture scope closed');
 			if (manifest.scope !== input.scope || manifest.research !== input.research) {
 				throw new Error('invariant: provider returned another raw scope');
 			}
-			const objects = await tx`select version from captures where scope = ${input.scope}
+			const objects = await transaction`select version from captures where scope = ${input.scope}
         and research = ${input.research} and version = ${manifest.version} and digest = ${manifest.digest}
         and body is not null`;
 			if (objects.length !== 1) throw new Error('invariant: manifest is no longer readable');
@@ -186,15 +186,16 @@ export const StageLive = activity.implement(Stage, {
 			key: 'stage-v1',
 			input: ctx.input,
 			result: StageResultSchema,
-		}, async (tx, receipt) => {
+		}, async (transaction, receipt) => {
 			const prior = await receipt.get();
 			if (prior !== undefined) return prior;
-			const owners = await tx`select id from research where scope = ${request.scope} and id = ${request.research}
+			const owners =
+				await transaction`select id from research where scope = ${request.scope} and id = ${request.research}
         and grant_id = ${request.grant} and not closed and expires_at > clock_timestamp() for update`;
 			if (owners.length !== 1 || manifest.scope !== request.scope || manifest.research !== request.research) {
 				throw new Error('authorization: publication grant unavailable');
 			}
-			const rows = await tx`insert into contributions (scope, research, digest, stage)
+			const rows = await transaction`insert into contributions (scope, research, digest, stage)
         values (${request.scope}, ${request.research}, ${manifest.digest}, ${crypto.randomUUID()})
         on conflict (scope, research, digest) do update set digest = excluded.digest returning stage`;
 			return await receipt.save({ stage: rows[0]!.stage });
@@ -221,13 +222,14 @@ export const CommitLive = activity.implement(Commit, {
 			key: 'commit-v1',
 			input: ctx.input,
 			result: KnowledgeResultSchema,
-		}, async (tx, receipt) => {
+		}, async (transaction, receipt) => {
 			const prior = await receipt.get();
 			if (prior !== undefined) return prior;
-			const owners = await tx`select id from research where scope = ${request.scope} and id = ${request.research}
+			const owners =
+				await transaction`select id from research where scope = ${request.scope} and id = ${request.research}
         and grant_id = ${request.grant} and not closed and expires_at > clock_timestamp() for update`;
 			if (owners.length !== 1) throw new Error('authorization: publication grant unavailable');
-			const rows = await tx`update contributions set commit = coalesce(commit, ${crypto.randomUUID()})
+			const rows = await transaction`update contributions set commit = coalesce(commit, ${crypto.randomUUID()})
         where scope = ${request.scope} and research = ${request.research}
         and digest = ${manifest.digest} and stage = ${ctx.input.stage} returning commit`;
 			if (rows.length !== 1) throw new Error('invariant: staged contribution unavailable');
@@ -269,21 +271,21 @@ export const DeleteLive = activity.implement(Delete, {
 			key: 'delete-v1',
 			input,
 			result: ExpiryResultSchema,
-		}, async (tx, receipt) => {
+		}, async (transaction, receipt) => {
 			const prior = await receipt.get();
 			if (prior !== undefined) return prior;
 			// Keep raw bytes for at least two seconds after the last write in this small fixture.
-			const owners = await tx`select *, greatest(expires_at, latest_at + interval '2 seconds') as eligible
+			const owners = await transaction`select *, greatest(expires_at, latest_at + interval '2 seconds') as eligible
         from research where scope = ${input.scope} and id = ${input.research} for update`;
 			const owner = owners[0];
 			if (!owner || owner.grant_id !== input.grant) throw new Error('authorization: raw scope unavailable');
-			const clocks = await tx`select clock_timestamp() as now`;
+			const clocks = await transaction`select clock_timestamp() as now`;
 			if (owner.eligible > clocks[0]!.now) {
 				return await receipt.save({ deleted: false, nextEligibleAt: owner.eligible.toISOString() });
 			}
 			// Provider writes lock this same row. Closing wins before deletion; subsequent new writes fail.
-			await tx`update research set closed = true where scope = ${input.scope} and id = ${input.research}`;
-			await tx`update captures set body = null where scope = ${input.scope} and research = ${input.research}`;
+			await transaction`update research set closed = true where scope = ${input.scope} and id = ${input.research}`;
+			await transaction`update captures set body = null where scope = ${input.scope} and research = ${input.research}`;
 			// Keep the receiver receipt, digest and version. Retrying capture cannot recreate deleted raw bytes.
 			return await receipt.save({ deleted: true, nextEligibleAt: null });
 		});

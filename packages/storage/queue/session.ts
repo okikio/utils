@@ -104,11 +104,11 @@ class QueueSession<Input extends Contract, Output extends Contract> {
 	 * READ COMMITTED gives statements after a policy-lock wait the preceding owner's
 	 * committed rows, independently of the borrowed pool's application defaults.
 	 */
-	async transaction<Value>(signal: AbortSignal, action: (tx: Executor) => Promise<Value>): Promise<Value> {
+	async transaction<Value>(signal: AbortSignal, action: (transaction: Executor) => Promise<Value>): Promise<Value> {
 		signal.throwIfAborted();
-		return await this.database.begin(async (tx) => {
+		return await this.database.begin(async (transaction) => {
 			signal.throwIfAborted();
-			const value = await action(tx);
+			const value = await action(transaction);
 			signal.throwIfAborted();
 			return value;
 		}, { isolation: 'read committed' });
@@ -119,8 +119,8 @@ class QueueSession<Input extends Contract, Output extends Contract> {
 	 * before item locks so competing terminal transactions cannot invert lock order.
 	 * Claim, retry and renewal do not change retained history and need no policy lock.
 	 */
-	async lockPolicy(tx: Executor, signal: AbortSignal): Promise<void> {
-		await this.run(tx, statements.policy(this.options.namespace, true), signal);
+	async lockPolicy(transaction: Executor, signal: AbortSignal): Promise<void> {
+		await this.run(transaction, statements.policy(this.options.namespace, true), signal);
 	}
 
 	/**
@@ -128,8 +128,8 @@ class QueueSession<Input extends Contract, Output extends Contract> {
 	 * PostgreSQL can evaluate a volatile WHERE predicate before waiting for a row lock;
 	 * a separate locked statement makes the subsequent expiry check use the time after that wait.
 	 */
-	async lockClaim(tx: Executor, claim: QueueClaim<ContractOutput<Input>>, signal: AbortSignal): Promise<void> {
-		this.fenced(await this.rows(tx, statements.lockItem(this.options.namespace, claim.itemId), signal), claim);
+	async lockClaim(transaction: Executor, claim: QueueClaim<ContractOutput<Input>>, signal: AbortSignal): Promise<void> {
+		this.fenced(await this.rows(transaction, statements.lockItem(this.options.namespace, claim.itemId), signal), claim);
 	}
 
 	/**
@@ -151,8 +151,8 @@ class QueueSession<Input extends Contract, Output extends Contract> {
 	}
 
 	/** Reject an admission when the namespace already holds its capacity of active items. */
-	async admit(tx: Executor, signal: AbortSignal): Promise<void> {
-		const active = (await this.one(tx, statements.occupied(this.options.namespace), signal))!.count;
+	async admit(transaction: Executor, signal: AbortSignal): Promise<void> {
+		const active = (await this.one(transaction, statements.occupied(this.options.namespace), signal))!.count;
 		if (active >= this.policy.capacity) throw new QueueCapacityError(this.policy.capacity);
 	}
 
@@ -198,12 +198,12 @@ class QueueSession<Input extends Contract, Output extends Contract> {
 		result: { state: 'completed'; output: unknown } | { state: 'failed'; failure: unknown },
 		signal: AbortSignal,
 	): Promise<void> {
-		await this.transaction(signal, async (tx) => {
-			await this.lockPolicy(tx, signal);
-			await this.lockClaim(tx, claim, signal);
-			const rows = await this.rows(tx, statements.finish(this.options.namespace, claim, result), signal);
+		await this.transaction(signal, async (transaction) => {
+			await this.lockPolicy(transaction, signal);
+			await this.lockClaim(transaction, claim, signal);
+			const rows = await this.rows(transaction, statements.finish(this.options.namespace, claim, result), signal);
 			this.fenced(rows, claim);
-			await this.prune(tx, 1000, signal);
+			await this.prune(transaction, 1000, signal);
 		});
 	}
 
@@ -217,10 +217,10 @@ class QueueSession<Input extends Contract, Output extends Contract> {
 	 * sees earlier terminal commits; concurrent completions cannot each prune an
 	 * incomplete snapshot. External row locks are skipped and reported through `more`.
 	 */
-	async prune(tx: Executor, limit: number, signal: AbortSignal): Promise<QueuePruneResult> {
+	async prune(transaction: Executor, limit: number, signal: AbortSignal): Promise<QueuePruneResult> {
 		const retention = { retained: this.policy.retention.limit, ttl: this.policy.retention.milliseconds };
-		const rows = await this.rows(tx, statements.prune(this.options.namespace, retention, limit), signal);
-		const remaining = (await this.one(tx, statements.more(this.options.namespace, retention), signal))!;
+		const rows = await this.rows(transaction, statements.prune(this.options.namespace, retention, limit), signal);
+		const remaining = (await this.one(transaction, statements.more(this.options.namespace, retention), signal))!;
 		return Object.freeze({ deleted: rows.length, more: remaining.more });
 	}
 

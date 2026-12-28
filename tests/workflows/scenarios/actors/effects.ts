@@ -31,10 +31,10 @@ export async function prepare(database: Sql) {
 /** Destination for effects emitted by the actor. */
 export function receiver(database: Sql, namespace: string, accepted?: () => Promise<void>) {
 	return effects.implement(Note, async (_context, occurrence) => {
-		await database.begin(async (tx) => {
-			const inserted = await tx`insert into actor_effect_inbox values (${namespace}, ${occurrence.key})
+		await database.begin(async (transaction) => {
+			const inserted = await transaction`insert into actor_effect_inbox values (${namespace}, ${occurrence.key})
 				on conflict do nothing returning key`;
-			if (inserted.length) await tx`insert into actor_effect_notes values (${namespace}, ${occurrence.value})`;
+			if (inserted.length) await transaction`insert into actor_effect_notes values (${namespace}, ${occurrence.value})`;
 		});
 		await accepted?.();
 	});

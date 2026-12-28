@@ -64,7 +64,7 @@ export function prefixes(path: string): string[] {
  */
 export async function place(
 	namespace: string,
-	tx: Tx,
+	transaction: Tx,
 	run: RunType,
 	definition: IdentityType,
 	options: PlaceOptionsType = {},
@@ -77,11 +77,11 @@ export async function place(
 		throw new ExecutionError('activity_scope', `The activity scope breaks the scope path rules: ${error.message}`);
 	}
 	// The band of the grant on the scope, not of the activity suffix: a run cannot raise its band by adding segments.
-	const top = (await one(tx, scopes.topBand(namespace, prefixes(run.scope))))?.band ?? partition.DefaultBand;
+	const top = (await one(transaction, scopes.topBand(namespace, prefixes(run.scope))))?.band ?? partition.DefaultBand;
 	const band = Math.max(run.priority, top);
 	const leaf = `band:${band}/${path}`;
 	// The queue node `<leaf>/.` holds the jobs, so a scope with child scopes competes with them as one more child.
-	await exec(tx, scopes.ensure(namespace, scopes.nodes(claim.queue(leaf))));
+	await exec(transaction, scopes.ensure(namespace, scopes.nodes(claim.queue(leaf))));
 	return Object.freeze({
 		leaf,
 		lane: lane(definition),

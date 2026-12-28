@@ -33,10 +33,10 @@ export function runs(
 			const { ref, binding } = reference(namespace, input), page = InspectionOptionsSchema.parse(options);
 			const position = cursor('inspect', binding, page.after, 1);
 			const after = position === undefined ? null : uuid(position[0]);
-			return await snapshot(database, async (tx, observedAt) => {
-				const current = await owner(tx, ref);
-				const rows = await sql.rows(tx, statements.jobPage(namespace, ref.id, after, page.limit + 1));
-				const totals = (await sql.one(tx, statements.totals(namespace, ref.id)))!;
+			return await snapshot(database, async (transaction, observedAt) => {
+				const current = await owner(transaction, ref);
+				const rows = await sql.rows(transaction, statements.jobPage(namespace, ref.id, after, page.limit + 1));
+				const totals = (await sql.one(transaction, statements.totals(namespace, ref.id)))!;
 				return InspectionSchema.parse({
 					observedAt,
 					run: current,
@@ -85,14 +85,14 @@ export function runs(
 			const position = cursor('attempts', binding, page.after, 2);
 			const afterJob = position === undefined ? null : uuid(position[0]),
 				afterGeneration = position === undefined ? 0 : integer(Number(position[1]));
-			return await snapshot(database, async (tx, observedAt, at) => {
-				await owner(tx, ref);
+			return await snapshot(database, async (transaction, observedAt, at) => {
+				await owner(transaction, ref);
 				if (
 					job !== null &&
-					(await sql.rows(tx, statements.job(namespace, ref.id, job))).length !== 1
+					(await sql.rows(transaction, statements.job(namespace, ref.id, job))).length !== 1
 				) throw new ExecutionError('inspection_reference');
 				const rows = await sql.rows(
-					tx,
+					transaction,
 					statements.attemptPage(namespace, ref.id, {
 						job,
 						after: afterJob === null ? null : { job: afterJob, generation: afterGeneration },
@@ -129,9 +129,9 @@ export function runs(
 		async waits(input, options = {}) {
 			const { ref, binding } = reference(namespace, input), page = InspectionOptionsSchema.parse(options);
 			const position = cursor('waits', binding, page.after, 1), after = position?.[0] ?? null;
-			return await snapshot(database, async (tx, observedAt) => {
-				await owner(tx, ref);
-				const rows = await sql.rows(tx, statements.waitPage(namespace, ref.id, after, page.limit + 1));
+			return await snapshot(database, async (transaction, observedAt) => {
+				await owner(transaction, ref);
+				const rows = await sql.rows(transaction, statements.waitPage(namespace, ref.id, after, page.limit + 1));
 				return WaitsSchema.parse({
 					observedAt,
 					items: rows.slice(0, page.limit).map((row) => ({
@@ -156,10 +156,10 @@ export function runs(
 			const position = cursor('progress', binding, page.after, 2),
 				afterJob = position === undefined ? null : uuid(position[0]),
 				afterEffect = position?.[1] ?? '';
-			return await snapshot(database, async (tx, observedAt) => {
-				await owner(tx, ref);
+			return await snapshot(database, async (transaction, observedAt) => {
+				await owner(transaction, ref);
 				const rows = await sql.rows(
-					tx,
+					transaction,
 					statements.progressPage(
 						namespace,
 						ref.id,
@@ -194,9 +194,9 @@ export function runs(
 			const { ref, binding } = reference(namespace, input), page = InspectionOptionsSchema.parse(options);
 			const position = cursor('history', binding, page.after, 1),
 				after = position === undefined ? null : sequence(position[0]);
-			return await snapshot(database, async (tx, observedAt) => {
-				await owner(tx, ref);
-				const range = (await sql.one(tx, statements.historyRange(namespace, ref.id)))!;
+			return await snapshot(database, async (transaction, observedAt) => {
+				await owner(transaction, ref);
+				const range = (await sql.one(transaction, statements.historyRange(namespace, ref.id)))!;
 				const totals = {
 					first: range.first === null ? null : String(range.first),
 					last: range.last === null ? null : String(range.last),
@@ -209,7 +209,7 @@ export function runs(
 				if (after !== null && BigInt(after) > BigInt(totals.last!)) throw new ExecutionError('inspection_cursor');
 				const first = range.kind === null ? undefined : { kind: range.kind };
 				const rows = (await sql.rows(
-					tx,
+					transaction,
 					statements.historyPage(namespace, ref.id, after === null ? null : Number(after), page.limit + 1),
 				)).map((row) => ({ ...row, sequence: String(row.sequence) }));
 				// A cursor must not silently skip deleted lifecycle evidence. Validate

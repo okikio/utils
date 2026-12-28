@@ -24,9 +24,9 @@ export function queue(context: ContextType): Pick<Inspector, 'queue' | 'hosts'> 
 			const position = cursor('queue', binding, page.after, 2),
 				afterTime = position === undefined ? null : timestamp(position[0]),
 				afterId = position === undefined ? null : uuid(position[1]);
-			return await snapshot(database, async (tx, observedAt) => {
+			return await snapshot(database, async (transaction, observedAt) => {
 				const rows = await sql.rows(
-					tx,
+					transaction,
 					statements.queuePage(
 						namespace,
 						page.scope,
@@ -35,8 +35,8 @@ export function queue(context: ContextType): Pick<Inspector, 'queue' | 'hosts'> 
 						page.limit + 1,
 					),
 				);
-				const totals = (await sql.one(tx, statements.queueTotals(namespace, page.scope, page.states)))!;
-				const due = (await sql.one(tx, statements.queueDue(namespace, page.scope, page.states)))!;
+				const totals = (await sql.one(transaction, statements.queueTotals(namespace, page.scope, page.states)))!;
+				const due = (await sql.one(transaction, statements.queueDue(namespace, page.scope, page.states)))!;
 				return QueueSchema.parse({
 					observedAt,
 					scope: page.scope,
@@ -62,8 +62,8 @@ export function queue(context: ContextType): Pick<Inspector, 'queue' | 'hosts'> 
 			const page = InspectionOptionsSchema.parse(options),
 				position = cursor('hosts', namespace, page.after, 1),
 				after = position?.[0] ?? null;
-			return await snapshot(database, async (tx, observedAt) => {
-				const rows = await sql.rows(tx, statements.hostPage(namespace, after, page.limit + 1));
+			return await snapshot(database, async (transaction, observedAt) => {
+				const rows = await sql.rows(transaction, statements.hostPage(namespace, after, page.limit + 1));
 				return HostsSchema.parse({
 					observedAt,
 					items: rows.slice(0, page.limit).map((row) => ({

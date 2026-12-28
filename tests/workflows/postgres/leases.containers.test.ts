@@ -20,7 +20,7 @@ describe('PostgreSQL lease renewal through failover', { concurrency: false, time
 		await using _paused = await database.pause();
 		const stop = new AbortController();
 		const lastProgress = performance.now();
-		const pending = pool.begin(async (tx) => await tx`select 2`);
+		const pending = pool.begin(async (transaction) => await transaction`select 2`);
 		const watchdog = watch(pool, stop.signal, () => lastProgress, 500);
 		const results = await Promise.allSettled([pending, watchdog]);
 		stop.abort();
@@ -59,7 +59,7 @@ describe('PostgreSQL lease renewal through failover', { concurrency: false, time
 		expect((await second`select 2 as value`)[0]!.value).toBe(2);
 		first.release();
 		second.release();
-		expect((await pool.begin(async (tx) => await tx`select 3 as value`))[0]!.value).toBe(3);
+		expect((await pool.begin(async (transaction) => await transaction`select 3 as value`))[0]!.value).toBe(3);
 		await run.save('result.json', { rejectedBeforeAdmission: true, admittedConnectionsPreserved: true, reused: true });
 	});
 

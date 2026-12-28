@@ -85,28 +85,29 @@ async function runPrune(session: StoreSession, options: { readonly limit: number
 	if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 1000) {
 		throw new RangeError('Pruning limit must be 1..1000 total rows.');
 	}
-	return await session.transaction(async (tx) => {
+	return await session.transaction(async (transaction) => {
 		// Claim aggregates are not runtime rows of a family, so their expiry does not use the budget.
-		await exec(tx, operations.expire(session.namespace, aggregateDays));
+		await exec(transaction, operations.expire(session.namespace, aggregateDays));
 		let deleted = 0, removedRuns = 0, families = 0;
 		// Bound discovery as well as deletions; a family can resume across many small maintenance calls.
 		for (let examined = 0; examined < 32 && deleted < options.limit; examined++) {
-			const root = await one(tx, maintenance.family(session.namespace));
+			const root = await one(transaction, maintenance.family(session.namespace));
 			if (!root) break;
 			// Delete referencing rows before their jobs and runs.
 			for (const table of maintenance.order) {
 				if (deleted === options.limit) break;
 				deleted +=
-					(await rows(tx, maintenance.purge(table, session.namespace, root.id, options.limit - deleted))).length;
+					(await rows(transaction, maintenance.purge(table, session.namespace, root.id, options.limit - deleted)))
+						.length;
 			}
 			if (deleted === options.limit) break;
 			// The root remains discoverable until every other family run has been removed.
-			const removed = await rows(tx, maintenance.prune(session.namespace, root.id, options.limit - deleted));
+			const removed = await rows(transaction, maintenance.prune(session.namespace, root.id, options.limit - deleted));
 			deleted += removed.length;
 			removedRuns += removed.length;
 			if (removed.some((row) => row.id === root.id)) families++;
 		}
-		const remaining = (await one(tx, maintenance.more(session.namespace)))!;
+		const remaining = (await one(transaction, maintenance.more(session.namespace)))!;
 		return { deleted, runs: removedRuns, families, more: remaining.more };
 	});
 }
@@ -134,22 +135,22 @@ async function runRepair(
 		!Number.isSafeInteger(options.attempts) ||
 		options.attempts < 1 || options.attempts > 1000
 	) throw new ExecutionError('repair_input');
-	await session.transaction(async (tx) => {
-		const run = await readRun(session.scope, tx, ref.id, true);
+	await session.transaction(async (transaction) => {
+		const run = await readRun(session.scope, transaction, ref.id, true);
 		session.matches(run, ref);
 		if (run.state !== 'blocked' || run.epoch !== options.epoch) throw new ExecutionError('repair_conflict');
 		if (run.reason === 'history_limit' || run.reason === 'continuation_limit') {
 			throw new ExecutionError('repair_policy', 'A pinned execution bound cannot be increased by granting attempts.');
 		}
-		if (await one(tx, cleanups.failedChild(session.namespace, run.id))) {
+		if (await one(transaction, cleanups.failedChild(session.namespace, run.id))) {
 			throw new ExecutionError(
 				'repair_policy',
 				'A terminal failed child cleanup needs explicit reconciliation; granting local attempts cannot replace it.',
 			);
 		}
-		const job = (await rows(tx, jobs.repairable(session.namespace, run.id)))[0];
+		const job = (await rows(transaction, jobs.repairable(session.namespace, run.id)))[0];
 		await exec(
-			tx,
+			transaction,
 			cleanups.decide({
 				namespace: session.namespace,
 				id: crypto.randomUUID(),
@@ -160,13 +161,13 @@ async function runRepair(
 				action: 'repair',
 			}),
 		);
-		if (job) await exec(tx, jobs.restart(session.namespace, job.id, options.attempts));
+		if (job) await exec(transaction, jobs.restart(session.namespace, job.id, options.attempts));
 		const state = job?.finalizer && (run.outcome !== null || run.continuation !== null)
 			? 'settling'
 			: job
 			? 'waiting'
 			: 'ready';
-		await exec(tx, runs.repair(session.namespace, run.id, state));
+		await exec(transaction, runs.repair(session.namespace, run.id, state));
 	});
 }
 
@@ -176,9 +177,9 @@ async function runGetReceipt<Input, Value>(
 	claim: Claim | undefined,
 	options: WriteOptions<Input, Value>,
 ): Promise<ReceiptType<Value> | undefined> {
-	return await session.transaction(async (tx) => {
-		await session.guard(tx, claim);
-		const prior = await readReceipt(session.scope, tx, claim!, options);
+	return await session.transaction(async (transaction) => {
+		await session.guard(transaction, claim);
+		const prior = await readReceipt(session.scope, transaction, claim!, options);
 		if (prior !== undefined) session.instrument.notice('postgres.workflow.receipt.reused', { job_id: claim?.jobId });
 		return prior;
 	});
@@ -192,7 +193,7 @@ async function runTransaction<Input, Value>(
 	session: StoreSession,
 	claim: Claim | undefined,
 	options: WriteOptions<Input, Value>,
-	callback: (tx: Tx, receipt: Receipt<Value>) => Promise<ReceiptType<Value>>,
+	callback: (transaction: Tx, receipt: Receipt<Value>) => Promise<ReceiptType<Value>>,
 ): Promise<ReceiptType<Value>> {
 	codec.output(options.result);
 	return await session.instrument.span(

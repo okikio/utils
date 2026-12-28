@@ -11,21 +11,26 @@ import { acceptQueued, referenceOf, saveJob, type StoreScopeType } from './admis
  * Freeze the intended outcome, revoke ordinary sibling attempts, then admit durable cleanup and
  * finalization.
  */
-export async function exitRun(store: StoreScopeType, tx: Tx, run: RunType, outcome: OutcomeType): Promise<void> {
-	await exec(tx, runs.settle(store.namespace, run.id, outcome));
+export async function exitRun(
+	store: StoreScopeType,
+	transaction: Tx,
+	run: RunType,
+	outcome: OutcomeType,
+): Promise<void> {
+	await exec(transaction, runs.settle(store.namespace, run.id, outcome));
 	// A terminal parent no longer permits ordinary siblings to write. Retain their attempts as cancellation evidence.
 	const cancelled: OutcomeType = { type: 'cancelled', reason: 'The parent workflow finished.' };
-	await exec(tx, jobs.revokeAttempts(store.namespace, run.id, { ordinary: true }));
-	await exec(tx, jobs.revoke(store.namespace, run.id, { ordinary: true }, cancelled));
+	await exec(transaction, jobs.revokeAttempts(store.namespace, run.id, { ordinary: true }));
+	await exec(transaction, jobs.revoke(store.namespace, run.id, { ordinary: true }, cancelled));
 
-	await settleRun(store, tx, { ...run, outcome });
+	await settleRun(store, transaction, { ...run, outcome });
 }
 
 /** Run saved cleanup first, then the configured exit activity. Keep the original outcome unchanged. */
-export async function settleRun(store: StoreScopeType, tx: Tx, run: RunType): Promise<void> {
-	if (!await startCleanup(store, tx, run)) return;
+export async function settleRun(store: StoreScopeType, transaction: Tx, run: RunType): Promise<void> {
+	if (!await startCleanup(store, transaction, run)) return;
 	if (run.continuation !== null) {
-		await continuation.rollover(on(tx), { namespace: store.namespace, run });
+		await continuation.rollover(on(transaction), { namespace: store.namespace, run });
 		return;
 	}
 	const outcome = run.outcome!;
@@ -33,10 +38,10 @@ export async function settleRun(store: StoreScopeType, tx: Tx, run: RunType): Pr
 		entry.roots.some((root) => address(root) === address(referenceOf(store, run).definition))
 	);
 	if (finalizer) {
-		if (await one(tx, jobs.at(store.namespace, run.id, 'finalizer'))) return;
+		if (await one(transaction, jobs.at(store.namespace, run.id, 'finalizer'))) return;
 		await saveJob(
 			store,
-			tx,
+			transaction,
 			run,
 			'finalizer',
 			finalizer.activity,
@@ -52,13 +57,18 @@ export async function settleRun(store: StoreScopeType, tx: Tx, run: RunType): Pr
 			{ ...finalizer, recovery: 'retry', requires: ['postgres.transactions', 'postgres.receipts'] },
 			true,
 		);
-	} else await exec(tx, runs.close(store.namespace, run.id, terminalState(outcome)));
+	} else await exec(transaction, runs.close(store.namespace, run.id, terminalState(outcome)));
 	// Recovery finds waiting parents through saved indexed rows. Do not lock a parent while holding its child lock.
 }
 
 /** Start one cleanup at a time in reverse registration order within the selected scope. */
-export async function startCleanup(store: StoreScopeType, tx: Tx, run: RunType, scope?: string): Promise<boolean> {
-	const rows_ = await rows(tx, cleanups.queue(store.namespace, run.id, scope));
+export async function startCleanup(
+	store: StoreScopeType,
+	transaction: Tx,
+	run: RunType,
+	scope?: string,
+): Promise<boolean> {
+	const rows_ = await rows(transaction, cleanups.queue(store.namespace, run.id, scope));
 	if (!rows_.length) return true;
 	// An already-running cleanup keeps its position even if another branch registered later.
 	if (rows_.some((row) => row.state === 'running')) return false;
@@ -72,7 +82,7 @@ export async function startCleanup(store: StoreScopeType, tx: Tx, run: RunType, 
 		if (!rules) throw new ExecutionError('cleanup_binding');
 		job = await saveJob(
 			store,
-			tx,
+			transaction,
 			run,
 			`cleanup:${next.path}`,
 			request.definition!,
@@ -86,7 +96,7 @@ export async function startCleanup(store: StoreScopeType, tx: Tx, run: RunType, 
 	} else {
 		const reference = await acceptQueued(
 			store,
-			tx,
+			transaction,
 			{
 				definition: request.definition!,
 				location: request.location,
@@ -101,31 +111,31 @@ export async function startCleanup(store: StoreScopeType, tx: Tx, run: RunType, 
 		);
 		child = reference.id;
 	}
-	await exec(tx, cleanups.start(store.namespace, run.id, next.path, { job, child }));
+	await exec(transaction, cleanups.start(store.namespace, run.id, next.path, { job, child }));
 	return false;
 }
 
 /** Cleanup failure blocks inspection without replacing the intended business outcome. */
 export async function finishCleanup(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	run: RunType,
 	path: string,
 	scope: string | null,
 	outcome: OutcomeType,
 ): Promise<void> {
 	await exec(
-		tx,
+		transaction,
 		cleanups.end(store.namespace, run.id, path, outcome.type === 'success' ? 'completed' : 'failed', outcome),
 	);
 	if (outcome.type !== 'success') {
-		await exec(tx, runs.block(store.namespace, run.id, 'cleanup_exhausted'));
+		await exec(transaction, runs.block(store.namespace, run.id, 'cleanup_exhausted'));
 		return;
 	}
-	if (run.outcome !== null || run.continuation !== null) await settleRun(store, tx, run);
+	if (run.outcome !== null || run.continuation !== null) await settleRun(store, transaction, run);
 	else {
-		await startCleanup(store, tx, run, scope ?? undefined);
-		await exec(tx, runs.wake(store.namespace, run.id, false));
+		await startCleanup(store, transaction, run, scope ?? undefined);
+		await exec(transaction, runs.wake(store.namespace, run.id, false));
 	}
 }
 
@@ -135,18 +145,18 @@ export async function finishCleanup(
  */
 export async function recordOutcome(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	run: RunType,
 	path: string,
 	outcome: OutcomeType,
 ): Promise<boolean> {
 	const bytes = new TextEncoder().encode(JSON.stringify(outcome)).byteLength;
-	const used = (await one(tx, shared.history(store.namespace, run.id)))!.bytes;
+	const used = (await one(transaction, shared.history(store.namespace, run.id)))!.bytes;
 	if (used + bytes > run.policy.limits.historyBytes) {
-		await exec(tx, runs.block(store.namespace, run.id, 'history_limit', true));
+		await exec(transaction, runs.block(store.namespace, run.id, 'history_limit', true));
 		return false;
 	}
-	await exec(tx, history.record(store.namespace, run.id, path, outcome, bytes));
+	await exec(transaction, history.record(store.namespace, run.id, path, outcome, bytes));
 	return true;
 }
 
@@ -156,17 +166,17 @@ export async function recordOutcome(
  */
 export async function applyOutcome(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	run: RunType,
 	job: JobRow,
 	outcome: OutcomeType,
 	disposition: 'transient' | 'permanent' | 'unknown',
 ): Promise<void> {
 	const rules = job.rules as AttemptType;
-	await exec(tx, jobs.settle(store.namespace, job.id, job.generation, outcome.type, outcome));
+	await exec(transaction, jobs.settle(store.namespace, job.id, job.generation, outcome.type, outcome));
 	if (outcome.type !== 'success' && disposition === 'unknown') {
-		await exec(tx, jobs.block(store.namespace, job.id, outcome));
-		await exec(tx, runs.block(store.namespace, run.id, 'reconciliation'));
+		await exec(transaction, jobs.block(store.namespace, job.id, outcome));
+		await exec(transaction, runs.block(store.namespace, run.id, 'reconciliation'));
 		return;
 	}
 	if (
@@ -174,27 +184,30 @@ export async function applyOutcome(
 		job.sequence < job.budget
 	) {
 		const delay = Math.min(rules.delay.maximumMs, rules.delay.initialMs * 2 ** Math.min(30, job.sequence - 1));
-		await exec(tx, jobs.retry(store.namespace, job.id, outcome, delay));
+		await exec(transaction, jobs.retry(store.namespace, job.id, outcome, delay));
 		return;
 	}
-	await exec(tx, jobs.finish(store.namespace, job.id, outcome.type === 'success' ? 'completed' : 'failed', outcome));
-	const cleanup = await one(tx, cleanups.of(store.namespace, run.id, job.id));
+	await exec(
+		transaction,
+		jobs.finish(store.namespace, job.id, outcome.type === 'success' ? 'completed' : 'failed', outcome),
+	);
+	const cleanup = await one(transaction, cleanups.of(store.namespace, run.id, job.id));
 	if (cleanup) {
-		await finishCleanup(store, tx, run, cleanup.path, cleanup.scope, outcome);
+		await finishCleanup(store, transaction, run, cleanup.path, cleanup.scope, outcome);
 		return;
 	}
 	if (job.finalizer) {
 		if (outcome.type !== 'success') {
-			await exec(tx, runs.block(store.namespace, run.id, 'finalizer_exhausted'));
+			await exec(transaction, runs.block(store.namespace, run.id, 'finalizer_exhausted'));
 			return;
 		}
-		await exec(tx, runs.close(store.namespace, run.id, terminalState(run.outcome!)));
+		await exec(transaction, runs.close(store.namespace, run.id, terminalState(run.outcome!)));
 		return;
 	}
 	if (run.kind === 'activity') {
-		await exitRun(store, tx, run, outcome);
+		await exitRun(store, transaction, run, outcome);
 		return;
 	}
-	if (!await recordOutcome(store, tx, run, job.path, outcome)) return;
-	await exec(tx, runs.wake(store.namespace, run.id));
+	if (!await recordOutcome(store, transaction, run, job.path, outcome)) return;
+	await exec(transaction, runs.wake(store.namespace, run.id));
 }

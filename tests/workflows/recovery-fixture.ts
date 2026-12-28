@@ -161,9 +161,9 @@ async function source(client: workflow.Client, body = 'name\nAda\nGrace') {
 	const scope = crypto.randomUUID();
 	const source = crypto.randomUUID();
 	const input = { scope, source, revision: 1, digest: await digest(body) };
-	const ref = await postgres.begin(sql, async (tx) => {
-		await tx`insert into sources(scope,id,revision,digest,body) values (${scope},${source},1,${input.digest},${body})`;
-		return await client.in(tx).submit(Parse, input, { scope, key: `source:${source}` });
+	const ref = await postgres.begin(sql, async (transaction) => {
+		await transaction`insert into sources(scope,id,revision,digest,body) values (${scope},${source},1,${input.digest},${body})`;
+		return await client.in(transaction).submit(Parse, input, { scope, key: `source:${source}` });
 	});
 	return { input, ref };
 }
@@ -177,9 +177,12 @@ async function research(client: workflow.Client, expires = 10_000) {
 		url: 'https://fixture.invalid/evidence',
 		expiresAt: new Date(Date.now() + expires).toISOString(),
 	};
-	const ref = await postgres.begin(sql, async (tx) => {
-		await tx`insert into research(scope,id,grant_id,expires_at) values (${input.scope},${input.research},${input.grant},${input.expiresAt})`;
-		return await client.in(tx).submit(Acquire, input, { scope: input.scope, key: `research:${input.research}` });
+	const ref = await postgres.begin(sql, async (transaction) => {
+		await transaction`insert into research(scope,id,grant_id,expires_at) values (${input.scope},${input.research},${input.grant},${input.expiresAt})`;
+		return await client.in(transaction).submit(Acquire, input, {
+			scope: input.scope,
+			key: `research:${input.research}`,
+		});
 	});
 	return { input, ref };
 }

@@ -319,8 +319,8 @@ export function registerCases() {
 		).toEqual([first!.claim.jobId, second!.claim.jobId].sort());
 		expect(events.filter((entry) => entry.kind === 'operator')).toHaveLength(1);
 		const before = await count(namespace);
-		await expect(postgres.begin(sql, async (tx) => {
-			await client.in(tx).trigger(Work, { value: 1 }, { scope: 'ops', key: 'rollback' });
+		await expect(postgres.begin(sql, async (transaction) => {
+			await client.in(transaction).trigger(Work, { value: 1 }, { scope: 'ops', key: 'rollback' });
 			throw new Error('Intentional rollback.');
 		})).rejects.toThrow('Intentional rollback.');
 		expect(await count(namespace)).toBe(before);

@@ -82,8 +82,8 @@ export function registerCases() {
 			{ activations: 1, activities: 1 },
 			15_000,
 		);
-		await sql.begin(async (tx) => {
-			await tx`select id from utils_workflow.runs where namespace=${namespace} and id=${ref.id} for update`;
+		await sql.begin(async (transaction) => {
+			await transaction`select id from utils_workflow.runs where namespace=${namespace} and id=${ref.id} for update`;
 			expect(await store.activate(host, [identity(Program)])).toBeUndefined();
 			expect(await store.next!({ workflows: [identity(Program)], activities: [], finalizers: [] })).toBe(0);
 			expect(await store.next!({ workflows: [], activities: [], finalizers: [] })).toBeUndefined();
@@ -123,8 +123,8 @@ export function registerCases() {
 		});
 		try {
 			const initial = calls;
-			await expect(sql.begin(async (tx) => {
-				await tx`select pg_notify('utils_workflow',${namespace})`;
+			await expect(sql.begin(async (transaction) => {
+				await transaction`select pg_notify('utils_workflow',${namespace})`;
 				throw new Error('rollback');
 			})).rejects.toThrow('rollback');
 			await sql`select pg_notify('utils_workflow',${crypto.randomUUID()})`;

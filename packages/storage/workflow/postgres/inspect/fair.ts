@@ -38,8 +38,8 @@ export function fair(context: ContextType): Pick<Inspector, 'scopes' | 'constrai
 		async scopes(options = {}) {
 			const page = ScopesOptionsSchema.parse(options), binding = JSON.stringify([namespace, page.prefix]);
 			const after = cursor('scopes', binding, page.after, 1)?.[0] ?? null;
-			return await snapshot(database, async (tx, observedAt, at) => {
-				const rows = await sql.rows(tx, operations.scopePage(namespace, page.prefix, after, page.limit + 1));
+			return await snapshot(database, async (transaction, observedAt, at) => {
+				const rows = await sql.rows(transaction, operations.scopePage(namespace, page.prefix, after, page.limit + 1));
 				return ScopesSchema.parse({
 					observedAt,
 					items: rows.slice(0, page.limit).map((row) => ({
@@ -62,8 +62,8 @@ export function fair(context: ContextType): Pick<Inspector, 'scopes' | 'constrai
 		async constraints(options = {}) {
 			const page = InspectionOptionsSchema.parse(options);
 			const after = cursor('constraints', namespace, page.after, 1)?.[0] ?? null;
-			return await snapshot(database, async (tx, observedAt, at) => {
-				const rows = await sql.rows(tx, operations.keyPage(namespace, after, page.limit + 1));
+			return await snapshot(database, async (transaction, observedAt, at) => {
+				const rows = await sql.rows(transaction, operations.keyPage(namespace, after, page.limit + 1));
 				return KeysSchema.parse({
 					observedAt,
 					items: rows.slice(0, page.limit).map((row) => ({
@@ -84,8 +84,8 @@ export function fair(context: ContextType): Pick<Inspector, 'scopes' | 'constrai
 			const page = InspectionOptionsSchema.parse(options);
 			const position = cursor('capacity', namespace, page.after, 2);
 			const after = position === undefined ? null : { owner: position[0]!, dimension: position[1]! };
-			return await snapshot(database, async (tx, observedAt) => {
-				const rows = await sql.rows(tx, capacity.summary(namespace, after, page.limit + 1));
+			return await snapshot(database, async (transaction, observedAt) => {
+				const rows = await sql.rows(transaction, capacity.summary(namespace, after, page.limit + 1));
 				const last = rows[page.limit - 1];
 				return CapacitySchema.parse({
 					observedAt,
@@ -110,8 +110,11 @@ export function fair(context: ContextType): Pick<Inspector, 'scopes' | 'constrai
 			const position = cursor('dispatches', binding, page.after, 1);
 			const after = position === undefined ? null : temporal.Instant.from(timestamp(position[0]));
 			const range = { from: temporal.Instant.from(page.from), to: temporal.Instant.from(page.to) };
-			return await snapshot(database, async (tx, observedAt) => {
-				const rows = await sql.rows(tx, operations.dispatchPage(namespace, page.scope, range, after, page.limit + 1));
+			return await snapshot(database, async (transaction, observedAt) => {
+				const rows = await sql.rows(
+					transaction,
+					operations.dispatchPage(namespace, page.scope, range, after, page.limit + 1),
+				);
 				return DispatchesSchema.parse({
 					observedAt,
 					scope: page.scope,

@@ -74,8 +74,8 @@ function rules(run: Run): void {
 }
 
 /** A continued segment cannot abandon ordinary attempts or unfinished child/successor obligations. */
-async function quiescent(tx: Executor, namespace: string, run: Run): Promise<void> {
-	const pending = (await sql.one(tx, chain.busy(namespace, run)))!;
+async function quiescent(transaction: Executor, namespace: string, run: Run): Promise<void> {
+	const pending = (await sql.one(transaction, chain.busy(namespace, run)))!;
 	if (pending.jobs || pending.relatives) {
 		throw new execution.ExecutionError('continuation_pending', 'Join unfinished family work before continuing.');
 	}
@@ -86,7 +86,7 @@ async function quiescent(tx: Executor, namespace: string, run: Run): Promise<voi
  * No successor is visible yet when registered cleanup must still run. No business outcome is fabricated.
  */
 export async function request(
-	tx: Executor,
+	transaction: Executor,
 	options: {
 		readonly namespace: string;
 		readonly run: Run;
@@ -111,16 +111,16 @@ export async function request(
 	if (!Number.isSafeInteger(instructions) || instructions < 1 || instructions > rule.maxInstructions) {
 		throw new execution.ExecutionError('instruction_limit');
 	}
-	const roots = (await sql.one(tx, history.count(namespace, run.id, null)))!.count;
-	const total = (await sql.one(tx, history.count(namespace, run.id)))!.count;
+	const roots = (await sql.one(transaction, history.count(namespace, run.id, null)))!.count;
+	const total = (await sql.one(transaction, history.count(namespace, run.id)))!.count;
 	if (roots !== instructions - 1) throw new execution.ExecutionError('replay_conflict');
 	if (total >= rule.maxInstructions) throw new execution.ExecutionError('instruction_limit');
-	await quiescent(tx, namespace, run);
+	await quiescent(transaction, namespace, run);
 	const bytes = new TextEncoder().encode(JSON.stringify({ ...intent, type: 'continue' })).byteLength;
-	const used = (await sql.one(tx, shared.history(namespace, run.id)))!.bytes;
+	const used = (await sql.one(transaction, shared.history(namespace, run.id)))!.bytes;
 	if (used + bytes > run.policy.limits.historyBytes) throw new execution.ExecutionError('history_limit');
 	await sql.execute(
-		tx,
+		transaction,
 		history.add({
 			namespace,
 			run: run.id,
@@ -131,7 +131,7 @@ export async function request(
 			parent: null,
 		}),
 	);
-	await sql.execute(tx, chain.request(namespace, run.id, intent));
+	await sql.execute(transaction, chain.request(namespace, run.id, intent));
 }
 
 /**
@@ -139,7 +139,7 @@ export async function request(
  * The owner row, not an unrelated submit/dedupe lookup, serializes this transition.
  */
 export async function rollover(
-	tx: Executor,
+	transaction: Executor,
 	options: { readonly namespace: string; readonly run: Run },
 ): Promise<void> {
 	const { namespace, run } = options;
@@ -148,12 +148,12 @@ export async function rollover(
 		throw new execution.ExecutionError('continuation_state');
 	}
 	const request = execution.ContinuationSchema.parse(run.continuation);
-	if (await sql.one(tx, cleanups.unfinished(namespace, run.id))) {
+	if (await sql.one(transaction, cleanups.unfinished(namespace, run.id))) {
 		throw new execution.ExecutionError('continuation_cleanup');
 	}
-	await quiescent(tx, namespace, run);
+	await quiescent(transaction, namespace, run);
 	const id = crypto.randomUUID();
 	const digest = await execution.fingerprint(execution.decode(request.input));
-	await sql.execute(tx, chain.next(namespace, run.id, { id, input: request.input, fingerprint: digest }));
-	await sql.execute(tx, chain.link(namespace, run.id, id));
+	await sql.execute(transaction, chain.next(namespace, run.id, { id, input: request.input, fingerprint: digest }));
+	await sql.execute(transaction, chain.link(namespace, run.id, id));
 }

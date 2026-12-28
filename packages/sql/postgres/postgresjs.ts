@@ -25,9 +25,9 @@ export interface Client {
 /** A Postgres.js pool, which can also open transactions. */
 export interface Pool extends Client {
 	/** Begin for this pool. */
-	begin<T>(work: (tx: Client) => Promise<T>): PromiseLike<T>;
+	begin<T>(work: (transaction: Client) => Promise<T>): PromiseLike<T>;
 	/** Begin for this pool. */
-	begin<T>(options: string, work: (tx: Client) => Promise<T>): PromiseLike<T>;
+	begin<T>(options: string, work: (transaction: Client) => Promise<T>): PromiseLike<T>;
 }
 
 /** PostgreSQL's error code for a statement stopped by a cancel request. */
@@ -80,8 +80,8 @@ function level(isolation: IsolationType): string {
 export function database(pool: Pool): Database {
 	return Object.freeze({
 		run: (query: CompiledType, options?: RunOptions) => send(pool, query, options?.signal),
-		async begin<T>(work: (tx: Executor) => Promise<T>, options?: BeginOptions): Promise<T> {
-			const body = (tx: Client) => work(executor(tx));
+		async begin<T>(work: (transaction: Executor) => Promise<T>, options?: BeginOptions): Promise<T> {
+			const body = (transaction: Client) => work(executor(transaction));
 			return await (options?.isolation ? pool.begin(level(options.isolation), body) : pool.begin(body));
 		},
 	});
