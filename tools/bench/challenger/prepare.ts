@@ -14,8 +14,11 @@ if (manifest.name !== 'vixeny' || manifest.version !== '0.1.53' || manifest.main
 	throw new Error('Benchmark preparation requires the pinned Vixeny0.1.53 TypeScript package.');
 }
 const compiler = JSON.parse(await readFile(resolve(root, 'node_modules/tsdown/package.json'), 'utf8'));
-if (compiler.version !== '0.23.7') throw new Error('Benchmark preparation requires tsdown 0.23.7.');
-if (ts.version !== '6.0.3') throw new Error('Benchmark preparation requires TypeScript 6.0.3 type erasure.');
+// Check the installed tools against their owning manifest. Record the actual versions below.
+const { devDependencies } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
+if (compiler.version !== devDependencies.tsdown || ts.version !== devDependencies.typescript) {
+	throw new Error('Run mise run prepare:node to restore the pinned tsdown and TypeScript benchmark tools.');
+}
 const output = resolve(root, '.tmp/artifacts/challengers');
 await mkdir(output, { recursive: true });
 const hashes: Record<string, string> = {};
