@@ -100,7 +100,6 @@
     "npm:saxes@6.0.0": "6.0.0",
     "npm:sequelize@6.37.8": "6.37.8",
     "npm:slonik@49.18.0": "49.18.0",
-    "npm:temporal-polyfill@1.0.8": "1.0.8",
     "npm:temporal-polyfill@1.0.9": "1.0.9",
     "npm:testcontainers@12.2.4": "12.2.4",
     "npm:tsdown@0.23.13": "0.23.13_publint@0.3.25_typescript@7.1.2",
@@ -3199,25 +3198,15 @@
         "streamx"
       ]
     },
-    "temporal-polyfill@1.0.8": {
-      "integrity": "sha512-RCCGa0GddT099XG49ijdD0tDf86L8vfuZun1+JyJiO4Y2NP9PACQsG0OnvNPXwVLisdvhr/zqL2nhKQmXXx08A==",
-      "dependencies": [
-        "temporal-spec",
-        "temporal-utils@1.0.4"
-      ]
-    },
     "temporal-polyfill@1.0.9": {
       "integrity": "sha512-DPZZyb4Q8fwVUtWCN0Ugj4ZEHC0BfNHJxqRkNKpCSC9A0m7KowVRBz6mq8SjVvafMG+f7y8uioOICCNmj+j84Q==",
       "dependencies": [
         "temporal-spec",
-        "temporal-utils@1.0.5"
+        "temporal-utils"
       ]
     },
     "temporal-spec@1.0.1": {
       "integrity": "sha512-wxVoanmDeavXie1vu2JaQ3WIc3JZnWAOYFBsJyATaVsXsycKYUflGsyBmrRSnoCpZJpwPyr38VpgSUlQ8CbFxg=="
-    },
-    "temporal-utils@1.0.4": {
-      "integrity": "sha512-4mAcgbWlaxe+gn23gk8g0iHxCVGVOhKzSCfF5HM3lfvH8BdT+/pBmH/R/E4CrIse+koUgs8ThkPzCLnui6Fi8w=="
     },
     "temporal-utils@1.0.5": {
       "integrity": "sha512-8gRTzLbYDO3e4riWZ+wbKQ70Q8A5j8EI7fpSPgni151f/dDg26mPwfin1d/xk0TssDGuPE3hNfUwWsZf9DZi3A=="
@@ -3703,7 +3692,7 @@
       },
       "packages/duration": {
         "dependencies": [
-          "npm:temporal-polyfill@1.0.8"
+          "npm:temporal-polyfill@1.0.9"
         ],
         "packageJson": {
           "dependencies": [
