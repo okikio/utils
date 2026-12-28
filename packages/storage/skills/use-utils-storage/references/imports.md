@@ -31,6 +31,10 @@ Transactional acceptance and fenced, at-least-once delivery over a borrowed data
 
 - [Queue PostgreSQL](queue/postgres.md)
 
+## `@okikio/storage/queue/sqlite`
+
+- [Queue sqlite](queue/sqlite.md)
+
 ## `@okikio/storage/session/postgres`
 
 - [Session PostgreSQL](session/postgres.md)

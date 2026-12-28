@@ -15,11 +15,11 @@ await queue.migrate({ database });
 
 await using ctx = context.create({ id: 'mailer' });
 await using jobs = queue.open({
-	database,
-	namespace: 'email',
-	contract: 'v1',
-	input: schema.string(),
-	output: schema.string(),
+  database,
+  namespace: 'email',
+  contract: 'v1',
+  input: schema.string(),
+  output: schema.string(),
 });
 
 const ref = await jobs.add(ctx, 'ada@example.com', { key: 'welcome:42' });
@@ -51,13 +51,13 @@ in a separate step:
 
 ```ts
 const database: queue.Database = {
-	prepare(sql) {
-		const statement = env.DB.prepare(sql);
-		return {
-			all: async (...values) => (await statement.bind(...values).all()).results,
-			run: (...values) => statement.bind(...values).run(),
-		};
-	},
+  prepare(sql) {
+    const statement = env.DB.prepare(sql);
+    return {
+      all: async (...values) => (await statement.bind(...values).all()).results,
+      run: (...values) => statement.bind(...values).run(),
+    };
+  },
 };
 ```
 
@@ -66,10 +66,10 @@ A Durable Object has its own private SQLite:
 ```ts
 const { sql } = this.ctx.storage;
 const database: queue.Database = {
-	prepare: (text) => ({
-		all: (...values) => sql.exec(text, ...values).toArray(),
-		run: (...values) => sql.exec(text, ...values).toArray(),
-	}),
+  prepare: (text) => ({
+    all: (...values) => sql.exec(text, ...values).toArray(),
+    run: (...values) => sql.exec(text, ...values).toArray(),
+  }),
 };
 ```
 

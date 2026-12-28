@@ -15,6 +15,7 @@ interface WorkerOpenOptions<
   readonly maximumRequests?: number;
   readonly budget?: protocol.PayloadBudgetType;
   readonly module: URL;
+  readonly type?: WorkerFactoryOptions['type'];
   readonly name?: string;
   readonly protocol: WorkerProtocol<
     Request,
@@ -39,7 +40,8 @@ Inputs accepted while opening one standard Worker.
 
 - `maximumRequests` — Maximum local requests, including validating/negotiating admissions and cancellation awaiting cleanup. Defaults to 1,000; excess rejects before payload validation.
 - `budget` — Opt-in logical payload limits. Unsupported host objects must be encoded into the documented inert/binary wire model.
-- `module` — Module URL loaded by the owned Worker.
+- `module` — Script URL loaded by the owned Worker.
+- `type` — Select a classic script when the host accepts one. Defaults to a module.
 - `name` — Optional Worker name forwarded to the platform for diagnostics.
 - `protocol` — Exact request/response/failure/notice/reverse-call schemas for this Worker.
 - `shutdownMs` — Grace period for cooperative Worker shutdown before termination.

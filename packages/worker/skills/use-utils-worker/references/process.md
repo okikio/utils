@@ -40,6 +40,34 @@ Runtime adapter that creates one process without owning its later lifecycle.
 - `forceSignal` — Native signal selected after graceful termination does not settle in time.
 - `spawn` — Start one native child under the adapter ownership contract.
 
+### `Command`
+
+```ts
+interface Command
+  extends Omit<StartOptionsType, 'stdin' | 'stdout' | 'stderr'> {
+  readonly stdin?: 'inherit' | 'null';
+  readonly stdout?: CommandOutput;
+  readonly stderr?: CommandOutput;
+}
+```
+
+A command the supervisor can start again, with no caller-owned pipes to recreate.
+
+- `stdin` — Inherit standard input or discard it. The supervisor owns no request channel.
+- `stdout` — Inherit, discard, or capture the child's standard output within a fixed limit.
+- `stderr` — Inherit, discard, or capture the child's diagnostics within a fixed limit.
+
+### `CommandOutput`
+
+```ts
+type CommandOutput = Exclude<
+  OutputModeType,
+  { readonly type: 'stream' | 'sink' }
+>;
+```
+
+Output handling that can be recreated for each child process.
+
 ### `ExecOptionsType`
 
 ```ts
@@ -237,6 +265,14 @@ type StdioType = 'inherit' | 'discard' | 'piped';
 
 Stdio mode requested from one runtime adapter.
 
+### `Supervised`
+
+```ts
+type Supervised = Omit<Supervisor<never, never>, 'request'>;
+```
+
+Ready, lifecycle observations, and joined shutdown for one supervised command.
+
 ### `TreeModeType`
 
 ```ts
@@ -282,3 +318,16 @@ declare function start(
 ```
 
 Starts one child through an explicit runtime adapter.
+
+### `supervise`
+
+```ts
+declare function supervise(
+  ctx: Context,
+  adapter: Adapter,
+  command: Command,
+  policy: Pick<OptionsType, 'maximumRestarts' | 'backoff'>,
+): Supervised;
+```
+
+Start a child process and replace it when it exits, until the restart budget runs out. Await `ready` to know a native child started. Its own readiness protocol, durable state and retry policy belong to the application.
