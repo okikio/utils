@@ -186,7 +186,9 @@ export function handler<Permission extends PermissionDefinition>(
 export function scope<Base extends import('@okikio/context').Context>(
 	ctx: Base,
 	options: PermissionScopeOptions,
-): PermissionContext<Base> {
+): PermissionContext<Base>;
+/** Install the runtime on any request. The public overload keeps the caller's extra fields. */
+export function scope(ctx: import('@okikio/context').Context, options: PermissionScopeOptions): PermissionContext {
 	if ('permissions' in ctx) throw new TypeError('Permission scope cannot replace an existing permission runtime.');
 	const permissions = catalogCore.compose(options.permissions);
 	if (options.checker !== undefined) assertChecker(options.checker);

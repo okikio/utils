@@ -4,6 +4,90 @@ import * as context from './mod.ts';
 import { noop } from '@okikio/telemetry/instrument';
 
 describe('context views retain source capabilities', () => {
+	it('closes the same owner once when an extension leaves an await using block', async () => {
+		expect(context.with).toBe(context.extend);
+		let closes = 0;
+		let completed = false;
+		await using request = context.create({ id: 'upload' });
+		request.defer(() => {
+			closes++;
+		});
+		const count = request.use(context.state.create(0));
+		{
+			await using worker = context.with(request, { progress: count.reader });
+			worker.progress.changes.subscribe({
+				complete: () => {
+					completed = true;
+				},
+			});
+			count.set(2);
+			expect(worker.progress.get()).toBe(2);
+			expect('set' in worker.progress).toBe(false);
+			expect(request.signal.aborted).toBe(false);
+		}
+		await request.closed;
+		expect(request.signal.aborted).toBe(true);
+		expect(count.closed).toBe(true);
+		expect(completed).toBe(true);
+		await request[Symbol.asyncDispose]();
+		expect(closes).toBe(1);
+	});
+
+	it('forwards a deep extension directly to the original getter and ordinary method', async () => {
+		await using request = context.create({ id: 'chain' });
+		class Source {
+			#value = 3;
+			get amount() {
+				return this.#value;
+			}
+			read() {
+				return this.#value;
+			}
+		}
+		const first = context.extend(request, new Source());
+		let last = first;
+		for (let i = 0; i < 5000; i++) last = context.extend(last, { step: i });
+		expect(last.read).toBe(first.read);
+		expect(last.read()).toBe(3);
+		expect(last.amount).toBe(3);
+		context.cancel(last);
+		expect(request.signal.aborted).toBe(true);
+	});
+
+	it('extends a request without copying resources or changing its fields', async () => {
+		expect(context.extend).toBe(context.view);
+		let closed = 0;
+		{
+			await using request = context.create({ id: 'invoice' });
+			const account = context.extend(request, {
+				locale: 'en',
+				cache: new Map<string, string>(),
+				language: context.method((ctx: context.Context & { locale: string }) => ctx.locale),
+			});
+			const email = context.extend(account, { locale: 'fr' });
+			const { language } = email;
+			expect(language()).toBe('fr');
+			expect(account.language()).toBe('en');
+			expect('locale' in request).toBe(false);
+			expect(email.cache).toBe(account.cache);
+			expect(email.signal).toBe(request.signal);
+			expect(email.clock).toBe(request.clock);
+			expect(Object.isFrozen(email)).toBe(true);
+			email.defer(() => {
+				closed++;
+			});
+			expect(closed).toBe(0);
+		}
+		expect(closed).toBe(1);
+	});
+
+	it('rejects lifetime overrides even from untyped callers', async () => {
+		await using owner = context.create({ id: 'protected' });
+		for (const fields of [{ id: 'other' }, { signal: new AbortController().signal }, { defer() {} }]) {
+			expect(() => Reflect.apply(context.extend, undefined, [owner, fields])).toThrow(TypeError);
+		}
+	});
+
 	it('borrows instrumentation across local children and restores it explicitly', async () => {
 		await using parent = context.create({ id: 'instrumented-context', instrument: noop });
 		await using child = context.child(parent);

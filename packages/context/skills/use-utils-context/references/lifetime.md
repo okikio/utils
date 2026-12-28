@@ -8,8 +8,10 @@ Give an operation and its nested work one cancellation signal, clock, and cleanu
 request can give a download a shorter deadline while keeping it within the request's lifetime.
 
 Create an owner, derive a child when work needs its own lifetime, and register cleanup with the owner
-that acquired the resource. A view adds capabilities to an existing lifetime. It does not create another
-owner.
+that acquired the resource. Call extend(request, fields) to add local data or operations while sharing
+the request's cancellation and cleanup. The original request stays unchanged.
+Keep extensions in const bindings. Disposing one also closes its owner.
+The alias with(request, fields) has the same behavior.
 
 Snapshots carry identity and deadlines across a transport. They do not transfer resources or
 cancellation listeners. TestClock lets tests advance logical time explicitly.
@@ -83,6 +85,36 @@ Error raised when a context deadline has elapsed.
 Inputs accepted while creating one owned operation context.
 
 [Full declaration](lifetime/create-options.md)
+
+### `Extended`
+
+```ts
+type Extended<Base, Extra> = Omit<Base, keyof Extra> & Readonly<Extra>;
+```
+
+The fields visible after local replacements. An overridden method no longer constrains the view.
+
+### `InvalidMethods`
+
+```ts
+type InvalidMethods<Fields> = {
+  [Key in keyof Fields]-?: Fields[Key] extends
+    { readonly [receiver]: infer Needs } ? Fields extends Needs ? never : Key
+    : never;
+}[keyof Fields];
+```
+
+Names of methods whose required fields are missing or incompatible after an extension.
+
+### `Method`
+
+```ts
+type Method<View, Args extends unknown[], Result> =
+  & ((...args: Args) => Result)
+  & { readonly [receiver]: View };
+```
+
+A bound function whose first parameter describes the fields it needs on each new view.
 
 ### `Owned`
 
@@ -199,15 +231,31 @@ declare function deadline(parent: Context, value: Temporal.Instant): Owned;
 
 Derive a child with an absolute deadline that cannot exceed its parent's deadline.
 
+### `extend`
+
+```ts
+declare const extend: typeof view;
+```
+
+Add or replace local fields without changing the original context. The returned object is shallowly frozen. It shares the owner's signal, clock and cleanup stack. Dispose the original owner once. Use child for a new lifetime.
+
 ### `method`
 
 ```ts
 declare function method<View extends Context, Args extends unknown[], Result>(
   operation: (view: View, ...args: Args) => Result,
-): (...args: Args) => Result;
+): Method<View, Args, Result>;
 ```
 
-Expose a function that takes a context as a bound method of a view. Each derived view passes itself, including its local overrides. Read the method from the view before calling it. A detached method retains that exact view. For example, expose progress.report with `{ report: context.method(progress.report) }` to let several steps call `ctx.report({ done, total })` on the same request.
+Turn a context-first operation into a method when it needs to follow local overrides. For example, a link builder can read a different base URL on each request. TypeScript checks the receiver fields when extending a context and the remaining arguments when calling the method. Keep the inferred type to retain this check.
+
+### `receiver`
+
+```ts
+declare const receiver: unique symbol;
+```
+
+Type-only key for a method’s required receiver. Runtime bindings live in operations.
 
 ### `remaining`
 
@@ -237,11 +285,31 @@ declare function view<Base extends Context, Extension extends object>(
   base: Base,
   extension:
     & Extension
-    & { readonly [Key in Extract<keyof Extension, keyof Owned>]: never },
-): Omit<Base, keyof Extension> & Readonly<Extension>;
+    & { readonly [Key in Extract<keyof Extension, keyof Owned>]: never }
+    & ([InvalidMethods<Extended<Base, NoInfer<Extension>>>] extends [never]
+      ? unknown
+      : never),
+): Extended<Base, Extension>;
 ```
 
-Create a typed view that adds runtime-local fields without creating a new lifetime.
+Add local fields to the same operation. Also available as context.extend.
+
+### `with`
+
+```ts
+declare function view<Base extends Context, Extension extends object>(
+  base: Base,
+  extension:
+    & Extension
+    & { readonly [Key in Extract<keyof Extension, keyof Owned>]: never }
+    & ([InvalidMethods<Extended<Base, NoInfer<Extension>>>] extends [never]
+      ? unknown
+      : never),
+): Extended<Base, Extension>;
+export { view as with };
+```
+
+Add local fields to the same operation. Also available as context.extend.
 
 ## Related
 

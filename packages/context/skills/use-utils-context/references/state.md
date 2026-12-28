@@ -11,9 +11,10 @@ snapshot and returns an asynchronous owner whose writes publish only after
 storage confirms them. Both expose the same read-only Reader, so consumers
 can borrow state without receiving write, storage, or disposal authority.
 
-A Context can carry either reader through view(); it does not discover the
-store or own it implicitly. Register the cell with the lifetime that created
-it. Store adapters live in @okikio/storage/state and are borrowed by open().
+A Context can carry either reader through context.extend(); it does not discover the
+store or own it implicitly. Use const count = owner.use(state.create(0)) and then
+const request = context.with(owner, { progress: count.reader }). The owner
+closes the cell and completes its changes stream. Store adapters live in @okikio/storage/state and are borrowed by open().
 
 ### `Cell`
 

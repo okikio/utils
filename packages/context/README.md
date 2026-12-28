@@ -31,7 +31,7 @@ For coding agents, see the [cancel work and release its resources skill](./skill
 ## Download with a budget
 
 Pass `request.signal` to `fetch` when the caller already sets the deadline. Use `context.timeout`
-for a tighter child deadline. Add request fields with `context.view` when the lifetime should
+for a tighter child deadline. Add request fields with `context.extend` when the lifetime should
 stay the same.
 
 The child allows two elapsed seconds for both the request and the body read. The `data:` URL supplies real offline
@@ -82,17 +82,54 @@ owner a way to join cleanup before returning.
 | --------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Own a request or job              | `create({ id, signal?, clock?, deadline? })`             | Caller disposes the returned owner.                                                 |
 | Give nested work a shorter budget | `timeout(parent, sec(2))` or `deadline(parent, instant)` | Child cannot extend its parent's deadline.                                          |
-| Attach a typed capability         | `view(ctx, { progress: reader })`                        | Borrows the source lifetime and preserves its existing fields.                      |
+| Attach a typed capability         | `extend(ctx, { progress: reader })`                      | Borrows the source lifetime and preserves its existing fields.                      |
 | Wait within a budget              | `wait(ctx, min(2))`                                      | Uses the supplied clock and cancellation; long waits use timer slices.              |
 | Check remaining time              | `remaining(ctx)`                                         | Returns the exact duration, including nanoseconds. No deadline returns `undefined`. |
 | Carry identity across a queue     | `snapshot(ctx)` and `restore(snapshot)`                  | The receiver creates a new local owner and signal.                                  |
-| Publish local state               | `createState(value)` or `state.create(value)`            | Cell owns writes and completion; reader borrows observation.                        |
+| Publish local state               | `state.create(value)`            | Cell owns writes and completion; reader borrows observation.                        |
 | Publish saved state               | `await state.open({ store, contract, value, initial? })` | Owner saves before publication and joins active I/O when disposed.                  |
 | Observe an EventTarget            | `fromEvents(ctx, target, type)` or `events.from(...)`    | Each subscriber owns one listener and borrows the target.                           |
 
 For focused imports, use `@okikio/context/state` and `@okikio/context/events`. Their functions and types are identical
 to the root families. Native event targets retain native event types; structural mocks do not require DOM constructors.
 Ordinary imports install no globals or timers.
+
+## Add fields to the same request
+
+`context.extend(request, fields)` returns a new, shallowly frozen object. The
+request stays unchanged. Both objects use the same signal, clock and cleanup
+stack. Dispose the original owner once. Use `context.child` for a separate
+lifetime. `context.with` and `context.view` are aliases of `context.extend`.
+
+**Use `const` for extensions.** If you write `await using email = context.extend(request, fields)`,
+leaving that block disposes the original request. Its signal aborts, and its cleanup runs once,
+even if the outer scope disposes it again. A parameter typed as `Context` exposes no disposal
+method. Use `await using child = context.child(request)` for an independent cleanup boundary.
+
+Save as `request.ts` and run `mise exec -- deno run request.ts`.
+
+```ts runnable=request.ts
+import * as context from '@okikio/context';
+
+await using request = context.create({ id: 'invoice' });
+const account = context.extend(request, { accountId: 42, locale: 'en' });
+const email = context.extend(account, { locale: 'fr' as const });
+
+const recipient: number = email.accountId;
+const language: 'fr' = email.locale;
+console.log(recipient, language, account.locale);
+console.log(email.signal === request.signal);
+```
+
+```text output
+42 fr en
+true
+```
+
+TypeScript keeps the fields you omit and uses the new type for each field you
+replace. Added properties are read-only. You cannot replace the request ID,
+signal, clock, deadline, instrumentation or cleanup operations. Objects stored
+in fields are still shared. Extending a context does not deep-copy them.
 
 ## Publish progress without sharing mutation
 
@@ -125,9 +162,35 @@ does not replay old changes. `reader.subscribe(callback, { immediate: true })` a
 Payloads remain borrowed values. Replace them through `set` or `update`; mutation inside an existing value cannot create
 a revision. Use the existing `@okikio/observables` operators when projecting or filtering changes.
 
-Attach this reader with `view(owner, { progress: progress.reader })` when related functions need it. Keep the mutation
-cell with its real owner. A local cell retains state in that owner alone. Choose `state.open` when a value must be saved
-and reopened through an explicit storage adapter. Queue claims and workflow history continue to use their own stores.
+### Attach progress to a request
+
+The request owns the cell through `use`. Workers receive only the reader. They can read
+a count immediately and listen for updates without permission to set the count or close the cell.
+
+```ts runnable=request-progress.ts
+import * as context from '@okikio/context';
+import * as state from '@okikio/context/state';
+
+await using request = context.create({ id: 'upload' });
+const counter = request.use(state.create(0));
+const upload = context.with(request, { progress: counter.reader });
+using subscription = upload.progress.subscribe(({ value }) =>
+  console.log(value)
+);
+console.log(upload.progress.get());
+counter.set(1);
+```
+
+```text output
+0
+1
+```
+
+`state.create`, `context.state.create` and `context.createState` call the same factory.
+The root name `state` already groups `create`, `open`, `select` and `combine`.
+Use `state.open` to save a value between requests. Use an ordinary Observable for events
+that need no current value, revision or batching. The cell exposes `reader.changes` as an
+Observable so a subscriber cannot publish or close the private event bus.
 
 ## Report progress on a request
 
@@ -150,7 +213,7 @@ const sink = progress.latest({
 });
 const trace = instrument.create({ reporter: sink });
 await using owner = context.create({ id: 'import', instrument: trace });
-const ctx = context.view(owner, {
+const ctx = context.extend(owner, {
   report: context.method(progress.report),
 });
 
@@ -181,14 +244,14 @@ Save as `links.ts` and run `mise exec -- deno run links.ts`.
 import * as context from '@okikio/context';
 
 await using owner = context.create({ id: 'links' });
-const live = context.view(owner, {
+const live = context.extend(owner, {
   base: 'https://example.org/',
   link: context.method((
     ctx: context.Context & { base: string },
     path: string,
   ) => new URL(path, ctx.base).href),
 });
-const preview = context.view(live, { base: 'https://preview.example.org/' });
+const preview = context.extend(live, { base: 'https://preview.example.org/' });
 const { link } = preview;
 console.log(live.link('report'));
 console.log(link('report'));
@@ -199,6 +262,11 @@ https://example.org/report
 https://preview.example.org/report
 ```
 
+`context.method` marks `link` as a function whose first argument comes from the
+object you read it from. An ordinary function keeps its original receiver.
+TypeScript checks that `base` exists and stays a string while `link` depends on it.
+Replacing both together is safe. Keep the inferred type when passing a view along.
+A cast or an explicit plain function type can erase this dependency.
 The two views share cancellation and cleanup. Reading `preview.link` binds
 `preview` as the first argument, even when another function calls `link` later.
 
@@ -231,7 +299,7 @@ const value = schema.object({
       signal: operation.signal,
     }),
   );
-  const display = context.view(operation, { progress: progress.reader });
+  const display = context.extend(operation, { progress: progress.reader });
   await progress.update((current) => ({ completed: current.completed + 1 }));
   console.log(display.progress.get().completed);
 }

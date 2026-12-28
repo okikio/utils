@@ -5,8 +5,31 @@ description: Share cancellation, deadlines, and cleanup across related async ope
 
 # @okikio/context
 
+Add fields with `const email = context.extend(request, { locale: 'fr' })`.
+The result shares the request's lifetime and leaves the original fields intact.
+TypeScript keeps existing fields and uses the new type for each override.
+`context.with` and `context.view` are the same function. Use `const` for the result.
+`await using` on an extension of an owner closes that owner too. For separate cleanup,
+create a child with `context.child`.
+
+To give a worker read access to progress, keep the writer with the request.
+
+```ts
+import * as context from '@okikio/context';
+import * as state from '@okikio/context/state';
+
+await using request = context.create({ id: 'upload' });
+const count = request.use(state.create(0));
+const worker = context.with(request, { progress: count.reader });
+count.set(1);
+console.log(worker.progress.get());
+```
+
+Use `worker.progress.changes` for future changes. Closing the request completes the stream.
+Keep a plain Observable when there is no current value to read.
+
 For one call, pass the context directly, as in `progress.report(request, { done: 3, total: 10 })`.
-Use `context.method` inside `context.view` when a helper must see fields on a
+Use `context.method` inside `context.extend` when a helper must see fields on a
 later view. A function read from a view stays bound to that view. For permissions
 and delivery, use `ctx.check(rule)` and `ctx.emit(event, value, options)` on a
 capability scope. Plain contexts still use `context.check(ctx)` for cancellation.
@@ -19,7 +42,7 @@ or `deno add jsr:@okikio/context jsr:@okikio/duration`.
 ## Limit a profile request
 
 Pass `request.signal` to `fetch` when the caller already sets the deadline. Use `context.timeout`
-for a tighter child deadline. Add request fields with `context.view` when the lifetime should
+for a tighter child deadline. Add request fields with `context.extend` when the lifetime should
 stay the same.
 
 ```ts
@@ -40,7 +63,7 @@ instrument with a reporter. The view keeps that same lifetime.
 ```ts
 import * as progress from '@okikio/telemetry/progress';
 
-const ctx = context.view(request, {
+const ctx = context.extend(request, {
   report: context.method(progress.report),
 });
 ctx.report({ done: 3, total: 10 });

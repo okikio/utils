@@ -119,7 +119,7 @@ read. Pass `operation.signal` to each cooperating operation; merely creating a C
 ## Add progress and test the import's deadline
 
 The Context tells the import when to stop and runs cleanup when it closes. A state cell holds the current progress.
-Give the display the cell's reader so it can watch for changes without making them. A Context view can carry that
+Give the display the cell's reader so it can watch for changes without making them. An extended context can carry that
 reader without creating a second deadline or taking over cleanup.
 
 ```ts runnable=progress-lifetime.ts
@@ -135,7 +135,7 @@ await using step = context.timeout(operation, sec(2));
 // The cell writes progress. Its reader lets the display observe without
 // changing it.
 using progress = state.create({ completed: 0 });
-const visible = context.view(step, { progress: progress.reader });
+const visible = context.extend(step, { progress: progress.reader });
 using display = visible.progress.subscribe(({ value }) =>
   console.log(`Completed ${value.completed}`)
 );

@@ -1,7 +1,7 @@
 /** Derived-reader costs include acquisition, equality suppression and releasing every owned listener. */
 import { bench, do_not_optimize, group } from 'mitata';
 import * as state from '@okikio/context/state';
-import { TestClock } from '@okikio/context';
+import { type Context, create, extend, method, TestClock } from '@okikio/context';
 import { advanceUntilIdle } from '@okikio/context/testing';
 import { run } from '@okikio/tools/bench/package';
 
@@ -54,4 +54,33 @@ bench('clock advance/join $sleepers', function* (trial) {
 	const count = trial.get('sleepers');
 	yield async () => do_not_optimize(await timers(count));
 }).args('sleepers', [1, 1000]);
+// Build fixtures before sampling. Reading a getter or calling a detached method
+// should cost one dispatch regardless of how many times the locale changed.
+await using request = create({ id: 'reader' });
+const source = extend(request, {
+	get language() {
+		return 'en';
+	},
+	locale: 'en',
+	read: method((ctx: Context & { locale: string }) => ctx.locale),
+});
+group('extended request', () => {
+	bench('replace locale, depth $depth', function* (trial) {
+		const depth = trial.get('depth');
+		yield () => {
+			let current = source;
+			for (let i = 0; i < depth; i++) current = extend(current, { locale: 'fr' });
+			do_not_optimize(current);
+		};
+	}).args('depth', [1, 100]);
+	bench('read getter and bound operation, depth $depth', function* (trial) {
+		let current = source;
+		for (let i = 0; i < trial.get('depth'); i++) current = extend(current, { locale: 'fr' });
+		const { read } = current;
+		yield () => {
+			do_not_optimize(current.language);
+			do_not_optimize(read());
+		};
+	}).args('depth', [1, 100]);
+});
 await run();

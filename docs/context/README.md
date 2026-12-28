@@ -5,7 +5,10 @@ resources to close. Context carries those concerns while the operation keeps its
 
 The request closes its Context when it ends. Helpers can use that same Context or create a child when their
 work needs to end sooner and run its own cleanup. Use a view to attach fields while keeping the same cleanup
-and deadline. A view adds no timer.
+and deadline. A view adds no timer. Use `const` for `context.extend` or its alias `context.with`.
+Using `await using` on an extension of an owner closes the same request when the block ends.
+[Attach progress](../../packages/context/README.md#attach-progress-to-a-request) to share a
+read-only value while the request owns the cell and closes its subscriptions.
 
 ## Give a download its own deadline
 
@@ -86,16 +89,28 @@ Use the [state and event examples](../../packages/context/README.md#publish-prog
 Create one owner at the place that controls the operation. Give each helper the smallest view it needs. The helper's
 return value remains its useful answer; context supplies the lifetime around that answer.
 
-## Choose a child or a view
+## Extend a request or start a child
 
 `child(parent)` creates a new cleanup stack and signal linked to the parent. Standard identity, clock, instrumentation,
 and deadline fields are inherited. A child can shorten its deadline, never extend the parent's deadline. Custom
 application capabilities are not automatically copied into a new child.
 
-`view(base, extension)` borrows the base lifetime and retains its existing properties. It preserves non-enumerable
-fields, inherited getters, and method receivers. Extra capability fields may be replaced explicitly; identity, clock,
-signal, instrumentation, and cleanup fields cannot be replaced. Its return type removes each replaced field's former
-type before adding the new one. A view's cleanup methods still refer to the original owner.
+Use `context.extend` when the operation stays the same and another function needs more information.
+For example, attach the account once, then pick a language for just one email.
+
+```ts
+const account = context.extend(request, { accountId: 42, locale: 'en' });
+const email = context.extend(account, { locale: 'fr' as const });
+```
+
+TypeScript knows `email.accountId` is a number and `email.locale` is the literal `'fr'`.
+The account still uses `'en'`. Both contexts share the request's signal and cleanup.
+Only the outer object is frozen. Nested values are shared and getters still run on their source.
+Dispose the request once. Closing an extended owner would close that same request.
+
+`context.view` is the same function. Both names preserve inherited getters, non-enumerable
+properties and ordinary method receivers. Use [`context.method`](../../packages/context/README.md#reuse-a-method-on-a-derived-view)
+when a function must read fields from the extended context.
 
 Attach a read-only progress reader or an application client explicitly. Use Capability's `scope` when the operation
 needs declared resource access, requirement interpretation, or effect acceptance. A context does not discover providers.

@@ -115,8 +115,10 @@ export async function create<Effect extends EffectDefinition>(
 export function scope<Base extends import('@okikio/context').Context>(
 	ctx: Base,
 	options?: EffectScopeOptions,
-): EffectContext<Base> {
-	const selected = options ?? (ctx as Base & Partial<EffectContext>).effects ?? { effects: [] };
+): EffectContext<Base>;
+/** Install the runtime on any request. The public overload keeps the caller's extra fields. */
+export function scope(ctx: import('@okikio/context').Context, options?: EffectScopeOptions): EffectContext {
+	const selected = options ?? (ctx as Context & Partial<EffectContext>).effects ?? { effects: [] };
 	const effects = catalogCore.compose(selected.effects);
 	if (selected.emitter !== undefined && typeof selected.emitter.emit !== 'function') {
 		throw new TypeError('Effect emitter must provide emit().');
@@ -128,8 +130,9 @@ export function scope<Base extends import('@okikio/context').Context>(
 		} satisfies EffectRuntime,
 	);
 	// TypeScript infers only the last overload through a higher-order function.
-	const deliver = contextCore.method(emit) as EffectContext['emit'];
-	return contextCore.view(ctx, { effects: runtime, emit: deliver });
+	const deliver = contextCore.method(emit);
+	const emitBoth = deliver as typeof deliver & EffectContext['emit'];
+	return contextCore.view(ctx, { effects: runtime, emit: emitBoth });
 }
 
 /**
