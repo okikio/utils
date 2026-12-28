@@ -10,7 +10,7 @@ import * as resource from '@okikio/capability/resource';
 export const Local = engine.define({ id: 'crawl.local' });
 
 /** Give the reader the database that owns the activity claim and its receipt. */
-export const Database = resource.define<postgres.Store>()({
+export const Database = resource.define<postgres.Store>({
 	id: 'crawl.database',
 	description: 'Borrow the store that issued this activity claim.',
 });
@@ -38,7 +38,7 @@ export const Crawl = workflow.define({
 });
 
 /** On recovery the interpreter returns saved titles for steps it has already recorded. */
-export const CrawlLive = workflow.implement(Crawl, function* () {
+export const CrawlLive = workflow.handler(Crawl, function* () {
 	const index = yield* activity.request(Read, 'index', { key: 'index' });
 	const details = yield* activity.request(Read, 'details', { key: 'details' });
 	return { index, details };

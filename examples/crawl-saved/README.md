@@ -15,7 +15,9 @@ node examples/crawl-saved/main.ts start
 node examples/crawl-saved/main.ts inspect
 ```
 
-`prepare` installs the workflow schema and creates the application table `crawl_pages`. The first line from
+`prepare` installs the workflow schema and creates `crawl_pages` in the current PostgreSQL schema.
+Keep the same search path for setup, the worker and inspection. A different search path can select
+a different table even on the same database. The first line from
 `start` gives you the accepted run ID. That means the database has the request. Wait for `completed` with
 the same ID and the two titles, “Field notes” and “Winter trees”. Run `start` again within one hour. You should
 see the same ID and no new `saved` lines. To try another independent run, set a new `CRAWL_NAMESPACE` before
