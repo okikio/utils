@@ -1,4 +1,5 @@
 /** Publish one explicit registry target only after validating the clean source and tested artifacts. @module */
+import process from 'node:process';
 import { existsSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

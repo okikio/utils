@@ -140,9 +140,9 @@ bootstrap or partial rollout. Both registries run independently after two condit
 
 - **Recorded evidence.** The latest CI run for a push to `main` on this exact commit must have succeeded. An older
   pass does not count when a newer run on the same commit failed or is still running. A commit that never reached
-  `main` by a push has no evidence, so it cannot be published. `tools/workspace/evidence.ts release` reads this from
-  GitHub; **validate** runs the same check, so it reports early when the main push has not passed yet.
-- **This run's checks.** The workflow checks out the triggering revision and calls the full shared quality workflow.
+  `main` by a push has no evidence, so it cannot be published. `mise run release:check -- <full-sha>` uses the GitHub CLI
+  with `GITHUB_REPOSITORY` set to the owner and repository. **Validate** runs the same check before publication.
+- **This run's checks.** The workflow checks out the triggering revision and calls the full CI workflow and requests tested archives.
   Every selected lane runs again, including the live interoperability matrix. Downloads and Deno compiler state may be reused.
 
 It does not infer readiness from a moving branch tip.
@@ -223,9 +223,9 @@ review archived names and correct repository links in [the scope](https://jsr.io
 retry validation. A passing check confirms public links only. Each registry still checks publishing permissions.
 Complete the first successful npm publish within two days of setting up a trusted publisher or its configuration expires.
 
-The pinned CLI is `sampo@0.24.1`. It supports npm workspace releases, not a native JSR adapter. The JSR job is an explicit
-Deno step, not a claim of upstream JSR support. Registry configuration and real hosted publication need to be checked by
-the repository owner; local dry runs cannot prove those credentials or permissions.
+The root [package manifest](../../package.json) pins Sampo for npm workspace releases.
+Deno publishes the JSR batch separately. A local dry run cannot confirm the hosted workflow's
+registry credentials or publishing permissions.
 
 ## Recover from a partial release
 
@@ -243,6 +243,25 @@ reads the package manifests from the tag, checks both registries and writes the 
 versions, Git tags and handwritten GitHub release notes intact.
 
 ### Find versions to backfill on JSR
+
+When adding a package, write its [package skill](../../skills/README.md#maintain-the-guides) and run `mise run release:status -- --workspace` after adding its public manifests.
+The report uses current package names and versions, including packages that have never appeared in a release tag.
+A missing JSR name needs registration and a repository link. An existing linked name with an absent version
+needs version preparation and publication. Review the result alongside `mise run release`.
+Use the tagged mode below to recover a release already prepared.
+
+For a new JSR name, preview registration for that package after adding its
+`package.json` and `deno.jsonc`. Load the management token through the existing
+Mise configuration. Replace the example name with the new package and use
+`--yes` after reviewing the plan.
+
+```sh
+mise exec -- npx --yes fledgling@1.3.1 jsr '@okikio/new-package' --dry-run --skip-manifest --repo okikio/utils
+```
+
+Run `mise run check:packages` for the manifest and export contract.
+Follow the [consumer skill procedure](../../skills/README.md#maintain-the-guides) to write
+the package skill, link the umbrella guide and check its runnable example.
 
 From the Utils checkout, run the registry report. It reads the exact versions from the highest local release tag
 reachable from the current checkout. Pass a tag to inspect a specific release. Fetch tags if the release you need is

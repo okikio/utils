@@ -1,4 +1,5 @@
 /** Preview Sampo's release plan, or prepare versions when the caller explicitly selects --write. @module */
+import { env as hostEnv, exit } from 'node:process';
 import { existsSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -25,11 +26,11 @@ if (values.help) {
 		const result = spawnSync('pnpm', ['exec', 'sampo', 'release', ...(values.write ? [] : ['--dry-run'])], {
 			cwd: root,
 			stdio: 'inherit',
-			env: values.write ? process.env : { ...process.env, SAMPO_RELEASE_BRANCH: 'main' },
+			env: values.write ? hostEnv : { ...hostEnv, SAMPO_RELEASE_BRANCH: 'main' },
 		});
 		if (result.error) throw result.error;
 		if (result.signal) throw new Error(`Sampo stopped with ${result.signal}.`);
-		if (result.status !== 0) process.exit(result.status ?? 1);
+		if (result.status !== 0) exit(result.status ?? 1);
 		if (values.write) await versions(root, true);
 	}
 }

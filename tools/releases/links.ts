@@ -1,4 +1,5 @@
 /** Check public JSR package settings before the selected source upload. @module */
+import { env } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { jsrMembers } from './jsr.ts';
@@ -40,7 +41,7 @@ export async function checkLinks(names: readonly string[], lookup = fetch): Prom
 }
 
 if (import.meta.main) {
-	const members = jsrMembers(fileURLToPath(new URL('../../', import.meta.url)), process.env.JSR_BATCH);
+	const members = jsrMembers(fileURLToPath(new URL('../../', import.meta.url)), env.JSR_BATCH);
 	await checkLinks(members.map((member) => member.name));
 	console.log(`Verified ${members.length} public JSR links to okikio/utils.`);
 }

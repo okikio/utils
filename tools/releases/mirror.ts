@@ -1,4 +1,6 @@
 /** Copy a tagged npm release to GitHub Packages using the original public archives. @module */
+import { argv, env } from 'node:process';
+import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -83,9 +85,9 @@ async function download(registry: string, release: Release, token?: string): Pro
 }
 
 async function main(): Promise<void> {
-	const [tag = '', mode] = process.argv.slice(2);
+	const [tag = '', mode] = argv.slice(2);
 	const check = mode === '--check';
-	const token = process.env.NODE_AUTH_TOKEN;
+	const token = env.NODE_AUTH_TOKEN;
 	if (!check && !token) throw new Error('GitHub Packages publication requires NODE_AUTH_TOKEN.');
 	const releases = members(tag);
 	// Validate the full release before uploading any archive. A missing npm download can be retried
