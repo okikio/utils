@@ -235,9 +235,8 @@ export class Owner<Value, Input = undefined> implements AsyncDisposable {
 				} catch (error) {
 					// Revocation remains a stable recovery outcome, with callback/cleanup evidence retained as its cause.
 					const combined = failed ? new AggregateError([failure, error], 'Session borrow and release failed.') : error;
-					failure = error instanceof SessionError && (error.code === 'lost' || error.code === 'closed')
-						? new SessionError(error.code, { cause: combined })
-						: combined;
+					const revoked = error instanceof SessionError && (error.code === 'lost' || error.code === 'closed');
+					failure = revoked ? new SessionError(error.code, { cause: combined }) : combined;
 					failed = true;
 				}
 			}

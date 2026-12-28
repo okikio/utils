@@ -85,8 +85,8 @@ export function create<Definition extends ResponseDefinition>(
 	// `ResponseDefinition` is not a discriminated union over `mode`, so TypeScript
 	// cannot derive the conditional body type from this runtime check. Keep the
 	// assertion at this one construction seam rather than widening every caller.
-	const resolvedBody =
-		(definition.mode === 'empty' || definition.mode === 'redirect' ? null : body) as CreatedResponseBody<Definition>;
+	const omitBody = definition.mode === 'empty' || definition.mode === 'redirect';
+	const resolvedBody = (omitBody ? null : body) as CreatedResponseBody<Definition>;
 	const tuple = responseTuple<Definition, CreatedResponseBody<Definition>>(
 		resolvedBody,
 		definition.status,
@@ -193,15 +193,14 @@ export function finalize<Definition extends ResponseDefinition>(
 	const generatedMeta = buildMeta(definition.timestamp, metadata.options.meta, pagination, normalizedOptions.now);
 	const shouldEnvelope = definition.envelope === 'data' || generatedMeta !== undefined || definition.mode === 'page';
 	if (shouldEnvelope && definition.mode !== 'empty' && definition.mode !== 'redirect') {
+		const includeLinks = definition.mode === 'page' &&
+			(definition.pagination!.links === 'body' || definition.pagination!.links === 'both') &&
+			links !== undefined && Object.keys(links).length > 0;
 		const envelope = Object.freeze(
 			{
 				data: body,
 				...(generatedMeta !== undefined ? { meta: generatedMeta } : {}),
-				...(definition.mode === 'page' &&
-						(definition.pagination!.links === 'body' || definition.pagination!.links === 'both') &&
-						links !== undefined && Object.keys(links).length > 0
-					? { links }
-					: {}),
+				...(includeLinks ? { links } : {}),
 			} satisfies SuccessEnvelope,
 		);
 		body = envelope;

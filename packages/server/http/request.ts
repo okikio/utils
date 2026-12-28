@@ -31,7 +31,7 @@ export function requestId(options: RequestIdOptions = {}): Middleware {
 	const generate = normalized.generate;
 	return async (request, next) => {
 		const supplied = normalized.trustIncoming === true ? request.headers.get(header) : null;
-		const candidate = supplied && supplied.length > 0 ? supplied : generate?.(request);
+		const candidate = supplied || generate?.(request);
 		const value = requestWire.requestId(candidate);
 		const headers = new Headers(request.headers);
 		headers.set(header, value);

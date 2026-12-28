@@ -64,9 +64,8 @@ export function paginationParameters(
 	if (!slot) return Object.freeze({});
 	const schema = endpoint.schemaOf(slot);
 	if (!query.is(schema)) return Object.freeze({});
-	const pageKind = typeof body === 'object' && body !== null && 'kind' in body
-		? (body as { readonly kind?: unknown }).kind
-		: undefined;
+	if (typeof body !== 'object' || body === null || !('kind' in body)) return Object.freeze({});
+	const pageKind = body.kind;
 	if (pageKind !== 'cursor' && pageKind !== 'offset') return Object.freeze({});
 	return query.paginationParameters(schema, pageKind) ?? Object.freeze({});
 }

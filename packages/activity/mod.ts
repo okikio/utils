@@ -183,7 +183,8 @@ export async function invoke<Activity extends ActivityDefinition>(
 	const supplied = options.resources;
 	// A borrowed collection keeps its cache and ownership. Bindings instead belong
 	// to this call; closing the opened scope also closes any lazily acquired values.
-	const borrowed = supplied !== undefined && 'get' in supplied ? supplied : undefined;
+	const isCollection = supplied !== undefined && 'get' in supplied;
+	const borrowed = isCollection ? supplied : undefined;
 	await using opened = borrowed === undefined
 		? await resourceCore.open(
 			supplied as Exclude<ActivityCallOptions['resources'], resourceCore.ResourceCollection | undefined> ?? [],

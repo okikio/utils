@@ -150,14 +150,16 @@ export function cleanPagination(base: URL, names: PaginationParameters): URL {
  * @internal
  */
 export function pageMetadata(page: PageWindow<unknown>, includeTotals: boolean): PaginationMetadata {
+	const showTotal = includeTotals && page.total !== undefined;
+	const showEstimate = includeTotals && page.approximateTotal !== undefined;
 	if (page.kind === 'cursor') {
 		return Object.freeze({
 			kind: 'cursor',
 			limit: page.limit,
 			hasMore: page.hasMore,
 			...(page.cursor !== undefined ? { cursor: page.cursor } : {}),
-			...(includeTotals && page.total !== undefined ? { total: page.total } : {}),
-			...(includeTotals && page.approximateTotal !== undefined ? { approximateTotal: page.approximateTotal } : {}),
+			...(showTotal ? { total: page.total } : {}),
+			...(showEstimate ? { approximateTotal: page.approximateTotal } : {}),
 			...(page.expiresAt !== undefined ? { expiresAt: String(page.expiresAt) } : {}),
 		});
 	}
@@ -169,10 +171,8 @@ export function pageMetadata(page: PageWindow<unknown>, includeTotals: boolean):
 		offset: page.offset,
 		page: currentPage,
 		perPage: page.limit,
-		...(includeTotals && page.total !== undefined
-			? { total: page.total, totalPages: Math.ceil(page.total / page.limit) }
-			: {}),
-		...(includeTotals && page.approximateTotal !== undefined ? { approximateTotal: page.approximateTotal } : {}),
+		...(showTotal ? { total: page.total, totalPages: Math.ceil(page.total / page.limit) } : {}),
+		...(showEstimate ? { approximateTotal: page.approximateTotal } : {}),
 	});
 }
 

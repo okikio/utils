@@ -248,23 +248,33 @@ export function create<const Definition extends EndpointDefinition>(
 		// Validate normalized wire values exactly once; application transforms are not wire encoders.
 		for (const [source, slot] of Object.entries(plan.inputs)) {
 			const parsing = endpoint.isInput(slot) ? slot.parsing : undefined;
-			const value = source === 'param'
-				? wire.parseParameters(
-					`${base.pathname.replace(/\/$/, '')}/${definition.path.replace(/^\//, '')}`,
-					url.pathname,
-					parsing,
-				)
-				: source === 'query'
-				? wire.parseQuery(url.search, parsing)
-				: source === 'header'
-				? wire.parseHeaders(outgoing.headers, parsing)
-				: source === 'cookie'
-				? wire.parseCookies(outgoing.headers.get('cookie'), parsing)
-				: source === 'json'
-				? JSON.parse(body as string)
-				: source === 'raw'
-				? outgoing
-				: values[source];
+			let value: unknown;
+			switch (source) {
+				case 'param':
+					value = wire.parseParameters(
+						`${base.pathname.replace(/\/$/, '')}/${definition.path.replace(/^\//, '')}`,
+						url.pathname,
+						parsing,
+					);
+					break;
+				case 'query':
+					value = wire.parseQuery(url.search, parsing);
+					break;
+				case 'header':
+					value = wire.parseHeaders(outgoing.headers, parsing);
+					break;
+				case 'cookie':
+					value = wire.parseCookies(outgoing.headers.get('cookie'), parsing);
+					break;
+				case 'json':
+					value = JSON.parse(body as string);
+					break;
+				case 'raw':
+					value = outgoing;
+					break;
+				default:
+					value = values[source];
+			}
 			await schema.parse(endpoint.schemaOf(slot!), value);
 		}
 		requestOptions.signal?.throwIfAborted();
@@ -321,11 +331,13 @@ export function create<const Definition extends EndpointDefinition>(
 		let decoded: unknown;
 		try {
 			const bytes = await readBytes(incoming, responseMaximum, requestOptions.signal);
-			decoded = media === 'application/json' || media?.endsWith('+json')
-				? JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-				: media?.startsWith('text/')
-				? new TextDecoder().decode(bytes)
-				: bytes;
+			if (media === 'application/json' || media?.endsWith('+json')) {
+				decoded = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+			} else if (media?.startsWith('text/')) {
+				decoded = new TextDecoder().decode(bytes);
+			} else {
+				decoded = bytes;
+			}
 		} catch (cause) {
 			if (requestOptions.signal?.aborted) throw requestOptions.signal.reason;
 			throw new ProtocolError(incoming.status, 'Response body is invalid or exceeds maximumResponseBytes.', {

@@ -12,10 +12,10 @@ const numeric: StandardSchemaV1<string, number> & StandardJSONSchemaV1<string, n
 	'~standard': {
 		version: 1,
 		vendor: 'fixture',
-		validate: (value) =>
-			typeof value === 'string' && /^\d+$/.test(value)
-				? { value: Number(value) }
-				: { issues: [{ message: 'Expected numeric text.' }] },
+		validate: (value) => {
+			if (typeof value === 'string' && /^\d+$/.test(value)) return { value: Number(value) };
+			return { issues: [{ message: 'Expected numeric text.' }] };
+		},
 		jsonSchema: { input: () => ({ type: 'string', pattern: '^\\d+$' }), output: () => ({ type: 'number' }) },
 	},
 };
@@ -23,10 +23,10 @@ const textual: StandardSchemaV1<number, string> & StandardJSONSchemaV1<number, s
 	'~standard': {
 		version: 1,
 		vendor: 'fixture',
-		validate: (value) =>
-			typeof value === 'number' && Number.isFinite(value)
-				? { value: String(value) }
-				: { issues: [{ message: 'Expected finite number.' }] },
+		validate: (value) => {
+			if (typeof value === 'number' && Number.isFinite(value)) return { value: String(value) };
+			return { issues: [{ message: 'Expected finite number.' }] };
+		},
 		jsonSchema: { input: () => ({ type: 'number' }), output: () => ({ type: 'string' }) },
 	},
 };

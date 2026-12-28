@@ -103,6 +103,7 @@ async function successResponseObject(
 function responseBodySchema(definition: ResponseDefinition, schema: unknown): unknown {
 	if (definition.mode === 'page') {
 		const pagination = definition.pagination;
+		const includeLinks = pagination?.links === 'body' || pagination?.links === 'both';
 		return freezeOpenApi({
 			type: 'object',
 			required: ['data', 'meta'],
@@ -118,7 +119,7 @@ function responseBodySchema(definition: ResponseDefinition, schema: unknown): un
 					},
 					additionalProperties: true,
 				},
-				...((pagination?.links === 'body' || pagination?.links === 'both') ? { links: paginationLinksSchema() } : {}),
+				...(includeLinks ? { links: paginationLinksSchema() } : {}),
 			},
 			additionalProperties: false,
 		});
@@ -203,7 +204,7 @@ async function problemResponseObject(
 		status: { type: 'integer', const: definition.status },
 		detail: { type: 'string' },
 		instance: { type: 'string', format: 'uri-reference' },
-		...(extensionObject && isRecord(extensionObject.properties) ? extensionObject.properties : {}),
+		...(isRecord(extensionObject?.properties) ? extensionObject.properties : {}),
 	};
 	return freezeOpenApi({
 		description: definition.description,

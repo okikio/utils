@@ -158,11 +158,10 @@ async function serveOperation<Host extends object, Values extends ServiceRequest
 		}
 		return response.onComplete(completedResponse, async (completion) => {
 			await disposeRequest();
-			const kind: ServiceObserverEventKind = completion.outcome === 'completed'
-				? 'completed'
-				: completion.outcome === 'cancelled'
-				? 'aborted'
-				: 'failed';
+			let kind: ServiceObserverEventKind;
+			if (completion.outcome === 'completed') kind = 'completed';
+			else if (completion.outcome === 'cancelled') kind = 'aborted';
+			else kind = 'failed';
 			if (observed) {
 				await emitObservers(
 					operation.service.observers,

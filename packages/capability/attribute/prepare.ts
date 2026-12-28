@@ -138,7 +138,8 @@ async function write(uses: AttributeUses, input: unknown): Promise<Values | unde
 	// Capture every JSON sibling before a delayed codec can yield to producer mutations.
 	for (const [name, value] of Object.entries(values)) {
 		const definition = definitions.get(name);
-		values[name] = definition !== undefined && codec.is(definition) ? snapshot(value) : json.copy(value, JSON_LIMITS);
+		const usesCodec = definition !== undefined && codec.is(definition);
+		values[name] = usesCodec ? snapshot(value) : json.copy(value, JSON_LIMITS);
 	}
 	for (const [name, value] of Object.entries(values)) {
 		const definition = definitions.get(name);
@@ -201,9 +202,10 @@ function inspect(uses: AttributeUses, raw: Values): Inspection {
 
 /** Produce stable UTF-16 name order, matching JavaScript property-name comparison rather than locale collation. */
 function result(inspection: Inspection, values: Record<string, unknown>) {
-	const issues = [...inspection.issues.values()].sort((left, right) =>
-		left.path[1] < right.path[1] ? -1 : left.path[1] > right.path[1] ? 1 : 0
-	);
+	const issues = [...inspection.issues.values()].sort((left, right) => {
+		if (left.path[1] < right.path[1]) return -1;
+		return left.path[1] > right.path[1] ? 1 : 0;
+	});
 	return Object.freeze({ values: Object.freeze(values), issues: Object.freeze(issues) });
 }
 

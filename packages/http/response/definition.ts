@@ -33,7 +33,8 @@ export const htmlBodySchema: Readonly<
 			 * Actual stream chunks are checked later when the native response reads them.
 			 */
 			validate(value: unknown): StandardSchemaV1.Result<HtmlBody> {
-				return typeof value === 'string' || value instanceof ReadableStream || isAsyncIterable(value)
+				const isHtml = typeof value === 'string' || value instanceof ReadableStream || isAsyncIterable(value);
+				return isHtml
 					? { value: value as HtmlBody }
 					: { issues: [{ message: 'Expected an HTML string, byte stream, or async iterable.' }] };
 			},

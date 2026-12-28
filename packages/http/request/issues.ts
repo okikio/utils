@@ -50,9 +50,10 @@ export function validationDetail(
 ): RequestValidationDetail {
 	const path = normalizePath(issue.path);
 	const last = path.at(-1);
+	const hasCode = 'code' in issue && typeof issue.code === 'string';
 	return Object.freeze({
 		source,
-		code: 'code' in issue && typeof issue.code === 'string' ? issue.code : 'invalid-value',
+		code: hasCode ? issue.code : 'invalid-value',
 		message: issue.message,
 		path,
 		location: `${source}${formatPath(path)}`,

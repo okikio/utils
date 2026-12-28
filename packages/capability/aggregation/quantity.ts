@@ -74,7 +74,8 @@ export function compare(left: QuantityType, right: QuantityType): number {
 		a = left.value;
 		b = right.value;
 	} else throw new TypeError('A calculation cannot compare different numeric representations.');
-	return a < b ? -1 : a > b ? 1 : 0;
+	if (a < b) return -1;
+	return a > b ? 1 : 0;
 }
 
 /** Construct a count using an existing arithmetic representation. */

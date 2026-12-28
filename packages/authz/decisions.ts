@@ -21,7 +21,8 @@ export function decisions(input: unknown, expected: number, invalid: (message: s
 	for (let index = 0; index < expected; index += 1) {
 		// A sparse slot or accessor must not supply an answer through prototype lookup or user code.
 		const descriptor = Object.getOwnPropertyDescriptor(input, String(index));
-		const value: unknown = descriptor && 'value' in descriptor ? descriptor.value : undefined;
+		const hasValue = descriptor && 'value' in descriptor;
+		const value: unknown = hasValue ? descriptor.value : undefined;
 		if (!record.is(value)) throw invalid('Provider decisions must be inert own-property records.');
 		if (Object.hasOwn(value, 'error')) {
 			if (Object.keys(value).length !== 1) throw invalid('An error decision cannot also allow or deny access.');

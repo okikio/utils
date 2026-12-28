@@ -223,21 +223,16 @@ function create<Measure extends MeasureType>(
 				const sample = quantity.read(value, arithmetic);
 				if (measure.kind === 'min' || measure.kind === 'max') {
 					const comparison = state.selected === undefined ? 0 : quantity.compare(sample, state.selected);
-					const selected = state.selected === undefined || (measure.kind === 'min' ? comparison < 0 : comparison > 0)
-						? sample
-						: state.selected;
-					state.selected = selected;
+					const better = measure.kind === 'min' ? comparison < 0 : comparison > 0;
+					if (state.selected === undefined || better) state.selected = sample;
 				} else {
 					const weight = measure.kind === 'weighted-average'
 						? quantity.weight(options.weight, sample, arithmetic)
 						: undefined;
 					const contribution = weight === undefined ? sample : quantity.multiply(sample, weight);
 					const total = state.total === undefined ? contribution : quantity.add(state.total, contribution);
-					const weights = weight === undefined
-						? undefined
-						: state.weight === undefined
-						? weight
-						: quantity.add(state.weight, weight);
+					let weights = weight;
+					if (weight !== undefined && state.weight !== undefined) weights = quantity.add(state.weight, weight);
 					state.total = total;
 					state.weight = weights;
 				}
@@ -322,7 +317,10 @@ function create<Measure extends MeasureType>(
 				return state.categories.size;
 			case 'frequency':
 				return Object.freeze(
-					[...state.categories.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+					[...state.categories.entries()].sort(([a], [b]) => {
+						if (a < b) return -1;
+						return a > b ? 1 : 0;
+					})
 						.map(([, entry]) => Object.freeze({ value: copyValue(entry.value, limits), count: entry.count })),
 				);
 			case 'histogram':
@@ -344,9 +342,8 @@ function create<Measure extends MeasureType>(
 					? null
 					: quantity.divide(state.total, quantity.count(state.count, state.total));
 			case 'weighted-average':
-				return state.total === undefined || state.weight === undefined
-					? null
-					: quantity.divide(state.total, state.weight);
+				if (state.total === undefined || state.weight === undefined) return null;
+				return quantity.divide(state.total, state.weight);
 		}
 	}
 

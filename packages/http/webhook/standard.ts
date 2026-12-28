@@ -208,7 +208,8 @@ function validId(id: string, maximumBytes: number): boolean {
 function parseTimestamp(value: string): number | undefined {
 	if (!timestampPattern.test(value)) return undefined;
 	const timestamp = Number(value);
-	return Number.isSafeInteger(timestamp) && timestamp > 0 ? timestamp : undefined;
+	if (!Number.isSafeInteger(timestamp) || timestamp <= 0) return undefined;
+	return timestamp;
 }
 
 /** Convert a supplied Date to whole epoch seconds, using the clock only when omitted. */

@@ -72,11 +72,9 @@ export function calendar(unit: CalendarUnit, timeZone: string): CalendarWindowTy
 
 function calendarPeriod(window: CalendarWindowType, at: number): PeriodType {
 	const date = temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(window.timeZone).toPlainDate();
-	const first = window.unit === 'month'
-		? date.with({ day: 1 })
-		: window.unit === 'week'
-		? date.subtract({ days: date.dayOfWeek - 1 })
-		: date;
+	let first = date;
+	if (window.unit === 'month') first = date.with({ day: 1 });
+	else if (window.unit === 'week') first = date.subtract({ days: date.dayOfWeek - 1 });
 	// Resolve each calendar boundary independently. Adding 24 elapsed hours to the start would shift the end at DST.
 	const next = first.add(window.unit === 'month' ? { months: 1 } : { days: window.unit === 'week' ? 7 : 1 });
 	return Object.freeze({
@@ -108,7 +106,8 @@ export function periods(window: ReportingWindowType, at: number): readonly Perio
 	const step = BigInt(window.step), width = BigInt(window.duration), alignment = BigInt(window.offset);
 	const relative = BigInt(at) - alignment;
 	// BigInt division truncates toward zero; negative timestamps need floor division.
-	const quotient = relative / step - (relative < 0n && relative % step !== 0n ? 1n : 0n);
+	const roundDown = relative < 0n && relative % step !== 0n;
+	const quotient = relative / step - (roundDown ? 1n : 0n);
 	const latest = quotient * step + alignment;
 	const result: PeriodType[] = [];
 	for (let index = 0; index < overlaps(window.duration, window.step); index++) {

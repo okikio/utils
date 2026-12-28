@@ -179,11 +179,10 @@ function securityOpenApi(
 		paths[path] = { ...pathItem, [effective.method]: operation };
 	}
 
+	const hasSecurity = security !== undefined && Object.keys(security.schemes).length > 0;
 	return freezeOpenApi({
 		...document,
 		paths,
-		...(security === undefined || Object.keys(security.schemes).length === 0
-			? {}
-			: { components: { ...(document.components ?? {}), securitySchemes: security.schemes } }),
+		...(hasSecurity ? { components: { ...(document.components ?? {}), securitySchemes: security.schemes } } : {}),
 	});
 }

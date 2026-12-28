@@ -19,6 +19,7 @@ const Add = activity.define({
 const live = activity.handler(Add, async (ctx) => ctx.input + 1);
 await using parent = context.create({ id: 'activity-bench', clock: new context.TestClock() });
 await using resources = resource.create(resource.implementations(), { host: {}, ctx: parent });
+
 const counts = [1, 100];
 async function cycle(count: number, mode: 'attempt' | 'call' | 'direct'): Promise<number> {
 	let sum = 0;

@@ -211,15 +211,15 @@ function parameterObjects(
 						'Use a flat query schema or add an explicit transport parser before documenting deep-object syntax.',
 				);
 			}
+			const describeParameter = documentedInput?.description !== undefined && Object.keys(properties).length === 1;
+			const explodeArray = source === 'query' && nestedArray;
 			return freezeOpenApi({
 				in: source === 'param' ? 'path' : source,
 				name,
 				required: source === 'param' || required.has(name),
 				schema: property,
-				...(documentedInput?.description !== undefined && Object.keys(properties).length === 1
-					? { description: documentedInput.description }
-					: {}),
-				...(source === 'query' && nestedArray ? { style: 'form', explode: true } : {}),
+				...(describeParameter ? { description: documentedInput.description } : {}),
+				...(explodeArray ? { style: 'form', explode: true } : {}),
 			});
 		}),
 	);

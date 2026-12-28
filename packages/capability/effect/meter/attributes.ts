@@ -179,11 +179,9 @@ function stateOf(definition: MeterDefinition, at: number): StateType {
 
 /** Check a stored scalar before treating it as a grouping dimension. */
 function valid(declaration: AttributeDeclarationType, value: AttributeValueType): boolean {
-	return declaration.type === 'string'
-		? typeof value === 'string'
-		: declaration.type === 'boolean'
-		? typeof value === 'boolean'
-		: typeof value === 'number' && Number.isSafeInteger(value);
+	if (declaration.type === 'string') return typeof value === 'string';
+	if (declaration.type === 'boolean') return typeof value === 'boolean';
+	return typeof value === 'number' && Number.isSafeInteger(value);
 }
 
 /** Track the hourly group budget without overwriting a measured value. */

@@ -307,7 +307,8 @@ function createStatusSchema<const Values extends readonly number[]>(values: Valu
 			 * No string-to-number coercion is applied.
 			 */
 			validate(value: unknown) {
-				return typeof value === 'number' && Number.isInteger(value) && allowed.has(value)
+				const supported = typeof value === 'number' && Number.isInteger(value) && allowed.has(value);
+				return supported
 					? { value: value as Values[number] }
 					: { issues: [{ message: `Expected one of the supported HTTP statuses: ${frozen.join(', ')}.` }] };
 			},

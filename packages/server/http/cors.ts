@@ -137,7 +137,8 @@ function resolveOrigin(
 ): string | undefined {
 	if (typeof policy === 'function') return policy(origin, request);
 	if (Array.isArray(policy)) return policy.includes(origin) ? origin : undefined;
-	return policy === '*' || policy === origin ? policy : undefined;
+	if (policy === '*' || policy === origin) return policy;
+	return undefined;
 }
 
 /** Build CORS fields for one request without discarding caller-selected values. */

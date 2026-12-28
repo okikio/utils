@@ -90,9 +90,8 @@ export function create(options: CreateOptions = {}): App {
 		const mountKey = matchMount(plan, url.pathname);
 		if (mountKey !== undefined) {
 			const selected = handlers.get(mountKey)!;
-			const mountedRequest = selected.kind === 'mount' && selected.requestPath === 'strip-prefix'
-				? new Request(stripMountPrefix(url, selected.path), request)
-				: request;
+			const stripPrefix = selected.kind === 'mount' && selected.requestPath === 'strip-prefix';
+			const mountedRequest = stripPrefix ? new Request(stripMountPrefix(url, selected.path), request) : request;
 			return selected.handler(mountedRequest);
 		}
 		return notFound(request);

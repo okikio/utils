@@ -68,9 +68,8 @@ describe('ordinary retry attempts', () => {
 					if (selected === 'hook') throw infrastructureError;
 				},
 			});
-			await expect(result).rejects.toBe(
-				['permanent', 'exhausted'].includes(selected) ? operationError : infrastructureError,
-			);
+			const operationFailed = selected === 'permanent' || selected === 'exhausted';
+			await expect(result).rejects.toBe(operationFailed ? operationError : infrastructureError);
 			expect(attempts).toBe(selected === 'exhausted' ? 2 : 1);
 		}
 	});

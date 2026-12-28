@@ -437,7 +437,8 @@ function safeError(value: unknown): Readonly<{ readonly name: string; readonly m
 		maximumStringLength: 1_024,
 		includeStack: false,
 	});
-	const name = fault.isRecord(diagnostic) && typeof diagnostic.name === 'string' ? diagnostic.name : 'UnknownError';
+	const reportedName = fault.isRecord(diagnostic) ? diagnostic.name : undefined;
+	const name = typeof reportedName === 'string' ? reportedName : 'UnknownError';
 	const raw = fault.message(value, { maximumDepth: 2, maximumEntries: 8, maximumStringLength: 1_024 });
 	const message = raw
 		.replace(/(bearer|basic)\s+[^\s,;]+/gi, '$1 [REDACTED]')

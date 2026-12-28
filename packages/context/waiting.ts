@@ -140,6 +140,7 @@ export function delay(
 	cancellation?: AbortSignal | AbortController,
 ): Promise<void> {
 	assertDelay(milliseconds);
-	const signal = cancellation !== undefined && 'signal' in cancellation ? cancellation.signal : cancellation;
+	const hasSignal = cancellation !== undefined && 'signal' in cancellation;
+	const signal = hasSignal ? cancellation.signal : cancellation;
 	return signal === undefined ? standardDelay(milliseconds) : standardDelay(milliseconds, { signal });
 }
