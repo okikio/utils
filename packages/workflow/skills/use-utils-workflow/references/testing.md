@@ -9,20 +9,19 @@ Deterministic fixtures over the actual Workflow scheduler and instruction histor
 ### `FixtureType`
 
 ```ts
-interface FixtureType {
-  readonly format: 1;
-  readonly definition: Readonly<{ id: string; version: string }>;
-  readonly input: HistoryValueType;
-  readonly history: HistorySnapshotType;
-}
+type FixtureType =
+  & {
+    readonly definition: Readonly<{ id: string; version: string }>;
+    readonly input: HistoryValueType;
+    readonly history: HistorySnapshotType;
+  }
+  & (
+    | { readonly format: 1 }
+    | { readonly format: 2; readonly result: HistoryValueType }
+  );
 ```
 
-Explicit replay fixture identity. Exported data is diagnostic, never an executable or authorized job.
-
-- `format` — Fixed archive schema revision.
-- `definition` — Exact workflow contract recorded by the fixture.
-- `input` — Original JSON wire value or explicit undefined marker; codecs still validate it on replay.
-- `history` — Bounded process-local instruction history, not PostgreSQL lifecycle/attempt history.
+A diagnostic recording cannot authorize a job. Older fixtures sorted paths for display. Only format 2 preserves request order within each branch and the final encoded result.
 
 ### `LimitsType`
 

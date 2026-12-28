@@ -10,6 +10,10 @@ Define the workflow and activities separately. Yield requests from the generator
 Install with `npm install @okikio/workflow`
 or `deno add jsr:@okikio/workflow`.
 
+For a release check, record the original implementation with `testing.run` and run
+`replay.check` with `controls: 'verify'` against the candidate. Format 2 checks order inside
+each branch and compares the encoded result. Re-record format 1 fixtures with the original code.
+
 ## Order the upload steps
 
 Use `activity.handler` for the write. Use `workflow.handler` to coordinate several steps when a

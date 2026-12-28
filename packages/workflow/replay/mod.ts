@@ -1,6 +1,8 @@
 /** Replay completed fixtures through the production interpreter without external command dispatch. @module */
 import * as json from '@okikio/collection/record/json';
 import type { Context } from '@okikio/context';
+import * as codec from '@okikio/schema/codec';
+import * as durable from '../durable.ts';
 import * as workflow from '../mod.ts';
 import { ReplayError } from '../history.ts';
 import { freeze } from '../testing.ts';
@@ -9,7 +11,7 @@ import type { History, WorkflowDefinition, WorkflowImplementation, WorkflowResul
 /** Replay stops at the first missing, changed or extra authoritative instruction. */
 export class ReplayCheckError extends Error {
 	/** Exact diagnostic category; program/codec defects retain their original errors. */
-	readonly code: 'definition' | 'missing' | 'extra' | 'opaque' | 'result';
+	readonly code: 'definition' | 'legacy' | 'order' | 'missing' | 'extra' | 'opaque' | 'result';
 	/** Deterministic instruction path, if the mismatch belongs to an instruction. */
 	readonly path: string | undefined;
 	/** Create a replay check error. */
@@ -19,6 +21,11 @@ export class ReplayCheckError extends Error {
 		this.code = code;
 		this.path = path;
 	}
+}
+// A key identifies an operation within its sequential branch. Parallel siblings
+// have independent cursors because their arrival order is not deterministic.
+function scope(path: string): string {
+	return path.slice(0, path.lastIndexOf('/'));
 }
 /**
  * Replay one bounded complete fixture using only saved instruction completions. Missing steps never call next().
@@ -37,6 +44,16 @@ export async function check<Definition extends WorkflowDefinition>(
 		fixture.definition.id !== implementation.definition.id ||
 		fixture.definition.version !== implementation.definition.version
 	) throw new ReplayCheckError('definition');
+	if (fixture.format === 1) throw new ReplayCheckError('legacy');
+	const positions = new Map<string, number>();
+	const order = new Map<string, number>();
+	for (const entry of fixture.history.entries) {
+		const parent = scope(entry.path);
+		const index = positions.get(parent) ?? 0;
+		order.set(entry.path, index);
+		positions.set(parent, index + 1);
+	}
+	positions.clear();
 	const entries = new Map(fixture.history.entries.map((entry) => [entry.path, entry]));
 	const visited = new Set<string>(), opaqueControls: string[] = [];
 	// A branch can catch an instruction failure. A caught mismatch must still fail the check.
@@ -49,6 +66,10 @@ export async function check<Definition extends WorkflowDefinition>(
 		async schedule(input) {
 			const entry = entries.get(input.path);
 			if (entry === undefined) reject(new ReplayCheckError('missing', input.path));
+			const parent = scope(input.path);
+			const index = positions.get(parent) ?? 0;
+			if (order.get(input.path) !== index) reject(new ReplayCheckError('order', input.path));
+			positions.set(parent, index + 1);
 			if (entry.fingerprint !== input.identity.fingerprint) {
 				reject(
 					new ReplayError(
@@ -106,5 +127,8 @@ export async function check<Definition extends WorkflowDefinition>(
 			throw new ReplayCheckError('extra', entry.path);
 		}
 	}
+	const output = durable.value(await codec.write(implementation.definition.result, value), 'workflow result');
+	const bounds = { maximumBytes: options.maximumBytes, maximumStringCodeUnits: options.maximumBytes };
+	if (json.stringify(output, bounds) !== json.stringify(fixture.result, bounds)) throw new ReplayCheckError('result');
 	return Object.freeze({ value, matched: visited.size, opaqueControls: Object.freeze(opaqueControls) });
 }
