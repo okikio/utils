@@ -10,6 +10,7 @@
  */
 import type { Sql } from 'postgres';
 import * as sql from '@okikio/sql/postgres';
+import { fn } from '@okikio/sql/postgres';
 import type { Database, Executor } from '@okikio/sql/postgres';
 import { executor, isClient } from '@okikio/sql/postgres/postgresjs';
 
@@ -23,12 +24,12 @@ export const isPool = (source: Source): source is Sql => isClient(source);
  * Run `work` in one read-only, repeatable-read transaction, so every read sees one snapshot. Postgres.js takes the mode
  * in `begin`; any other database sets it as the transaction's first statement.
  */
-export async function readOnly<Value>(source: Source, work: (tx: Executor) => Promise<Value>): Promise<Value> {
+export async function readOnly<Value>(source: Source, work: (transaction: Executor) => Promise<Value>): Promise<Value> {
 	if (isPool(source)) {
 		return await source.begin('isolation level repeatable read read only', (native) => work(executor(native))) as Value;
 	}
-	return await source.begin(async (tx) => {
-		await sql.execute(tx, sql.select({ value: sql.fn.setLocal('transaction_read_only', 'on') }));
-		return await work(tx);
+	return await source.begin(async (transaction) => {
+		await sql.execute(transaction, sql.select({ value: fn.setLocal('transaction_read_only', 'on') }));
+		return await work(transaction);
 	}, { isolation: 'repeatable read' });
 }

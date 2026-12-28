@@ -1,0 +1,22 @@
+/** Helpers that build expressions or hold constants rather than statements. */
+export const helpers = new Set([
+	'shared.withinPaths',
+	'shared.policyFilter',
+	'shared.live',
+	'shared.clock',
+	'shared.after',
+	'shared.keyed',
+	'shared.keys',
+	'runs.row',
+	'jobs.row',
+	'maintenance.order',
+	'scopes.nodes',
+	'capacity.slot',
+	'capacity.node',
+	'capacity.borrow',
+	'capacity.session',
+	'capacity.room',
+	'claim.queue',
+	'claim.self',
+	'controls.cancellable',
+]);

@@ -98,9 +98,11 @@ Changing only `limit` is allowed.
 
 ```ts
 const first = await operations.queue({ scope: authorizedScope, limit: 50 });
-const second = first.next === null
-	? undefined
-	: await operations.queue({ scope: authorizedScope, limit: 50, after: first.next });
+const second = first.next === null ? undefined : await operations.queue({
+  scope: authorizedScope,
+  limit: 50,
+  after: first.next,
+});
 ```
 
 Each call uses one PostgreSQL repeatable-read, read-only transaction. The run metadata, totals, page, and database time
@@ -169,19 +171,20 @@ still needs its own duplicate protection.
 ```ts
 // Resume from the last page whose events the application accepted.
 let page = await operations.history(ref, {
-	limit: 50,
-	...(
-		savedCursor === undefined ? {} : { after: savedCursor }
-	),
+  limit: 50,
+  ...(
+    savedCursor === undefined ? {} : { after: savedCursor }
+  ),
 });
 
 for (;;) {
-	await application.acceptLifecycleEvents(page.items);
-	// Persist after accepting events. Re-delivery after a crash is possible; deduplicate by run + sequence.
-	await application.saveLifecycleCursor(ref, page.next);
-	// Stop this scan at its observed tail; keep next for a later poll.
-	if (!page.hasMore) break;
-	page = await operations.history(ref, { limit: 50, after: page.next! });
+  await application.acceptLifecycleEvents(page.items);
+  // Persist after accepting events. Re-delivery after a crash is possible;
+  // deduplicate by run + sequence.
+  await application.saveLifecycleCursor(ref, page.next);
+  // Stop this scan at its observed tail; keep next for a later poll.
+  if (!page.hasMore) break;
+  page = await operations.history(ref, { limit: 50, after: page.next! });
 }
 ```
 
@@ -286,14 +289,18 @@ fields such as `limit` are converted from strings only once.
 
 ```ts
 import { Hono } from 'hono';
+import { mount } from 'hono/mount';
 import * as admin from '@okikio/storage/workflow/postgres/admin';
 
 const app = new Hono();
 // Hono strips '/admin', so the handler sees '/scopes', '/runs/cancel' and so on.
-app.mount('/admin', admin.handler(admin.routes({ inspector, store }), {
-  authorize: (request, permission) => canDo(request, permission),
-  actor: (request) => userOf(request),
-}));
+app.all(
+  '/admin/*',
+  mount(admin.handler(admin.routes({ inspector, store }), {
+    authorize: (request, permission) => canDo(request, permission),
+    actor: (request) => userOf(request),
+  })),
+);
 ```
 
 A read route (`GET`, input from the query string) needs `workflow.read`. A control route (`POST`, JSON body) needs

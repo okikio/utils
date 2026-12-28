@@ -18,7 +18,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import { attempts, jobs, nodes, scopes } from '../schema/mod.ts';
 import { clock, withinPaths } from './shared.ts';
 
@@ -50,8 +50,8 @@ export function ready(
 ) {
 	return sql.select({
 		leaf: sql.coalesce(j.leaf, ''),
-		head: sql.fn.epochMilliseconds(sql.coalesce(sql.fn.min(j.available), clock)),
-		ready: sql.fn.count(),
+		head: fn.epochMilliseconds(sql.coalesce(fn.min(j.available), clock)),
+		ready: fn.count(),
 	}).from(jobs).where(
 		j.namespace.eq(namespace),
 		j.state.eq('ready'),
@@ -108,7 +108,7 @@ export function charge(
 	);
 	return sql.update(nodes, {
 		pass: sql.add(n.pass, locked.c.delta),
-		vtime: sql.fn.greatest(n.vtime, sql.coalesce(locked.c.target, n.vtime)),
+		vtime: fn.greatest(n.vtime, sql.coalesce(locked.c.target, n.vtime)),
 	}).with(locked).from(locked).where(n.namespace.eq(namespace), n.path.eq(locked.c.path));
 }
 
@@ -120,7 +120,7 @@ export function clearCharge(namespace: string, id: string) {
 /** Milliseconds since one attempt of a job started, or `null` when the attempt is not saved. */
 export function held(namespace: string, job: string, generation: number) {
 	const a = attempts.c;
-	return sql.select({ ms: sql.subtract(sql.fn.epochMilliseconds(clock), sql.fn.epochMilliseconds(a.started)) }).from(
+	return sql.select({ ms: sql.subtract(fn.epochMilliseconds(clock), fn.epochMilliseconds(a.started)) }).from(
 		attempts,
 	).where(a.namespace.eq(namespace), a.job.eq(job), a.generation.eq(generation));
 }

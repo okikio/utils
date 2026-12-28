@@ -1,6 +1,6 @@
 /** Statements: writes, reads, triggers, upserts, CTEs, JSON, keysets, functions and transactions. @module */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import { same } from './check.ts';
 import { kindsRows, t1 } from './schema.ts';
 import type { CaseType } from './types.ts';
@@ -209,8 +209,8 @@ export const cases: readonly CaseType[] = [
 			const counts = await sql.one(
 				db,
 				sql.select({
-					all: sql.fn.count(),
-					done: sql.fn.count(n.state.eq('done')),
+					all: fn.count(),
+					done: fn.count(n.state.eq('done')),
 				}).from(t.nodes),
 			);
 			same(counts, { all: 4, done: 3 }, 'count filter');
@@ -337,8 +337,8 @@ export const cases: readonly CaseType[] = [
 				db,
 				sql.select({
 					later: sql.later(sql.value(t1, types.timestamptz), 1500),
-					ms: sql.fn.epochMilliseconds(sql.value(t1, types.timestamptz)),
-					max: sql.scalar(sql.select({ m: sql.fn.max(n.id) }).from(t.nodes)),
+					ms: fn.epochMilliseconds(sql.value(t1, types.timestamptz)),
+					max: sql.scalar(sql.select({ m: fn.max(n.id) }).from(t.nodes)),
 				}),
 			);
 			if (!out || Math.abs(out.ms - (t1.epochMilliseconds + 0.456)) > 0.001) {
@@ -358,9 +358,9 @@ export const cases: readonly CaseType[] = [
 			const out = await sql.one(
 				db,
 				sql.select({
-					s: sql.fn.sum(k.small),
-					lo: sql.fn.min(k.big),
-					hi: sql.fn.max(k.at),
+					s: fn.sum(k.small),
+					lo: fn.min(k.big),
+					hi: fn.max(k.at),
 				}).from(t.kinds)
 					.where(k.id.in([1, 2, 3])),
 			);

@@ -15,15 +15,15 @@ export function registerCases() {
 		await sql`drop schema if exists utils_workflow cascade`;
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
 			ready: true,
-			status: { state: 'uninstalled', target: 8 },
-			steps: [{ to: 8, action: 'install' }],
+			status: { state: 'uninstalled', target: 9 },
+			steps: [{ to: 9, action: 'install' }],
 		});
 		expect((await sql`select to_regclass('utils_workflow.version') as value`)[0]!.value).toBe(null);
 		await Promise.all([postgres.migrate({ database: sql }), postgres.migrate({ database: sql })]);
-		expect((await sql`select version from utils_workflow.version where id`)[0]!.version).toBe(8);
+		expect((await sql`select version from utils_workflow.version where id`)[0]!.version).toBe(9);
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
 			ready: true,
-			status: { state: 'current', current: 8 },
+			status: { state: 'current', current: 9 },
 			steps: [],
 		});
 		await sql`update utils_workflow.version set version=999 where id`;
@@ -59,7 +59,7 @@ export function registerCases() {
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
 			ready: false,
 			status: { state: 'upgrade', current: 1, activeWorkers: true },
-			steps: [{ from: 1, to: 8, action: 'upgrade' }],
+			steps: [{ from: 1, to: 9, action: 'upgrade' }],
 		});
 		await expect(postgres.migrate({ database: sql })).rejects.toMatchObject({ code: 'migration_workers_active' });
 		expect((await sql`select version from utils_workflow.version where id`)[0]!.version).toBe(1);
@@ -108,9 +108,9 @@ export function registerCases() {
 		const ref = await client.trigger(Work, { value: 1 }, { scope: 'ops', key: 'active-migration' });
 		const job = (await store.take(host, [identity(Work)]))!;
 		const acquired = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
-		const holding = sql.begin(async (tx) => {
-			await tx`select id from utils_workflow.runs where namespace=${namespace} and id=${ref.id} for update`;
-			await tx`select id from utils_workflow.jobs where namespace=${namespace} and id=${job.claim.jobId} for update`;
+		const holding = sql.begin(async (transaction) => {
+			await transaction`select id from utils_workflow.runs where namespace=${namespace} and id=${ref.id} for update`;
+			await transaction`select id from utils_workflow.jobs where namespace=${namespace} and id=${job.claim.jobId} for update`;
 			acquired.resolve();
 			await release.promise;
 		});
@@ -133,11 +133,11 @@ export function registerCases() {
 	it('makes new registration wait for migration ownership and validates the resulting revision', async () => {
 		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
 		const locked = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
-		const holding = sql.begin(async (tx) => {
-			await tx`select pg_advisory_xact_lock(776161003)`;
+		const holding = sql.begin(async (transaction) => {
+			await transaction`select pg_advisory_xact_lock(776161003)`;
 			locked.resolve();
 			await release.promise;
-			await tx`update utils_workflow.version set version=999 where id`;
+			await transaction`update utils_workflow.version set version=999 where id`;
 		});
 		await locked.promise;
 		let settled = false;
@@ -157,8 +157,15 @@ export function registerCases() {
 		} finally {
 			release.resolve();
 			await holding;
-			await sql`update utils_workflow.version set version=8 where id`;
+			await sql`update utils_workflow.version set version=9 where id`;
 		}
+	});
+	it('upgrades revision eight with an empty request history', async () => {
+		await postgres.migrate({ database: sql });
+		await sql`alter table utils_workflow.runs drop column request_hash, drop column request_result`;
+		await sql`update utils_workflow.version set version=8 where id`;
+		await postgres.migrate({ database: sql });
+		expect(await sql`select request_result from utils_workflow.runs where request_hash is not null`).toHaveLength(0);
 	});
 	it('adds reservations without rewriting existing units on a revision-seven upgrade', async () => {
 		await postgres.migrate({ database: sql });
@@ -182,7 +189,7 @@ export function registerCases() {
 		await sql`update utils_workflow.version set version=6 where id`;
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
 			ready: true,
-			steps: [{ from: 6, to: 8, action: 'upgrade' }],
+			steps: [{ from: 6, to: 9, action: 'upgrade' }],
 		});
 		await postgres.migrate({ database: sql });
 		const register = (policyHashes: string[]) =>
@@ -205,11 +212,11 @@ export function registerCases() {
 		await sql`drop table utils_workflow.capacity`;
 		await sql`update utils_workflow.version set version=2 where id`;
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
-			status: { target: 8, current: 2, state: 'upgrade' },
+			status: { target: 9, current: 2, state: 'upgrade' },
 			ready: true,
 		});
 		await postgres.migrate({ database: sql });
-		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 8 });
+		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 9 });
 		const hosts = await sql`select compute,affinity from utils_workflow.hosts`;
 		for (const host of hosts) {
 			expect(host.compute).toEqual([]);
@@ -228,11 +235,11 @@ export function registerCases() {
 		await sql`update utils_workflow.runs set scope='a//b' where namespace=${namespace} and id=${ref.id}`;
 		await revisionThree();
 		expect(await postgres.planMigrations({ database: sql })).toMatchObject({
-			status: { target: 8, current: 3, state: 'upgrade' },
-			steps: [{ from: 3, to: 8, action: 'upgrade' }],
+			status: { target: 9, current: 3, state: 'upgrade' },
+			steps: [{ from: 3, to: 9, action: 'upgrade' }],
 		});
 		await postgres.migrate({ database: sql });
-		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 8 });
+		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 9 });
 		expect(await sql`select scope,priority from utils_workflow.runs where namespace=${namespace} and id=${ref.id}`)
 			.toMatchObject([{ scope: 'a%2F%2Fb', priority: 3 }]);
 		expect(
@@ -266,7 +273,7 @@ export function registerCases() {
 			.toMatchObject([{ scope: '..' }]);
 		await sql`update utils_workflow.runs set scope='dots' where namespace=${namespace} and id=${ref.id}`;
 		await postgres.migrate({ database: sql });
-		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 8 });
+		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 9 });
 	});
 	it('stops the revision-four upgrade when an escaped scope is already the scope of a run with the same key', async (t) => {
 		const { client, namespace } = await fixture(t);
@@ -279,7 +286,7 @@ export function registerCases() {
 		expect((await sql`select version from utils_workflow.version where id`)[0]!.version).toBe(3);
 		await sql`update utils_workflow.runs set scope='a' where namespace=${namespace} and id=${first.id}`;
 		await postgres.migrate({ database: sql });
-		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 8 });
+		expect(await postgres.migrationStatus({ database: sql })).toMatchObject({ state: 'current', current: 9 });
 	});
 	it('wakes listeners when a job settles and when a host drains', async (t) => {
 		const { store, client, host, namespace } = await fixture(t);
@@ -348,8 +355,8 @@ export function registerCases() {
 		const result = await store.transaction(
 			job.claim,
 			{ key: 'commit', input: 7, result: Work.result },
-			async (tx, receipt) => {
-				await tx`insert into operations_business values(${namespace},7)`;
+			async (transaction, receipt) => {
+				await transaction`insert into operations_business values(${namespace},7)`;
 				return await receipt.save(7);
 			},
 		);

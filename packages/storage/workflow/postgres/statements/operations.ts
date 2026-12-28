@@ -14,7 +14,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { changeKinds, changes, constraints, dispatches, jobs, scopes } from '../schema/mod.ts';
 import { clock } from './shared.ts';
@@ -63,7 +63,7 @@ export function record(namespace: string, entries: readonly DispatchType[], shar
 			dispatched: sql.add(d.dispatched, added.dispatched),
 			cost: sql.add(d.cost, added.cost),
 			wait_ns_sum: sql.add(d.wait_ns_sum, added.wait_ns_sum),
-			wait_ns_max: sql.fn.greatest(d.wait_ns_max, added.wait_ns_max),
+			wait_ns_max: fn.greatest(d.wait_ns_max, added.wait_ns_max),
 		},
 	});
 }
@@ -100,8 +100,8 @@ export function dispatchPage(
 /** Whether a job's leaf is in the subtree of the scope that `path` names, in any band. `''` is every leaf. */
 function under(path: typeof s.path) {
 	const each = bands.flatMap((band) => [
-		j.leaf.eq(sql.fn.concat(`band:${band}/`, path)),
-		sql.fn.startsWith(j.leaf, sql.fn.concat(`band:${band}/`, path, '/')),
+		j.leaf.eq(fn.concat(`band:${band}/`, path)),
+		fn.startsWith(j.leaf, fn.concat(`band:${band}/`, path, '/')),
 	]);
 	return each.reduce((either, next) => sql.or(either, next)) as sql.Expr<boolean, typeof jobs.key | typeof scopes.key>;
 }
@@ -109,7 +109,7 @@ function under(path: typeof s.path) {
 /** Jobs under one scope row in `state`; claimed jobs count only while their lease holds. */
 function live(state: 'ready' | 'claimed') {
 	return sql.aggregate(
-		sql.select({ count: sql.fn.count() }).from(jobs).where(
+		sql.select({ count: fn.count() }).from(jobs).where(
 			j.namespace.eq(s.namespace),
 			j.state.eq(state),
 			...(state === 'claimed' ? [j.expires.gt(clock)] : []),
@@ -134,7 +134,7 @@ export function scopePage(namespace: string, prefix: string, after: string | nul
 		claimed: live('claimed'),
 	}).from(scopes).where(
 		s.namespace.eq(namespace),
-		...(prefix === '' ? [] : [sql.or(s.path.eq(prefix), sql.fn.startsWith(s.path, `${prefix}/`))]),
+		...(prefix === '' ? [] : [sql.or(s.path.eq(prefix), fn.startsWith(s.path, `${prefix}/`))]),
 		...(after === null ? [] : [s.path.gt(after)]),
 	).orderBy(s.path).limit(limit);
 }
@@ -142,7 +142,7 @@ export function scopePage(namespace: string, prefix: string, after: string | nul
 /** Constraint rows in key order after the cursor key, with the live claims that name each key. */
 export function keyPage(namespace: string, after: string | null, limit: number) {
 	const active = sql.aggregate(
-		sql.select({ count: sql.fn.count() }).from(jobs).where(
+		sql.select({ count: fn.count() }).from(jobs).where(
 			j.namespace.eq(k.namespace),
 			j.state.eq('claimed'),
 			j.expires.gt(clock),

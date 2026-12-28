@@ -1,3 +1,4 @@
+import { env as hostEnv, execPath } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before } from 'node:test';
@@ -69,11 +70,11 @@ async function kill(child: ChildProcess): Promise<void> {
  * test; the surrounding database assertions establish the durable boundary.
  */
 async function start(namespace: string, hold?: 'rollover' | 'cleanup') {
-	const child = spawn(process.execPath, ['tests/workflows/scenarios/continuation.ts'], {
+	const child = spawn(execPath, ['tests/workflows/scenarios/continuation.ts'], {
 		cwd: root,
 		stdio: ['ignore', 'pipe', 'pipe'],
 		env: {
-			...process.env,
+			...hostEnv,
 			DATABASE_URL: databaseUrl,
 			CONTINUATION_NAMESPACE: namespace,
 			HOLD_ROLLOVER: String(hold === 'rollover'),
@@ -121,7 +122,7 @@ async function start(namespace: string, hold?: 'rollover' | 'cleanup') {
 /** Attach database setup and teardown to the enclosing suite. */
 export function lifecycle() {
 	before(async () => {
-		const supplied = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+		const supplied = hostEnv.UTILS_WORKFLOW_TEST_DATABASE_URL;
 		if (supplied !== undefined) databaseUrl = supplied;
 		else {
 			container = await new PostgreSqlContainer(

@@ -1,3 +1,4 @@
+import { env } from 'node:process';
 import { describe, it } from 'node:test';
 import { deepStrictEqual, ok, rejects, strictEqual } from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -77,9 +78,9 @@ export function registerCases() {
 			await using b = second;
 			const entered = gate(), release = gate();
 			let blockerPid = 0;
-			const blocker = database.begin(async (tx) => {
-				blockerPid = (await tx.unsafe('select pg_backend_pid() as pid'))[0]!.pid;
-				await tx.unsafe(
+			const blocker = database.begin(async (transaction) => {
+				blockerPid = (await transaction.unsafe('select pg_backend_pid() as pid'))[0]!.pid;
+				await transaction.unsafe(
 					'insert into utils_queue.policies(namespace,contract,capacity,retained,ttl) values($1,$2,10000,10000,86400000)',
 					[namespace, configuration.contract],
 				);
@@ -237,9 +238,9 @@ export function registerCases() {
 				const [claim] = await jobs.claim(ctx, { duration: { milliseconds: 350 } });
 				const entered = gate(), release = gate();
 				let blockerPid = 0;
-				const blocker = database.begin(async (tx) => {
-					blockerPid = (await tx.unsafe('select pg_backend_pid() as pid'))[0]!.pid;
-					await tx.unsafe('select id from utils_queue.items where namespace=$1 and id=$2 for update', [
+				const blocker = database.begin(async (transaction) => {
+					blockerPid = (await transaction.unsafe('select pg_backend_pid() as pid'))[0]!.pid;
+					await transaction.unsafe('select id from utils_queue.items where namespace=$1 and id=$2 for update', [
 						namespace,
 						ref.id,
 					]);
@@ -285,7 +286,7 @@ export function registerCases() {
 			await using jobs = first;
 			await using ctx = context.create({ id: 'queue-test' });
 			const ref = await jobs.add(ctx, 'crash-survivor');
-			const child = spawn(process.env.UTILS_TEST_NODE ?? 'node', [
+			const child = spawn(env.UTILS_TEST_NODE ?? 'node', [
 				'--import',
 				fileURLToPath(import.meta.resolve('@okikio/duration/polyfill')),
 				'--import',

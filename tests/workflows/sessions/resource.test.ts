@@ -1,4 +1,5 @@
 /** Real persistent authority and actual native threads/child processes; no protocol or storage mocks. */
+import { databaseUrl } from '../fixtures/database.ts';
 import { after, before, it } from 'node:test';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -10,8 +11,7 @@ import * as postgres from '@okikio/storage/session/postgres';
 import * as workflows from '@okikio/storage/workflow/postgres';
 import { checkHosts, checkSession, prepare, until } from '../../fixtures/session/scenario.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('Resource session checks requires an explicit disposable PostgreSQL database.');
+const url = databaseUrl();
 const database = postgresjs(url, { max: 12, onnotice() {} });
 before(async () => {
 	await postgres.migrate({ database });

@@ -1,4 +1,5 @@
 /** Durable event delivery and effect progress across real worker-process loss. */
+import { env as hostEnv, execPath } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before, describe, it } from 'node:test';
@@ -36,9 +37,9 @@ async function until<Value>(read: () => Promise<Value | undefined | false>): Pro
 }
 /** Launch a fresh event worker in its namespace and wait for readiness; the suite owns all children through its cleanup set. */
 async function start(namespace: string): Promise<ChildProcess> {
-	const child = spawn(process.execPath, ['tests/workflows/scenarios/events.ts'], {
+	const child = spawn(execPath, ['tests/workflows/scenarios/events.ts'], {
 		cwd: root,
-		env: { ...process.env, DATABASE_URL: databaseUrl, EVENT_NAMESPACE: namespace },
+		env: { ...hostEnv, DATABASE_URL: databaseUrl, EVENT_NAMESPACE: namespace },
 		stdio: ['ignore', 'pipe', 'pipe'],
 	});
 	children.add(child);
@@ -75,7 +76,7 @@ async function kill(child: ChildProcess): Promise<void> {
 
 describe('saved events and progress across worker replacement', () => {
 	before(async (test) => {
-		const supplied = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+		const supplied = hostEnv.UTILS_WORKFLOW_TEST_DATABASE_URL;
 		if (supplied === undefined) {
 			container = await new PostgreSqlContainer(
 				images.Postgres,

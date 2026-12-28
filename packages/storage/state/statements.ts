@@ -5,6 +5,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { fn, json } from '@okikio/sql/postgres';
 import type { SnapshotType } from '@okikio/context/state';
 import { snapshots } from './schema.ts';
 
@@ -19,7 +20,7 @@ export const rollback: sql.Ddl = sql.rollback();
 
 /** Limit each statement of this transaction. */
 export function timeout(milliseconds: number): sql.Statement<{ value: string }> {
-	return sql.select({ value: sql.fn.setLocal('statement_timeout', String(milliseconds)) });
+	return sql.select({ value: fn.setLocal('statement_timeout', String(milliseconds)) });
 }
 
 /** The current snapshot. */
@@ -47,7 +48,7 @@ export function replace(
 	return sql.update(snapshots, { snapshot }).where(
 		s.namespace.eq(namespace),
 		s.key.eq(key),
-		sql.json.text(s.snapshot, 'version').eq(expected),
+		json.text(s.snapshot, 'version').eq(expected),
 	)
 		.returning({ key: s.key });
 }

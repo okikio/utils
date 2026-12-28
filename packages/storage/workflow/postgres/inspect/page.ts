@@ -91,19 +91,19 @@ export function run(
 	});
 }
 /** Verify the entire saved identity in the same transaction as every run-specific read. */
-export async function owner(tx: Executor, ref: ReferenceType): Promise<InspectedRunType> {
-	const rows = await sql.rows(tx, statements.owner(ref.namespace, ref));
+export async function owner(transaction: Executor, ref: ReferenceType): Promise<InspectedRunType> {
+	const rows = await sql.rows(transaction, statements.owner(ref.namespace, ref));
 	if (rows.length !== 1) throw new ExecutionError('inspection_reference');
 	return run(rows[0]!);
 }
 /** Use database time for ages and one MVCC snapshot for all counts and rows returned by a method. */
 export async function snapshot<Value>(
 	database: Source,
-	read: (tx: Executor, observedAt: string, at: Temporal.Instant) => Promise<Value>,
+	read: (transaction: Executor, observedAt: string, at: Temporal.Instant) => Promise<Value>,
 ): Promise<Value> {
-	return await readOnly(database, async (tx) => {
-		await sql.execute(tx, statements.timeout);
-		const at = (await sql.one(tx, statements.observed))!.at;
-		return await read(tx, date(at)!, at);
+	return await readOnly(database, async (transaction) => {
+		await sql.execute(transaction, statements.timeout);
+		const at = (await sql.one(transaction, statements.observed))!.at;
+		return await read(transaction, date(at)!, at);
 	});
 }

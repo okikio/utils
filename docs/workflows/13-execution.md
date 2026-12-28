@@ -27,23 +27,35 @@ From the repository root, run `mise run prepare` once. Save the complete block a
 import * as context from '@okikio/context';
 import * as schema from '@okikio/schema';
 import * as workflow from '@okikio/workflow';
-const Approved = workflow.signal({ id: 'import.approved', value: schema.boolean() });
-const Import = workflow.define({
-	id: 'example.approved-import',
-	version: '1',
-	input: schema.string(),
-	result: schema.string(),
+const Approved = workflow.signal({
+  id: 'import.approved',
+  value: schema.boolean(),
 });
-const ImportLive = workflow.implement(Import, function* (ctx) {
-	const decision = yield* workflow.wait(Approved, { key: 'publish' });
-	return decision.type === 'received' && decision.value ? `Published ${ctx.input}` : 'Rejected';
+const Import = workflow.define({
+  id: 'example.approved-import',
+  version: '1',
+  input: schema.string(),
+  result: schema.string(),
+});
+const ImportLive = workflow.handler(Import, function* (ctx) {
+  const decision = yield* workflow.wait(Approved, { key: 'publish' });
+  return decision.type === 'received' && decision.value
+    ? `Published ${ctx.input}`
+    : 'Rejected';
 });
 await using owner = context.create({ id: 'approval-owner' });
 using inbox = workflow.events({ capacity: 1 });
 await using scheduler = workflow.scheduler({ events: inbox });
-await using run = await workflow.context({ definition: Import, runId: 'import-1', input: 'customer rows', ctx: owner });
+await using run = await workflow.context({
+  definition: Import,
+  runId: 'import-1',
+  input: 'customer rows',
+  ctx: owner,
+});
 await inbox.send(run.runId, Approved, true, { key: 'publish' });
-console.log(await workflow.run({ ctx: run, implementation: ImportLive, scheduler }));
+console.log(
+  await workflow.run({ ctx: run, implementation: ImportLive, scheduler }),
+);
 ```
 
 ```text output
@@ -66,19 +78,19 @@ import { Approved } from '../../tests/workflows/scenarios/events.ts';
 import { Work } from '../../tests/workflows/scenarios/execution.ts';
 
 const Import = workflow.define({
-	id: 'example.import',
-	version: '1',
-	input: Work.input,
-	result: Work.result,
-	activities: [Work],
+  id: 'example.import',
+  version: '1',
+  input: Work.input,
+  result: Work.result,
+  activities: [Work],
 });
-const ImportLive = workflow.implement(Import, function* (ctx) {
-	const rows = yield* workflow.parallel({
-		first: ctx.trigger(Work, ctx.input),
-		second: ctx.trigger(Work, { value: 2 }),
-	}, { concurrency: 2 });
-	const approval = yield* workflow.wait(Approved, { key: 'publish' });
-	return approval.type === 'received' ? rows.first + rows.second : 0;
+const ImportLive = workflow.handler(Import, function* (ctx) {
+  const rows = yield* workflow.parallel({
+    first: ctx.trigger(Work, ctx.input),
+    second: ctx.trigger(Work, { value: 2 }),
+  }, { concurrency: 2 });
+  const approval = yield* workflow.wait(Approved, { key: 'publish' });
+  return approval.type === 'received' ? rows.first + rows.second : 0;
 });
 ```
 
@@ -191,21 +203,29 @@ pooling for notifications. With transaction pooling, disable notifications and c
 ```ts
 import * as postgres from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
-import { Policy, ProgramLive, WorkLive } from '../../tests/workflows/scenarios/execution.ts';
+import {
+  Policy,
+  ProgramLive,
+  WorkLive,
+} from '../../tests/workflows/scenarios/execution.ts';
 import { Engine } from '../../tests/workflows/scenarios/events.ts';
 
-const store = postgres.open({ database, namespace: 'imports', notifications: false });
+const store = postgres.open({
+  database,
+  namespace: 'imports',
+  notifications: false,
+});
 const worker = await workflow.serve({
-	store,
-	workflows: [ProgramLive],
-	activities: [WorkLive],
-	engine: Engine,
-	resources,
-	policies: [Policy],
-	hostId: 'imports-1',
-	shutdown: stop.signal,
-	pollIntervalMs: 1000,
-	capacity: { activations: 2, activities: 4, finalizers: 1, control: 1 },
+  store,
+  workflows: [ProgramLive],
+  activities: [WorkLive],
+  engine: Engine,
+  resources,
+  policies: [Policy],
+  hostId: 'imports-1',
+  shutdown: stop.signal,
+  pollIntervalMs: 1000,
+  capacity: { activations: 2, activities: 4, finalizers: 1, control: 1 },
 });
 // The application's shutdown path runs these in order.
 await worker.drain();
@@ -231,14 +251,18 @@ Use `yield* workflow.sleep(duration)` for a relative delay and `yield* workflow.
 its branch while the runner saves or completes the instruction.
 
 ```ts
-// Relative timer. A saved run starts it once and keeps that deadline after a crash.
+// Relative timer. A saved run starts it once and keeps that deadline after a
+// crash.
 const resumed = yield * workflow.sleep({ minutes: 5 });
 
-// Absolute timer. Read the deadline from validated workflow input or a completed activity.
+// Absolute timer. Read the deadline from validated workflow input or a
+// completed activity.
 const expired = yield * workflow.sleep({ until: ctx.input.expiresAt });
 
-// Event with an optional absolute deadline. The result distinguishes delivery from timeout.
-const approval = yield * workflow.wait(Approved, { key: 'publish', until: ctx.input.expiresAt });
+// Event with an optional absolute deadline. The result distinguishes delivery
+// from timeout.
+const approval = yield *
+  workflow.wait(Approved, { key: 'publish', until: ctx.input.expiresAt });
 if (approval.type === 'timeout') return { published: false };
 ```
 
@@ -255,8 +279,12 @@ Keep normal generator composition. A small generator can wait and return a resul
 
 ```ts
 function* approve(expiresAt: string) {
-	// Approved is the event declaration from the complete example above.
-	return yield* workflow.wait({ event: Approved, key: 'publish', until: expiresAt });
+  // Approved is the event declaration from the complete example above.
+  return yield* workflow.wait({
+    event: Approved,
+    key: 'publish',
+    until: expiresAt,
+  });
 }
 
 // Inside a workflow implementation:

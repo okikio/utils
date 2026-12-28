@@ -35,8 +35,8 @@ export function registerCases() {
 		});
 		const date = new Date('2026-10-31T12:34:56Z');
 		const options = { key: 'date-v1', input, result: dates };
-		const saved = await original.transaction(job.claim, options, async (tx, receipt) => {
-			await tx`update sources set verified=true where scope=${input.scope}`;
+		const saved = await original.transaction(job.claim, options, async (transaction, receipt) => {
+			await transaction`update sources set verified=true where scope=${input.scope}`;
 			return await receipt.save(date);
 		});
 		expect(saved.value).toEqual(date);
@@ -149,10 +149,10 @@ export function registerCases() {
 		const writing = store.transaction(
 			job.claim,
 			{ key: 'guard', input, result: IdentitySchema },
-			async (tx, receipt) => {
+			async (transaction, receipt) => {
 				entered.resolve();
 				await release.promise;
-				await tx`update sources set verified=true where scope=${input.scope}`;
+				await transaction`update sources set verified=true where scope=${input.scope}`;
 				return await receipt.save(input);
 			},
 		);
@@ -196,10 +196,14 @@ export function registerCases() {
 		expect(cancelled[0]!.state).toBe('cancelled');
 		expect(cancelled[0]!.ended).not.toBeNull();
 		await expect(
-			store.transaction(job.claim, { key: 'cancelled', input, result: IdentitySchema }, async (tx, receipt) => {
-				await tx`update sources set verified=true where scope=${input.scope}`;
-				return await receipt.save(input);
-			}),
+			store.transaction(
+				job.claim,
+				{ key: 'cancelled', input, result: IdentitySchema },
+				async (transaction, receipt) => {
+					await transaction`update sources set verified=true where scope=${input.scope}`;
+					return await receipt.save(input);
+				},
+			),
 		).rejects.toMatchObject({ code: 'stale_claim' });
 		expect((await sql`select verified from sources where scope=${input.scope}`)[0]!.verified).toBe(false);
 	});
@@ -215,11 +219,15 @@ export function registerCases() {
 		const job = (await store.take(registration, [identity(Parse)]))!;
 		let escaped: postgres.Receipt<import('./scenarios/contracts.ts').IdentityType> | undefined;
 		await expect(
-			store.transaction(job.claim, { key: 'validation', input, result: IdentitySchema }, async (tx, receipt) => {
-				escaped = receipt;
-				await tx`update sources set verified=true where scope=${input.scope}`;
-				return await receipt.save({ ...input, revision: -1 });
-			}),
+			store.transaction(
+				job.claim,
+				{ key: 'validation', input, result: IdentitySchema },
+				async (transaction, receipt) => {
+					escaped = receipt;
+					await transaction`update sources set verified=true where scope=${input.scope}`;
+					return await receipt.save({ ...input, revision: -1 });
+				},
+			),
 		).rejects.toThrow();
 		expect((await sql`select verified from sources where scope=${input.scope}`)[0]!.verified).toBe(false);
 		await expect(escaped!.save(input)).rejects.toMatchObject({ code: 'receipt_closed' });

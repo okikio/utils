@@ -11,11 +11,11 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { trigger, types } from '@okikio/sql/postgres';
+import { fn, trigger, types } from '@okikio/sql/postgres';
 import { audit, hosts, instructions, jobs, name, runEvents, runs, terminal } from './tables/mod.ts';
 
 const notice = sql.declare('pg_notify', [types.text(), types.text()], types.empty);
-const clock = sql.fn.clockTimestamp();
+const clock = fn.clockTimestamp();
 const op = trigger.operation;
 
 /** Send the namespace of the changed row as a wake-up hint. */
@@ -74,7 +74,7 @@ const history = runEvents.c;
 /** The next history sequence of a run. The caller already holds the run lock, which serializes these numbers. */
 function next(namespace: sql.Expr<string, 'new'>, run: sql.Expr<string, 'new'>): sql.Expr<number, 'new'> {
 	return sql.aggregate(
-		sql.select({ next: sql.add(sql.coalesce(sql.fn.max(history.sequence), 0), 1) }).from(runEvents).where(
+		sql.select({ next: sql.add(sql.coalesce(fn.max(history.sequence), 0), 1) }).from(runEvents).where(
 			history.namespace.eq(namespace),
 			history.run.eq(run),
 		),

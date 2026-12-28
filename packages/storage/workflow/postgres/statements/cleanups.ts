@@ -7,6 +7,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { fn } from '@okikio/sql/postgres';
 import { audit, cleanups, receipts, runs } from '../schema/mod.ts';
 import { live } from './shared.ts';
 
@@ -14,7 +15,7 @@ const c = cleanups.c;
 
 /** A scope and every scope nested in it. */
 function within(scope: string): sql.Expr<boolean, typeof cleanups.key> {
-	return sql.or(c.scope.eq(scope), sql.fn.startsWith(c.scope, `${scope}/`));
+	return sql.or(c.scope.eq(scope), fn.startsWith(c.scope, `${scope}/`));
 }
 
 /** Register cleanup for later. */

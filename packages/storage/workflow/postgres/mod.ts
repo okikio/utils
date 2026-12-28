@@ -1,9 +1,11 @@
 /**
  * Save workflow jobs, progress, and receipts through an application-owned Postgres.js pool or `@okikio/sql`
- * database. Imports start no database work. @module
+ * database. Call store.jobs(policy) once and reuse that client across requests.
+ * Submit a job alone with jobs.submit. To save a record and queue the job atomically,
+ * use jobs.transaction with a stable request key. Imports start no database work. @module
  */
 export { begin, migrate, migrationStatus, open, planMigrations } from './postgresjs.ts';
-export type { AllocationType, StopType } from './store.ts';
+export type { AllocationType, JobRequest, Jobs, JobStore, JobTransaction, StopType } from './store.ts';
 export type {
 	FairnessOptionsType,
 	KeyPolicyType,

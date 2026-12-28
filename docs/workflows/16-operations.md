@@ -46,15 +46,15 @@ decision. The example assumes an already authorized `ref`, its `Definition`, and
 ```ts
 const before = await client.get(Definition, ref, { follow: true });
 const paused = await client.pause(before.ref, {
-	actor: operatorId,
-	reason: 'Inspect a delayed source before starting more work',
-	revision: before.control!.revision,
+  actor: operatorId,
+  reason: 'Inspect a delayed source before starting more work',
+  revision: before.control!.revision,
 });
 
 await client.resume(before.ref, {
-	actor: operatorId,
-	reason: 'Source recovered; continue queued work',
-	revision: paused.revision,
+  actor: operatorId,
+  reason: 'Source recovered; continue queued work',
+  revision: paused.revision,
 });
 ```
 
@@ -202,6 +202,38 @@ Reservations and stop receipts survive run pruning. Budget for one retained row 
 has no automatic receipt expiry, since a late request must never reopen a stopped launch.
 
 ## Upgrade the schema deliberately
+
+Schema revision 9 adds `request_hash` and `request_result` to each run. They record the input and policy fingerprint and the callback result for
+`jobs.transaction`. Drain workers and migrate before deploying the new clients. A deployment cannot
+reconstruct answers for writes made with the former fourth argument to `jobs.submit`. Keep the
+business table's uniqueness constraint across that transition. Pruning a run removes its request.
+
+A transaction callback runs once per attempt until a commit succeeds. Use an async function and
+await its SQL. A generator that pauses between writes would hold locks while waiting for a consumer.
+Use `workflow.handler` for resumable steps. To update a UI, observe the resolved result after commit
+or follow the worker's progress. Unsubscribing cannot undo a commit. Use an outbox for delivery that
+must survive a crash between commit and notification.
+
+For a single upload, use `await jobs.transaction(request, saveReceipt)`. This gives you the receipt
+ID and the job reference as soon as the database commits. It can reject before commit, or after
+commit if the connection drops before the reply. Retry an uncertain outcome with the same request
+while its run is retained. Keep display errors outside that retry path.
+
+If a screen needs live progress, the job reference connects the two steps. Here `signal` belongs to
+the screen. Closing it stops the polling while the worker continues.
+
+```ts
+const { job } = await jobs.transaction(request, saveReceipt);
+for await (const snapshot of jobs.watch(job, { signal })) {
+  renderProgress(snapshot);
+}
+```
+
+Use `jobs.wait(ReadReceipt, job, { signal })` to get the worker's result. Progress snapshots can
+skip intermediate updates. If an existing stream needs the upload acknowledgement itself, use
+`Observable.from(pending)` from `@okikio/observables` on the promise returned by `jobs.transaction`.
+Each subscriber sees the same single result or error. Subscribing does not start another transaction,
+retry it or report worker progress.
 
 Schema revision 8 adds a nullable allocation ID to capacity units and a separate table of launch and stop receipts.
 Existing jobs keep their claim-based behavior. A migration cannot discover processes already launched outside the

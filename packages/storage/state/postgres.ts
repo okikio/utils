@@ -59,19 +59,19 @@ export interface Options {
 export async function migrate(
 	options: { readonly database: Pool | Database; readonly signal?: AbortSignal },
 ): Promise<void> {
-	await transaction(options.database, options.signal, 5000, async (tx) => {
-		await sql.execute(tx, tables.migrationLock);
-		if ((await sql.one(tx, tables.installed))!.present) {
-			const current = await sql.one(tx, tables.stored);
+	await transaction(options.database, options.signal, 5000, async (connection) => {
+		await sql.execute(connection, tables.migrationLock);
+		if ((await sql.one(connection, tables.installed))!.present) {
+			const current = await sql.one(connection, tables.stored);
 			if (current?.revision !== tables.revision) throw new TypeError('Unsupported persistent state schema revision.');
-			if (!(await sql.one(tx, tables.complete))!.present) {
+			if (!(await sql.one(connection, tables.complete))!.present) {
 				throw new TypeError('Persistent state snapshots table is missing.');
 			}
 			return;
 		}
 		// The advisory lock belongs to this transaction, so concurrent startup cannot
 		// interleave a second install between schema creation and revision publication.
-		for (const statement of tables.install) await sql.execute(tx, statement);
+		for (const statement of tables.install) await sql.execute(connection, statement);
 	});
 }
 
@@ -115,8 +115,8 @@ export function open(options: Options): Store {
 		{
 			concurrency: 'atomic',
 			load(options: OperationOptions = {}): Promise<SnapshotType | undefined> {
-				return transaction(database, options.signal, timeout, async (tx) => {
-					return (await sql.one(tx, statements.load(namespace, key)))?.snapshot;
+				return transaction(database, options.signal, timeout, async (connection) => {
+					return (await sql.one(connection, statements.load(namespace, key)))?.snapshot;
 				});
 			},
 			/**
@@ -132,10 +132,10 @@ export function open(options: Options): Store {
 						'A state replacement requires a fresh version.',
 					);
 				}
-				return await transaction(database, signal, timeout, async (tx) => {
+				return await transaction(database, signal, timeout, async (connection) => {
 					const rows = expectedVersion === undefined
-						? await sql.rows(tx, statements.create(namespace, key, snapshot))
-						: await sql.rows(tx, statements.replace(namespace, key, snapshot, expectedVersion));
+						? await sql.rows(connection, statements.create(namespace, key, snapshot))
+						: await sql.rows(connection, statements.replace(namespace, key, snapshot, expectedVersion));
 					return rows.length === 1;
 				});
 			},
@@ -156,33 +156,33 @@ async function transaction<Value>(
 	database: Pool | Database,
 	signal: AbortSignal | undefined,
 	timeout: number,
-	work: (tx: Executor) => Promise<Value>,
+	work: (connection: Executor) => Promise<Value>,
 ): Promise<Value> {
 	signal?.throwIfAborted();
 	if (!postgres.isClient(database) || typeof (database as Partial<Reserving>).reserve !== 'function') {
-		return await postgres.toDatabase(database).begin(async (tx) => {
-			await sql.one(tx, statements.timeout(timeout));
+		return await postgres.toDatabase(database).begin(async (connection) => {
+			await sql.one(connection, statements.timeout(timeout));
 			signal?.throwIfAborted();
-			const value = await work(tx);
+			const value = await work(connection);
 			signal?.throwIfAborted();
 			return value;
 		}, { isolation: 'read committed' });
 	}
 	await using resources = new AsyncDisposableStack();
-	const connection = await (database as Reserving).reserve();
-	resources.defer(() => connection.release());
+	const reserved = await (database as Reserving).reserve();
+	resources.defer(() => reserved.release());
 	signal?.throwIfAborted();
-	const tx = postgres.executor(connection);
+	const connection = postgres.executor(reserved);
 	let committed = false;
 	resources.defer(async () => {
-		if (!committed) await sql.execute(tx, statements.rollback);
+		if (!committed) await sql.execute(connection, statements.rollback);
 	});
-	await sql.execute(tx, statements.begin);
-	await sql.one(tx, statements.timeout(timeout));
+	await sql.execute(connection, statements.begin);
+	await sql.one(connection, statements.timeout(timeout));
 	signal?.throwIfAborted();
-	const value = await work(tx);
+	const value = await work(connection);
 	signal?.throwIfAborted();
-	await sql.execute(tx, statements.commit);
+	await sql.execute(connection, statements.commit);
 	committed = true;
 	return value;
 }

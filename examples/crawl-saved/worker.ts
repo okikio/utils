@@ -1,11 +1,14 @@
 /** One bounded reader process per activity. The supervisor never retries a launch after an uncertain outcome. @module */
+import { env } from 'node:process';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import * as context from '@okikio/context';
+import * as sql from '@okikio/sql/postgres';
+import { executor } from '@okikio/sql/postgres/postgresjs';
+import type { pages } from './pages.ts';
 import * as resource from '@okikio/capability/resource';
 import * as workflow from '@okikio/workflow';
 import * as activity from '@okikio/activity';
-import type { Store } from '@okikio/storage/workflow/postgres';
+import type { JobStore, Store } from '@okikio/storage/workflow/postgres';
 import { Crawl, CrawlLive, Database, Local, Policy, Read } from './crawl.ts';
 
 /**
@@ -19,7 +22,7 @@ async function title(store: Store, claim: workflow.Claim, page: string, signal: 
 	const path = fileURLToPath(new URL('./reader.ts', import.meta.url));
 	const child = spawn('node', [path, page, id], {
 		stdio: ['ignore', 'pipe', 'inherit'],
-		env: { PATH: process.env.PATH },
+		env: { PATH: env.PATH },
 	});
 	let output = '';
 	child.stdout.setEncoding('utf8').on('data', (text: string) => {
@@ -46,45 +49,42 @@ async function title(store: Store, claim: workflow.Claim, page: string, signal: 
 }
 
 /** Write the page and its receipt together. A new worker can return a previous receipt before opening another reader. */
-function reader(namespace: string, onPage: (page: string) => void) {
-	return activity.implement(Read, {
-		async run(ctx) {
-			const store = await ctx.get(Database);
-			const claim = ctx.claim;
-			if (!claim) throw new Error('This example requires a saved workflow claim.');
-			const write = { key: 'save-title', input: ctx.input, result: Read.result };
-			const previous = await store.getReceipt(claim, write);
-			if (previous) return previous.value;
-			const value = await title(store, claim, ctx.input, ctx.signal);
-			const saved = await store.transaction(claim, write, async (tx, receipt) => {
-				const known = await receipt.get();
-				if (known !== undefined) return known;
-				await tx`insert into crawl_pages(namespace,run,page,title) values (${namespace},${claim.runId},${ctx.input},${value})`;
-				return await receipt.save(value);
-			});
-			onPage(ctx.input);
-			return saved.value;
-		},
+function reader(table: Awaited<ReturnType<typeof pages>>, onPage: (page: string) => void) {
+	return activity.handler(Read, async (ctx) => {
+		const store = await ctx.get(Database);
+		const claim = ctx.claim;
+		if (!claim) throw new Error('This example requires a saved workflow claim.');
+		const write = { key: 'save-title', input: ctx.input, result: Read.result };
+		const previous = await store.getReceipt(claim, write);
+		if (previous) return previous.value;
+		const value = await title(store, claim, ctx.input, ctx.signal);
+		const saved = await store.transaction(claim, write, async (transaction, receipt) => {
+			const known = await receipt.get();
+			if (known !== undefined) return known;
+			await sql.execute(
+				executor(transaction),
+				sql.insert(table, { namespace: store.namespace, run: claim.runId, page: ctx.input, title: value }),
+			);
+			return await receipt.save(value);
+		});
+		onPage(ctx.input);
+		return saved.value;
 	});
 }
 
 /** Register a fresh worker lifetime. Polling recovers a missed database notification. */
-export async function start(store: Store, namespace: string, onPage: (page: string) => void) {
-	const client = workflow.client({ store, policy: Policy });
+export async function start(store: JobStore, table: Awaited<ReturnType<typeof pages>>, onPage: (page: string) => void) {
+	const client = store.jobs(Policy);
 	const ref = await client.submit(Crawl, {}, { scope: 'tutorial', key: 'site-v1' });
 	console.log(JSON.stringify({ accepted: ref.id }));
 	const hostId = 'reader-' + crypto.randomUUID();
-	await using owner = context.create({ id: hostId });
-	await using resources = resource.create(
-		resource.implementations(resource.implement(Database, { create: () => store })),
-		{ ctx: owner, host: {} },
-	);
+	await using resources = await resource.open(resource.borrow(Database, store));
 	await using worker = await workflow.serve({
 		store,
-		resources,
+		resources: resources.collection,
 		engine: Local,
 		policies: [Policy],
-		activities: [reader(namespace, onPage)],
+		activities: [reader(table, onPage)],
 		workflows: [CrawlLive],
 		hostId,
 		compute: { id: hostId, generation: 1, parent: 'site', ancestors: [{ id: 'site', generation: 1, capacity: 1 }] },

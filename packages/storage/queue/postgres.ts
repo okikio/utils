@@ -48,14 +48,14 @@ import * as statements from './statements.ts';
 
 /** Apply the queue schema atomically. Future revisions reject before any schema changes. */
 export async function migrate(options: { readonly database: Pool | Database }): Promise<void> {
-	await postgres.toDatabase(options.database).begin(async (tx) => {
-		await sql.execute(tx, tables.migrationLock);
-		for (const statement of tables.prepare) await sql.execute(tx, statement);
-		const stored = (await sql.one(tx, tables.stored))?.revision;
+	await postgres.toDatabase(options.database).begin(async (transaction) => {
+		await sql.execute(transaction, tables.migrationLock);
+		for (const statement of tables.prepare) await sql.execute(transaction, statement);
+		const stored = (await sql.one(transaction, tables.stored))?.revision;
 		if (stored === undefined || !tables.supported.includes(stored)) {
 			throw new Error('Unsupported persistent queue schema revision.');
 		}
-		for (const statement of tables.install) await sql.execute(tx, statement);
+		for (const statement of tables.install) await sql.execute(transaction, statement);
 	}, { isolation: 'read committed' });
 }
 
@@ -93,21 +93,21 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 			if (key !== undefined) text(key, 'queue key', 512);
 			const priority = integer(options.priority ?? 0, 'queue priority');
 			const value = this.#ownerState.json(await codec.write(this.#ownerState.options.input, input));
-			const admitted = await this.#ownerState.transaction(signal, async (tx) => {
-				await this.#ownerState.lockPolicy(tx, signal);
-				await this.#ownerState.prune(tx, 1000, signal);
+			const admitted = await this.#ownerState.transaction(signal, async (transaction) => {
+				await this.#ownerState.lockPolicy(transaction, signal);
+				await this.#ownerState.prune(transaction, 1000, signal);
 				if (key !== undefined) {
 					const prior = await this.#ownerState.one(
-						tx,
+						transaction,
 						statements.keyed(this.#ownerState.options.namespace, key),
 						signal,
 					);
 					if (prior) return { ref: Object.freeze({ id: prior.id }), added: false };
 				}
-				await this.#ownerState.admit(tx, signal);
+				await this.#ownerState.admit(transaction, signal);
 				const id = crypto.randomUUID();
 				await this.#ownerState.run(
-					tx,
+					transaction,
 					statements.add({
 						namespace: this.#ownerState.options.namespace,
 						id,
@@ -184,10 +184,10 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 	redrive(ctx: Context, ref: QueueReference, options: QueueRedriveOptions): Promise<QueueReference> {
 		return this.#ownerState.perform(ctx, async (signal) => {
 			text(options.key, 'redrive key', 512);
-			const admitted = await this.#ownerState.transaction(signal, async (tx) => {
-				await this.#ownerState.lockPolicy(tx, signal);
+			const admitted = await this.#ownerState.transaction(signal, async (transaction) => {
+				await this.#ownerState.lockPolicy(transaction, signal);
 				const source = await this.#ownerState.one(
-					tx,
+					transaction,
 					statements.item(this.#ownerState.options.namespace, ref.id),
 					signal,
 				);
@@ -196,7 +196,7 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 					throw new TypeError('Redrive requires a retained failed or cancelled item.');
 				}
 				const prior = await this.#ownerState.one(
-					tx,
+					transaction,
 					statements.keyed(this.#ownerState.options.namespace, options.key),
 					signal,
 				);
@@ -204,10 +204,10 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 					if (prior.redriven_from !== ref.id) throw new TypeError('Redrive key belongs to another logical item.');
 					return { ref: Object.freeze({ id: prior.id }), added: false };
 				}
-				await this.#ownerState.admit(tx, signal);
+				await this.#ownerState.admit(transaction, signal);
 				const id = crypto.randomUUID();
 				await this.#ownerState.run(
-					tx,
+					transaction,
 					statements.redrive(this.#ownerState.options.namespace, ref.id, id, options.key),
 					signal,
 				);
@@ -229,9 +229,9 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 			if (options.wait) this.#ownerState.admitWait('claims');
 			try {
 				while (true) {
-					const claims = await this.#ownerState.transaction(signal, async (tx) => {
+					const claims = await this.#ownerState.transaction(signal, async (transaction) => {
 						const rows = await this.#ownerState.rows(
-							tx,
+							transaction,
 							statements.claim({
 								namespace: this.#ownerState.options.namespace,
 								...(options.ref === undefined ? {} : { ref: options.ref.id }),
@@ -317,10 +317,10 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 			}
 			const delay = elapsed(options.delay ?? { milliseconds: 0 }, 'retry delay', true);
 			const priority = options.priority === undefined ? undefined : integer(options.priority, 'queue priority');
-			const rows = await this.#ownerState.transaction(signal, async (tx) => {
-				await this.#ownerState.lockClaim(tx, claim, signal);
+			const rows = await this.#ownerState.transaction(signal, async (transaction) => {
+				await this.#ownerState.lockClaim(transaction, claim, signal);
 				const rows = await this.#ownerState.rows(
-					tx,
+					transaction,
 					statements.retry(this.#ownerState.options.namespace, claim, {
 						delay,
 						...(options.availableAt === undefined ? {} : { available: options.availableAt }),
@@ -346,24 +346,24 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 			const message = reason === undefined ? null : fault.message(reason).slice(0, 2048);
 			const claim = 'itemId' in owner ? owner : undefined;
 			const id = claim?.itemId ?? owner.id;
-			const changed = await this.#ownerState.transaction(signal, async (tx) => {
-				await this.#ownerState.lockPolicy(tx, signal);
-				if (claim !== undefined) await this.#ownerState.lockClaim(tx, claim, signal);
+			const changed = await this.#ownerState.transaction(signal, async (transaction) => {
+				await this.#ownerState.lockPolicy(transaction, signal);
+				if (claim !== undefined) await this.#ownerState.lockClaim(transaction, claim, signal);
 				const rows = await this.#ownerState.rows(
-					tx,
+					transaction,
 					statements.cancel(this.#ownerState.options.namespace, id, message, claim),
 					signal,
 				);
 				if (!rows.length) {
 					if (claim !== undefined) throw new StaleClaimError(id, claim.id);
 					const prior = await this.#ownerState.one(
-						tx,
+						transaction,
 						statements.exists(this.#ownerState.options.namespace, id),
 						signal,
 					);
 					if (!prior) throw new QueueItemNotFoundError(id);
 				}
-				await this.#ownerState.prune(tx, 1000, signal);
+				await this.#ownerState.prune(transaction, 1000, signal);
 				return rows.length > 0;
 			});
 			if (changed) this.#ownerState.emit({ type: 'cancelled', itemId: id });
@@ -396,10 +396,10 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 	): Promise<QueueClaim<ContractOutput<Input>>> {
 		return this.#ownerState.perform(ctx, async (signal) => {
 			const milliseconds = elapsed(duration, 'renewal duration');
-			const renewed = await this.#ownerState.transaction(signal, async (tx) => {
-				await this.#ownerState.lockClaim(tx, claim, signal);
+			const renewed = await this.#ownerState.transaction(signal, async (transaction) => {
+				await this.#ownerState.lockClaim(transaction, claim, signal);
 				const rows = await this.#ownerState.rows(
-					tx,
+					transaction,
 					statements.renew(this.#ownerState.options.namespace, claim, milliseconds),
 					signal,
 				);
@@ -441,9 +441,9 @@ class PostgresQueue<Input extends Contract, Output extends Contract>
 		return this.#ownerState.perform(
 			undefined,
 			(signal) =>
-				this.#ownerState.transaction(signal, async (tx) => {
-					await this.#ownerState.lockPolicy(tx, signal);
-					return await this.#ownerState.prune(tx, pruneLimit(options?.limit), signal);
+				this.#ownerState.transaction(signal, async (transaction) => {
+					await this.#ownerState.lockPolicy(transaction, signal);
+					return await this.#ownerState.prune(transaction, pruneLimit(options?.limit), signal);
 				}),
 		);
 	}

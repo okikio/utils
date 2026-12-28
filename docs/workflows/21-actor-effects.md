@@ -27,46 +27,52 @@ import * as delivery from '@okikio/storage/outbox/effect';
 
 const Total = effects.define({ id: 'cart.total.v1', value: schema.number() });
 const Cart = actors.define({
-	kind: 'cart',
-	version: '1',
-	state: schema.number(),
-	message: schema.number(),
-	reply: schema.number(),
-	initial: 0,
-	effects: [Total],
-	receive(total, quantity) {
-		const next = total + quantity;
-		return { state: next, reply: next, effects: [actors.effect(Total, next)] };
-	},
+  kind: 'cart',
+  version: '1',
+  state: schema.number(),
+  message: schema.number(),
+  reply: schema.number(),
+  initial: 0,
+  effects: [Total],
+  receive(total, quantity) {
+    const next = total + quantity;
+    return { state: next, reply: next, effects: [actors.effect(Total, next)] };
+  },
 });
 
 const url = process.env.UTILS_TEST_DATABASE_URL;
-if (!url) throw new Error('Set UTILS_TEST_DATABASE_URL to a disposable PostgreSQL database.');
+if (!url) {
+  throw new Error(
+    'Set UTILS_TEST_DATABASE_URL to a disposable PostgreSQL database.',
+  );
+}
 const database = postgresjs(url, { onnotice() {} });
 try {
-	await postgres.migrate({ database });
-	await outbox.migrate({ database });
-	await database`create table if not exists cart_effect_example (key text primary key, total double precision)`;
-	const scope = crypto.randomUUID();
-	const policy = { namespace: scope };
-	const store = postgres.open({ database, outbox: policy });
-	const box = outbox.open({ database, ...policy });
-	const cart = actors.open(Cart, { scope, id: 'cart-42', store });
-	const ticket = await cart.submit(7, { key: 'add-item' });
-	await actors.step(Cart, { scope, store });
-	const result = await cart.status(ticket);
-	if (result.type !== 'committed') throw new Error('Expected the committed cart reply.');
-	console.log(result.reply);
+  await postgres.migrate({ database });
+  await outbox.migrate({ database });
+  await database`create table if not exists cart_effect_example (key text primary key, total double precision)`;
+  const scope = crypto.randomUUID();
+  const policy = { namespace: scope };
+  const store = postgres.open({ database, outbox: policy });
+  const box = outbox.open({ database, ...policy });
+  const cart = actors.open(Cart, { scope, id: 'cart-42', store });
+  const ticket = await cart.submit(7, { key: 'add-item' });
+  await actors.step(Cart, { scope, store });
+  const result = await cart.status(ticket);
+  if (result.type !== 'committed') {
+    throw new Error('Expected the committed cart reply.');
+  }
+  console.log(result.reply);
 
-	const save = effects.implement(Total, async (_, occurrence) => {
-		await database`insert into cart_effect_example values (${occurrence.key}, ${occurrence.value})
+  const save = effects.handler(Total, async (_, occurrence) => {
+    await database`insert into cart_effect_example values (${occurrence.key}, ${occurrence.value})
 			on conflict do nothing`;
-	});
-	await using ctx = context.create({ id: 'cart-relay' });
-	const batch = await delivery.dispatch(ctx, box, [save], { limit: 8 });
-	console.log(batch.accepted);
+  });
+  await using ctx = context.create({ id: 'cart-relay' });
+  const batch = await delivery.dispatch(ctx, box, [save], { limit: 8 });
+  console.log(batch.accepted);
 } finally {
-	await database.end();
+  await database.end();
 }
 ```
 

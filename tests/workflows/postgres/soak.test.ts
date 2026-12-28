@@ -1,4 +1,5 @@
 /** Opt-in elapsed-time checks: bounded SQL writes and renewable claims across primary loss. @module */
+import process from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { it } from 'node:test';

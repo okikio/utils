@@ -57,7 +57,12 @@ export function iso(instant: Temporal.Instant): string {
 }
 
 /** Tracks only transactions admitted through begin; query-shaped foreign objects cannot join. */
-export const transactions = new WeakMap<object, { database: Source; active: boolean }>();
+export const transactions = new WeakMap<object, {
+	database: Source;
+	active: boolean;
+	/** A job transaction replays its saved answer before the callback. Only a new job may commit after it. */
+	mode: 'join' | 'submit';
+}>();
 
 /**
  * Open a transaction that `client.in(tx)` can join.
@@ -65,18 +70,27 @@ export const transactions = new WeakMap<object, { database: Source; active: bool
  * A transaction from another database, or one used after this callback exits, is rejected.
  * On a Postgres.js pool `tx` is the native transaction; on any other database it is an `Executor`.
  */
-export function begin<Value>(database: Sql, callback: (tx: Transaction) => Promise<Value>): Promise<Value>;
+export function begin<Value>(database: Sql, callback: (transaction: Transaction) => Promise<Value>): Promise<Value>;
 
 /** Open a transaction on any other database. `tx` is an `Executor` that `client.in(tx)` can join. */
-export function begin<Value>(database: Database, callback: (tx: Executor) => Promise<Value>): Promise<Value>;
+export function begin<Value>(database: Database, callback: (transaction: Executor) => Promise<Value>): Promise<Value>;
 
 /** Run the callback inside a transaction owned by the supplied database. */
-export async function begin<Value>(database: Source, callback: (tx: never) => Promise<Value>): Promise<Value> {
-	const work = async (tx: Tx) => {
-		const lifetime = { database, active: true };
-		transactions.set(tx, lifetime);
+export async function begin<Value>(database: Source, callback: (transaction: never) => Promise<Value>): Promise<Value> {
+	return await transact(database, 'join', (transaction) => callback(transaction as never));
+}
+
+/** Both entry points register the identical native transaction for the callback lifetime. */
+export async function transact<Value>(
+	database: Source,
+	mode: 'join' | 'submit',
+	callback: (transaction: Tx) => Promise<Value>,
+): Promise<Value> {
+	const work = async (transaction: Tx) => {
+		const lifetime = { database, active: true, mode };
+		transactions.set(transaction, lifetime);
 		try {
-			return await callback(tx as never);
+			return await callback(transaction);
 		} finally {
 			lifetime.active = false;
 		}

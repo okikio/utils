@@ -1,3 +1,4 @@
+import { env as hostEnv, execPath } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before } from 'node:test';
@@ -50,11 +51,11 @@ async function start(
 	namespace: string,
 	options: { notifications?: boolean; poll?: number; trace?: boolean; short?: boolean } = {},
 ): Promise<ChildProcess> {
-	const child = spawn(process.execPath, ['tests/workflows/scenarios/execution.ts'], {
+	const child = spawn(execPath, ['tests/workflows/scenarios/execution.ts'], {
 		cwd: root,
 		stdio: ['ignore', 'pipe', 'pipe'],
 		env: {
-			...process.env,
+			...hostEnv,
 			DATABASE_URL: databaseUrl,
 			EXECUTION_NAMESPACE: namespace,
 			SHORT_BRANCH: String(options.short ?? false),
@@ -151,7 +152,7 @@ async function runLocal(
 /** Attach database setup and teardown to the enclosing suite. */
 export function lifecycle() {
 	before(async () => {
-		const supplied = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+		const supplied = hostEnv.UTILS_WORKFLOW_TEST_DATABASE_URL;
 		if (supplied !== undefined) databaseUrl = supplied;
 		else {
 			container = await new PostgreSqlContainer(

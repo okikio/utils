@@ -32,16 +32,16 @@ export function registerCases() {
 			revision: 1,
 			digest: await digest('name\nAda'),
 		};
-		await expect(postgres.begin(sql, async (tx) => {
-			await tx`insert into sources(scope,id,revision,digest,body) values (${input.scope},${input.source},1,${input.digest},'name\nAda')`;
-			await client.in(tx).submit(Parse, input, { scope: input.scope, key: 'rollback' });
+		await expect(postgres.begin(sql, async (transaction) => {
+			await transaction`insert into sources(scope,id,revision,digest,body) values (${input.scope},${input.source},1,${input.digest},'name\nAda')`;
+			await client.in(transaction).submit(Parse, input, { scope: input.scope, key: 'rollback' });
 			throw new Error('rollback');
 		})).rejects.toThrow('rollback');
 		expect(await sql`select id from sources where scope=${input.scope}`).toHaveLength(0);
 		expect(await sql`select id from utils_workflow.runs where namespace=${store.namespace}`).toHaveLength(0);
 		let ended: unknown;
-		await postgres.begin(sql, async (tx) => {
-			ended = tx;
+		await postgres.begin(sql, async (transaction) => {
+			ended = transaction;
 		});
 		await expect(client.in(ended).submit(Parse, input, { scope: input.scope, key: 'ended' })).rejects.toMatchObject({
 			code: 'transaction_binding',
@@ -54,7 +54,8 @@ export function registerCases() {
 			await expect(
 				postgres.begin(
 					other,
-					async (tx) => await client.in(tx).submit(Parse, input, { scope: input.scope, key: 'foreign' }),
+					async (transaction) =>
+						await client.in(transaction).submit(Parse, input, { scope: input.scope, key: 'foreign' }),
 				),
 			).rejects.toMatchObject({ code: 'transaction_binding' });
 		} finally {
@@ -319,18 +320,18 @@ export function registerCases() {
 		}, 5000);
 		const job = (await store.take(registration, [identity(Parse)]))!;
 		const write = { key: 'test-v1', input, result: IdentitySchema };
-		await expect(store.transaction(job.claim, write, async (tx) => {
-			await tx`update sources set verified=true where scope=${input.scope}`;
+		await expect(store.transaction(job.claim, write, async (transaction) => {
+			await transaction`update sources set verified=true where scope=${input.scope}`;
 			return { value: input };
 		})).rejects.toMatchObject({ code: 'receipt_return' });
 		expect((await sql`select verified from sources where scope=${input.scope}`)[0]!.verified).toBe(false);
 		let callbacks = 0;
 		for (let pass = 0; pass < 2; pass++) {
-			await store.transaction(job.claim, write, async (tx, receipt) => {
+			await store.transaction(job.claim, write, async (transaction, receipt) => {
 				callbacks++;
 				const saved = await receipt.get();
 				if (saved) return saved;
-				await tx`update sources set verified=true where scope=${input.scope}`;
+				await transaction`update sources set verified=true where scope=${input.scope}`;
 				return await receipt.save(input);
 			});
 		}

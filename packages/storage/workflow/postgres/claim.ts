@@ -46,8 +46,8 @@ export interface FairBatchType {
 	readonly take: (candidate: CandidateType) => Promise<JobType | undefined>;
 }
 
-function readCandidates(tx: Tx, namespace: string, filter: Parameters<typeof jobs.candidates>[1]) {
-	return rows(tx, jobs.candidates(namespace, filter));
+function readCandidates(transaction: Tx, namespace: string, filter: Parameters<typeof jobs.candidates>[1]) {
+	return rows(transaction, jobs.candidates(namespace, filter));
 }
 
 /** The tree of one claim and the policies of the scopes in it. */
@@ -61,14 +61,14 @@ export interface FrontierType {
  * ready work. A scope that is paused or whose rate has no start due holds its whole subtree for this batch.
  */
 export async function frontier(
-	tx: Tx,
+	transaction: Tx,
 	namespace: string,
 	lanes: readonly string[],
 	finalizer: boolean | undefined,
 	room: number,
 	policyHashes?: readonly string[],
 ): Promise<FrontierType | undefined> {
-	const ready = await rows(tx, claim.ready(namespace, lanes, finalizer, policyHashes));
+	const ready = await rows(transaction, claim.ready(namespace, lanes, finalizer, policyHashes));
 	if (ready.length === 0) return undefined;
 	// Wide queues often have few charged nodes and no custom policies. Read those rows directly
 	// instead of sending every path back to PostgreSQL. At the limit we cannot know whether
@@ -76,12 +76,12 @@ export async function frontier(
 	const limit = 256;
 	const wide = room === 1 && ready.length > limit;
 	const selected = wide ? undefined : paths(ready.map((entry) => entry.leaf));
-	let states = await rows(tx, claim.states(namespace, selected?.nodes ?? { limit }));
-	let policies = await scopePolicies(tx, namespace, selected?.scopes ?? { limit });
+	let states = await rows(transaction, claim.states(namespace, selected?.nodes ?? { limit }));
+	let policies = await scopePolicies(transaction, namespace, selected?.scopes ?? { limit });
 	if (wide && (states.length === limit || policies.size === limit)) {
 		const { nodes, scopes } = paths(ready.map((entry) => entry.leaf));
-		if (states.length === limit) states = await rows(tx, claim.states(namespace, nodes));
-		if (policies.size === limit) policies = await scopePolicies(tx, namespace, scopes);
+		if (states.length === limit) states = await rows(transaction, claim.states(namespace, nodes));
+		if (policies.size === limit) policies = await scopePolicies(transaction, namespace, scopes);
 	}
 	// Filter whole-batch pauses before building the tree. Removing one tenant at a time
 	// would rescan every sibling for its oldest job after each pause.
@@ -224,14 +224,14 @@ export async function fairBatch(batch: FairBatchType, found: FrontierType): Prom
 }
 
 /** Add `cost` units to the pass of every node above `leaf`, in path order so it cannot deadlock with a claim. */
-async function adjust(tx: Tx, namespace: string, leaf: string, cost: number): Promise<void> {
+async function adjust(transaction: Tx, namespace: string, leaf: string, cost: number): Promise<void> {
 	if (cost === 0) return;
 	const scopes = paths([leaf]).scopes;
-	const weights = scopes.length === 0 ? [] : await rows(tx, claim.weights(namespace, scopes));
+	const weights = scopes.length === 0 ? [] : await rows(transaction, claim.weights(namespace, scopes));
 	const nodes = lineage(leaf, new Map(weights.map((row) => [row.path, row.weight])));
 	// A single lineage runs from the queue to the band. Reverse it to lock ancestors first.
 	const changes = nodes.reverse().map(({ path, weight }) => ({ path, pass: fair.step(cost, weight) }));
-	await exec(tx, claim.charge(namespace, changes));
+	await exec(transaction, claim.charge(namespace, changes));
 }
 
 /**
@@ -240,7 +240,7 @@ async function adjust(tx: Tx, namespace: string, leaf: string, cost: number): Pr
  * one slow job cannot freeze its tenant.
  */
 export async function settle(
-	tx: Tx,
+	transaction: Tx,
 	namespace: string,
 	job: {
 		readonly id: string;
@@ -252,23 +252,23 @@ export async function settle(
 	expected: Map<string, number>,
 ): Promise<void> {
 	if (job.leaf === null || job.charged === null) return;
-	const ms = (await one(tx, claim.held(namespace, job.id, job.generation)))?.ms;
+	const ms = (await one(transaction, claim.held(namespace, job.id, job.generation)))?.ms;
 	if (ms === undefined || ms === null) return;
 	const group = job.lane ?? '';
 	const delta = fair.correct(job.charged, ms, expected.get(group) ?? ms);
 	expected.set(group, fair.average(expected.get(group), ms));
-	await adjust(tx, namespace, job.leaf, delta);
+	await adjust(transaction, namespace, job.leaf, delta);
 }
 
 /**
  * Return the charge of a lost claim whose job is ready again, so the job's next claim is its only charge. A lost claim
  * whose job ends or blocks keeps its charge.
  */
-export async function refund(tx: Tx, namespace: string, job: string): Promise<void> {
-	const row = await one(tx, claim.status(namespace, job));
+export async function refund(transaction: Tx, namespace: string, job: string): Promise<void> {
+	const row = await one(transaction, claim.status(namespace, job));
 	if (row === undefined || row.state !== 'ready' || row.leaf === null || row.charged === null) return;
-	await adjust(tx, namespace, row.leaf, -row.charged);
-	await exec(tx, claim.clearCharge(namespace, job));
+	await adjust(transaction, namespace, row.leaf, -row.charged);
+	await exec(transaction, claim.clearCharge(namespace, job));
 }
 
 /**
@@ -280,15 +280,15 @@ export async function refund(tx: Tx, namespace: string, job: string): Promise<vo
  * siblings that have ready runs, so it gets its share at once with no saved credit.
  */
 export async function nextRun(
-	tx: Tx,
+	transaction: Tx,
 	namespace: string,
 	definitions: readonly unknown[],
 	policyHashes?: readonly string[],
 ) {
-	const groups = await rows(tx, runs.readyScopes(namespace, definitions, policyHashes));
+	const groups = await rows(transaction, runs.readyScopes(namespace, definitions, policyHashes));
 	if (groups.length === 0) return undefined;
 	const all = new Set(groups.flatMap((group) => prefixes(group.scope)));
-	const tops = new Map((await rows(tx, claim.bands(namespace, [...all]))).map((row) => [row.path, row.band!]));
+	const tops = new Map((await rows(transaction, claim.bands(namespace, [...all]))).map((row) => [row.path, row.band!]));
 	const leaves = new Map<string, { scope: string; priorities: number[]; head: number; ready: number }>();
 	for (const group of groups) {
 		const top = Math.max(...prefixes(group.scope).map((path) => tops.get(path) ?? 0));
@@ -300,8 +300,8 @@ export async function nextRun(
 		leaves.set(leaf, entry);
 	}
 	const found = paths([...leaves.keys()]);
-	const states = await rows(tx, claim.activations(namespace, found.nodes));
-	const weights = found.scopes.length === 0 ? [] : await rows(tx, claim.weights(namespace, found.scopes));
+	const states = await rows(transaction, claim.activations(namespace, found.nodes));
+	const weights = found.scopes.length === 0 ? [] : await rows(transaction, claim.weights(namespace, found.scopes));
 	const tree = new Tree(
 		[...leaves].map(([leaf, entry]) => ({ leaf, head: entry.head, ready: entry.ready })),
 		states,
@@ -310,16 +310,16 @@ export async function nextRun(
 	tree.level();
 	for (let node = tree.choose(); node !== undefined; node = tree.choose()) {
 		const entry = leaves.get(node.leaf!)!;
-		const run = await one(tx, runs.ready(namespace, definitions, entry, policyHashes));
+		const run = await one(transaction, runs.ready(namespace, definitions, entry, policyHashes));
 		if (run === undefined) {
 			tree.exhaust(node);
 			continue;
 		}
 		// Save the leaf's nodes first: a run's first activation can come before any of its jobs saved them.
-		await exec(tx, scopes.ensure(namespace, scopes.nodes(claim.queue(node.leaf!))));
+		await exec(transaction, scopes.ensure(namespace, scopes.nodes(claim.queue(node.leaf!))));
 		tree.charge(node, 1);
 		for (const change of tree.changes()) {
-			if (change.pass !== 0) await exec(tx, claim.activate(namespace, change.path, change.pass));
+			if (change.pass !== 0) await exec(transaction, claim.activate(namespace, change.path, change.pass));
 		}
 		return run;
 	}

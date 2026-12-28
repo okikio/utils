@@ -65,7 +65,7 @@ export interface CancelResultType {
 /** What a control needs from the store. */
 export interface ControlHostType {
 	readonly scope: StoreScopeType;
-	transaction<Value>(work: (tx: Tx) => Promise<Value>): Promise<Value>;
+	transaction<Value>(work: (transaction: Tx) => Promise<Value>): Promise<Value>;
 	reference(ref: ReferenceType): void;
 	matches(run: RunType, ref: ReferenceType): void;
 	cancel(ref: ReferenceType, by: AuditType, batch: string): Promise<'requested' | 'too_late'>;
@@ -98,14 +98,14 @@ export async function configureScope(
 	who?: AuditType,
 ): Promise<{ readonly revision: number }> {
 	const row = scopeOf(policy), by = who === undefined ? undefined : audit(who), namespace = host.scope.namespace;
-	return await host.transaction(async (tx) => {
-		const before = (await one(tx, controls.scopeRevision(namespace, scope)))?.revision ?? 0;
+	return await host.transaction(async (transaction) => {
+		const before = (await one(transaction, controls.scopeRevision(namespace, scope)))?.revision ?? 0;
 		check(by?.revision, before);
-		await exec(tx, limits.configureScope(namespace, scope, row));
-		const revision = (await one(tx, controls.scopeRevision(namespace, scope)))!.revision;
+		await exec(transaction, limits.configureScope(namespace, scope, row));
+		const revision = (await one(transaction, controls.scopeRevision(namespace, scope)))!.revision;
 		if (by !== undefined) {
 			await exec(
-				tx,
+				transaction,
 				operations.change({ namespace, kind: 'scope', target: scope, action: 'configure', ...by, detail: row }),
 			);
 		}
@@ -124,14 +124,14 @@ export async function configureConstraint(
 		throw new RangeError('A constraint key has 1 to 256 characters.');
 	}
 	const row = limitsOf(policy), by = who === undefined ? undefined : audit(who), namespace = host.scope.namespace;
-	return await host.transaction(async (tx) => {
-		const before = (await one(tx, controls.keyRevision(namespace, key)))?.revision ?? 0;
+	return await host.transaction(async (transaction) => {
+		const before = (await one(transaction, controls.keyRevision(namespace, key)))?.revision ?? 0;
 		check(by?.revision, before);
-		await exec(tx, limits.configureKey(namespace, key, row));
-		const revision = (await one(tx, controls.keyRevision(namespace, key)))!.revision;
+		await exec(transaction, limits.configureKey(namespace, key, row));
+		const revision = (await one(transaction, controls.keyRevision(namespace, key)))!.revision;
 		if (by !== undefined) {
 			await exec(
-				tx,
+				transaction,
 				operations.change({ namespace, kind: 'constraint', target: key, action: 'configure', ...by, detail: row }),
 			);
 		}
@@ -142,12 +142,12 @@ export async function configureConstraint(
 /** Stop new claims on a host's current generation. Its running claims keep their leases. */
 export async function drainHost(host: ControlHostType, id: string, who: AuditType): Promise<{ generation: number }> {
 	const by = audit(who), namespace = host.scope.namespace;
-	return await host.transaction(async (tx) => {
-		const found = await one(tx, controls.host(namespace, id));
+	return await host.transaction(async (transaction) => {
+		const found = await one(transaction, controls.host(namespace, id));
 		if (found === undefined) throw new ExecutionError('not_found');
-		await exec(tx, hosts.drain(namespace, { id, generation: found.generation }));
+		await exec(transaction, hosts.drain(namespace, { id, generation: found.generation }));
 		await exec(
-			tx,
+			transaction,
 			operations.change({
 				namespace,
 				kind: 'host',
@@ -168,8 +168,8 @@ export async function drainHost(host: ControlHostType, id: string, who: AuditTyp
 export async function rerun(host: ControlHostType, ref: ReferenceType, who: AuditType): Promise<ReferenceType> {
 	host.reference(ref);
 	const by = audit(who);
-	return await host.transaction(async (tx) => {
-		const run = await readRun(host.scope, tx, ref.id, true);
+	return await host.transaction(async (transaction) => {
+		const run = await readRun(host.scope, transaction, ref.id, true);
 		host.matches(run, ref);
 		check(by.revision, run.control.revision);
 		if (!['completed', 'failed', 'cancelled'].includes(run.state) || run.parent !== null) {
@@ -178,7 +178,7 @@ export async function rerun(host: ControlHostType, ref: ReferenceType, who: Audi
 				'Only a root run that completed, failed or was cancelled can run again.',
 			);
 		}
-		const next = await acceptQueued(host.scope, tx, {
+		const next = await acceptQueued(host.scope, transaction, {
 			definition: { kind: run.kind, id: run.definition, version: run.version },
 			input: run.input as never,
 			policy: run.policy,
@@ -188,7 +188,7 @@ export async function rerun(host: ControlHostType, ref: ReferenceType, who: Audi
 			...(run.location === undefined ? {} : { location: run.location }),
 		});
 		await exec(
-			tx,
+			transaction,
 			cleanups.decide({
 				namespace: host.scope.namespace,
 				id: crypto.randomUUID(),
@@ -214,20 +214,20 @@ export async function promote(
 	host.reference(ref);
 	if (![1, 2, 3, 4, 5].includes(band)) throw new RangeError('band must be 1 to 5.');
 	const by = audit(who), namespace = host.scope.namespace;
-	return await host.transaction(async (tx) => {
-		const run = await readRun(host.scope, tx, ref.id, true);
+	return await host.transaction(async (transaction) => {
+		const run = await readRun(host.scope, transaction, ref.id, true);
 		host.matches(run, ref);
 		check(by.revision, run.control.revision);
-		const found = await one(tx, controls.job(namespace, run.id, uuid(job)));
+		const found = await one(transaction, controls.job(namespace, run.id, uuid(job)));
 		if (found === undefined) throw new ExecutionError('not_found');
 		if (found.state !== 'ready' || found.leaf === null) {
 			throw new ExecutionError('control_closed', 'Only a ready job can move to another band.');
 		}
 		const leaf = `band:${band}/${found.leaf.slice(found.leaf.indexOf('/') + 1)}`;
-		await exec(tx, scopes.ensure(namespace, scopes.nodes(claim.queue(leaf))));
-		await exec(tx, controls.move(namespace, uuid(job), leaf));
+		await exec(transaction, scopes.ensure(namespace, scopes.nodes(claim.queue(leaf))));
+		await exec(transaction, controls.move(namespace, uuid(job), leaf));
 		await exec(
-			tx,
+			transaction,
 			cleanups.decide({
 				namespace,
 				id: crypto.randomUUID(),
@@ -267,9 +267,12 @@ export async function cancelWhere(
 		...(filter.definition === undefined ? {} : { definition: filter.definition }),
 		...(filter.before === undefined ? {} : { before: temporal.Instant.from(filter.before) }),
 	};
-	const matched = (await host.transaction((tx) => one(tx, controls.counted(namespace, selected))))!.count;
+	const matched =
+		(await host.transaction((transaction) => one(transaction, controls.counted(namespace, selected))))!.count;
 	if (options.dryRun === true) return { matched, cancelled: 0, late: 0, more: matched > options.limit };
-	const found = await host.transaction((tx) => rows(tx, controls.matching(namespace, selected, options.limit)));
+	const found = await host.transaction((transaction) =>
+		rows(transaction, controls.matching(namespace, selected, options.limit))
+	);
 	const batch = crypto.randomUUID();
 	let cancelled = 0, late = 0;
 	for (const run of found) {
@@ -277,9 +280,9 @@ export async function cancelWhere(
 		if (result === 'requested') cancelled++;
 		else late++;
 	}
-	await host.transaction((tx) =>
+	await host.transaction((transaction) =>
 		exec(
-			tx,
+			transaction,
 			operations.change({
 				namespace,
 				kind: 'runs',

@@ -3,6 +3,8 @@
  * with no release step; that a replaced or resized node gets the right units; and that many hosts racing claim
  * batches under two shared nodes never go above a node's capacity and never deadlock. @module
  */
+import { execPath } from 'node:process';
+import { databaseUrl } from './fixtures/database.ts';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { after, before, describe, it } from 'node:test';
@@ -10,12 +12,12 @@ import { expect } from '@std/expect';
 import postgresjs from 'postgres';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { encode, identity } from '@okikio/workflow/execution';
 import { Policy, Work } from './scenarios/execution.ts';
 import { Engine } from './scenarios/events.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('Capacity checks require an explicit disposable PostgreSQL database.');
+const url = databaseUrl();
 const sql = postgresjs(url, { max: 40, onnotice() {} });
 before(async () => {
 	await postgres.migrate({ database: sql });
@@ -93,10 +95,10 @@ describe('compute capacity units', () => {
 		const host = await register(store, 'a', 'shared', 3);
 		await sql`update utils_workflow.capacity set since = current_timestamp - interval '1 day'
 			where namespace=${namespace} and unit in (1,2)`;
-		await sql.begin(async (tx) => {
-			await tx`select unit from utils_workflow.capacity where namespace=${namespace} and unit=1 for update`;
+		await sql.begin(async (transaction) => {
+			await transaction`select unit from utils_workflow.capacity where namespace=${namespace} and unit=1 for update`;
 			const [job] = await store.takeBatch(host, [identity(Work)], { limit: 1, wait: false });
-			const [row] = await tx`select unit from utils_workflow.capacity
+			const [row] = await transaction`select unit from utils_workflow.capacity
 				where namespace=${namespace} and job=${job!.claim.jobId}`;
 			expect(row!.unit).toBe(2);
 		});
@@ -191,7 +193,7 @@ async function onOwner(store: postgres.Store, id: string) {
 
 /** Admit `count` root activities that borrow one session with the given limit. */
 async function borrowing(store: postgres.Store, count: number, borrows: number, from = 0): Promise<void> {
-	const location = workflow.placement.session({ id: 's1', owner: { id: 'owner', generation: 1 }, borrows });
+	const location = placement.session({ id: 's1', owner: { id: 'owner', generation: 1 }, borrows });
 	for (let index = from; index < from + count; index++) {
 		await store.accept({
 			definition: identity(Work),
@@ -298,7 +300,7 @@ describe('external compute reservations', () => {
 		const job = (await store.take(first, [identity(Work)]))!;
 		const provider = 'node';
 		const id = await store.allocate(job.claim, provider);
-		const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+		const child = spawn(execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
 		const closed = once(child, 'close');
 		try {
 			await once(child, 'spawn');
@@ -355,8 +357,8 @@ describe('external compute reservations', () => {
 		const job = (await store.take(host, [identity(Work)]))!;
 		const { claim } = job;
 		await expect(store.allocate({ ...claim }, 'node')).rejects.toMatchObject({ code: 'claim_binding' });
-		await sql.begin(async (tx) => {
-			await tx`select 1 from utils_workflow.capacity where namespace = ${namespace} and owner = 'compute:rack' for update`;
+		await sql.begin(async (transaction) => {
+			await transaction`select 1 from utils_workflow.capacity where namespace = ${namespace} and owner = 'compute:rack' for update`;
 			await expect(store.allocate(claim, 'node')).rejects.toMatchObject({ code: 'capacity_busy' });
 			expect(await store.allocations()).toEqual([]);
 		});

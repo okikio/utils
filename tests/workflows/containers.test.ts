@@ -12,6 +12,7 @@ import postgresjs from 'postgres';
 import type { Sql } from 'postgres';
 import * as schemaCore from '@okikio/schema';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { SnapshotSchema } from '@okikio/workflow/execution';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import { Parent as PlacementParent, Policy as PlacementPolicy } from './scenarios/placement.ts';
@@ -187,9 +188,9 @@ describe('HTTP service and background worker containers', { timeout: 240_000, co
 		try {
 			await using store = postgres.open({ database: sql, namespace });
 			const client = workflow.client({ store, policy: PlacementPolicy });
-			const location = workflow.placement.intersect(
-				workflow.placement.within({ id: 'pod:target', generation: 1 }),
-				workflow.placement.on({ id: 'process:target', generation: 1 }),
+			const location = placement.intersect(
+				placement.within({ id: 'pod:target', generation: 1 }),
+				placement.on({ id: 'process:target', generation: 1 }),
 			);
 			const ref = await client.trigger(PlacementParent, 'payload', { scope: 'placement', key: 'nested', location });
 			expect(await client.wait(PlacementParent, ref, { signal: AbortSignal.timeout(20_000), intervalMs: 25 })).toBe(

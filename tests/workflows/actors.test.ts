@@ -151,9 +151,9 @@ describe('durable actors on PostgreSQL', () => {
 		const fault = postgres.open({
 			database: {
 				run: (query, options) => real.run(query, options),
-				begin<Value>(work: (tx: Executor) => Promise<Value>, options?: BeginOptions): Promise<Value> {
-					return real.begin(async (tx) => {
-						expect(await work(tx)).toBe(true);
+				begin<Value>(work: (transaction: Executor) => Promise<Value>, options?: BeginOptions): Promise<Value> {
+					return real.begin(async (transaction) => {
+						expect(await work(transaction)).toBe(true);
 						throw failure;
 					}, options);
 				},

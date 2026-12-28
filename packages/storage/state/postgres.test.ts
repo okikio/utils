@@ -1,3 +1,4 @@
+import { env as hostEnv, execPath } from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import { spawn } from 'node:child_process';
@@ -11,7 +12,7 @@ import * as adapter from './postgres.ts';
 import { database as bind } from '@okikio/sql/postgres/postgresjs';
 import type { Database } from '@okikio/sql';
 
-const url = process.env.UTILS_TEST_DATABASE_URL;
+const url = hostEnv.UTILS_TEST_DATABASE_URL;
 let database: Sql;
 const namespaces: string[] = [];
 
@@ -66,7 +67,7 @@ function sessions(
 
 /** A fresh process owns its pool and exits after one explicit write or reopen, proving no module memory supplies state. */
 async function child(action: 'write' | 'read', namespace: string): Promise<unknown> {
-	const process_ = spawn(process.execPath, [
+	const process_ = spawn(execPath, [
 		'--import',
 		fileURLToPath(import.meta.resolve('@okikio/duration/polyfill')),
 		'--import',
@@ -74,7 +75,7 @@ async function child(action: 'write' | 'read', namespace: string): Promise<unkno
 		fileURLToPath(new URL('./fixtures/reopen.ts', import.meta.url)),
 		action,
 		namespace,
-	], { stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+	], { stdio: ['ignore', 'pipe', 'pipe'], env: hostEnv });
 	let output = '', error = '';
 	process_.stdout.setEncoding('utf8').on('data', (value: string) => {
 		output += value;
@@ -119,10 +120,10 @@ describe('PostgreSQL state slots', { skip: url === undefined, concurrency: false
 		const joined: Database = {
 			run: (query, options) => port.run(query, options),
 			begin: (work, options) =>
-				port.begin((tx) =>
+				port.begin((transaction) =>
 					work({
 						run: async (query, runOptions) => {
-							const rows = await tx.run(query, runOptions);
+							const rows = await transaction.run(query, runOptions);
 							if (armed && query.text.includes('set_config')) {
 								if (++arrived === 2) release();
 								await ready;

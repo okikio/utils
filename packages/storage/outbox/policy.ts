@@ -61,13 +61,13 @@ export async function resize(
 	if (to.maximum < from.maximum || to.bytes !== from.bytes || to.attempts !== from.attempts) {
 		throw new RangeError('An outbox resize may only raise maximum.');
 	}
-	const tx = postgres.toExecutor(client);
-	await sql.execute(tx, statements.guard(input.namespace));
-	const row = await sql.one(tx, statements.policy(input.namespace, true));
+	const transaction = postgres.toExecutor(client);
+	await sql.execute(transaction, statements.guard(input.namespace));
+	const row = await sql.one(transaction, statements.policy(input.namespace, true));
 	const same = (policy: PolicyType) =>
 		row?.maximum === policy.maximum && row.bytes === policy.bytes && row.attempts === policy.attempts;
 	if (same(to)) return 'replayed';
 	if (!same(from)) throw new OutboxError('policy');
-	await sql.execute(tx, statements.setMaximum(input.namespace, to.maximum));
+	await sql.execute(transaction, statements.setMaximum(input.namespace, to.maximum));
 	return 'resized';
 }

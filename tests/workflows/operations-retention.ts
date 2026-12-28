@@ -12,12 +12,24 @@ import { age, control, count, fixture, policy, sql, success } from './operations
 export function registerCases() {
 	it('deletes at most the requested total rows, preserves domain writes, and releases deduplication only after pruning', async (t) => {
 		const { store, client, host, namespace } = await fixture(t);
-		const ref = await client.trigger(Work, { value: 7 }, { scope: 'ops', key: 'retained' });
+		const jobs = store.jobs(policy);
+		const request = { scope: 'ops', key: 'retained', input: { value: 7 } };
+		let writes = 0;
+		const save = () =>
+			jobs.transaction(request, async ({ input, submit }) => {
+				writes++;
+				return await submit(Work, input);
+			});
+		const ref = await save();
 		const job = (await store.take(host, [identity(Work)]))!;
-		await store.transaction(job.claim, { key: 'domain', input: 7, result: Work.result }, async (tx, receipt) => {
-			await tx`insert into operations_business values(${namespace},7)`;
-			return await receipt.save(7);
-		});
+		await store.transaction(
+			job.claim,
+			{ key: 'domain', input: 7, result: Work.result },
+			async (transaction, receipt) => {
+				await transaction`insert into operations_business values(${namespace},7)`;
+				return await receipt.save(7);
+			},
+		);
 		await client.pause(ref, control(0));
 		await store.report!(job.claim, { id: 'operations.progress', key: 'last', value: 7 }, 1);
 		await store.complete(job, success(7), 'permanent');
@@ -26,18 +38,21 @@ export function registerCases() {
 		await age(ref);
 		let remaining = await count(namespace), passes = 0;
 		while (remaining > 0) {
-			const pruned = await store.prune({ limit: 3 });
+			const pruned = await store.prune({ limit: 1 });
 			const after = await count(namespace);
 			expect(pruned.deleted).toBe(remaining - after);
 			expect(pruned.deleted).toBeGreaterThan(0);
-			expect(pruned.deleted).toBeLessThanOrEqual(3);
+			expect(pruned.deleted).toBe(1);
+			if (after > 0) expect(await save()).toEqual(ref);
+			expect(writes).toBe(1);
 			expect(pruned.more).toBe(after > 0);
 			remaining = after;
 			if (++passes > 20) throw new Error('Retention did not make bounded progress.');
 		}
 		expect((await sql`select value from operations_business where namespace=${namespace}`)[0]!.value).toBe(7);
 		await expect(store.get(ref)).rejects.toMatchObject({ code: 'not_found' });
-		const repeated = await client.trigger(Work, { value: 7 }, { scope: 'ops', key: 'retained' });
+		const repeated = await save();
+		expect(writes).toBe(2);
 		expect(repeated.id).not.toBe(ref.id);
 	});
 	it('rolls back a retention pass if an application foreign key still requires the run', async (t) => {

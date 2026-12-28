@@ -7,11 +7,26 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import { hosts, runs, terminal } from '../schema/mod.ts';
 import { after, clock, policyFilter } from './shared.ts';
 
 const r = runs.c;
+
+/**
+ * Lock a committed answer against pruning while the request is replayed.
+ * Only the namespace and authorized scope of this request may read the result.
+ */
+export function request(namespace: string, scope: string, key: string) {
+	return sql.select({ fingerprint: r.request_hash, value: r.request_result }).from(runs)
+		.where(r.namespace.eq(namespace), r.scope.eq(scope), r.key.eq(key), r.request_hash.isNotNull()).for();
+}
+
+/** Keep the answer in the same row so pruning one run always uses one deletion. */
+export function remember(namespace: string, id: string, fingerprint: string, value: unknown) {
+	return sql.update(runs, { request_hash: fingerprint, request_result: value })
+		.where(owned(namespace, id), r.request_hash.isNull()).returning({ id: r.id });
+}
 
 /** The run with this ID in the namespace. */
 function owned(namespace: string, id: string): sql.Expr<boolean, typeof runs.key> {
@@ -47,9 +62,9 @@ export function keyed(
  */
 export function usage(namespace: string, policy: { id: string; version: string }) {
 	const member = runs.as('member');
-	const reserved = (name: string) => sql.coalesce(sql.fn.sum(json.text(r.reservation, name).cast(types.integer)), 0);
+	const reserved = (name: string) => sql.coalesce(fn.sum(json.text(r.reservation, name).cast(types.integer)), 0);
 	return sql.select({
-		roots: sql.fn.count(),
+		roots: fn.count(),
 		successors: reserved('successors'),
 		children: reserved('children'),
 		finalizers: reserved('finalizers'),
@@ -89,7 +104,7 @@ export function children(
 	parent: string,
 	definition: { kind: 'activity' | 'workflow'; id: string; version: string },
 ) {
-	return sql.select({ count: sql.fn.count() }).from(runs).where(
+	return sql.select({ count: fn.count() }).from(runs).where(
 		r.namespace.eq(namespace),
 		r.parent.eq(parent),
 		r.kind.eq(definition.kind),
@@ -113,7 +128,7 @@ export function admit(input: sql.InsertRow<typeof runs.columns, never>) {
 export function activations(namespace: string, host: string) {
 	const h = hosts.c;
 	const running = sql.aggregate(
-		sql.select({ count: sql.fn.count() }).from(runs).where(
+		sql.select({ count: fn.count() }).from(runs).where(
 			r.namespace.eq(h.namespace),
 			r.host.eq(h.id),
 			r.host_generation.eq(h.generation),
@@ -189,8 +204,8 @@ export function readyScopes(namespace: string, definitions: readonly unknown[], 
 	return sql.select({
 		scope: r.scope,
 		priority: r.priority,
-		head: sql.coalesce(sql.fn.min(sql.fn.epochMilliseconds(r.created)), 0),
-		ready: sql.fn.count(),
+		head: sql.coalesce(fn.min(fn.epochMilliseconds(r.created)), 0),
+		ready: fn.count(),
 	}).from(runs).where(...activatable(namespace, definitions, policyHashes)).groupBy(r.scope, r.priority);
 }
 

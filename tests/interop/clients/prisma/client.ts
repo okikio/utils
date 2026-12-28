@@ -1,4 +1,5 @@
 /** Raw SQL through a Prisma 7 client with any driver adapter, shared by the Prisma clients. @module */
+import { execPath } from 'node:process';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,7 @@ function prismaClient(): Promise<
 > {
 	const root = new URL('../../', import.meta.url);
 	if (!existsSync(new URL('.prisma/client.ts', root))) {
-		execFileSync(process.execPath, [
+		execFileSync(execPath, [
 			'node_modules/prisma/build/index.js',
 			'generate',
 		], {
@@ -44,7 +45,7 @@ export async function prisma(adapter: unknown) {
 	};
 	type Client = Raw & {
 		$transaction<T>(
-			work: (tx: Raw) => Promise<T>,
+			work: (transaction: Raw) => Promise<T>,
 			options?: { isolationLevel?: string },
 		): Promise<T>;
 		$disconnect(): Promise<void>;
@@ -55,7 +56,7 @@ export async function prisma(adapter: unknown) {
 		run(client),
 		(work, options) =>
 			client.$transaction(
-				(tx) => work({ run: run(tx) } as Executor),
+				(transaction) => work({ run: run(transaction) } as Executor),
 				options?.isolation ? { isolationLevel: prismaLevels[options.isolation] } : undefined,
 			),
 	);

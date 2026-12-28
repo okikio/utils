@@ -187,15 +187,15 @@ export function registerCases() {
 			await client.wait(Acquire, ref, { signal: AbortSignal.timeout(15_000) });
 			// The writer holds the owner lock before expiry. Commit its last write only after the
 			// deletion job is claimed. A slow worker can otherwise miss the two-second retention window.
-			await sql.begin(async (tx) => {
-				await tx`select id from research where scope = ${input.scope} for update`;
+			await sql.begin(async (transaction) => {
+				await transaction`select id from research where scope = ${input.scope} for update`;
 				await until(async () => {
-					const [claim] = await tx`select j.id from utils_workflow.jobs j
+					const [claim] = await transaction`select j.id from utils_workflow.jobs j
 						join utils_workflow.runs r on r.namespace = j.namespace and r.id = j.run
 						where j.namespace = ${namespace} and r.definition = ${Expire.id} and j.state = 'claimed'`;
 					return claim !== undefined;
 				}, 30_000);
-				await tx`update research set latest_at=clock_timestamp() where scope=${input.scope}`;
+				await transaction`update research set latest_at=clock_timestamp() where scope=${input.scope}`;
 			});
 			const event = await first.event('research.expiry.committed');
 			expect(event.deleted).toBe(0);
@@ -263,14 +263,14 @@ export function registerCases() {
 		const execution = host(namespace, '', 'node', { LOCK_MS: '3000' });
 		try {
 			const origin = await execution.ready();
-			await sql.begin(async (tx) => {
-				await tx`select id from utils_workflow.hosts where namespace=${namespace} for update`;
+			await sql.begin(async (transaction) => {
+				await transaction`select id from utils_workflow.hosts where namespace=${namespace} for update`;
 				const response = await fetch(`${origin}/ready`, { signal: AbortSignal.timeout(1800) });
 				const snapshot = await response.json();
 				expect(response.status).toBe(503);
 				expect(snapshot.host.reasons).toContain('authority_unavailable');
 				expect(
-					await tx`select pid from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and query like '%"utils_workflow"."hosts"%'`,
+					await transaction`select pid from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and query like '%"utils_workflow"."hosts"%'`,
 				).not.toHaveLength(0);
 			});
 			await execution.ready();

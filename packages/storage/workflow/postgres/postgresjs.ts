@@ -56,7 +56,8 @@ import type { EffectEncoded } from '@okikio/capability/effect';
 import * as telemetry from '@okikio/telemetry/instrument';
 import type { Sql } from 'postgres';
 
-import type { ComputeType, EngineAffinityType } from '@okikio/workflow';
+import { client } from '@okikio/workflow';
+import type { ComputeType, EngineAffinityType, PolicyType } from '@okikio/workflow';
 import { encode } from '@okikio/workflow/execution';
 import type {
 	ActivationType,
@@ -79,7 +80,7 @@ import { isClient } from '@okikio/sql/postgres/postgresjs';
 import type { Database, Executor } from '@okikio/sql/postgres';
 import { type DeliveryType, fanout, type FanoutType } from './fanout.ts';
 import { type Source } from './connection.ts';
-import type { AllocationType, StopType } from './store.ts';
+import type { AllocationType, Jobs, JobStore, StopType } from './store.ts';
 import * as controls from './controls.ts';
 import {
 	type FairnessOptionsType,
@@ -87,10 +88,10 @@ import {
 	type PruneResult,
 	type Receipt,
 	type ReceiptType,
-	type Store,
 	type WriteOptions,
 } from './store.ts';
-import { type Tx } from './queries.ts';
+import type { Tx } from './queries.ts';
+import { transactions } from './transactions.ts';
 import type { KeyPolicyType, ScopePolicyType } from './limits.ts';
 export { migrate, migrationStatus, planMigrations } from './migrations.ts';
 export type { MigrationPlanType, MigrationStatusType } from './migrations.ts';
@@ -113,14 +114,14 @@ export type {
  * starting workers.
 
  */
-export function open(options: OpenOptions<Sql>): Store;
+export function open(options: OpenOptions<Sql>): JobStore;
 /**
  * Create a store view on any `@okikio/sql` database, such as a `pg` pool bound by `@okikio/sql/postgres/pg`.
  * Domain SQL receives an `Executor`, and workers poll: `notifications` must stay off, since the port has no `LISTEN`.
  */
-export function open(options: OpenOptions<Database>): Store<Executor>;
+export function open(options: OpenOptions<Database>): JobStore<Executor>;
 /** Bind the workflow store to the supplied database and options. */
-export function open(options: OpenOptions<Source>): Store<Tx> {
+export function open(options: OpenOptions<Source>): JobStore<Tx> {
 	if (!options.namespace.trim() || options.namespace.length > 128) {
 		throw new TypeError('Namespace must contain 1..128 characters.');
 	}
@@ -146,7 +147,7 @@ export function open(options: OpenOptions<Source>): Store<Tx> {
 }
 
 /** Save queue and progress changes. Closing this adapter view never closes the borrowed SQL pool. */
-class PostgresStore implements Store<Tx> {
+class PostgresStore implements JobStore<Tx> {
 	readonly capabilities = Object.freeze([
 		'postgres.transactions',
 		'postgres.receipts',
@@ -171,6 +172,13 @@ class PostgresStore implements Store<Tx> {
 	) {
 		this.namespace = namespace;
 		this.#session = new StoreSession(database, namespace, notifications, instrument, fairness);
+	}
+	/** Keep the database and policy here. Each write gets a fresh registered transaction. */
+	jobs(policy: PolicyType): Jobs<Tx> {
+		const session = this.#session;
+		session.assert();
+		const jobs = client({ store: this, policy, instrument: session.instrument });
+		return Object.freeze({ ...jobs, ...transactions(session, jobs, policy) });
 	}
 	/** Close this view's notification connections without closing the borrowed query pool. */
 	[Symbol.asyncDispose](): Promise<void> {

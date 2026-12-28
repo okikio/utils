@@ -1,4 +1,5 @@
 /** Statements run through Kysely, in its transactions too, and cancel by signal. */
+import { env } from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import pg from 'pg';
@@ -7,7 +8,7 @@ import * as sql from '@okikio/sql/postgres';
 import { types } from '@okikio/sql/postgres';
 import * as kysely from '@okikio/sql/postgres/kysely';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 if (!url) throw new Error('Kysely checks require a disposable PostgreSQL database.');
 const pool = new pg.Pool({ connectionString: url, max: 4 });
 const kyselyOrm = new Kysely<Record<string, never>>({ dialect: new PostgresDialect({ pool }) });
@@ -38,9 +39,9 @@ describe('Kysely', () => {
 				throw new Error('undo');
 			}),
 		).rejects.toThrow('undo');
-		const level = await db.begin(async (tx) => {
+		const level = await db.begin(async (transaction) => {
 			const current = sql.declare('current_setting', [types.text()], types.text());
-			return await sql.one(tx, sql.select({ v: current('transaction_isolation') }));
+			return await sql.one(transaction, sql.select({ v: current('transaction_isolation') }));
 		}, { isolation: 'repeatable read' });
 		expect(level).toEqual({ v: 'repeatable read' });
 		await sql.execute(db, sql.insert(notes, { id: 2, title: 'kept' }));

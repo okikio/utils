@@ -25,11 +25,11 @@ export interface MigrationStatusType {
  * always repeats its checks after obtaining the authoritative migration lock.
  */
 export async function migrationStatus(options: { readonly database: Source }): Promise<MigrationStatusType> {
-	return await readOnly(options.database, async (tx) => {
-		const present = (await sql.one(tx, tables.present))!;
+	return await readOnly(options.database, async (transaction) => {
+		const present = (await sql.one(transaction, tables.present))!;
 		let current: number | undefined;
 		if (present.version) {
-			current = (await sql.one(tx, tables.stored))?.version;
+			current = (await sql.one(transaction, tables.stored))?.version;
 			if (current === undefined || current < 1) {
 				return Object.freeze({
 					current,
@@ -39,7 +39,7 @@ export async function migrationStatus(options: { readonly database: Source }): P
 				});
 			}
 		}
-		const active = present.hosts ? await sql.rows(tx, tables.activeHost) : [];
+		const active = present.hosts ? await sql.rows(transaction, tables.activeHost) : [];
 		return Object.freeze({
 			current,
 			target: tables.revision,
@@ -86,25 +86,27 @@ export async function planMigrations(options: { readonly database: Source }): Pr
 
 /** Explicit maintenance. Current revisions run no DDL; an upgrade requires drained workers. */
 export async function migrate(options: { readonly database: Source }): Promise<void> {
-	await toDatabase(options.database).begin(async (tx) => {
-		await sql.execute(tx, tables.migrationLock);
-		const present = (await sql.one(tx, tables.present))!;
+	await toDatabase(options.database).begin(async (transaction) => {
+		await sql.execute(transaction, tables.migrationLock);
+		const present = (await sql.one(transaction, tables.present))!;
 		if (present.version) {
-			const current = (await sql.one(tx, tables.stored))?.version;
+			const current = (await sql.one(transaction, tables.stored))?.version;
 			if (current === undefined || current < 1 || current > tables.revision) throw new ExecutionError('schema_version');
 			if (current === tables.revision) return;
 		}
-		if (present.hosts && (await sql.rows(tx, tables.activeHost)).length) {
+		if (present.hosts && (await sql.rows(transaction, tables.activeHost)).length) {
 			throw new ExecutionError('migration_workers_active', 'Drain workers before upgrading the execution schema.');
 		}
 		// Registration shares the migration lock. Old workers and unrelated database readers still need operational draining.
-		await sql.execute(tx, tables.lockTimeout);
-		for (const statement of tables.prepare) await sql.execute(tx, statement);
+		await sql.execute(transaction, tables.lockTimeout);
+		for (const statement of tables.prepare) await sql.execute(transaction, statement);
 		// The leaf backfill in `install` reads run scopes, so they are escaped first.
-		if (present.version) await escapeScopes(tx);
-		for (const statement of tables.install) await sql.execute(tx, statement);
-		await saveNodes(tx);
-		if ((await sql.one(tx, tables.stored))?.version !== tables.revision) throw new ExecutionError('schema_version');
+		if (present.version) await escapeScopes(transaction);
+		for (const statement of tables.install) await sql.execute(transaction, statement);
+		await saveNodes(transaction);
+		if ((await sql.one(transaction, tables.stored))?.version !== tables.revision) {
+			throw new ExecutionError('schema_version');
+		}
 	});
 }
 
@@ -119,11 +121,11 @@ const page = 500;
  * `escapeScope()` defines. The migration stops, and changes nothing, when a value has no valid form (`.`, `..`, or a
  * segment still over 64 characters) or when the escaped value is already the scope of a run with the same dedupe key.
  */
-async function escapeScopes(tx: sql.Executor): Promise<void> {
+async function escapeScopes(transaction: sql.Executor): Promise<void> {
 	let after = '';
 	const renamed: [string, string][] = [];
 	for (;;) {
-		const found = await sql.rows(tx, scopes.values(after, page));
+		const found = await sql.rows(transaction, scopes.values(after, page));
 		for (const { scope } of found) {
 			if (isScope(scope)) continue;
 			try {
@@ -143,7 +145,7 @@ async function escapeScopes(tx: sql.Executor): Promise<void> {
 	}
 	for (const [from, to] of renamed) {
 		try {
-			await sql.execute(tx, scopes.rename(from, to));
+			await sql.execute(transaction, scopes.rename(from, to));
 		} catch (error) {
 			if ((error as { code?: unknown }).code !== '23505') throw error;
 			throw new ExecutionError(
@@ -157,17 +159,19 @@ async function escapeScopes(tx: sql.Executor): Promise<void> {
 }
 
 /** Save the tree nodes of every leaf that still has a job that can run, so a fair claim finds each node it walks. */
-async function saveNodes(tx: sql.Executor): Promise<void> {
+async function saveNodes(transaction: sql.Executor): Promise<void> {
 	let after = { namespace: '', leaf: '' };
 	for (;;) {
-		const found = await sql.rows(tx, scopes.leaves(after, page));
+		const found = await sql.rows(transaction, scopes.leaves(after, page));
 		const byNamespace = new Map<string, Map<string, scopes.NodeType>>();
 		for (const { namespace, leaf } of found) {
 			const list = byNamespace.get(namespace) ?? new Map<string, scopes.NodeType>();
 			for (const node of scopes.nodes(claim.queue(leaf!))) list.set(node.path, node);
 			byNamespace.set(namespace, list);
 		}
-		for (const [namespace, list] of byNamespace) await sql.execute(tx, scopes.ensure(namespace, [...list.values()]));
+		for (const [namespace, list] of byNamespace) {
+			await sql.execute(transaction, scopes.ensure(namespace, [...list.values()]));
+		}
 		if (found.length < page) break;
 		const last = found.at(-1)!;
 		after = { namespace: last.namespace, leaf: last.leaf! };

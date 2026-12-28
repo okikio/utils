@@ -4,6 +4,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { fn } from '@okikio/sql/postgres';
 
 /** The schema that holds every table, function and trigger. */
 export const name = 'utils_workflow';
@@ -43,4 +44,4 @@ export const classes = ['start', 'continue'] as const;
 export const eventKinds = ['baseline', 'run', 'job', 'operator'] as const;
 
 /** The database clock, used as a column default. */
-export const clock: ReturnType<typeof sql.fn.clockTimestamp> = sql.fn.clockTimestamp();
+export const clock: ReturnType<typeof fn.clockTimestamp> = fn.clockTimestamp();

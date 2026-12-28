@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as sql from './mod.ts';
-import { trigger, types } from './mod.ts';
+import { fn, trigger, types } from './mod.ts';
 
 const app = sql.schema('app');
 const items = app.table('items', {
@@ -18,7 +18,7 @@ describe('trigger functions', () => {
 		const touch = trigger.routine('app', 'touch', [
 			trigger.branch(trigger.operation.eq('INSERT'), [trigger.assign(fresh.root, sql.coalesce(fresh.root, fresh.id))], [
 				trigger.branch(sql.row(prior.state).distinct(sql.row(fresh.state)), [
-					trigger.assign(fresh.changed, sql.fn.clockTimestamp()),
+					trigger.assign(fresh.changed, fn.clockTimestamp()),
 				]),
 			]),
 			trigger.result('new'),
@@ -51,7 +51,7 @@ describe('trigger functions', () => {
 	it('refuses steps that PostgreSQL would reject or that could end the body early', () => {
 		// @ts-expect-error: only a column of the new row can be assigned.
 		expect(() => trigger.assign(prior.state, 'a')).toThrow('only a column of the new row');
-		expect(() => trigger.routine('app', 'open', [trigger.perform(sql.fn.clockTimestamp())])).toThrow('result()');
+		expect(() => trigger.routine('app', 'open', [trigger.perform(fn.clockTimestamp())])).toThrow('result()');
 		const wake = trigger.routine('app', 'wake', [trigger.result('null')]);
 		expect(() =>
 			trigger.create({

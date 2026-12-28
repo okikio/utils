@@ -210,16 +210,16 @@ export function registerCases() {
 			let peerPid = 0;
 			// Both handles still execute the real SQL and transaction protocol. Only the first
 			// COMMIT is paused, making its terminal row invisible to the peer's snapshot.
-			const firstPool = transactions(database, async (tx, action) => {
-				const value = await action(tx);
+			const firstPool = transactions(database, async (transaction, action) => {
+				const value = await action(transaction);
 				beforeCommit.release();
 				await releaseCommit.promise;
 				return value;
 			});
-			const peerPool = transactions(database, async (tx, action) => {
-				peerPid = (await tx.unsafe('select pg_backend_pid() as pid'))[0]!.pid;
+			const peerPool = transactions(database, async (transaction, action) => {
+				peerPid = (await transaction.unsafe('select pg_backend_pid() as pid'))[0]!.pid;
 				peerStarted.release();
-				return await action(tx);
+				return await action(transaction);
 			});
 			await using a = adapter.open({ ...configuration, database: firstPool });
 			await using b = adapter.open({ ...configuration, database: peerPool });
@@ -264,8 +264,8 @@ export function registerCases() {
 			const latest = await a.add(ctx, 'latest');
 			const [claim] = await a.claim(ctx);
 			const entered = gate(), release = gate();
-			const blocker = database.begin(async (tx) => {
-				await tx.unsafe('select id from utils_queue.items where namespace=$1 and id=$2 for update', [
+			const blocker = database.begin(async (transaction) => {
+				await transaction.unsafe('select id from utils_queue.items where namespace=$1 and id=$2 for update', [
 					namespace,
 					old.id,
 				]);
@@ -294,9 +294,9 @@ export function registerCases() {
 			});
 			try {
 				const levels: string[] = [];
-				const inspected = transactions(pool, async (tx, action) => {
-					levels.push((await tx.unsafe('show transaction_isolation'))[0]!.transaction_isolation);
-					return await action(tx);
+				const inspected = transactions(pool, async (transaction, action) => {
+					levels.push((await transaction.unsafe('show transaction_isolation'))[0]!.transaction_isolation);
+					return await action(transaction);
 				});
 				await adapter.migrate({ database: inspected });
 				const { first, second, configuration } = fixture();

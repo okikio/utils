@@ -84,7 +84,7 @@ export interface ColumnBuilder<T, Optional extends boolean, Locked extends boole
 	/**
 	 * Let inserts omit the column because the application writes `value()` then, as Sequelize's `createdAt` or Prisma's
 	 * `@default(now())` do outside the database. `value` may return an expression that reads no table, such as
-	 * `sql.fn.now()`; it runs once for each statement built.
+	 * `fn.now()`; it runs once for each statement built.
 	 */
 	onInsert(value: () => T | Expr<T, never>): ColumnBuilder<T, true, Locked>;
 	/**

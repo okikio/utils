@@ -8,6 +8,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { fn } from '@okikio/sql/postgres';
 import { hash, lock, messages, policies, repairs, type states } from './schema.ts';
 
 const m = messages.c, p = policies.c, r = repairs.c;
@@ -31,7 +32,7 @@ export function guard(namespace: string): sql.Statement<{ locked: undefined }> {
 
 /** Database time in epoch milliseconds, read after any lock so it follows every earlier change. */
 export const now: sql.Statement<{ now: number }> = sql.select({
-	now: sql.fn.epochMilliseconds(sql.fn.clockTimestamp()),
+	now: fn.epochMilliseconds(fn.clockTimestamp()),
 });
 
 /** Record a namespace's policy the first time any view uses it. */
@@ -64,7 +65,7 @@ export function payload(message: MessageKeyType): sql.Statement<{ value: unknown
 
 /** Retained messages in a namespace, terminal ones included. */
 export function size(namespace: string): sql.Statement<{ count: number }> {
-	return sql.select({ count: sql.fn.count() }).from(messages).where(m.namespace.eq(namespace));
+	return sql.select({ count: fn.count() }).from(messages).where(m.namespace.eq(namespace));
 }
 
 /** Accept a new message. */

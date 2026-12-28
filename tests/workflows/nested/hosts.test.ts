@@ -1,4 +1,5 @@
 /** Durable placement reaches actual physical providers, including recovery after whole-owner loss. */
+import { databaseUrl } from '../fixtures/database.ts';
 import { after, before, it } from 'node:test';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -7,13 +8,13 @@ import { expect } from '@std/expect';
 import postgresjs from 'postgres';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import * as context from '@okikio/context';
 import * as resource from '@okikio/capability/resource';
 import { ChildLive, compute, Engine, Parent, ParentLive, Policy } from '../../fixtures/nested/contract.ts';
 import { open } from '../../fixtures/nested/host.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('Requires an explicitly disposable PostgreSQL database.');
+const url = databaseUrl();
 const database = postgresjs(url, { max: 12, onnotice() {} });
 before(async () => {
 	await postgres.migrate({ database });
@@ -70,7 +71,7 @@ for (const kind of ['thread', 'process'] as const) {
 		const ref = await client.trigger(Parent, 'value', {
 			scope: 'native',
 			key: 'nested',
-			location: workflow.placement.on({ id: `${kind}:right`, generation: 1 }),
+			location: placement.on({ id: `${kind}:right`, generation: 1 }),
 		});
 		const [a, b] = await client.wait(Parent, ref, { signal: AbortSignal.timeout(20000), intervalMs: 10 });
 		expect(a!.owner).toBe('right');
@@ -150,7 +151,7 @@ for (const kind of ['thread', 'process'] as const) {
 		const ref = await client.trigger(Parent, 'slow', {
 			scope: 'native',
 			key: 'restart',
-			location: workflow.placement.on({ id: `${kind}:recovered`, generation: 1 }),
+			location: placement.on({ id: `${kind}:recovered`, generation: 1 }),
 		});
 		await until(async () => {
 			const rows = await database`select state from utils_workflow.jobs where namespace=${namespace} order by path`;

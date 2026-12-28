@@ -47,9 +47,16 @@ function fail(check: CheckType['check'], detail: string, nextAt: string | null =
 }
 
 /** The scope check: the first scope on the path that holds the job, root first. */
-async function scope(tx: Executor, namespace: string, row: JobRowType, at: Temporal.Instant): Promise<CheckType> {
+async function scope(
+	transaction: Executor,
+	namespace: string,
+	row: JobRowType,
+	at: Temporal.Instant,
+): Promise<CheckType> {
 	const paths = prefixes(row.scope);
-	const policies = new Map((await sql.rows(tx, limits.policies(namespace, paths))).map((item) => [item.path, item]));
+	const policies = new Map(
+		(await sql.rows(transaction, limits.policies(namespace, paths))).map((item) => [item.path, item]),
+	);
 	for (const path of paths) {
 		const policy = policies.get(path);
 		if (policy === undefined) continue;
@@ -63,7 +70,7 @@ async function scope(tx: Executor, namespace: string, row: JobRowType, at: Tempo
 			);
 		}
 		if (policy.maxActive !== null && path !== '') {
-			const active = (await sql.one(tx, limits.scopeActive(namespace, path)))!.count;
+			const active = (await sql.one(transaction, limits.scopeActive(namespace, path)))!.count;
 			if (active >= policy.maxActive) return fail('scope', `${name} is at maxActive ${policy.maxActive}`);
 		}
 	}
@@ -71,16 +78,16 @@ async function scope(tx: Executor, namespace: string, row: JobRowType, at: Tempo
 }
 
 /** The constraint check: the first key the job names that holds it. */
-async function constraint(tx: Executor, namespace: string, keys: readonly string[], at: Temporal.Instant) {
+async function constraint(transaction: Executor, namespace: string, keys: readonly string[], at: Temporal.Instant) {
 	if (keys.length === 0) return pass('constraint', 'it names no constraint key');
-	for (const policy of await sql.rows(tx, limits.keyPolicies(namespace, [...keys].sort()))) {
+	for (const policy of await sql.rows(transaction, limits.keyPolicies(namespace, [...keys].sort()))) {
 		if (policy.paused) return fail('constraint', `key ${policy.key} is paused`);
 		if (policy.rateMilli !== null && !due(policy, policy.wait)) {
 			const nextAt = nextStart(at, policy.rateMilli, policy.burst, policy.wait);
 			return fail('constraint', `key ${policy.key} has no rate start free`, nextAt);
 		}
 		if (policy.maxActive !== null) {
-			const active = (await sql.one(tx, limits.keyActive(namespace, policy.key)))!.count;
+			const active = (await sql.one(transaction, limits.keyActive(namespace, policy.key)))!.count;
 			if (active >= policy.maxActive) {
 				return fail('constraint', `key ${policy.key} is at maxActive ${policy.maxActive}`);
 			}
@@ -91,7 +98,7 @@ async function constraint(tx: Executor, namespace: string, keys: readonly string
 
 /** The capacity check over the serving hosts, their compute nodes and the job's session. */
 async function room(
-	tx: Executor,
+	transaction: Executor,
 	namespace: string,
 	row: JobRowType,
 	servers: readonly { id: string; compute: unknown; slots: number; active: number }[],
@@ -99,8 +106,8 @@ async function room(
 	const session = (row.location as { session?: { id?: unknown } } | null)?.session?.id;
 	if (typeof session === 'string') {
 		const owner = capacity.session(session);
-		const units = (await sql.one(tx, capacity.present(namespace, owner, capacity.borrow, 2 ** 31 - 1)))!.count;
-		const free = (await sql.one(tx, capacity.available(namespace, owner, capacity.borrow)))!.count;
+		const units = (await sql.one(transaction, capacity.present(namespace, owner, capacity.borrow, 2 ** 31 - 1)))!.count;
+		const free = (await sql.one(transaction, capacity.available(namespace, owner, capacity.borrow)))!.count;
 		if (units > 0 && free === 0) return fail('capacity', `session ${session} has every borrow held`);
 	}
 	const free = new Map<string, number>();
@@ -110,7 +117,10 @@ async function room(
 		let open = true;
 		for (const id of nodes) {
 			if (!free.has(id)) {
-				free.set(id, (await sql.one(tx, capacity.available(namespace, capacity.node(id), capacity.slot)))!.count);
+				free.set(
+					id,
+					(await sql.one(transaction, capacity.available(namespace, capacity.node(id), capacity.slot)))!.count,
+				);
 			}
 			if (free.get(id) === 0) open = false;
 		}
@@ -127,9 +137,9 @@ export async function explain(
 ): Promise<ExplanationType> {
 	const { ref } = reference(context.namespace, input);
 	const job = uuid(id), namespace = context.namespace;
-	return await snapshot(context.database, async (tx, observedAt, at) => {
-		await owner(tx, ref);
-		const row = await sql.one(tx, statements.job(namespace, ref.id, job));
+	return await snapshot(context.database, async (transaction, observedAt, at) => {
+		await owner(transaction, ref);
+		const row = await sql.one(transaction, statements.job(namespace, ref.id, job));
 		if (row === undefined) throw new ExecutionError('inspection_reference');
 		const checks: CheckType[] = [];
 		if (row.state === 'ready') {
@@ -146,15 +156,15 @@ export async function explain(
 		checks.push(
 			row.paused && !row.finalizer ? fail('paused', 'its run is paused') : pass('paused', 'its run is not paused'),
 		);
-		const servers = await sql.rows(tx, statements.servers(namespace, row.definition, row.policyHash));
+		const servers = await sql.rows(transaction, statements.servers(namespace, row.definition, row.policyHash));
 		checks.push(
 			servers.length === 0
 				? fail('lane', 'no live host serves its definition and policy')
 				: pass('lane', `${servers.length} live hosts serve it`),
 		);
-		checks.push(await scope(tx, namespace, row, at));
-		checks.push(await constraint(tx, namespace, row.constraints, at));
-		checks.push(await room(tx, namespace, row, servers));
+		checks.push(await scope(transaction, namespace, row, at));
+		checks.push(await constraint(transaction, namespace, row.constraints, at));
+		checks.push(await room(transaction, namespace, row, servers));
 		const band = row.leaf === null ? null : Number(row.leaf.slice(5, row.leaf.indexOf('/')));
 		checks.push(
 			band === null ? fail('band', 'it has no leaf, so a fair claim never takes it') : pass(
@@ -164,7 +174,7 @@ export async function explain(
 		);
 		if (row.leaf === null || row.state !== 'ready') checks.push(fail('turn', 'it is not waiting in a leaf'));
 		else {
-			const ahead = (await sql.one(tx, statements.ahead(namespace, { ...row, leaf: row.leaf })))!.count;
+			const ahead = (await sql.one(transaction, statements.ahead(namespace, { ...row, leaf: row.leaf })))!.count;
 			checks.push(
 				ahead === 0
 					? pass('turn', 'it is next in its leaf')

@@ -43,9 +43,8 @@ mise run prepare
 docker run --name utils-progress-postgres --rm -d -e POSTGRES_PASSWORD=example -p 55434:5432 postgres:18.3
 ```
 
-Wait for `docker exec utils-progress-postgres pg_isready -U postgres`. Save the next block as `saved-progress.ts` at the
-repository root, then run
-`DATABASE_URL=postgres://postgres:example@127.0.0.1:55434/postgres mise exec -- deno run --allow-env --allow-net saved-progress.ts`.
+Wait for `docker exec utils-progress-postgres pg_isready -U postgres`. Save the next block as `tests/saved-progress.ts`, then run
+`DATABASE_URL=postgres://postgres:example@127.0.0.1:55434/postgres mise exec -- deno run --allow-env --allow-net tests/saved-progress.ts`.
 The program writes application data; use only that disposable database.
 
 ```ts support=saved-progress.ts
@@ -55,125 +54,150 @@ import * as workflow from '@okikio/workflow';
 import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
 import * as resource from '@okikio/capability/resource';
-import * as effect from '@okikio/capability/effect';
-import * as context from '@okikio/context';
 import * as task from '@okikio/task';
 import * as schema from '@okikio/schema';
 
-// Declare the checked operation and the SQL capability its implementation may borrow.
+// Declare the checked operation and the SQL capability its implementation may
+// borrow.
 const Local = engine.define({ id: 'import.local' });
-const Store = resource.define<postgres.Store>()({ id: 'import.store', description: 'Guarded import SQL.' });
-const Import = activity.define({
-	id: 'contacts.import',
-	version: '1',
-	input: schema.object({ names: schema.array(schema.string()) }),
-	result: schema.number({ integer: true }),
-	placement: engine.require(Local),
-	resources: [Store],
-	effects: [task.ProgressEffect],
+const Store = resource.define<postgres.Store>({
+  id: 'import.store',
+  description: 'Guarded import SQL.',
 });
-const Write = activity.implement(Import, {
-	/** Commit names and their repeat-safe receipt before reporting the completed count. */
-	async run(ctx) {
-		const store = await ctx.get(Store);
-		const saved = await store.transaction(
-			ctx.claim,
-			{ key: 'contacts-v1', input: ctx.input, result: Import.result },
-			async (tx, receipt) => {
-				const previous = await receipt.get();
-				if (previous !== undefined) return previous;
-				// These inserts and their receipt share one guarded transaction.
-				for (const name of ctx.input.names) {
-					await tx`insert into utils_docs_contacts values (${store.namespace},${name.trim()})`;
-				}
-				return await receipt.save(ctx.input.names.length);
-			},
-		);
-		await effect.emit(ctx, task.ProgressEffect, {
-			completed: saved.value,
-			total: ctx.input.names.length,
-			unit: 'contacts',
-			message: 'Saved batch',
-		});
-		return saved.value;
-	},
+const Import = activity.define({
+  id: 'contacts.import',
+  version: '1',
+  input: schema.object({ names: schema.array(schema.string()) }),
+  result: schema.number({ integer: true }),
+  placement: engine.require(Local),
+  resources: [Store],
+  effects: [task.ProgressEffect],
+});
+const Write = activity.handler(Import, async (ctx) => {
+  const store = await ctx.get(Store);
+  const saved = await store.transaction(
+    ctx.claim,
+    { key: 'contacts-v1', input: ctx.input, result: Import.result },
+    async (tx, receipt) => {
+      const previous = await receipt.get();
+      if (previous !== undefined) return previous;
+      // These inserts and their receipt share one guarded transaction.
+      for (const name of ctx.input.names) {
+        await tx`insert into utils_docs_contacts values (${store.namespace},${name.trim()})`;
+      }
+      return await receipt.save(ctx.input.names.length);
+    },
+  );
+  await ctx.emit(task.ProgressEffect, {
+    completed: saved.value,
+    total: ctx.input.names.length,
+    unit: 'contacts',
+    message: 'Saved batch',
+  });
+  return saved.value;
 });
 // Policy bounds retry and authority; it does not choose a database connection.
 const Policy = workflow.PolicySchema.parse({
-	id: 'contacts.policy',
-	version: '1',
-	limits: {
-		inputBytes: 4096,
-		resultBytes: 4096,
-		historyBytes: 16384,
-		pendingRoots: 4,
-		reservedSuccessors: 0,
-		pendingChildren: 0,
-		pendingFinalizers: 0,
-	},
-	claims: { leaseMs: 5000, renewEveryMs: 500, recoverEveryMs: 100 },
-	activities: [{
-		definition: Import,
-		maxAttempts: 3,
-		deadlineMs: 20000,
-		retry: 'transient',
-		delay: { initialMs: 50, maximumMs: 500 },
-		recovery: 'retry',
-		requires: ['postgres.transactions', 'postgres.receipts', 'effects.progress'],
-	}],
-	workflows: [],
-	successors: [],
-	finalizers: [],
-	retention: { dedupeMs: 60000, resultsMs: 60000, auditMs: 60000 },
+  id: 'contacts.policy',
+  version: '1',
+  limits: {
+    inputBytes: 4096,
+    resultBytes: 4096,
+    historyBytes: 16384,
+    pendingRoots: 4,
+    reservedSuccessors: 0,
+    pendingChildren: 0,
+    pendingFinalizers: 0,
+  },
+  claims: { leaseMs: 5000, renewEveryMs: 500, recoverEveryMs: 100 },
+  activities: [{
+    definition: Import,
+    maxAttempts: 3,
+    deadlineMs: 20000,
+    retry: 'transient',
+    delay: { initialMs: 50, maximumMs: 500 },
+    recovery: 'retry',
+    requires: [
+      'postgres.transactions',
+      'postgres.receipts',
+      'effects.progress',
+    ],
+  }],
+  workflows: [],
+  successors: [],
+  finalizers: [],
+  retention: { dedupeMs: 60000, resultsMs: 60000, auditMs: 60000 },
 });
-// The application owns the pool. Store views and resources borrow it until the worker drains.
+// The application owns the pool. Store views and resources borrow it until the
+// worker drains.
 const url = Deno.env.get('DATABASE_URL');
-if (!url) throw new Error('DATABASE_URL must select a disposable PostgreSQL 18.3 database.');
+if (!url) {
+  throw new Error(
+    'DATABASE_URL must select a disposable PostgreSQL 18.3 database.',
+  );
+}
 const sql = postgresjs(url, { max: 4, onnotice() {} });
 try {
-	await postgres.migrate({ database: sql });
-	await sql`create table if not exists utils_docs_contacts(namespace text, name text)`;
-	let ref: workflow.ReferenceType;
-	{
-		await using store = postgres.open({ database: sql, namespace: 'docs-contacts-v1', notifications: false });
-		const client = workflow.client({ store, policy: Policy });
-		ref = await client.trigger(Import, { names: [' Ada ', ' Grace '] }, { scope: 'account-1', key: 'import-one' });
-		await using owner = context.create({ id: 'contact-host' });
-		await using resources = resource.create(
-			resource.implementations(resource.implement(Store, { create: () => store })),
-			{ ctx: owner, host: {} },
-		);
-		await using worker = await workflow.serve({
-			store,
-			resources,
-			engine: Local,
-			policies: [Policy],
-			activities: [Write],
-			workflows: [],
-			hostId: 'contact-host',
-			shutdown: new AbortController().signal,
-			capacity: { activations: 1, activities: 1, finalizers: 1, control: 1 },
-			pollIntervalMs: 100,
-		});
-		using display = client.watch(ref).subscribe({
-			next(report) {
-				task.ProgressSchema.parse(report.progress);
-			},
-			error(error) {
-				console.error('Progress display stopped', error);
-			},
-		});
-		console.log('Result:', await client.wait(Import, ref, { signal: AbortSignal.timeout(30000) }));
-		await worker.drain();
-	}
+  await postgres.migrate({ database: sql });
+  await sql`create table if not exists utils_docs_contacts(namespace text, name text)`;
+  let ref: workflow.ReferenceType;
+  {
+    await using store = postgres.open({
+      database: sql,
+      namespace: 'docs-contacts-v1',
+      notifications: false,
+    });
+    const client = store.jobs(Policy);
+    ref = await client.submit(Import, { names: [' Ada ', ' Grace '] }, {
+      scope: 'account-1',
+      key: 'import-one',
+    });
+    await using resources = await resource.open(resource.borrow(Store, store));
 
-	// A fresh adapter view proves progress was saved, rather than held only by the old display.
-	await using reopened = postgres.open({ database: sql, namespace: 'docs-contacts-v1', notifications: false });
-	const snapshot = await workflow.client({ store: reopened, policy: Policy }).get(Import, ref);
-	const latest = task.ProgressSchema.parse(snapshot.progress?.[0]?.progress);
-	console.log('Reopened progress:', latest.completed, '/', latest.total, latest.unit);
+    await using worker = await workflow.serve({
+      store,
+      resources: resources.collection,
+      engine: Local,
+      policies: [Policy],
+      activities: [Write],
+      hostId: 'contact-host',
+      shutdown: new AbortController().signal,
+      pollIntervalMs: 100,
+    });
+    using display = client.watch(ref).subscribe({
+      next(report) {
+        task.ProgressSchema.parse(report.progress);
+      },
+      error(error) {
+        console.error('Progress display stopped', error);
+      },
+    });
+    console.log(
+      'Result:',
+      await client.wait(Import, ref, { signal: AbortSignal.timeout(30000) }),
+    );
+    await worker.drain();
+  }
+
+  // A fresh adapter view proves progress was saved, rather than held only by
+  // the old display.
+  await using reopened = postgres.open({
+    database: sql,
+    namespace: 'docs-contacts-v1',
+    notifications: false,
+  });
+  const snapshot = await reopened.jobs(Policy)
+    .get(Import, ref);
+  const latest = task.ProgressSchema.parse(snapshot.progress?.[0]?.progress);
+  console.log(
+    'Reopened progress:',
+    latest.completed,
+    '/',
+    latest.total,
+    latest.unit,
+  );
 } finally {
-	await sql.end();
+  await sql.end();
 }
 ```
 
@@ -209,8 +233,8 @@ import * as effect from '@okikio/capability/effect';
 import * as schema from '@okikio/schema';
 
 const Rows = effect.define({
-	id: 'import.rows',
-	value: schema.object({ rows: schema.number({ integer: true, minimum: 0 }) }),
+  id: 'import.rows',
+  value: schema.object({ rows: schema.number({ integer: true, minimum: 0 }) }),
 });
 const report = await effect.create(Rows, { rows: 200 }, { key: 'rows:200' });
 console.log(JSON.stringify(await effect.encode(report)));
@@ -225,21 +249,19 @@ the same effect:
 
 ```ts
 const Import = activity.define({
-	id: 'import.write',
-	version: '1',
-	input: InputSchema,
-	result: ResultSchema,
-	placement: engine.require(Engine),
-	resources: [Database],
-	effects: [Rows],
+  id: 'import.write',
+  version: '1',
+  input: InputSchema,
+  result: ResultSchema,
+  placement: engine.require(Engine),
+  resources: [Database],
+  effects: [Rows],
 });
-const Write = activity.implement(Import, {
-	async run(ctx) {
-		const database = await ctx.get(Database);
-		const count = await database.write(ctx.input, { signal: ctx.signal });
-		await effect.emit(ctx, Rows, { rows: count }, { key: `rows:${count}` });
-		return count;
-	},
+const Write = activity.handler(Import, async (ctx) => {
+  const database = await ctx.get(Database);
+  const count = await database.write(ctx.input, { signal: ctx.signal });
+  await ctx.emit(Rows, { rows: count }, { key: `rows:${count}` });
+  return count;
 });
 ```
 
@@ -252,16 +274,16 @@ Select progress effects explicitly in the worker:
 
 ```ts
 await using worker = await workflow.serve({
-	store,
-	policies: [Policy],
-	engine: Engine,
-	resources,
-	activities: [Write],
-	workflows: [],
-	progress: [Rows],
-	hostId: workerId,
-	shutdown: shutdown.signal,
-	capacity: { activations: 1, activities: 4, finalizers: 1, control: 1 },
+  store,
+  policies: [Policy],
+  engine: Engine,
+  resources,
+  activities: [Write],
+  workflows: [],
+  progress: [Rows],
+  hostId: workerId,
+  shutdown: shutdown.signal,
+  capacity: { activations: 1, activities: 4, finalizers: 1, control: 1 },
 });
 ```
 
@@ -281,14 +303,22 @@ budget. A failed save rejects emission, so the activity decides whether that fai
 Observe reports in the service:
 
 ```ts
-const ref = await client.submit(Import, input, { scope: accountId, key: requestId });
+const ref = await client.submit(Import, input, {
+  scope: accountId,
+  key: requestId,
+});
 using subscription = client.watch(ref, { signal: request.signal }).subscribe({
-	next(report) {
-		console.log(report.job, report.attempt, report.effect.id, report.effect.value);
-	},
-	error(error) {
-		console.error('Progress observation stopped', error);
-	},
+  next(report) {
+    console.log(
+      report.job,
+      report.attempt,
+      report.effect.id,
+      report.effect.value,
+    );
+  },
+  error(error) {
+    console.error('Progress observation stopped', error);
+  },
 });
 const result = await client.wait(Import, ref, { signal: request.signal });
 ```

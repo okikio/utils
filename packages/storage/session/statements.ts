@@ -5,6 +5,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { fn } from '@okikio/sql/postgres';
 import type { RecordType } from '@okikio/capability/resource/session';
 import { records } from './schema.ts';
 
@@ -12,12 +13,12 @@ const r = records.c;
 
 /** Limit each statement of this transaction. */
 export function timeout(milliseconds: number): sql.Statement<{ value: string }> {
-	return sql.select({ value: sql.fn.setLocal('statement_timeout', String(milliseconds)) });
+	return sql.select({ value: fn.setLocal('statement_timeout', String(milliseconds)) });
 }
 
 /** Database time in whole epoch milliseconds, read after the lock. */
 export const now: sql.Statement<{ now: number }> = sql.select({
-	now: sql.fn.epochMilliseconds(sql.fn.clockTimestamp()),
+	now: fn.epochMilliseconds(fn.clockTimestamp()),
 });
 
 /** One record, locked until the transaction ends. */

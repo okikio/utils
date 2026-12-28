@@ -58,49 +58,59 @@ import * as outbox from '@okikio/storage/outbox/postgres';
 import * as delivery from '@okikio/storage/outbox/effect';
 
 const url = process.env.UTILS_TEST_DATABASE_URL;
-if (!url) throw new Error('Select a disposable database with UTILS_TEST_DATABASE_URL.');
+if (!url) {
+  throw new Error('Select a disposable database with UTILS_TEST_DATABASE_URL.');
+}
 
 // The application owns the pool and joins all calls before closing it.
 const database = postgres(url, { max: 4, onnotice() {} });
 try {
-	await outbox.migrate({ database });
-	await database`create table if not exists example_notes (id text primary key, title text not null)`;
-	await database`create table if not exists example_receipts (
+  await outbox.migrate({ database });
+  await database`create table if not exists example_notes (id text primary key, title text not null)`;
+  await database`create table if not exists example_receipts (
 		consumer text, id text, key text, primary key(consumer,id,key))`;
-	await database`create table if not exists example_notifications (note text not null)`;
+  await database`create table if not exists example_notifications (note text not null)`;
 
-	const Saved = effects.define({
-		id: 'example.note.saved.v1',
-		value: schema.object({ title: schema.string() }),
-	});
-	const box = outbox.open({ database, namespace: 'example-notes', maximum: 100 });
-	await using ctx = context.create({ id: 'save-note' });
-	const occurrence = await effects.create(Saved, { title: 'Read later' }, { key: 'note:one' });
+  const Saved = effects.define({
+    id: 'example.note.saved.v1',
+    value: schema.object({ title: schema.string() }),
+  });
+  const box = outbox.open({
+    database,
+    namespace: 'example-notes',
+    maximum: 100,
+  });
+  await using ctx = context.create({ id: 'save-note' });
+  const occurrence = await effects.create(Saved, { title: 'Read later' }, {
+    key: 'note:one',
+  });
 
-	// Producer: commit the note and its delivery obligation together.
-	await database.begin(async (tx) => {
-		await tx`insert into example_notes values ('note:one','Read later')`;
-		// This emitter borrows tx. Do not retain it after the transaction callback.
-		await delivery.emitter(box, tx).emit(ctx, occurrence);
-	});
+  // Producer: commit the note and its delivery obligation together.
+  await database.begin(async (tx) => {
+    await tx`insert into example_notes values ('note:one','Read later')`;
+    // This emitter borrows tx. Do not retain it after the transaction callback.
+    await delivery.emitter(box, tx).emit(ctx, occurrence);
+  });
 
-	// Receiver: the receipt and visible consequence either both commit or both roll back.
-	const notify = effects.implement(Saved, async (_ctx, saved) => {
-		await database.begin(async (tx) => {
-			const inserted = await tx`insert into example_receipts values ('notify',${Saved.id},${saved.key})
+  // Receiver: the receipt and visible consequence either both commit or both
+  // roll back.
+  const notify = effects.handler(Saved, async (_ctx, saved) => {
+    await database.begin(async (tx) => {
+      const inserted =
+        await tx`insert into example_receipts values ('notify',${Saved.id},${saved.key})
 				on conflict do nothing returning key`;
-			if (inserted.length) {
-				await tx`insert into example_notifications values (${saved.value.title})`;
-			}
-		});
-	});
+      if (inserted.length) {
+        await tx`insert into example_notifications values (${saved.value.title})`;
+      }
+    });
+  });
 
-	// One explicit batch, not a background dispatcher. The handler commits first;
-	// only then can dispatch acknowledge its reservation in the outbox.
-	console.log(await delivery.dispatch(ctx, box, [notify], { limit: 1 }));
-	console.log(await box.inspect(Saved.id, 'note:one'));
+  // One explicit batch, not a background dispatcher. The handler commits first;
+  // only then can dispatch acknowledge its reservation in the outbox.
+  console.log(await delivery.dispatch(ctx, box, [notify], { limit: 1 }));
+  console.log(await box.inspect(Saved.id, 'note:one'));
 } finally {
-	await database.end({ timeout: 2 });
+  await database.end({ timeout: 2 });
 }
 ```
 
@@ -161,10 +171,15 @@ may go only after your own records say it is finished, and failed messages must 
 const before = Date.now() - 48 * 3600_000;
 const found = await box.completed({
   before,
-  // Applied before the limit, so rows you must keep cannot crowd out rows you may retire.
-  // `jobs` is your own table, defined with `@okikio/sql`; `outbox.messages` is the outbox table.
+  // Applied before the limit, so rows you must keep cannot crowd out rows you
+  // may retire.
+  // `jobs` is your own table, defined with `@okikio/sql`; `outbox.messages` is
+  // the outbox table.
   where: sql.exists(
-    sql.select({ id: jobs.c.id }).from(jobs).where(jobs.c.key.eq(outbox.messages.c.key), jobs.c.done),
+    sql.select({ id: jobs.c.id }).from(jobs).where(
+      jobs.c.key.eq(outbox.messages.c.key),
+      jobs.c.done,
+    ),
   ),
 });
 for (const message of found) {
@@ -227,25 +242,26 @@ import type { EntryType, Outbox } from '@okikio/storage/outbox/postgres';
 
 /** Reopen one reconciled failure without changing its payload or sink identity. */
 async function retryReconciled(
-	box: Outbox,
-	actor: string,
-	reconcile: (entry: EntryType) => Promise<boolean>,
+  box: Outbox,
+  actor: string,
+  reconcile: (entry: EntryType) => Promise<boolean>,
 ): Promise<boolean> {
-	const page = await box.list({ state: 'failed', limit: 1 });
-	const entry = page.entries[0];
-	if (!entry) return false;
+  const page = await box.list({ state: 'failed', limit: 1 });
+  const entry = page.entries[0];
+  if (!entry) return false;
 
-	// The application must check the sink receipt first. A failed delivery does
-	// not prove that its effect never committed, so the sink must still deduplicate.
-	if (!await reconcile(entry)) return false;
-	await box.redrive({
-		id: entry.id,
-		key: entry.key,
-		attempt: entry.attempt,
-		actor,
-		reason: 'Sink reconciled and missing handler deployed.',
-	});
-	return true;
+  // The application must check the sink receipt first. A failed delivery does
+  // not prove that its effect never committed, so the sink must still
+  // deduplicate.
+  if (!await reconcile(entry)) return false;
+  await box.redrive({
+    id: entry.id,
+    key: entry.key,
+    attempt: entry.attempt,
+    actor,
+    reason: 'Sink reconciled and missing handler deployed.',
+  });
+  return true;
 }
 ```
 
@@ -332,7 +348,8 @@ await db.transaction(async (tx) => {
   await box.append({
     async run(query) {
       const result = await tx.execute(tag(query.strings, ...query.values));
-      // A Postgres.js driver returns the rows; a node-postgres driver returns { rows }.
+      // A Postgres.js driver returns the rows; a node-postgres driver returns {
+      // rows }.
       return Array.isArray(result) ? result : result.rows;
     },
   }, message);

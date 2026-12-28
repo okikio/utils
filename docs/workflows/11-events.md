@@ -14,11 +14,14 @@ import { createEventDispatcher, waitForEvent } from '@okikio/observables';
 
 const events = createEventDispatcher<{ approved: boolean }>();
 try {
-	const waiting = waitForEvent<{ approved: boolean }, 'approved'>(events, 'approved');
-	events.emit('approved', true);
-	console.log(await waiting);
+  const waiting = waitForEvent<{ approved: boolean }, 'approved'>(
+    events,
+    'approved',
+  );
+  events.emit('approved', true);
+  console.log(await waiting);
 } finally {
-	events.close();
+  events.close();
 }
 ```
 
@@ -53,27 +56,33 @@ import * as schema from '@okikio/schema';
 import * as context from '@okikio/context';
 import * as workflow from '@okikio/workflow';
 
-const Approved = workflow.signal({ id: 'import.approved', value: schema.boolean() });
-const Import = workflow.define({
-	id: 'import.review',
-	version: '1',
-	input: schema.object({ until: schema.string() }),
-	result: schema.oneOf(['approved', 'rejected', 'expired']),
+const Approved = workflow.signal({
+  id: 'import.approved',
+  value: schema.boolean(),
 });
-const Review = workflow.implement(Import, function* (ctx) {
-	const approval = yield* workflow.wait(Approved, { key: 'review', until: ctx.input.until });
-	if (approval.type === 'timeout') return 'expired';
-	return approval.value ? 'approved' : 'rejected';
+const Import = workflow.define({
+  id: 'import.review',
+  version: '1',
+  input: schema.object({ until: schema.string() }),
+  result: schema.oneOf(['approved', 'rejected', 'expired']),
+});
+const Review = workflow.handler(Import, function* (ctx) {
+  const approval = yield* workflow.wait(Approved, {
+    key: 'review',
+    until: ctx.input.until,
+  });
+  if (approval.type === 'timeout') return 'expired';
+  return approval.value ? 'approved' : 'rejected';
 });
 
 await using owner = context.create({ id: 'example' });
 using inbox = workflow.events({ capacity: 10 });
 await using scheduler = workflow.scheduler({ events: inbox });
 await using ctx = await workflow.context({
-	definition: Import,
-	input: { until: '2099-01-01T00:00:00Z' },
-	runId: 'import:42',
-	ctx: owner,
+  definition: Import,
+  input: { until: '2099-01-01T00:00:00Z' },
+  runId: 'import:42',
+  ctx: owner,
 });
 // Delivery can happen before the workflow reaches the wait.
 await inbox.send(ctx.runId, Approved, true, { key: 'review' });
@@ -133,16 +142,16 @@ import { Approved, Import, Policy } from './definitions.ts';
 
 const sql = postgresjs(databaseUrl);
 try {
-	await using store = postgres.open({ database: sql, namespace: 'imports' });
-	const client = workflow.client({ store, policy: Policy });
-	const ref = await client.submit(Import, { until: approvalDeadline }, {
-		scope: accountId,
-		key: requestId,
-	});
-	// A later authorized request or callback uses the saved reference.
-	await client.send(ref, Approved, true, { key: 'review' });
+  await using store = postgres.open({ database: sql, namespace: 'imports' });
+  const client = workflow.client({ store, policy: Policy });
+  const ref = await client.submit(Import, { until: approvalDeadline }, {
+    scope: accountId,
+    key: requestId,
+  });
+  // A later authorized request or callback uses the saved reference.
+  await client.send(ref, Approved, true, { key: 'review' });
 } finally {
-	await sql.end();
+  await sql.end();
 }
 ```
 
@@ -207,12 +216,12 @@ choices, allow at least two successors and reserve capacity for the family.
 
 ```ts
 const deliveries = await store.fanout(ctx.claim, {
-	key: page.id,
-	version: 'page-saved-v1',
-	targets: [
-		{ name: 'search', definition: Index, input: { page: page.id } },
-		{ name: 'audit', definition: Audit, input: { page: page.id } },
-	],
+  key: page.id,
+  version: 'page-saved-v1',
+  targets: [
+    { name: 'search', definition: Index, input: { page: page.id } },
+    { name: 'audit', definition: Audit, input: { page: page.id } },
+  ],
 });
 ```
 

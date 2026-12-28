@@ -26,18 +26,18 @@ export interface Options {
 }
 /** Explicitly install revision one. No existing workflow/state schema is changed and unknown revisions fail closed. */
 export async function migrate(options: { readonly database: Pool | Database }): Promise<void> {
-	await postgres.toDatabase(options.database).begin(async (tx) => {
-		await sql.execute(tx, tables.migrationLock);
-		if ((await sql.one(tx, tables.installed))!.present) {
-			if ((await sql.one(tx, tables.stored))?.revision !== tables.revision) {
+	await postgres.toDatabase(options.database).begin(async (transaction) => {
+		await sql.execute(transaction, tables.migrationLock);
+		if ((await sql.one(transaction, tables.installed))!.present) {
+			if ((await sql.one(transaction, tables.stored))?.revision !== tables.revision) {
 				throw new TypeError('Unsupported resource session schema revision.');
 			}
-			if (!(await sql.one(tx, tables.complete))!.present) {
+			if (!(await sql.one(transaction, tables.complete))!.present) {
 				throw new TypeError('Resource session records table is missing.');
 			}
 			return;
 		}
-		for (const statement of tables.install) await sql.execute(tx, statement);
+		for (const statement of tables.install) await sql.execute(transaction, statement);
 	});
 }
 /**
@@ -57,23 +57,23 @@ export function open(options: Options): Store {
 	return {
 		async change(id, change) {
 			if (!id || [...id].length > 192) throw new TypeError('Invalid session ID.');
-			const result = await database.begin(async (tx) => {
-				await sql.one(tx, statements.timeout(timeout));
+			const result = await database.begin(async (transaction) => {
+				await sql.one(transaction, statements.timeout(timeout));
 				// Lock even an absent record: two first creators must not both grant
 				// ownership before either has inserted the session row.
-				await sql.execute(tx, tables.guard(JSON.stringify([namespace, id])));
-				const row = await sql.one(tx, statements.load(namespace, id));
-				const clock = (await sql.one(tx, statements.now))!.now;
+				await sql.execute(transaction, tables.guard(JSON.stringify([namespace, id])));
+				const row = await sql.one(transaction, statements.load(namespace, id));
+				const clock = (await sql.one(transaction, statements.now))!.now;
 				// Make the ownership decision against the locked record and database
 				// clock together, then persist that decision before returning it.
 				const next = change(row?.value, Math.floor(clock));
 				if (next) {
 					const value = RecordSchema.parse(next);
 					if (value.reference.id !== id) throw new TypeError('Session record ID differs from its storage key.');
-					await sql.execute(tx, statements.save(namespace, id, value));
+					await sql.execute(transaction, statements.save(namespace, id, value));
 					return value;
 				}
-				await sql.execute(tx, statements.remove(namespace, id));
+				await sql.execute(transaction, statements.remove(namespace, id));
 				return undefined;
 			});
 			return result;

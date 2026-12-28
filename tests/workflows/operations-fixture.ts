@@ -1,3 +1,4 @@
+import { env as hostEnv, execPath } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before } from 'node:test';
@@ -118,11 +119,11 @@ async function stop(child: ChildProcess): Promise<void> {
 
 /** Start the execution worker for operational controls and register shutdown before polling its visible ready state. */
 async function start(namespace: string): Promise<ChildProcess> {
-	const child = spawn(process.execPath, ['tests/workflows/scenarios/execution.ts'], {
+	const child = spawn(execPath, ['tests/workflows/scenarios/execution.ts'], {
 		cwd: root,
 		stdio: ['ignore', 'pipe', 'pipe'],
 		env: {
-			...process.env,
+			...hostEnv,
 			DATABASE_URL: databaseUrl,
 			EXECUTION_NAMESPACE: namespace,
 			POLL_INTERVAL: '25',
@@ -165,7 +166,7 @@ async function age(ref: workflow.ReferenceType, milliseconds = 120_000): Promise
 /** Attach database setup and teardown to the enclosing suite. */
 export function lifecycle() {
 	before(async () => {
-		const supplied = process.env.UTILS_WORKFLOW_OPERATIONS_DATABASE_URL;
+		const supplied = hostEnv.UTILS_WORKFLOW_OPERATIONS_DATABASE_URL;
 		if (supplied !== undefined) databaseUrl = supplied;
 		else {
 			container = await new PostgreSqlContainer(

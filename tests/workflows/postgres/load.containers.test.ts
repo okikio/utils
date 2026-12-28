@@ -1,4 +1,5 @@
 /** Test bounded continuous writes and reconcile lost COMMIT replies against real PostgreSQL. @module */
+import process from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { describe, it } from 'node:test';
@@ -77,13 +78,17 @@ async function claims(database: Sql, count: number) {
 
 /** A duplicate is observable: the business table deliberately has no uniqueness constraint. */
 async function write(store: storage.Store, claim: Parameters<storage.Store['transaction']>[0], id: string) {
-	return await store.transaction(claim, { key: id, input: id, result: schema.string() }, async (tx, receipt) => {
-		const prior = await receipt.get();
-		if (prior !== undefined) return prior;
-		await tx`insert into test_writes values (${id},${'payload:' + id})`;
-		await tx`select pg_sleep(0.003)`;
-		return await receipt.save(id);
-	});
+	return await store.transaction(
+		claim,
+		{ key: id, input: id, result: schema.string() },
+		async (transaction, receipt) => {
+			const prior = await receipt.get();
+			if (prior !== undefined) return prior;
+			await transaction`insert into test_writes values (${id},${'payload:' + id})`;
+			await transaction`select pg_sleep(0.003)`;
+			return await receipt.save(id);
+		},
+	);
 }
 
 describe('PostgreSQL load and ambiguous commit checks', { concurrency: false, timeout: 240000 }, () => {

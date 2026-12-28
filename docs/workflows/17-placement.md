@@ -45,6 +45,7 @@ Save the next complete TypeScript block as
 ```ts runnable
 import * as context from '@okikio/context';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import * as dispatch from '@okikio/workflow/dispatch';
 
 await using ctx = context.create({ id: 'placement-example' });
@@ -53,50 +54,53 @@ await using queue = dispatch.memory();
 // Deployment supplies this trusted ancestry. Joining describes an executor;
 // it does not create any of the named node, pod, container or native hosts.
 const host = await queue.join(ctx, {
-	engineId: 'analysis',
-	hostId: 'executor-a',
-	protocolVersion: 1,
-	capacity: 4,
-	activities: [{ id: 'analyze', version: '1' }],
-	compute: {
-		id: 'thread-a',
-		generation: 1,
-		parent: 'process-a',
-		ancestors: [
-			{ id: 'node-a', generation: 1 },
-			{ id: 'pod-a', generation: 1, parent: 'node-a' },
-			{ id: 'container-a', generation: 1, parent: 'pod-a', capacity: 2 },
-			{ id: 'process-a', generation: 1, parent: 'container-a' },
-		],
-	},
+  engineId: 'analysis',
+  hostId: 'executor-a',
+  protocolVersion: 1,
+  capacity: 4,
+  activities: [{ id: 'analyze', version: '1' }],
+  compute: {
+    id: 'thread-a',
+    generation: 1,
+    parent: 'process-a',
+    ancestors: [
+      { id: 'node-a', generation: 1 },
+      { id: 'pod-a', generation: 1, parent: 'node-a' },
+      { id: 'container-a', generation: 1, parent: 'pod-a', capacity: 2 },
+      { id: 'process-a', generation: 1, parent: 'container-a' },
+    ],
+  },
 });
 
 // The required pod boundary intersects the executor path during admission.
 // Origin identifies the logical workflow instruction independently of placement.
 await queue.add(ctx, {
-	activityId: 'analyze',
-	activityVersion: '1',
-	input: 'sample',
-	context: context.snapshot(ctx),
-	origin: {
-		workflowId: 'example',
-		workflowVersion: '1',
-		runId: 'example',
-		instructionPath: '0',
-		instructionFingerprint: 'example-step',
-	},
-	placement: [{ engine: 'analysis', mode: 'required' }],
-	location: workflow.placement.within({ id: 'pod-a', generation: 1 }),
+  activityId: 'analyze',
+  activityVersion: '1',
+  input: 'sample',
+  context: context.snapshot(ctx),
+  origin: {
+    workflowId: 'example',
+    workflowVersion: '1',
+    runId: 'example',
+    instructionPath: '0',
+    instructionFingerprint: 'example-step',
+  },
+  placement: [{ engine: 'analysis', mode: 'required' }],
+  location: placement.within({ id: 'pod-a', generation: 1 }),
 }, { key: 'example-step' });
 
 const [claim] = await queue.claim(ctx, host, { limit: 1, duration: 'PT1M' });
 if (!claim) throw new Error('Expected an eligible claim.');
-await queue.complete(ctx, claim, { type: 'success', value: { kind: 'undefined' } });
+await queue.complete(ctx, claim, {
+  type: 'success',
+  value: { kind: 'undefined' },
+});
 ```
 
 ## Select and inherit a location
 
-`workflow.placement.within(reference)` accepts descendants and the boundary
+`placement.within(reference)` accepts descendants and the boundary
 itself. `on(reference)` requires the exact registered leaf. `intersect(parent,
 child)` combines requirements; a child cannot replace its parent's location.
 Contradictory generations or exact targets throw before admission. Other

@@ -99,13 +99,13 @@ export async function completed(
  * Deleting ends deduplication for that key: a later append with the same key is accepted again.
  */
 export async function remove(
-	tx: Executor,
+	transaction: Executor,
 	namespace: string,
 	message: { readonly id: string; readonly key: string },
 	before: number,
 ): Promise<boolean> {
 	const time = cutoff(before);
-	await sql.execute(tx, statements.guard(namespace));
-	return (await sql.rows(tx, statements.retire({ namespace, id: message.id, key: message.key, before: time })))
+	await sql.execute(transaction, statements.guard(namespace));
+	return (await sql.rows(transaction, statements.retire({ namespace, id: message.id, key: message.key, before: time })))
 		.length === 1;
 }

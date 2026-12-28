@@ -10,7 +10,15 @@ export type { QueueWaitStateType } from '@okikio/scheduler/queue/types';
 export type { Encoded } from '@okikio/result/failure/types';
 export type { QueueRetryOptions } from '@okikio/scheduler/queue/types';
 export type { IdentityType } from '@okikio/workflow';
-export type { DefinitionType, InputType } from '@okikio/workflow';
+export type {
+	Admission,
+	Client,
+	DefinitionType,
+	InputType,
+	SubmitType,
+	ValueType,
+	WorkflowSignal,
+} from '@okikio/workflow';
 export type { Claim } from '@okikio/workflow';
 export type { EffectEncoded } from '@okikio/capability/effect/types';
 export type { ReferenceType } from '@okikio/workflow';

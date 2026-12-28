@@ -29,7 +29,7 @@ export interface Session {
 /** A Drizzle database, which can open transactions. */
 export interface DrizzleDatabase extends Session {
 	/** Transaction for this drizzle database. */
-	transaction<T>(work: (tx: Session) => Promise<T>, config?: { isolationLevel?: IsolationType }): Promise<T>;
+	transaction<T>(work: (transaction: Session) => Promise<T>, config?: { isolationLevel?: IsolationType }): Promise<T>;
 	/** The $client of this drizzle database. */
 	readonly $client?: unknown;
 }
@@ -70,9 +70,9 @@ export function database(db: DrizzleDatabase, tag: Tag): Database {
 	return Object.freeze({
 		run: (query: CompiledType, options?: RunOptions): Promise<readonly RawRow[]> =>
 			options?.signal && cancellable ? cancellable.run(query, options) : send(db, tag, query, options),
-		begin: <T>(work: (tx: Executor) => Promise<T>, options?: BeginOptions): Promise<T> =>
+		begin: <T>(work: (transaction: Executor) => Promise<T>, options?: BeginOptions): Promise<T> =>
 			db.transaction(
-				(tx) => work(executor(tx, tag)),
+				(transaction) => work(executor(transaction, tag)),
 				options?.isolation ? { isolationLevel: options.isolation } : undefined,
 			),
 	});

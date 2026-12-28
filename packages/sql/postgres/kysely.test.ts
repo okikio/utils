@@ -30,7 +30,7 @@ describe('Kysely binding', () => {
 	it('runs on the instance, and in a transaction on its trx at the isolation level', async () => {
 		const { db, tag, log } = fake();
 		expect(await sql.rows(database(db, tag), query)).toEqual([{ v: 1 }]);
-		await database(db, tag).begin((tx) => sql.rows(tx, query), { isolation: 'repeatable read' });
+		await database(db, tag).begin((transaction) => sql.rows(transaction, query), { isolation: 'repeatable read' });
 		expect(log).toEqual([
 			{ session: db, options: undefined },
 			{ level: 'repeatable read' },

@@ -1,15 +1,15 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as sql from '../mod.ts';
-import { types } from '../mod.ts';
+import { fn, types } from '../mod.ts';
 import { generate, type InspectionType } from './mod.ts';
 
 const space = sql.schema('app', { owned: false });
 const users = space.table('User', {
 	id: sql.column(types.integer).filled(),
 	seenAt: sql.column(types.timestamptz).nullable().named('seen_at'),
-	createdAt: sql.column(types.timestamp).onInsert(() => sql.fn.now()),
-	updatedAt: sql.column(types.timestamp).onInsert(() => sql.fn.now()).onUpdate(() => sql.fn.now()),
+	createdAt: sql.column(types.timestamp).onInsert(() => fn.now()),
+	updatedAt: sql.column(types.timestamp).onInsert(() => fn.now()).onUpdate(() => fn.now()),
 	total: sql.column(types.numeric).computed(),
 });
 const u = users.c;

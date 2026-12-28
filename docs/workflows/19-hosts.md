@@ -56,32 +56,33 @@ import * as schema from '@okikio/schema';
 import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 
 /** Both sides use this contract; defining it starts no native host. */
 export const Engine = engine.define({ id: 'example.threads' });
 
 /** Return the host that actually ran the attempt, so selection is observable. */
 export const Inspect = activity.define({
-	id: 'example.inspect',
-	version: '1',
-	input: schema.unknown(),
-	result: workflow.placement.HostSchema,
-	placement: engine.require(Engine),
+  id: 'example.inspect',
+  version: '1',
+  input: schema.unknown(),
+  result: placement.HostSchema,
+  placement: engine.require(Engine),
 });
 /** The provider supplies physicalHost; application input cannot choose its value. */
-export const InspectLive = activity.implement(Inspect, {
-	run(ctx) {
-		if (!ctx.physicalHost) throw new Error('This activity requires a native provider.');
-		return ctx.physicalHost;
-	},
+export const InspectLive = activity.handler(Inspect, (ctx) => {
+  if (!ctx.physicalHost) {
+    throw new Error('This activity requires a native provider.');
+  }
+  return ctx.physicalHost;
 });
 /** A workflow can coordinate elsewhere while its activity stays on the chosen host. */
 export const Read = workflow.define({
-	id: 'example.read',
-	version: '1',
-	input: schema.unknown(),
-	result: workflow.placement.HostSchema,
-	activities: [Inspect],
+  id: 'example.read',
+  version: '1',
+  input: schema.unknown(),
+  result: placement.HostSchema,
+  activities: [Inspect],
 });
 ```
 
@@ -95,17 +96,20 @@ import * as native from '@okikio/runtime/node/worker';
 import { Engine, InspectLive } from './contracts.ts';
 
 await using ctx = context.create({ id: 'example.thread' });
-await using collection = resources.create(resources.implementations(), { ctx, host: {} });
+await using collection = resources.create(resources.implementations(), {
+  ctx,
+  host: {},
+});
 using scope = native.scope();
 
 // A normal shutdown acknowledgement must follow resource cleanup. The outer
 // disposal scope also covers failure before the server takes responsibility.
 await using server = worker.serve({
-	engine: Engine,
-	implementations: [InspectLive],
-	resources: collection,
-	scope,
-	finalize: () => collection[Symbol.asyncDispose](),
+  engine: Engine,
+  implementations: [InspectLive],
+  resources: collection,
+  scope,
+  finalize: () => collection[Symbol.asyncDispose](),
 });
 await server.closed;
 ```
@@ -119,6 +123,7 @@ import * as activity from '@okikio/activity';
 import * as worker from '@okikio/activity/worker';
 import * as native from '@okikio/runtime/node/worker';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { Engine, Inspect, Read } from './contracts.ts';
 
 await using ctx = context.create({ id: 'example.owner' });
@@ -126,40 +131,40 @@ await using ctx = context.create({ id: 'example.owner' });
 // Prewarm two hosts so discovery can show a real choice. Each host admits one
 // active attempt; maximumWaiting bounds ordinary, unpinned pool admission.
 await using provider = await worker.create({
-	ctx,
-	engine: Engine,
-	activities: [Inspect],
-	module: new URL('./thread.ts', import.meta.url),
-	minimum: 2,
-	maximum: 2,
-	concurrency: 1,
-	maximumWaiting: 4,
-	create: (module) => native.create(module),
+  ctx,
+  engine: Engine,
+  activities: [Inspect],
+  module: new URL('./thread.ts', import.meta.url),
+  minimum: 2,
+  maximum: 2,
+  concurrency: 1,
+  maximumWaiting: 4,
+  create: (module) => native.create(module),
 });
 await using scheduler = workflow.scheduler();
 const compute = { id: 'example.pool', generation: 1 };
 await using registration = await scheduler.register({
-	engine: Engine,
-	provider,
-	hostId: 'example.owner',
-	compute,
-	capacity: 2,
+  engine: Engine,
+  provider,
+  hostId: 'example.owner',
+  compute,
+  capacity: 2,
 });
 
 /** Run one fresh workflow while pinning its activity to an exact host lifetime. */
-async function identify(host: workflow.placement.HostType) {
-	await using run = await workflow.context({
-		definition: Read,
-		input: null,
-		runId: crypto.randomUUID(),
-		ctx,
-	});
-	const implementation = workflow.implement(Read, function* () {
-		return yield* activity.request(Inspect, null, {
-			location: workflow.placement.host(compute, host),
-		});
-	});
-	return await workflow.run({ ctx: run, scheduler, implementation });
+async function identify(host: placement.HostType) {
+  await using run = await workflow.context({
+    definition: Read,
+    input: null,
+    runId: crypto.randomUUID(),
+    ctx,
+  });
+  const implementation = workflow.handler(Read, function* () {
+    return yield* activity.request(Inspect, null, {
+      location: placement.host(compute, host),
+    });
+  });
+  return await workflow.run({ ctx: run, scheduler, implementation });
 }
 
 const hosts = provider.hosts();
@@ -172,11 +177,13 @@ console.log((await identify(chosen)).id === chosen.id);
 await provider.retire(chosen);
 let rejected = false;
 try {
-	await identify(chosen);
+  await identify(chosen);
 } catch {
-	rejected = true;
+  rejected = true;
 }
-if (!rejected) throw new Error('Retired host selection unexpectedly succeeded.');
+if (!rejected) {
+  throw new Error('Retired host selection unexpectedly succeeded.');
+}
 console.log('lost');
 ```
 

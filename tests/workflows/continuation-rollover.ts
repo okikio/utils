@@ -268,11 +268,14 @@ export function registerCases() {
 			30_000,
 		);
 		const job = (await store.take(host, [execution.identity(Write)]))!;
-		const ref = await postgres.begin(sql, (tx) =>
-			client.in(tx, { claim: job.claim }).trigger(Immediate, input, {
-				scope: 'test',
-				key: 'successor',
-			}));
+		const ref = await postgres.begin(
+			sql,
+			(transaction) =>
+				client.in(transaction, { claim: job.claim }).trigger(Immediate, input, {
+					scope: 'test',
+					key: 'successor',
+				}),
+		);
 		const activation = (await store.activate(host, [execution.identity(Immediate)]))!;
 		await expect(store.continue!(activation, {
 			path: '0:',

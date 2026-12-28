@@ -13,28 +13,28 @@ import { acceptQueued, referenceOf, saveJob, type StoreScopeType } from './admis
  */
 export async function saveInstruction(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	run: RunType,
 	intent: IntentType,
 	options: { readonly park: boolean },
 ): Promise<OutcomeType | undefined> {
-	const found = await one(tx, history.instruction(store.namespace, run.id, intent.path));
+	const found = await one(transaction, history.instruction(store.namespace, run.id, intent.path));
 	if (found) {
 		if (found.fingerprint !== intent.fingerprint) throw new ExecutionError('replay_conflict');
 		if (found.outcome !== null) return OutcomeSchema.parse(found.outcome);
-		if (options.park) await exec(tx, runs.rest(store.namespace, run.id, 'waiting'));
+		if (options.park) await exec(transaction, runs.rest(store.namespace, run.id, 'waiting'));
 		return;
 	}
 	const rule = run.policy.workflows.find((entry) =>
 		address(entry.definition) === address(referenceOf(store, run).definition)
 	);
-	const count = (await one(tx, history.count(store.namespace, run.id)))!.count;
+	const count = (await one(transaction, history.count(store.namespace, run.id)))!.count;
 	if (rule && count >= rule.maxInstructions) throw new ExecutionError('instruction_limit');
 	let bytes = new TextEncoder().encode(JSON.stringify(intent)).byteLength;
-	const used = (await one(tx, shared.history(store.namespace, run.id)))!.bytes;
+	const used = (await one(transaction, shared.history(store.namespace, run.id)))!.bytes;
 	if (used + bytes > run.policy.limits.historyBytes) throw new ExecutionError('history_limit');
 	// A sleep's due time comes from the database clock; other timers carry a saved ISO time.
-	const due = intent.type === 'sleep' ? iso((await one(tx, shared.later(intent.delay!)))!.at) : intent.due;
+	const due = intent.type === 'sleep' ? iso((await one(transaction, shared.later(intent.delay!)))!.at) : intent.due;
 	let job: string | null = null;
 	let child: string | null = null;
 	let outcome: OutcomeType | null = null;
@@ -44,7 +44,7 @@ export async function saveInstruction(
 		}
 		if (!rule?.requires.includes('workflow.cleanup')) throw new ExecutionError('cleanup_policy');
 		await exec(
-			tx,
+			transaction,
 			cleanups.defer({
 				namespace: store.namespace,
 				run: run.id,
@@ -59,7 +59,7 @@ export async function saveInstruction(
 		if (!rules) throw new ExecutionError('definition_policy');
 		job = await saveJob(
 			store,
-			tx,
+			transaction,
 			run,
 			intent.path,
 			intent.definition!,
@@ -73,7 +73,7 @@ export async function saveInstruction(
 	} else if (intent.type === 'child-workflow') {
 		const ref = await acceptQueued(
 			store,
-			tx,
+			transaction,
 			{
 				definition: intent.definition!,
 				location: intent.location,
@@ -89,10 +89,10 @@ export async function saveInstruction(
 		child = ref.id;
 		if (intent.discard) outcome = { type: 'success', value: encode(undefined, run.policy.limits.resultBytes) };
 	} else if (intent.type === 'wait-event') {
-		const other = await one(tx, history.waiting(store.namespace, run.id, intent.event!, intent.eventKey!));
+		const other = await one(transaction, history.waiting(store.namespace, run.id, intent.event!, intent.eventKey!));
 		if (other) throw new ExecutionError('event_wait_conflict');
 		const delivered = await one(
-			tx,
+			transaction,
 			history.received(
 				store.namespace,
 				run.id,
@@ -110,17 +110,17 @@ export async function saveInstruction(
 				),
 			};
 		} else if (
-			intent.due !== undefined && (await one(tx, shared.due(temporal.Instant.from(intent.due))))!.due
+			intent.due !== undefined && (await one(transaction, shared.due(temporal.Instant.from(intent.due))))!.due
 		) outcome = { type: 'success', value: encode({ type: 'timeout' }, run.policy.limits.resultBytes) };
 	} else if (intent.type !== 'control') {
-		if ((await one(tx, shared.due(temporal.Instant.from(due!))))!.due) {
+		if ((await one(transaction, shared.due(temporal.Instant.from(due!))))!.due) {
 			outcome = { type: 'success', value: encode(due, run.policy.limits.resultBytes) };
 		}
 	}
 	if (outcome !== null) bytes += new TextEncoder().encode(JSON.stringify(outcome)).byteLength;
 	if (used + bytes > run.policy.limits.historyBytes) throw new ExecutionError('history_limit');
 	await exec(
-		tx,
+		transaction,
 		history.add({
 			namespace: store.namespace,
 			run: run.id,
@@ -140,5 +140,5 @@ export async function saveInstruction(
 		}),
 	);
 	if (outcome !== null) return outcome;
-	if (options.park) await exec(tx, runs.rest(store.namespace, run.id, 'waiting'));
+	if (options.park) await exec(transaction, runs.rest(store.namespace, run.id, 'waiting'));
 }

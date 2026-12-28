@@ -59,7 +59,7 @@ export function sum(taken: readonly TakenType[], now: number): operations.Dispat
 }
 
 /** Add one batch's taken jobs to the aggregates. Does nothing when the batch took none. */
-export async function record(tx: Tx, namespace: string, taken: readonly TakenType[]): Promise<void> {
+export async function record(transaction: Tx, namespace: string, taken: readonly TakenType[]): Promise<void> {
 	if (taken.length === 0) return;
-	await exec(tx, operations.record(namespace, sum(taken, Date.now()), Math.floor(Math.random() * shards)));
+	await exec(transaction, operations.record(namespace, sum(taken, Date.now()), Math.floor(Math.random() * shards)));
 }

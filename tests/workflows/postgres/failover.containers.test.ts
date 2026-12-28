@@ -1,4 +1,5 @@
 /** Recover utility state after a real primary crash and synchronous standby promotion. @module */
+import { pid as hostPid, versions } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { describe, it } from 'node:test';
@@ -83,10 +84,10 @@ async function save(database: Sql, namespace: string, ref: workflow.ReferenceTyp
 			const saved = await borrowed.transaction(
 				ctx.claim,
 				{ key: 'note-v1', input: ctx.input, result: SaveNote.result },
-				async (tx, receipt) => {
+				async (transaction, receipt) => {
 					const previous = await receipt.get();
 					if (previous !== undefined) return previous;
-					await tx`insert into failover_notes values (${ctx.input.id},${ctx.input.title})`;
+					await transaction`insert into failover_notes values (${ctx.input.id},${ctx.input.title})`;
 					return await receipt.save({ id: ctx.input.id });
 				},
 			);
@@ -280,15 +281,15 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 			let entered = false;
 			let interruptedQueries: PromiseSettledResult<unknown>[] = [];
 			let lateQuery: PromiseSettledResult<unknown> | undefined;
-			const interrupted = database.begin(async (tx) => {
+			const interrupted = database.begin(async (transaction) => {
 				try {
-					await tx`insert into failover_uncommitted values ('never-committed')`;
-					const queries = Promise.allSettled([tx`select pg_sleep(30)`, tx`select 42`]);
+					await transaction`insert into failover_uncommitted values ('never-committed')`;
+					const queries = Promise.allSettled([transaction`select pg_sleep(30)`, transaction`select 42`]);
 					entered = true;
 					interruptedQueries = await queries;
 					await resume.promise;
 					[lateQuery] = await Promise.allSettled([
-						tx`insert into failover_uncommitted values ('stale-callback')`,
+						transaction`insert into failover_uncommitted values ('stale-callback')`,
 					]);
 				} finally {
 					callbackDone.resolve();
@@ -333,12 +334,12 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 			await expect(staleBox.complete(claimedEffect)).rejects.toThrow();
 			const staleRoutesRejectedMs = performance.now() - started;
 			// A fresh transaction must retain its identity when the old callback returns.
-			await database.begin(async (tx) => {
-				const before = (await tx`select txid_current()::text as id`)[0]!.id;
+			await database.begin(async (transaction) => {
+				const before = (await transaction`select txid_current()::text as id`)[0]!.id;
 				resume.resolve();
 				await callbackDone.promise;
 				await new Promise((resolve) => setImmediate(resolve));
-				expect((await tx`select txid_current()::text as id`)[0]!.id).toBe(before);
+				expect((await transaction`select txid_current()::text as id`)[0]!.id).toBe(before);
 			});
 			expect(interruptedQueries.map((query) => query.status)).toEqual(['rejected', 'rejected']);
 			expect(lateQuery?.status).toBe('rejected');
@@ -395,9 +396,9 @@ describe('PostgreSQL physical failover checks', { timeout: 180000, concurrency: 
 				interruption,
 				queued: interruptedQueries.map((query) => query.status),
 				driver: driver.version,
-				runtime: process.versions,
+				runtime: versions,
 				lateQuery: lateQuery?.status,
-				processId: process.pid,
+				processId: hostPid,
 				notes: await database`select * from failover_notes order by id`,
 				queue: await queue.result(ctx, queued),
 				cursor: reopened.reader.get(),

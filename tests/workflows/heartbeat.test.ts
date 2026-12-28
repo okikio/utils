@@ -1,7 +1,7 @@
 /** HTTP reverse heartbeat replies must reflect real PostgreSQL claim authority, not local liveness. */
+import { databaseUrl } from './fixtures/database.ts';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
-import process from 'node:process';
 import postgres from 'postgres';
 import * as context from '@okikio/context';
 import * as schema from '@okikio/schema';
@@ -16,8 +16,7 @@ import type { ActivityAttemptType } from '@okikio/workflow';
 import type { QueueClaim } from '@okikio/scheduler/queue';
 import { listen } from '../../packages/activity/fixtures/http.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('HTTP control verification requires an explicitly disposable PostgreSQL database.');
+const url = databaseUrl();
 const database = postgres(url, { max: 2, onnotice() {} });
 const namespaces: string[] = [];
 const Engine = engine.define({ id: 'http.sql' });
@@ -35,9 +34,9 @@ before(async () => {
 after(async () => {
 	try {
 		for (const namespace of namespaces) {
-			await database.begin(async (tx) => {
-				await tx`delete from utils_queue.items where namespace=${namespace}`;
-				await tx`delete from utils_queue.policies where namespace=${namespace}`;
+			await database.begin(async (transaction) => {
+				await transaction`delete from utils_queue.items where namespace=${namespace}`;
+				await transaction`delete from utils_queue.policies where namespace=${namespace}`;
 			});
 		}
 	} finally {

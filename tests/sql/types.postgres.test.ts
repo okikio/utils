@@ -1,13 +1,14 @@
 /** Every PostgreSQL type round-trips exactly, alone, in arrays and in composite values, under an unusual session. */
+import { env } from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import postgres from 'postgres';
 import { Temporal, temporal } from '@okikio/duration/temporal';
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import { database } from '@okikio/sql/postgres/postgresjs';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 if (!url) throw new Error('SQL type checks require a disposable PostgreSQL database.');
 const client = postgres(url, { max: 2, onnotice() {} });
 const db = database(client);
@@ -106,7 +107,7 @@ const plain = (row: Record<string, unknown>) =>
 
 describe('PostgreSQL types', () => {
 	it('round-trips every type, alone, in arrays and in a composite value, under an unusual session', async () => {
-		const back = await db.begin(async (tx) => {
+		const back = await db.begin(async (transaction) => {
 			for (
 				const [name, value] of [
 					['TimeZone', 'Pacific/Chatham'],
@@ -116,11 +117,11 @@ describe('PostgreSQL types', () => {
 					['bytea_output', 'escape'],
 				] as const
 			) {
-				await sql.execute(tx, sql.select({ s: sql.fn.setLocal(name, value) }));
+				await sql.execute(transaction, sql.select({ s: fn.setLocal(name, value) }));
 			}
-			await sql.execute(tx, sql.insert(all, values as never));
+			await sql.execute(transaction, sql.insert(all, values as never));
 			return await sql.rows(
-				tx,
+				transaction,
 				sql.select({
 					id: a.id,
 					small: a.small,

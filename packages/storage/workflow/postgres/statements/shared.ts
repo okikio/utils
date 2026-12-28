@@ -4,7 +4,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { events, instructions, progress, runs } from '../schema/mod.ts';
 
@@ -25,11 +25,11 @@ export const live = ['ready', 'waiting', 'advancing', 'settling'] as const;
  * reaches its timeout. The function hides the parameter, so the search uses the whole key: namespace and ID.
  */
 export function keyed<X extends sql.Expr<string, string>>(namespace: X): sql.Expr<string, sql.OwnersOf<X>> {
-	return sql.fn.concat(namespace) as never;
+	return fn.concat(namespace) as never;
 }
 
 /** The database clock. Leases and timers always use it, never a host clock. */
-export const clock: sql.Expr<Temporal.Instant> = sql.fn.clockTimestamp();
+export const clock: sql.Expr<Temporal.Instant> = fn.clockTimestamp();
 
 /** The time `milliseconds` after now, in database time. */
 export function after(milliseconds: number): sql.Expr<Temporal.Instant> {
@@ -55,6 +55,8 @@ export const keys = {
 	placement: 776161009n,
 	/** One policy's pending-root limits. */
 	usage: 776161010n,
+	/** Serialize application requests before a callback can write a business row. */
+	request: 776161011n,
 } as const;
 
 /** Hold a transaction lock named by text and a fixed key, until the transaction ends. */
@@ -66,7 +68,7 @@ export function named(name: string, key: bigint): sql.Statement<{ locked: undefi
 export function history(namespace: string, run: string): sql.Statement<{ bytes: number }> {
 	const total = (table: typeof instructions | typeof events | typeof progress) =>
 		sql.aggregate(
-			sql.select({ bytes: sql.coalesce(sql.fn.sum(table.c.bytes), 0) }).from(table).where(
+			sql.select({ bytes: sql.coalesce(fn.sum(table.c.bytes), 0) }).from(table).where(
 				table.c.namespace.eq(namespace),
 				table.c.run.eq(run),
 			),
@@ -87,10 +89,10 @@ export function later(milliseconds: number): sql.Statement<{ at: Temporal.Instan
 /** Bound waits inside an adapter transaction; the borrowed pool's defaults stay unchanged. */
 export function limits() {
 	return sql.select({
-		statement: sql.fn.setLocal('statement_timeout', '5000ms'),
-		lock: sql.fn.setLocal('lock_timeout', '2000ms'),
-		idle: sql.fn.setLocal('idle_in_transaction_session_timeout', '10000ms'),
-		transaction: sql.fn.setLocal('transaction_timeout', '10000ms'),
+		statement: fn.setLocal('statement_timeout', '5000ms'),
+		lock: fn.setLocal('lock_timeout', '2000ms'),
+		idle: fn.setLocal('idle_in_transaction_session_timeout', '10000ms'),
+		transaction: fn.setLocal('transaction_timeout', '10000ms'),
 	});
 }
 

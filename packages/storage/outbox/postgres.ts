@@ -158,14 +158,14 @@ export interface Options {
 }
 /** Install only this adapter's revision. Applications own running migrations and transaction pools. */
 export async function migrate({ database }: { readonly database: Pool | Database }): Promise<void> {
-	await postgres.toDatabase(database).begin(async (tx) => {
-		await sql.execute(tx, tables.migrationLock);
-		for (const statement of tables.prepare) await sql.execute(tx, statement);
-		const stored = (await sql.one(tx, tables.stored))?.revision;
+	await postgres.toDatabase(database).begin(async (transaction) => {
+		await sql.execute(transaction, tables.migrationLock);
+		for (const statement of tables.prepare) await sql.execute(transaction, statement);
+		const stored = (await sql.one(transaction, tables.stored))?.revision;
 		if (stored === undefined || !tables.supported.includes(stored)) {
 			throw new TypeError('Unsupported outbox schema revision.');
 		}
-		for (const statement of tables.install) await sql.execute(tx, statement);
+		for (const statement of tables.install) await sql.execute(transaction, statement);
 	});
 }
 /** Reject unbounded durations/counts before obtaining database ownership. @internal */
@@ -174,8 +174,8 @@ function count(value: number, maximum: number): number {
 	return value;
 }
 /** Database time is read after serialization, so an expired claim cannot acknowledge a late sink result. @internal */
-async function now(tx: Executor): Promise<number> {
-	return (await sql.one(tx, statements.now))!.now;
+async function now(transaction: Executor): Promise<number> {
+	return (await sql.one(transaction, statements.now))!.now;
 }
 /**
  * Prepare an outbox for one namespace. To send an invoice notification after
@@ -192,7 +192,7 @@ export function open(
 ): Readonly<
 	{
 		/** Join the caller's transaction. Reusing a retained key requires the same payload. */
-		append(tx: Client | Executor, message: MessageType): Promise<void>;
+		append(transaction: Client | Executor, message: MessageType): Promise<void>;
 		/** Reserve a bounded batch with fresh lease tokens; expired work can be delivered again. */
 		claim(options?: { readonly limit?: number; readonly leaseMs?: number }): Promise<readonly ClaimType[]>;
 		/** Record sink acceptance only while this exact claim remains current and unexpired. */
@@ -221,7 +221,7 @@ export function open(
 		completed(options: retire.CompletedOptions): Promise<readonly retire.RetiredType[]>;
 		/** Delete one completed message inside the caller's transaction; `false` when it no longer qualifies. */
 		remove(
-			tx: Client | Executor,
+			transaction: Client | Executor,
 			message: { readonly id: string; readonly key: string },
 			before: number,
 		): Promise<boolean>;
@@ -233,10 +233,10 @@ export function open(
 	const attempts = count(options.maximumAttempts ?? 8, 10000);
 	const database = postgres.toDatabase(options.database);
 	/** Serialize capacity and policy with insertion. A duplicate message does not consume another slot. */
-	async function policy(tx: Executor): Promise<void> {
-		await sql.execute(tx, statements.guard(namespace));
-		await sql.execute(tx, statements.addPolicy(namespace, { maximum, bytes, attempts }));
-		const row = (await sql.one(tx, statements.policy(namespace)))!;
+	async function policy(transaction: Executor): Promise<void> {
+		await sql.execute(transaction, statements.guard(namespace));
+		await sql.execute(transaction, statements.addPolicy(namespace, { maximum, bytes, attempts }));
+		const row = (await sql.one(transaction, statements.policy(namespace)))!;
 		if (row.maximum !== maximum || row.bytes !== bytes || row.attempts !== attempts) throw new OutboxError('policy');
 	}
 	/** Check a claim's identity before any statement runs. */
@@ -253,15 +253,15 @@ export function open(
 		failure: string | null = null,
 	): Promise<void> {
 		const message = identify(claim);
-		await database.begin(async (tx) => {
-			const row = await sql.one(tx, statements.lease(message));
-			const time = await now(tx);
+		await database.begin(async (transaction) => {
+			const row = await sql.one(transaction, statements.lease(message));
+			const time = await now(transaction);
 			if (complete && row?.state === 'complete' && row.token === claim.token) return;
 			if (!row || row.state !== 'leased' || row.token !== claim.token || (row.expires ?? 0) <= time) {
 				throw new OutboxError('stale');
 			}
 			const state = complete ? 'complete' : row.attempt - row.budget >= attempts ? 'failed' : 'pending';
-			await sql.execute(tx, statements.settle({ ...message, state, due: time + delay, time, failure }));
+			await sql.execute(transaction, statements.settle({ ...message, state, due: time + delay, time, failure }));
 		});
 	}
 	return Object.freeze({
@@ -269,18 +269,21 @@ export function open(
 		async append(client: Client | Executor, message: MessageType): Promise<void> {
 			NameSchema.parse(message.id);
 			NameSchema.parse(message.key);
-			const tx = postgres.toExecutor(client);
+			const transaction = postgres.toExecutor(client);
 			const text = json.stringify(message.value, { maximumBytes: bytes, maximumDepth: 64 });
-			await policy(tx);
+			await policy(transaction);
 			const key = { namespace, id: message.id, key: message.key };
-			const old = await sql.one(tx, statements.payload(key));
+			const old = await sql.one(transaction, statements.payload(key));
 			if (old) {
 				if (json.stringify(old.value, { maximumBytes: bytes }) !== text) throw new OutboxError('conflict');
 				return;
 			}
-			if ((await sql.one(tx, statements.size(namespace)))!.count >= maximum) throw new OutboxError('capacity');
+			if ((await sql.one(transaction, statements.size(namespace)))!.count >= maximum) throw new OutboxError('capacity');
 			// The checked canonical text is what gets stored, so a repeated append compares exactly.
-			await sql.execute(tx, statements.insert({ ...key, value: JSON.parse(text), time: await now(tx) }));
+			await sql.execute(
+				transaction,
+				statements.insert({ ...key, value: JSON.parse(text), time: await now(transaction) }),
+			);
 		},
 		/** Atomically reserve at most 100 messages; expired claims can be redelivered with a fresh token. No background polling. */
 		async claim(
@@ -288,16 +291,16 @@ export function open(
 		): Promise<readonly ClaimType[]> {
 			count(limit, 100);
 			count(leaseMs, 86400000);
-			return await database.begin(async (tx) => {
-				await policy(tx);
-				const time = await now(tx);
-				await sql.execute(tx, statements.exhaust(namespace, time, attempts));
-				const rows = await sql.rows(tx, statements.candidates(namespace, { time, attempts, limit }));
+			return await database.begin(async (transaction) => {
+				await policy(transaction);
+				const time = await now(transaction);
+				await sql.execute(transaction, statements.exhaust(namespace, time, attempts));
+				const rows = await sql.rows(transaction, statements.candidates(namespace, { time, attempts, limit }));
 				const claims: ClaimType[] = [];
 				for (const row of rows) {
 					const token = crypto.randomUUID(), attempt = row.attempt + 1;
 					await sql.execute(
-						tx,
+						transaction,
 						statements.reserve({ namespace, id: row.id, key: row.key, token, attempt, expires: time + leaseMs, time }),
 					);
 					claims.push(Object.freeze({ namespace, id: row.id, key: row.key, value: row.value, token, attempt }));
@@ -323,13 +326,13 @@ export function open(
 		async renew(claim: ClaimType, leaseMs = 30000): Promise<void> {
 			count(leaseMs, 86400000);
 			const message = identify(claim);
-			await database.begin(async (tx) => {
-				const row = await sql.one(tx, statements.lease(message));
-				const time = await now(tx);
+			await database.begin(async (transaction) => {
+				const row = await sql.one(transaction, statements.lease(message));
+				const time = await now(transaction);
 				if (row?.state !== 'leased' || row.token !== claim.token || (row.expires ?? 0) <= time) {
 					throw new OutboxError('stale');
 				}
-				await sql.execute(tx, statements.extend({ ...message, expires: time + leaseMs, time }));
+				await sql.execute(transaction, statements.extend({ ...message, expires: time + leaseMs, time }));
 			});
 		},
 		/** Read retained delivery state without extending any lease. */
@@ -370,15 +373,15 @@ export function open(
 			for (const value of [id, key, actor, reason]) NameSchema.parse(value);
 			count(attempt, 2147473647);
 			const message = { namespace, id, key };
-			await database.begin(async (tx) => {
-				await policy(tx);
-				const row = await sql.one(tx, statements.lease(message));
+			await database.begin(async (transaction) => {
+				await policy(transaction);
+				const row = await sql.one(transaction, statements.lease(message));
 				if (row?.state !== 'failed' || row.attempt !== attempt) throw new OutboxError('stale');
-				const time = await now(tx);
+				const time = await now(transaction);
 				// Audit and renewed admission commit together. Clearing the token fences
 				// all previous acknowledgements even before the next claim is reserved.
-				await sql.execute(tx, statements.addRepair({ ...message, attempt, actor, reason, time }));
-				await sql.execute(tx, statements.redrive({ ...message, time }));
+				await sql.execute(transaction, statements.addRepair({ ...message, attempt, actor, reason, time }));
+				await sql.execute(transaction, statements.redrive({ ...message, time }));
 			});
 		},
 		/** Retained audit reads neither extend a reservation nor authorize another delivery. */
@@ -410,13 +413,13 @@ export function open(
 		},
 		/** Joins the caller's transaction and rechecks state and time before deleting. */
 		remove(
-			tx: Client | Executor,
+			transaction: Client | Executor,
 			message: { readonly id: string; readonly key: string },
 			before: number,
 		): Promise<boolean> {
 			NameSchema.parse(message.id);
 			NameSchema.parse(message.key);
-			return retire.remove(postgres.toExecutor(tx), namespace, message, before);
+			return retire.remove(postgres.toExecutor(transaction), namespace, message, before);
 		},
 	});
 }

@@ -10,11 +10,11 @@ import type { Client, Executor, Outbox } from './postgres.ts';
  * enclosing transaction's successful commit makes it durable. Do not retain this
  * emitter after that transaction or configure it as an application-wide owner.
  */
-export function emitter(box: Outbox, tx: Client | Executor): EffectEmitter {
+export function emitter(box: Outbox, transaction: Client | Executor): EffectEmitter {
 	return Object.freeze({
 		async emit(ctx: Context, occurrence: effects.EffectOccurrence) {
 			check(ctx);
-			await box.append(tx, await effects.encode(occurrence));
+			await box.append(transaction, await effects.encode(occurrence));
 			check(ctx);
 		},
 	});

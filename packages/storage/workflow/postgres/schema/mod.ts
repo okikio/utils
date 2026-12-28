@@ -8,6 +8,7 @@
  * the `capacity` units of compute nodes. Revision 6 added the `dispatches` claim aggregates and the `changes` audit of
  * operator controls. Revision 7 records which policies each host accepts and copies each immutable policy
  * fingerprint to its pending jobs. Revision 8 keeps compute units reserved until external work stops.
+ * Revision 9 stores one transaction result per scoped request until the run is pruned.
  * Every statement is idempotent. To upgrade, run {@link install} again in this order.
  *
  * ```text
@@ -25,7 +26,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, trigger, types } from '@okikio/sql/postgres';
 import { routines, triggers } from './triggers.ts';
 import {
 	capacity,
@@ -46,7 +47,7 @@ import {
 export * from './tables/mod.ts';
 
 /** The revision this module installs. */
-export const revision = 8;
+export const revision = 9;
 
 const lock = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
 const share = sql.declare('pg_advisory_xact_lock_shared', [types.bigint], types.empty);
@@ -62,8 +63,8 @@ export const registrationLock: sql.Statement<{ locked: undefined }> = sql.select
 
 /** Whether the version and hosts tables exist. Either may be missing before the first migration. */
 export const present: sql.Statement<{ version: boolean; hosts: boolean }> = sql.select({
-	version: sql.fn.tableExists(name, versions.name),
-	hosts: sql.fn.tableExists(name, hosts.name),
+	version: fn.tableExists(name, versions.name),
+	hosts: fn.tableExists(name, hosts.name),
 });
 
 /** The stored revision. */
@@ -73,12 +74,12 @@ export const stored: sql.Statement<{ version: number }> = sql.select({ version: 
 /** One live host that is not draining. An upgrade waits until there is none. */
 export const activeHost: sql.Statement<{ id: string }> = sql.select({ id: hosts.c.id }).from(hosts).where(
 	sql.not(hosts.c.draining),
-	hosts.c.expires.gt(sql.fn.clockTimestamp()),
+	hosts.c.expires.gt(fn.clockTimestamp()),
 ).limit(1);
 
 /** Bound lock waits while the migration changes tables that workers use. */
 export const lockTimeout: sql.Statement<{ timeout: string }> = sql.select({
-	timeout: sql.fn.setLocal('lock_timeout', '5000ms'),
+	timeout: fn.setLocal('lock_timeout', '5000ms'),
 });
 
 /** Columns added after revision 1, in the order the upgrade adds them. */
@@ -106,6 +107,8 @@ const added: readonly [sql.Table<sql.Columns>, string, sql.AddColumnOptions?][] 
 	[hosts, 'affinity'],
 	[hosts, 'policy_hashes'],
 	[runs, 'priority'],
+	[runs, 'request_hash'],
+	[runs, 'request_result'],
 	[jobs, 'leaf'],
 	[jobs, 'lane'],
 	[jobs, 'policyhash'],
@@ -161,7 +164,7 @@ export const install: readonly (sql.Ddl | sql.Statement<unknown>)[] = [
 	sql.setNotNull(runs, 'chain_root'),
 	...sql.replaceCheck(runs, 'runs_state_check', r.state.in(runStates)),
 	// Acceptance time is not completion time. Give older terminal runs a fresh full retention window.
-	sql.update(runs, { finished_at: sql.fn.clockTimestamp() }).where(r.state.in(terminal), r.finished_at.isNull()),
+	sql.update(runs, { finished_at: fn.clockTimestamp() }).where(r.state.in(terminal), r.finished_at.isNull()),
 	// One truthful baseline for each older run, not invented historical transitions.
 	sql.insert(
 		runEvents,
@@ -187,7 +190,7 @@ export const install: readonly (sql.Ddl | sql.Statement<unknown>)[] = [
 	sql.update(jobs, { leaf }).where(j.leaf.isNull(), j.state.in(pending)),
 	...tables.flatMap((table) => (table.constraints.indexes ?? []).map((index) => sql.createIndex(table, index))),
 	...routines.map((routine) => routine.ddl),
-	...triggers.flatMap((item) => sql.trigger.create(item)),
+	...triggers.flatMap((item) => trigger.create(item)),
 	sql.update(versions, { version: revision }).where(versions.c.id),
 ];
 

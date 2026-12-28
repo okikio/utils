@@ -47,20 +47,23 @@ import * as schema from '@okikio/schema';
 import * as workflow from '@okikio/workflow';
 
 const Counter = workflow.define({
-	id: 'example.counter',
-	version: '1',
-	input: schema.object({
-		cursor: schema.number({ integer: true, minimum: 0 }),
-		stop: schema.number({ integer: true, minimum: 0 }),
-	}),
-	result: schema.number({ integer: true }),
+  id: 'example.counter',
+  version: '1',
+  input: schema.object({
+    cursor: schema.number({ integer: true, minimum: 0 }),
+    stop: schema.number({ integer: true, minimum: 0 }),
+  }),
+  result: schema.number({ integer: true }),
 });
 
-const CounterLive = workflow.implement(Counter, function* (ctx) {
-	if (ctx.input.cursor < ctx.input.stop) {
-		yield* workflow.continue({ cursor: ctx.input.cursor + 1, stop: ctx.input.stop });
-	}
-	return ctx.input.cursor;
+const CounterLive = workflow.handler(Counter, function* (ctx) {
+  if (ctx.input.cursor < ctx.input.stop) {
+    yield* workflow.continue({
+      cursor: ctx.input.cursor + 1,
+      stop: ctx.input.stop,
+    });
+  }
+  return ctx.input.cursor;
 });
 ```
 
@@ -68,10 +71,10 @@ Pass the corresponding entries to the complete policy's `workflows` field:
 
 ```ts
 const workflows = [{
-	definition: Counter,
-	maxInstructions: 1,
-	maxContinuations: 3,
-	requires: ['workflow.continue'],
+  definition: Counter,
+  maxInstructions: 1,
+  maxContinuations: 3,
+  requires: ['workflow.continue'],
 }];
 ```
 
@@ -87,8 +90,7 @@ operation.
 ## Run all four segments and follow the original reference
 
 The declaration above is intentionally side-effect free; it prints nothing and starts no worker. This complete assembly
-runs it. Prepare a disposable PostgreSQL 18.3 database as described below, then save this block as `counter.ts` at the
-repository root. It uses no activities or external business writes, so the counter isolates continuation and reference
+runs it. Prepare a disposable PostgreSQL 18.3 database as described below, then save this block as `tests/counter.ts`. It uses no activities or external business writes, so the counter isolates continuation and reference
 following from idempotency questions.
 
 ```sh
@@ -97,90 +99,107 @@ docker run --name utils-counter-postgres --rm -d -e POSTGRES_PASSWORD=example -p
 ```
 
 Wait for `docker exec utils-counter-postgres pg_isready -U postgres`. Then run
-`DATABASE_URL=postgres://postgres:example@127.0.0.1:55433/postgres mise exec -- deno run --allow-env --allow-net counter.ts`.
+`DATABASE_URL=postgres://postgres:example@127.0.0.1:55433/postgres mise exec -- deno run --allow-env --allow-net tests/counter.ts`.
 Migration creates/updates `utils_workflow`; use only the disposable database. The application owns the pool and closes it
 in `finally` after worker drain and local disposal.
 
 ```ts support=counter.ts
 import postgresjs from 'postgres';
 import * as postgres from '@okikio/storage/workflow/postgres';
-import * as context from '@okikio/context';
-import * as resource from '@okikio/capability/resource';
-import * as engine from '@okikio/activity/engine';
 import * as schema from '@okikio/schema';
 import * as workflow from '@okikio/workflow';
 
 const Counter = workflow.define({
-	id: 'example.counter',
-	version: '1',
-	input: schema.object({
-		cursor: schema.number({ integer: true, minimum: 0 }),
-		stop: schema.number({ integer: true, minimum: 0 }),
-	}),
-	result: schema.number({ integer: true }),
+  id: 'example.counter',
+  version: '1',
+  input: schema.object({
+    cursor: schema.number({ integer: true, minimum: 0 }),
+    stop: schema.number({ integer: true, minimum: 0 }),
+  }),
+  result: schema.number({ integer: true }),
 });
 
-const CounterLive = workflow.implement(Counter, function* (ctx) {
-	if (ctx.input.cursor < ctx.input.stop) {
-		yield* workflow.continue({ cursor: ctx.input.cursor + 1, stop: ctx.input.stop });
-	}
-	return ctx.input.cursor;
+const CounterLive = workflow.handler(Counter, function* (ctx) {
+  if (ctx.input.cursor < ctx.input.stop) {
+    yield* workflow.continue({
+      cursor: ctx.input.cursor + 1,
+      stop: ctx.input.stop,
+    });
+  }
+  return ctx.input.cursor;
 });
 const Policy = workflow.PolicySchema.parse({
-	// The accepted policy reserves at most three successors, in addition to the original segment.
-	id: 'counter.policy',
-	version: '1',
-	limits: {
-		inputBytes: 4096,
-		resultBytes: 4096,
-		historyBytes: 16384,
-		pendingRoots: 1,
-		reservedSuccessors: 3,
-		pendingChildren: 0,
-		pendingFinalizers: 0,
-	},
-	claims: { leaseMs: 5000, renewEveryMs: 500, recoverEveryMs: 100 },
-	activities: [],
-	workflows: [{ definition: Counter, maxInstructions: 1, maxContinuations: 3, requires: ['workflow.continue'] }],
-	successors: [],
-	finalizers: [],
-	retention: { dedupeMs: 60000, resultsMs: 60000, auditMs: 60000 },
+  // The accepted policy reserves at most three successors, in addition to the
+  // original segment.
+  id: 'counter.policy',
+  version: '1',
+  limits: {
+    inputBytes: 4096,
+    resultBytes: 4096,
+    historyBytes: 16384,
+    pendingRoots: 1,
+    reservedSuccessors: 3,
+    pendingChildren: 0,
+    pendingFinalizers: 0,
+  },
+  claims: { leaseMs: 5000, renewEveryMs: 500, recoverEveryMs: 100 },
+  activities: [],
+  workflows: [{
+    definition: Counter,
+    maxInstructions: 1,
+    maxContinuations: 3,
+    requires: ['workflow.continue'],
+  }],
+  successors: [],
+  finalizers: [],
+  retention: { dedupeMs: 60000, resultsMs: 60000, auditMs: 60000 },
 });
-// The application owns this pool; the store borrows it and the worker must drain before it closes.
+// The application owns this pool; the store borrows it and the worker must
+// drain before it closes.
 const url = Deno.env.get('DATABASE_URL');
-if (!url) throw new Error('DATABASE_URL must select a disposable PostgreSQL 18.3 database.');
+if (!url) {
+  throw new Error(
+    'DATABASE_URL must select a disposable PostgreSQL 18.3 database.',
+  );
+}
 const sql = postgresjs(url, { max: 4, onnotice() {} });
 try {
-	await postgres.migrate({ database: sql });
-	await using store = postgres.open({ database: sql, namespace: 'docs-counter-v1', notifications: false });
-	await using owner = context.create({ id: 'counter-host' });
-	await using resources = resource.create(resource.implementations(), { ctx: owner, host: {} });
+  await postgres.migrate({ database: sql });
+  await using store = postgres.open({
+    database: sql,
+    namespace: 'docs-counter-v1',
+    notifications: false,
+  });
 
-	// Starting the worker is explicit. Declarations and store construction start no execution loop.
-	await using worker = await workflow.serve({
-		store,
-		resources,
-		engine: engine.define({ id: 'counter.local' }),
-		policies: [Policy],
-		activities: [],
-		workflows: [CounterLive],
-		hostId: 'counter-host',
-		shutdown: new AbortController().signal,
-		pollIntervalMs: 100,
-		capacity: { activations: 1, activities: 1, finalizers: 1, control: 1 },
-	});
+  // Starting the worker is explicit. Declarations and store construction start
+  // no execution loop.
+  await using worker = await workflow.serve({
+    store,
+    policies: [Policy],
+    workflows: [CounterLive],
+    hostId: 'counter-host',
+    shutdown: new AbortController().signal,
+    pollIntervalMs: 100,
+  });
 
-	// Keep the original reference: wait follows its chain, while get can inspect the original physical segment.
-	const client = workflow.client({ store, policy: Policy });
-	const ref = await client.trigger(Counter, { cursor: 0, stop: 3 }, { scope: 'example', key: 'counter-one' });
-	console.log('Final:', await client.wait(Counter, ref, { signal: AbortSignal.timeout(30000) }));
-	const original = await client.get(Counter, ref);
-	const current = await client.get(Counter, ref, { follow: true });
-	console.log('Original segment:', original.state);
-	console.log('New physical reference:', current.ref.id !== ref.id);
-	await worker.drain();
+  // Keep the original reference: wait follows its chain, while get can inspect
+  // the original physical segment.
+  const client = store.jobs(Policy);
+  const ref = await client.submit(Counter, { cursor: 0, stop: 3 }, {
+    scope: 'example',
+    key: 'counter-one',
+  });
+  console.log(
+    'Final:',
+    await client.wait(Counter, ref, { signal: AbortSignal.timeout(30000) }),
+  );
+  const original = await client.get(Counter, ref);
+  const current = await client.get(Counter, ref, { follow: true });
+  console.log('Original segment:', original.state);
+  console.log('New physical reference:', current.ref.id !== ref.id);
+  await worker.drain();
 } finally {
-	await sql.end();
+  await sql.end();
 }
 ```
 
@@ -282,14 +301,14 @@ boundary, not an application replacement for `client.trigger`.
 Given a client bound to the exact accepted policy:
 
 ```ts
-const ref = await client.trigger(Counter, { cursor: 0, stop: 3 }, {
-	scope: 'example',
-	key: 'counter:one',
+const ref = await client.submit(Counter, { cursor: 0, stop: 3 }, {
+  scope: 'example',
+  key: 'counter:one',
 });
 
 // The original accepted reference follows the saved continuation links.
 const result = await client.wait(Counter, ref, {
-	signal: AbortSignal.timeout(30_000),
+  signal: AbortSignal.timeout(30_000),
 });
 
 // Physical inspection remains the default.
