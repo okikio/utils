@@ -23,10 +23,8 @@ const lifetimeKeys = new Set<PropertyKey>([
 	asyncDispose,
 ]);
 
-/** Cancellation and cleanup authority is attached only to owners, never copied into a borrowed view. */
-const owners = new WeakMap<Owned, Readonly<{ controller: AbortController; dispose: () => Promise<void> }>>();
-/** Resolve nested capability views back to their source lifetime without retaining either object globally. */
-const views = new WeakMap<object, Context>();
+// A view shares the controller directly. Keeping its parent here would also retain every field it has replaced.
+const controllers = new WeakMap<object, AbortController>();
 
 /** Error raised when a context has been cancelled. */
 export class ContextCancelledError extends Error {
@@ -158,7 +156,7 @@ export function create(options: CreateOptions): Owned {
 			},
 		} satisfies Owned,
 	);
-	owners.set(owned, Object.freeze({ controller, dispose }));
+	controllers.set(owned, controller);
 	return owned;
 }
 
@@ -217,9 +215,9 @@ export function timeout(parent: Context, duration: Temporal.DurationLike | strin
 	return deadline(parent, value);
 }
 
-// Keep the original operation across nested views. Ordinary methods still need
-// the source receiver for private fields and must never be rebound this way.
-const operations = new WeakMap<object, (view: never, ...args: never[]) => unknown>();
+// A context operation takes the current view explicitly. A class method needs its original receiver instead.
+type Callable = (...args: never[]) => unknown;
+const operations = new WeakMap<Callable, Callable>();
 
 /**
  * Expose a function that takes a context as a bound method of a view.
@@ -234,7 +232,7 @@ export function method<View extends Context, Args extends unknown[], Result>(
 	const unbound = (): never => {
 		throw new TypeError('Read the method from a context view before calling it.');
 	};
-	operations.set(unbound, (view, ...args) => Reflect.apply(operation, undefined, [view, ...args]));
+	operations.set(unbound, operation);
 	return unbound;
 }
 
@@ -269,7 +267,8 @@ export function view<Base extends Context, Extension extends object>(
 	delegateProperties(value, extension);
 	delegateProperties(value, base);
 	Object.freeze(value);
-	views.set(value, base);
+	const controller = controllers.get(base);
+	if (controller) controllers.set(value, controller);
 	return value;
 }
 
@@ -291,15 +290,28 @@ export function view<Base extends Context, Extension extends object>(
  */
 export const extend: typeof view = view;
 
-/**
- * Delegate data, getters and methods without flattening a class or changing its receiver.
- *
- * A view borrows the original object. Forwarding getters preserves non-enumerable
- * and inherited fields; binding method reads preserves private-field receivers.
- * The cache keeps repeated reads of the same method stable without modifying it.
- */
+// A later extension can reuse already-bound class methods and read getters straight
+// from their original receiver. Neither needs to retain the intervening views.
+const bound = new WeakSet<Callable>();
+const receivers = new WeakMap<Callable, object>();
+
+/** Bind each distinct callable once per source. Only context.method follows the new view. */
+function bind(target: object, source: object, callable: Callable): Callable {
+	if (bound.has(callable)) return callable;
+	const operation = operations.get(callable);
+	if (operation) {
+		const call = (...args: never[]) => Reflect.apply(operation, undefined, [target, ...args]);
+		operations.set(call, operation);
+		return call;
+	}
+	const call = callable.bind(source);
+	bound.add(call);
+	return call;
+}
+
+/** Read through the defining object so inherited getters and methods can use private fields. */
 function delegateProperties(target: object, source: object): void {
-	const methods = new WeakMap<(...args: never[]) => unknown, (...args: never[]) => unknown>();
+	const methods = new WeakMap<Callable, Callable>();
 	for (
 		let owner: object | null = source;
 		owner !== null && owner !== Object.prototype;
@@ -308,39 +320,33 @@ function delegateProperties(target: object, source: object): void {
 		for (const key of Reflect.ownKeys(owner)) {
 			if (Object.hasOwn(target, key)) continue;
 			const descriptor = Object.getOwnPropertyDescriptor(owner, key)!;
+			const original = descriptor.get ? receivers.get(descriptor.get) ?? source : source;
 			const read = (): unknown => {
-				const value: unknown = Reflect.get(source, key, source);
+				const value: unknown = Reflect.get(original, key, original);
 				if (typeof value !== 'function' || key === 'constructor') return value;
-				const callable = value as (...args: never[]) => unknown;
-				let method = methods.get(callable);
-				if (method === undefined) {
-					const operation = operations.get(callable);
-					if (operation) {
-						method = (...args: never[]) => Reflect.apply(operation, undefined, [target, ...args]);
-						operations.set(method, operation);
-					} else {
-						method = callable.bind(source);
-					}
-					methods.set(callable, method);
-				}
-				return method;
+				const callable = value as Callable;
+				const cached = methods.get(callable);
+				if (cached) return cached;
+				const result = bind(target, original, callable);
+				methods.set(callable, result);
+				return result;
 			};
-			Object.defineProperty(target, key, {
-				enumerable: descriptor.enumerable,
-				configurable: false,
-				// Data descriptors retain their public shape and exact capability identity.
-				// Getters still delegate to the original receiver instead of being flattened.
-				...('value' in descriptor ? { value: read(), writable: false } : { get: read }),
-			});
+			const enumerable = descriptor.enumerable;
+			if ('value' in descriptor) {
+				Object.defineProperty(target, key, { enumerable, value: read() });
+			} else {
+				receivers.set(read, original);
+				Object.defineProperty(target, key, { enumerable, get: read });
+			}
 		}
 	}
 }
 
 /** Cancel an owned context or a view of that owned context. Repeated cancellation is harmless. */
 export function cancel(value: Owned, reason: unknown = new ContextCancelledError()): void {
-	const owner = findOwner(value);
-	if (owner === undefined) throw new TypeError('Context is not owned by @okikio/context.');
-	if (!owner.controller.signal.aborted) owner.controller.abort(reason);
+	const controller = controllers.get(value);
+	if (controller === undefined) throw new TypeError('Context is not owned by @okikio/context.');
+	if (!controller.signal.aborted) controller.abort(reason);
 }
 
 /**
@@ -373,21 +379,6 @@ export function remaining(value: Pick<Context, 'clock' | 'deadline'>): Temporal.
 	return temporal.Instant.compare(value.deadline, now) <= 0
 		? temporal.Duration.from({ seconds: 0 })
 		: now.until(value.deadline);
-}
-
-/** Resolve the owner behind zero or more runtime-local context views. */
-function findOwner(
-	value: Context,
-): Readonly<{ controller: AbortController; dispose: () => Promise<void> }> | undefined {
-	let current: Context | undefined = value;
-	const seen = new Set<Context>();
-	while (current !== undefined && !seen.has(current)) {
-		seen.add(current);
-		const owner = owners.get(current as Owned);
-		if (owner !== undefined) return owner;
-		current = views.get(current);
-	}
-	return undefined;
 }
 
 /**

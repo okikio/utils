@@ -4,6 +4,27 @@ import * as context from './mod.ts';
 import { noop } from '@okikio/telemetry/instrument';
 
 describe('context views retain source capabilities', () => {
+	it('forwards a deep extension directly to the original getter and ordinary method', async () => {
+		await using request = context.create({ id: 'chain' });
+		class Source {
+			#value = 3;
+			get amount() {
+				return this.#value;
+			}
+			read() {
+				return this.#value;
+			}
+		}
+		const first = context.extend(request, new Source());
+		let last = first;
+		for (let i = 0; i < 5000; i++) last = context.extend(last, { step: i });
+		expect(last.read).toBe(first.read);
+		expect(last.read()).toBe(3);
+		expect(last.amount).toBe(3);
+		context.cancel(last);
+		expect(request.signal.aborted).toBe(true);
+	});
+
 	it('extends a request without copying resources or changing its fields', async () => {
 		expect(context.extend).toBe(context.view);
 		let closed = 0;
