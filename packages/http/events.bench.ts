@@ -5,11 +5,18 @@ import { ServerSentEventParseStream } from '@std/http/server-sent-event-parse-st
 import { readable } from '@okikio/streams';
 import * as events from '@okikio/http/events';
 import { jsonl, jsonlCompletion } from '@okikio/http/response';
-for (const count of [1, 1_000]) {
+
+const counts = [1, 1_000];
+const sizes = [1, 65536];
+const dimensions = { size: sizes, count: counts };
+
+/** Reuse identical UTF-8 chunks for both parsers. Each invocation still creates its own stream. */
+function prepare(count: number) {
 	const bytes = new TextEncoder().encode(
 		Array.from({ length: count }, (_, index) => `id:${index}\ndata:é-${index}\n\n`).join(''),
 	);
-	for (const size of [1, 65536]) {
+
+	const readers = new Map(sizes.map((size) => {
 		const chunks = Array.from(
 			{ length: Math.ceil(bytes.length / size) },
 			(_, index) => bytes.slice(index * size, (index + 1) * size),
@@ -32,11 +39,9 @@ for (const count of [1, 1_000]) {
 			await joined;
 			return seen;
 		};
-		group(`SSE ${count} records; ${size} byte chunks`, () => {
-			bench('bounded owned parser', async () => do_not_optimize(await read(true)));
-			bench('direct STD parser reference without bounds', async () => do_not_optimize(await read(false)));
-		});
-	}
+
+		return [size, read] as const;
+	}));
 	const records = Array.from({ length: count }, (_, value) => ({ value }));
 	/** Include response construction, body consumption, and the completion join. */
 	const response = async function (): Promise<number> {
@@ -50,8 +55,27 @@ for (const count of [1, 1_000]) {
 		await jsonlCompletion(native);
 		return text.length;
 	};
-	group(`JSONL ${count} values, bounded copy and native completion`, () => {
-		bench('construct and fully consume response', async () => do_not_optimize(await response()));
-	});
+
+	return { readers, response };
 }
+const fixtures = new Map(counts.map((count) => [count, prepare(count)] as const));
+
+group('SSE', () => {
+	bench('bounded owned parser, $count records; $size byte chunks', function* (state) {
+		const { readers } = fixtures.get(state.get('count'))!;
+		const read = readers.get(state.get('size'))!;
+		yield async () => do_not_optimize(await read(true));
+	}).args(dimensions);
+	bench('direct STD parser reference without bounds, $count records; $size byte chunks', function* (state) {
+		const { readers } = fixtures.get(state.get('count'))!;
+		const read = readers.get(state.get('size'))!;
+		yield async () => do_not_optimize(await read(false));
+	}).args(dimensions);
+});
+group('JSONL, bounded copy and native completion', () => {
+	bench('construct and fully consume response, $count values', function* (state) {
+		const { response } = fixtures.get(state.get('count'))!;
+		yield async () => do_not_optimize(await response());
+	}).args('count', counts);
+});
 await run();
