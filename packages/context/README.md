@@ -162,6 +162,18 @@ does not replay old changes. `reader.subscribe(callback, { immediate: true })` a
 Payloads remain borrowed values. Replace them through `set` or `update`; mutation inside an existing value cannot create
 a revision. Use the existing `@okikio/observables` operators when projecting or filtering changes.
 
+### Choose between fields and state
+
+Use `context.with(request, { site })` when a worker only needs a site name.
+A later override leaves existing workers on their original site. Use a cell when workers
+must see the same count change over time. Sharing its reader also shares the current revision.
+The cell creates the read-only Observable only when someone asks for `changes`. The bus stays
+private because its `events` getter would also give callers `emit` and `close`.
+
+The owner can inspect `cell.observerError` after a subscriber throws. If its optional
+`onError` handler returns a promise, a rejection replaces the diagnostic. Neither kind
+of failure undoes an accepted update. Use an awaited activity for writes that must succeed.
+
 ### Attach progress to a request
 
 The request owns the cell through `use`. Workers receive only the reader. They can read

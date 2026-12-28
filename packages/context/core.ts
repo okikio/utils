@@ -315,26 +315,33 @@ export const extend: typeof view = view;
 
 // A later extension can reuse already-bound class methods and read getters straight
 // from their original receiver. Neither needs to retain the intervening views.
-const bound = new WeakSet<Callable>();
+const forwarded = new WeakSet<Callable>();
 const receivers = new WeakMap<Callable, object>();
 
-/** Bind each distinct callable once per source. Only context.method follows the new view. */
-function bind(target: object, source: object, callable: Callable): Callable {
-	if (bound.has(callable)) return callable;
-	const operation = operations.get(callable);
+/** Ordinary methods must see the original instance, including its private fields.
+ * Only calls are intercepted. Constructors and other function properties keep their native behavior.
+ */
+function invoke(this: { source: object }, fn: Callable, _receiver: unknown, args: unknown[]): unknown {
+	return Reflect.apply(fn, this.source, args);
+}
+
+/** Only marked operations receive the newest view. Reuse ordinary receivers across extensions. */
+function forward(target: object, source: object, fn: Callable): Callable {
+	const operation = operations.get(fn);
 	if (operation) {
 		const call = (...args: never[]) => Reflect.apply(operation, undefined, [target, ...args]);
 		operations.set(call, operation);
 		return call;
 	}
-	const call = callable.bind(source);
-	bound.add(call);
+	const handler = { source, apply: invoke };
+	const call = new Proxy(fn, handler);
+	forwarded.add(call);
 	return call;
 }
 
-/** Read through the defining object so inherited getters and methods can use private fields. */
+/** Plain fields need no closure or receiver cache. A getter can return a different method on each read. */
 function delegateProperties(target: object, source: object): void {
-	const methods = new WeakMap<Callable, Callable>();
+	let methods: WeakMap<Callable, Callable> | undefined;
 	for (
 		let owner: object | null = source;
 		owner !== null && owner !== Object.prototype;
@@ -343,26 +350,43 @@ function delegateProperties(target: object, source: object): void {
 		for (const key of Reflect.ownKeys(owner)) {
 			if (Object.hasOwn(target, key)) continue;
 			const descriptor = Object.getOwnPropertyDescriptor(owner, key)!;
-			const original = descriptor.get ? receivers.get(descriptor.get) ?? source : source;
-			const read = (): unknown => {
-				const value: unknown = Reflect.get(original, key, original);
-				if (typeof value !== 'function' || key === 'constructor') return value;
-				const callable = value as Callable;
-				const cached = methods.get(callable);
-				if (cached) return cached;
-				const result = bind(target, original, callable);
-				methods.set(callable, result);
-				return result;
-			};
 			const enumerable = descriptor.enumerable;
 			if ('value' in descriptor) {
-				Object.defineProperty(target, key, { enumerable, value: read() });
-			} else {
-				receivers.set(read, original);
-				Object.defineProperty(target, key, { enumerable, get: read });
+				const value: unknown = descriptor.value;
+				if (typeof value !== 'function' || key === 'constructor' || forwarded.has(value as Callable)) {
+					Object.defineProperty(target, key, { enumerable, value });
+					continue;
+				}
+				methods ??= new WeakMap();
+				Object.defineProperty(target, key, {
+					enumerable,
+					value: methodFor(methods, target, source, value as Callable),
+				});
+				continue;
 			}
+			const original = descriptor.get ? receivers.get(descriptor.get) ?? source : source;
+			// Two inherited getters may return the same function on different private
+			// instances. Keep their cached receivers independent across later views.
+			let getters: WeakMap<Callable, Callable> | undefined;
+			const read = (): unknown => {
+				const value: unknown = Reflect.get(original, key, original);
+				if (typeof value !== 'function' || key === 'constructor' || forwarded.has(value as Callable)) return value;
+				getters ??= new WeakMap();
+				return methodFor(getters, target, original, value as Callable);
+			};
+			receivers.set(read, original);
+			Object.defineProperty(target, key, { enumerable, get: read });
 		}
 	}
+}
+
+/** Preserve method identity across aliases and repeated getter reads. */
+function methodFor(methods: WeakMap<Callable, Callable>, target: object, source: object, fn: Callable): Callable {
+	const known = methods.get(fn);
+	if (known) return known;
+	const result = forward(target, source, fn);
+	methods.set(fn, result);
+	return result;
 }
 
 /** Cancel an owned context or a view of that owned context. Repeated cancellation is harmless. */

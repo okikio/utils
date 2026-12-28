@@ -152,3 +152,46 @@ describe('context views retain source capabilities', () => {
 		expect(owned.signal.aborted).toBe(true);
 	});
 });
+
+it('calls a detached method without reading an application-defined bind property', async () => {
+	await using request = context.create({ id: 'page' });
+	const fields = {
+		site: 'docs',
+		read() {
+			return this.site;
+		},
+	};
+	Object.defineProperty(fields.read, 'bind', {
+		get() {
+			throw new Error('Do not access this property.');
+		},
+	});
+	const first = context.with(request, fields);
+	const next = context.with(first, { site: 'preview' });
+	const { read } = next;
+	expect(read).toBe(first.read);
+	expect(read()).toBe('docs');
+});
+
+it('keeps independent receivers for getters returning one shared function', async () => {
+	await using request = context.create({ id: 'hosts' });
+	function site(this: { name: string }) {
+		return this.name;
+	}
+	const first = context.with(request, {
+		name: 'first',
+		get readFirst() {
+			return site;
+		},
+	});
+	const second = context.with(first, {
+		name: 'second',
+		get readSecond() {
+			return site;
+		},
+	});
+	const both = context.with(second, { label: 'links' });
+	expect(both.readFirst()).toBe('first');
+	expect(both.readSecond()).toBe('second');
+	expect(both.readSecond).toBe(both.readSecond);
+});

@@ -1,6 +1,6 @@
 /** Read-only derived cells own their subscriptions; upstream mutation stays with the original owners. @module */
 import { DisposableStack } from '@okikio/dispose';
-import { create } from './cell.ts';
+import { create, reportFailure } from './cell.ts';
 import type { Options, Reader } from './cell.ts';
 
 /** Owned read capability. Disposal disconnects upstream listeners and completes local observations. */
@@ -46,23 +46,17 @@ export function combine<const Readers extends readonly Reader<unknown>[], Next>(
 	let error: unknown;
 	let failed = false;
 	let closed = false;
+	const remember = (failure: unknown): void => {
+		failed = true;
+		error = failure;
+	};
 	/** Preserve the projection result and contain reporting failure independently of source state publication. */
 	const update = (): void => {
 		if (closed) return;
 		try {
 			cell.set(project(read()));
 		} catch (failure) {
-			failed = true;
-			error = failure;
-			try {
-				void Promise.resolve(options.onError?.(failure)).catch((failure: unknown) => {
-					failed = true;
-					error = failure;
-				});
-			} catch (failure) {
-				failed = true;
-				error = failure;
-			}
+			reportFailure(options, failure, remember);
 		}
 	};
 	try {

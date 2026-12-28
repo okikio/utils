@@ -12,7 +12,9 @@ TypeScript keeps existing fields and uses the new type for each override.
 `await using` on an extension of an owner closes that owner too. For separate cleanup,
 create a child with `context.child`.
 
-To give a worker read access to progress, keep the writer with the request.
+Use ordinary fields for fixed settings such as a site name. Use state only when readers
+need a current value that changes, such as pages completed. A reader can subscribe to future
+updates or read the current count immediately. Keep the writer with the request.
 
 ```ts
 import * as context from '@okikio/context';
