@@ -33,60 +33,70 @@ import * as state from '@okikio/context/state';
 import { memory } from '@okikio/storage/state';
 
 const Search = query.define({
-	fields: { name: query.field(schema.string()) },
-	filters: { name: [query.eq] },
-	pagination: query.offset({ defaultLimit: 10, maximumLimit: 20 }),
+  fields: { name: query.field(schema.string()) },
+  filters: { name: [query.eq] },
+  pagination: query.offset({ defaultLimit: 10, maximumLimit: 20 }),
 });
 
-// The provider owns its records; the store owns the saved URL between screen lifetimes.
+// The provider owns its records; the store owns the saved URL between screen
+// lifetimes.
 const people = ['Ada', 'Grace', 'Linus'];
 const store = memory();
 using results = state.create<readonly string[]>([]);
 
 {
-	// This owner publishes only after its backing slot accepts a write.
-	await using draft = await state.open({
-		store,
-		contract: 'people.search.v1',
-		value: schema.string(),
-		initial: () => '',
-	});
+  // This owner publishes only after its backing slot accepts a write.
+  await using draft = await state.open({
+    store,
+    contract: 'people.search.v1',
+    value: schema.string(),
+    initial: () => '',
+  });
 
-	const SearchPeople = commands.define({
-		id: 'people.search',
-		label: 'Search people',
-		/** Validate the request, apply every allowed condition, then save and publish the result. */
-		async invoke(url: string) {
-			const checked = await Search.parse(new URL(url));
-			if (checked.pagination.kind !== 'offset') {
-				throw new Error('This provider needs offset pagination.');
-			}
+  const SearchPeople = commands.define({
+    id: 'people.search',
+    label: 'Search people',
+    /** Validate the request, apply every allowed condition, then save and publish the result. */
+    async invoke(url: string) {
+      const checked = await Search.parse(new URL(url));
+      if (checked.pagination.kind !== 'offset') {
+        throw new Error('This provider needs offset pagination.');
+      }
 
-			const conditions = query.conjunction(checked.filter);
-			if (conditions === undefined) {
-				throw new Error('This provider needs an AND-only filter.');
-			}
+      const conditions = query.conjunction(checked.filter);
+      if (conditions === undefined) {
+        throw new Error('This provider needs an AND-only filter.');
+      }
 
-			// Empty conditions keep every person; otherwise every equality must hold.
-			const matchingPeople = people.filter((name) => {
-				return conditions.every((condition) => name === condition.value);
-			});
-			const { offset, limit } = checked.pagination;
-			const matches = matchingPeople.slice(offset, offset + limit);
+      // Empty conditions keep every person; otherwise every equality must hold.
+      const matchingPeople = people.filter((name) => {
+        return conditions.every((condition) => name === condition.value);
+      });
+      const { offset, limit } = checked.pagination;
+      const matches = matchingPeople.slice(offset, offset + limit);
 
-			// Save before publishing. These remain two separate state changes.
-			await draft.set(url);
-			results.set(matches);
-			return matches;
-		},
-	});
+      // Save before publishing. These remain two separate state changes.
+      await draft.set(url);
+      results.set(matches);
+      return matches;
+    },
+  });
 
-	console.log((await commands.run(SearchPeople, 'https://example.test/people?filter[name]=Ada')).join(', '));
-	console.log(results.reader.get().length);
+  console.log(
+    (await commands.run(
+      SearchPeople,
+      'https://example.test/people?filter[name]=Ada',
+    )).join(', '),
+  );
+  console.log(results.reader.get().length);
 }
 
 // Open a new saved-state owner over the same backing slot.
-await using restored = await state.open({ store, contract: 'people.search.v1', value: schema.string() });
+await using restored = await state.open({
+  store,
+  contract: 'people.search.v1',
+  value: schema.string(),
+});
 console.log(new URL(restored.reader.get()).searchParams.get('filter[name]'));
 ```
 

@@ -21,13 +21,14 @@ From a checkout of this experimental workspace, run `mise trust`, `mise install`
 import * as failure from '@okikio/result/failure';
 import * as schema from '@okikio/schema';
 const Missing = failure.define({
-	id: 'asset.missing',
-	description: 'The requested asset does not exist.',
-	data: schema.object({ id: schema.string() }),
+  id: 'asset.missing',
+  description: 'The requested asset does not exist.',
+  data: schema.object({ id: schema.string() }),
 });
 const occurrence = await failure.create(Missing, { data: { id: 'asset-1' } });
 const wire = await failure.encode(occurrence);
-// Decode against trusted definitions. The wire ID alone must not manufacture a failure declaration.
+// Decode against trusted definitions. The wire ID alone must not manufacture a
+// failure declaration.
 const restored = await failure.decode(wire, [Missing]);
 console.log(restored.definition === Missing, restored.data.id);
 ```
@@ -82,27 +83,33 @@ import * as failure from '@okikio/result/failure';
 import * as schema from '@okikio/schema';
 
 const Previous = failure.define({
-	id: 'asset.missing.v1',
-	description: 'The asset is missing.',
-	data: schema.object({ path: schema.string() }),
+  id: 'asset.missing.v1',
+  description: 'The asset is missing.',
+  data: schema.object({ path: schema.string() }),
 });
 
 const Current = failure.define({
-	id: 'asset.missing.v2',
-	description: 'The asset is missing.',
-	data: schema.object({ id: schema.string() }),
+  id: 'asset.missing.v2',
+  description: 'The asset is missing.',
+  data: schema.object({ id: schema.string() }),
 });
 
-const saved = { id: Previous.id, data: { path: 'asset-1' }, message: 'Archived asset is missing.' };
+const saved = {
+  id: Previous.id,
+  data: { path: 'asset-1' },
+  message: 'Archived asset is missing.',
+};
 
-// Both definitions are trusted application code; the saved ID cannot select an arbitrary converter.
+// Both definitions are trusted application code; the saved ID cannot select an
+// arbitrary converter.
 const replacement = await migrate(saved, {
-	from: Previous,
-	to: Current,
-	convert: ({ path }) => ({ id: path }),
+  from: Previous,
+  to: Current,
+  convert: ({ path }) => ({ id: path }),
 });
 
-// The application now writes replacement in its own transaction or compare-and-swap.
+// The application now writes replacement in its own transaction or
+// compare-and-swap.
 console.log(replacement.id, replacement.data);
 ```
 

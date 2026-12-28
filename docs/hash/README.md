@@ -23,7 +23,8 @@ run `mise exec -- deno run source-fingerprint.ts`.
 import { id, sha256 } from '@okikio/hash';
 
 const digest = await sha256('source text');
-// Derive a compact correlation key separately; retain the full digest for integrity checks.
+// Derive a compact correlation key separately; retain the full digest for
+// integrity checks.
 const key = await id('import', ['dataset-42', digest]);
 console.log(digest.length, key.startsWith('import-'));
 ```

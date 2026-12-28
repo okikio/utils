@@ -48,6 +48,9 @@ executable needs those host facilities. You do not need to assemble every Runtim
 
 ## Prepare a browser contract without starting a Worker
 
+Reuse the same protocol on both sides. Keep the browser adapter in the worker entry module. If
+the host changes, select the matching adapter there and keep the checked payload.
+
 Prepare an echo protocol and a checked reply without opening a browser Worker. The response is an ordinary value; the
 empty transfer list shows that this reply transfers no separately owned buffers.
 
@@ -101,7 +104,10 @@ client around the host. Importing the factory starts no thread; calling it start
 import * as native from '@okikio/runtime/node/worker';
 // Inside activityWorker.create({ ..., create }):
 const create = (module: URL, selected: { name?: string }) =>
-	native.create(module, { name: selected.name, resourceLimits: { maxOldGenerationSizeMb: 256 } });
+  native.create(module, {
+    name: selected.name,
+    resourceLimits: { maxOldGenerationSizeMb: 256 },
+  });
 ```
 
 The provider owns termination; the adapter joins native exit and removes its bridge listeners. Node's options control
@@ -166,7 +172,9 @@ Deno callers can query explicit permission scopes without requesting grants:
 
 ```ts
 import { inspect } from '@okikio/runtime/deno/inspect';
-const evidence = await inspect([{ name: 'read', path: '/srv/input' }], { maximumQueries: 1 });
+const evidence = await inspect([{ name: 'read', path: '/srv/input' }], {
+  maximumQueries: 1,
+});
 console.log(evidence.permissions[0]?.state);
 ```
 

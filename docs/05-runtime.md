@@ -114,7 +114,7 @@ dependencies using that application's package manager and dependency policy.
 | Node | `node example.ts` |
 | Bun | `bun example.ts` |
 
-The checkout pins Deno 2.9.8, Node 26.13.1, and Bun 1.4.5. Node strips the supported
+Run `mise current` for the Deno, Node and Bun versions selected by [mise.toml](../mise.toml). Node strips the supported
 TypeScript syntax directly. These commands do not grant missing Deno permissions
 or make a host-specific adapter portable. A Web Worker example needs its Web
 Worker host; a Node worker uses `@okikio/runtime/node/worker`; Deno filesystem and

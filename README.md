@@ -4,14 +4,15 @@ Use these TypeScript utilities to read a CSV file, give a download a time limit,
 up later. Each package solves one part of the job. Start with that package, then add others when you need them. For
 example, Duration expresses a two-second limit and Context passes that limit to the work that should stop.
 
-This workspace contains 27 experimental packages. The `@okikio/utils` package lets you install the suite together and
+This workspace contains 27 focused packages plus one umbrella. The `@okikio/utils` package lets you install the suite together and
 import one part at a time, such as `@okikio/utils/format/csv`. That import uses the same CSV code as the individual
 Format package.
 
 For npm, add the [JSR compatibility registry](docs/maintenance/02-packaging.md#npm-registry-setup) to your project's
-`.npmrc`, then run `npm install @okikio/utils@0.1.0`. Install a focused package by name if you only need one utility.
-On JSR, start with Collection, Dispose, Duration, Env, Result, or Schema. For example, run
-`deno add jsr:@okikio/duration@0.1.0`.
+`.npmrc`, then run `npm install @okikio/utils`. Install a focused package by name if you only need one utility.
+All 27 focused packages and the umbrella are available on JSR. Try `deno add jsr:@okikio/duration` or
+`deno add jsr:@okikio/utils`. If Deno reports only prereleases for a newly published package, check the release
+time and the project's minimum dependency age. Retry after the waiting period.
 
 ## Choose by what you need to do
 
@@ -47,7 +48,7 @@ version used by these examples. Review `mise.toml`, then prepare the checkout on
 ```sh
 mise trust
 mise install
-mise run prepare:node
+mise run setup
 ```
 
 Copy the first TypeScript example below into `readable-time.ts` in that folder. Run
@@ -100,7 +101,9 @@ import * as context from '@okikio/context';
 
 await using operation = context.create({ id: 'import' });
 operation.defer(() => console.log('Closed import.'));
-const reply = await fetch('data:text/plain,photo-1', { signal: operation.signal });
+const reply = await fetch('data:text/plain,photo-1', {
+  signal: operation.signal,
+});
 console.log(await reply.text());
 ```
 
@@ -121,6 +124,7 @@ reader without creating a second deadline or taking over cleanup.
 
 ```ts runnable=progress-lifetime.ts
 import * as context from '@okikio/context';
+import * as state from '@okikio/context/state';
 import { elapsed, ms, sec } from '@okikio/duration';
 
 const clock = new context.TestClock();
@@ -128,10 +132,13 @@ const clock = new context.TestClock();
 await using operation = context.create({ id: 'import', clock });
 await using step = context.timeout(operation, sec(2));
 
-// The cell writes progress. Its reader lets the display observe without changing it.
-using progress = context.state.create({ completed: 0 });
+// The cell writes progress. Its reader lets the display observe without
+// changing it.
+using progress = state.create({ completed: 0 });
 const visible = context.view(step, { progress: progress.reader });
-using display = visible.progress.subscribe(({ value }) => console.log(`Completed ${value.completed}`));
+using display = visible.progress.subscribe(({ value }) =>
+  console.log(`Completed ${value.completed}`)
+);
 
 // Advancing the test clock releases this wait without sleeping in real time.
 const waiting = context.wait(step, ms(250));
@@ -178,8 +185,8 @@ import { forms } from '@okikio/input';
 import * as schema from '@okikio/schema';
 
 const Details = schema.object({
-	title: schema.string({ minLength: 1 }),
-	tags: schema.array(schema.string()),
+  title: schema.string({ minLength: 1 }),
+  tags: schema.array(schema.string()),
 });
 const submitted = new FormData();
 submitted.append('title', 'Field notes');
@@ -187,7 +194,9 @@ submitted.append('tags', 'research');
 submitted.append('tags', 'draft');
 
 const result = await forms.validate(Details, submitted, { multiple: ['tags'] });
-if (result.issues) throw new Error(result.issues.map((issue) => issue.message).join('; '));
+if (result.issues) {
+  throw new Error(result.issues.map((issue) => issue.message).join('; '));
+}
 console.log(result.value.title, result.value.tags.join(', '));
 ```
 
@@ -207,12 +216,12 @@ These imports select the same state implementation:
 
 ```ts support=import-choices.ts
 import * as state from '@okikio/context/state';
-import * as context from '@okikio/context';
-import * as installedContext from '@okikio/utils/context';
+import { state as groupedState } from '@okikio/context';
+import * as installedState from '@okikio/utils/context/state';
 
 export const direct = state.create;
-export const grouped = context.state.create;
-export const fromOneInstallation = installedContext.state.create;
+export const grouped = groupedState.create;
+export const fromOneInstallation = installedState.create;
 ```
 
 A focused subpath exposes an independently useful family. A package root groups its families and provides common
@@ -266,7 +275,7 @@ Mise selects the tool versions and runs the repository commands. The programs th
 [the private tools workspace](tools/README.md). A package keeps its own tests beside its code. Tests that
 use several packages together live in `tests/`.
 
-Install [Mise](https://mise.jdx.dev/getting-started.html) version 2026.12.8 or newer and use a checkout with its genuine
+Install [Mise](https://mise.jdx.dev/getting-started.html) from the latest stable release and use a checkout with its genuine
 Git metadata for shared repository checks and revision-based CI. When recovering an archive, restore its native history
 companion and Unix modes before those checks. Review `mise.toml` before trusting the local configuration:
 
@@ -274,7 +283,7 @@ companion and Unix modes before those checks. Review `mise.toml` before trusting
 cd utils
 mise trust
 mise install
-mise run prepare:node
+mise run setup
 mise run check
 mise run test:node --
 mise run test:deno --
@@ -282,7 +291,7 @@ mise run test:bun --
 mise run test:docs
 ```
 
-Run `mise run prepare:skills` to install the locked contributor catalog for Codex and Claude. See the
+Run `mise run setup:skills` to resync the locked contributor guidance. See the
 [Skills setup](tools/README.md#install-the-contributor-skills-and-lint-rules) for the published catalog layout.
 
 `check:portable` compiles browser, Worker and Node consumers with separate ambient types. `test:browser` uses real

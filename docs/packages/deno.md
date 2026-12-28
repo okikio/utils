@@ -27,11 +27,12 @@ contains a comma, so the generated argument must distinguish that character from
 ```ts runnable=scoped-permissions.ts
 import * as permissions from '@okikio/runtime/deno/permissions';
 
-// Build child-process flags as data. This call neither starts a process nor grants it permissions.
+// Build child-process flags as data. This call neither starts a process nor
+// grants it permissions.
 const args = permissions.args({
-	read: true,
-	write: ['/srv/output', '/srv/tmp,1'],
-	run: ['chromium'],
+  read: true,
+  write: ['/srv/output', '/srv/tmp,1'],
+  run: ['chromium'],
 });
 console.log(JSON.stringify(args));
 ```
@@ -53,8 +54,8 @@ Save this block as `permission-roundtrip.ts` and run `mise exec -- deno run perm
 import * as permissions from '@okikio/runtime/deno/permissions';
 
 const grants = permissions.parse([
-	'--allow-read=/srv/input,/srv/cache',
-	'--allow-net=example.invalid:443',
+  '--allow-read=/srv/input,/srv/cache',
+  '--allow-net=example.invalid:443',
 ]);
 
 const canonical = permissions.args(grants);

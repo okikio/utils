@@ -27,7 +27,8 @@ Save the next complete TypeScript block as
 ```ts runnable
 import * as fault from '@okikio/result/fault';
 const error = new TypeError('Provider returned an invalid value.');
-// Produce diagnostic data without retaining the live error. Stack removal is not a complete redaction policy.
+// Produce diagnostic data without retaining the live error. Stack removal is
+// not a complete redaction policy.
 console.log(JSON.stringify(fault.encode(error, { includeStack: false })));
 ```
 
@@ -51,13 +52,17 @@ Save it as `support-response.ts` and run `mise exec -- deno run support-response
 import { encode, message } from '@okikio/result/fault';
 
 try {
-	JSON.parse('{broken');
+  JSON.parse('{broken');
 } catch {
-	const error = new Error('The settings file is not valid JSON.', { cause: 'invalid-json' });
-	const response = Response.json({ problem: encode(error, { includeStack: false }) }, { status: 400 });
-	console.log(response.status);
-	console.log(message(error));
-	console.log(await response.text());
+  const error = new Error('The settings file is not valid JSON.', {
+    cause: 'invalid-json',
+  });
+  const response = Response.json({
+    problem: encode(error, { includeStack: false }),
+  }, { status: 400 });
+  console.log(response.status);
+  console.log(message(error));
+  console.log(await response.text());
 }
 ```
 
@@ -91,7 +96,11 @@ printed report includes both `close failed` and `read failed`.
 import { SuppressedError } from '@okikio/dispose';
 import * as fault from '@okikio/result/fault';
 
-const failure = new SuppressedError(new Error('close failed'), new Error('read failed'), 'cleanup failed');
+const failure = new SuppressedError(
+  new Error('close failed'),
+  new Error('read failed'),
+  'cleanup failed',
+);
 console.log(JSON.stringify(fault.encode(failure, { includeStack: false })));
 ```
 

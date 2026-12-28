@@ -16,7 +16,9 @@ Start with Ada's row. Splitting the line at every comma would turn `Ada, Inc.` i
 ```ts runnable=preview.ts
 import { parse } from '@okikio/format/csv';
 
-const document = parse('Name,Email\n"Ada, Inc.",ada@example.test\n', { headerRow: 1 });
+const document = parse('Name,Email\n"Ada, Inc.",ada@example.test\n', {
+  headerRow: 1,
+});
 console.log(JSON.stringify(document.rows[0]?.values));
 ```
 
@@ -47,34 +49,44 @@ import * as schema from '@okikio/schema';
 import { batch } from '@okikio/streams';
 
 const ContactSchema = schema.object({
-	name: schema.string({ minLength: 1 }),
-	email: schema.string({ pattern: /^[^@ ]+@[^@ ]+\.[^@ ]+$/ }),
+  name: schema.string({ minLength: 1 }),
+  email: schema.string({ pattern: /^[^@ ]+@[^@ ]+\.[^@ ]+$/ }),
 });
 // Reuse the quoted company name. Grace has a cell, but no usable email.
-const input = 'Name,Email\n"Ada, Inc.",ada@example.test\nGrace,\nLinus,linus@example.test\n';
+const input =
+  'Name,Email\n"Ada, Inc.",ada@example.test\nGrace,\nLinus,linus@example.test\n';
 await using parent = context.create({ id: 'contact-import' });
 await using owner = context.timeout(parent, sec(2));
 await using document = await parseStream(new Response(input).body!, {
-	headerRow: 1,
-	maximumBytes: 20000,
-	maximumRows: 1000,
-	signal: owner.signal,
+  headerRow: 1,
+  maximumBytes: 20000,
+  maximumRows: 1000,
+  signal: owner.signal,
 });
 const accepted: string[] = [];
 const rejected: string[] = [];
-for await (const rows of batch(document.rows, { maximumItems: 20, signal: owner.signal })) {
-	const checked = mapOrdered({
-		items: rows,
-		concurrency: 2,
-		signal: owner.signal,
-		async map(row, { signal }) {
-			signal.throwIfAborted();
-			const name = row.values[0] ?? '';
-			const result = await schema.validate(ContactSchema, { name, email: row.values[1] ?? '' });
-			return result.issues === undefined ? { accepted: true, name: result.value.name } : { accepted: false, name };
-		},
-	});
-	for await (const row of checked) (row.accepted ? accepted : rejected).push(row.name);
+for await (
+  const rows of batch(document.rows, { maximumItems: 20, signal: owner.signal })
+) {
+  const checked = mapOrdered({
+    items: rows,
+    concurrency: 2,
+    signal: owner.signal,
+    async map(row, { signal }) {
+      signal.throwIfAborted();
+      const name = row.values[0] ?? '';
+      const result = await schema.validate(ContactSchema, {
+        name,
+        email: row.values[1] ?? '',
+      });
+      return result.issues === undefined
+        ? { accepted: true, name: result.value.name }
+        : { accepted: false, name };
+    },
+  });
+  for await (const row of checked) {
+    (row.accepted ? accepted : rejected).push(row.name);
+  }
 }
 const digest = await sha256(input);
 console.log('Accepted:', JSON.stringify(accepted));

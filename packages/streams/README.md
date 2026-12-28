@@ -58,6 +58,9 @@ join the separately exposed cleanup when your operation owns that obligation.
 
 ## Group records and decode complete lines
 
+Consume `lines` directly for one record at a time. Wrap that iterable with `batch` for bulk
+writes. The byte limit protects a single line and the item limit caps each group.
+
 Group three records into batches of at most two, then read two complete lines from a local response body. Collecting the
 tiny outputs makes their shapes visible; a large destination can consume each yielded value instead.
 
@@ -65,14 +68,19 @@ After installing the package, save this example as `example.ts` and run `deno ru
 
 ```ts runnable
 import * as streams from '@okikio/streams';
-// Limit each batch, not the total source. This tiny source is safe to collect for display.
+// Limit each batch, not the total source. This tiny source is safe to collect
+// for display.
 const batches = streams.batch(['a', 'b', 'c'], { maximumItems: 2 });
 console.log(JSON.stringify(await Array.fromAsync(batches)));
 // Line framing handles byte chunks, which need not arrive on newline boundaries.
 const bytes = new Response(`first
 second
 `).body!;
-console.log(JSON.stringify(await Array.fromAsync(streams.lines(bytes, { maximumLineBytes: 64 }))));
+console.log(
+  JSON.stringify(
+    await Array.fromAsync(streams.lines(bytes, { maximumLineBytes: 64 })),
+  ),
+);
 ```
 
 Expected output:
@@ -113,8 +121,12 @@ import { batch, lines } from '@okikio/streams';
 const response = new Response('Ada\nLin\nGrace\n');
 if (response.body === null) throw new Error('Missing response body.');
 const saved: string[][] = [];
-for await (const group of batch(lines(response.body, { maximumLineBytes: 64 }), { maximumItems: 2 })) {
-	saved.push([...group]);
+for await (
+  const group of batch(lines(response.body, { maximumLineBytes: 64 }), {
+    maximumItems: 2,
+  })
+) {
+  saved.push([...group]);
 }
 console.log(JSON.stringify(saved));
 ```
@@ -148,50 +160,60 @@ then stops; this demonstrates early cancellation rather than pretending the comp
 ```ts runnable=log-import.ts
 import * as streams from '@okikio/streams';
 import * as json from '@okikio/streams/json';
-const bytes = new TextEncoder().encode('{"name":"Zoë"}\n{"name":"Ada"}\n{"name":"Lin"}\n');
+const bytes = new TextEncoder().encode(
+  '{"name":"Zoë"}\n{"name":"Ada"}\n{"name":"Lin"}\n',
+);
 let offset = 0;
 let cancelled = false;
 const source = new ReadableStream<Uint8Array>({
-	pull(controller) {
-		if (offset === bytes.length) {
-			controller.close();
-			return;
-		}
-		const end = Math.min(offset + 3, bytes.length);
-		controller.enqueue(bytes.slice(offset, end));
-		offset = end;
-	},
-	cancel() {
-		cancelled = true;
-	},
+  pull(controller) {
+    if (offset === bytes.length) {
+      controller.close();
+      return;
+    }
+    const end = Math.min(offset + 3, bytes.length);
+    controller.enqueue(bytes.slice(offset, end));
+    offset = end;
+  },
+  cancel() {
+    cancelled = true;
+  },
 }, { highWaterMark: 0 });
 const saved: string[] = [];
 /** Validate each parsed value before retaining names in this finite, in-memory demonstration. */
 async function saveBatch(records: readonly unknown[]): Promise<void> {
-	for (const value of records) {
-		if (typeof value !== 'object' || value === null || !('name' in value) || typeof value.name !== 'string') {
-			throw new Error('Log record needs a name.');
-		}
-		saved.push(value.name);
-	}
+  for (const value of records) {
+    if (
+      typeof value !== 'object' || value === null || !('name' in value) ||
+      typeof value.name !== 'string'
+    ) {
+      throw new Error('Log record needs a name.');
+    }
+    saved.push(value.name);
+  }
 }
 
 // Pull only the next bounded batch; saving it finishes before asking for another.
 for await (
-	const group of streams.batch(
-		json.lines(source, {
-			maximumBytes: 256,
-			maximumLineBytes: 64,
-			maximumItems: 3,
-		}),
-		{ maximumItems: 2 },
-	)
+  const group of streams.batch(
+    json.lines(source, {
+      maximumBytes: 256,
+      maximumLineBytes: 64,
+      maximumItems: 3,
+    }),
+    { maximumItems: 2 },
+  )
 ) {
-	await saveBatch(group);
-	break;
+  await saveBatch(group);
+  break;
 }
 console.log(saved.join(','));
-console.log('Reader released:', !source.locked, 'Cancellation requested:', cancelled);
+console.log(
+  'Reader released:',
+  !source.locked,
+  'Cancellation requested:',
+  cancelled,
+);
 ```
 
 ```text output
@@ -218,16 +240,19 @@ promise; that promise resolves to an outcome and never rejects.
 
 ```ts runnable=reader-cleanup.ts
 import { open } from '@okikio/streams/reader';
-// Simulate a producer whose cancellation cannot finish until its own work is released.
+// Simulate a producer whose cancellation cannot finish until its own work is
+// released.
 const finish = Promise.withResolvers<void>();
 const source = new ReadableStream<number>({ cancel: () => finish.promise });
 const reader = open(source);
 
-// close() releases our reader lock now, while retaining the producer's pending cleanup.
+// close() releases our reader lock now, while retaining the producer's pending
+// cleanup.
 const cleanup = reader.close();
 console.log(source.locked);
 
-// The source owner finishes later. Only then can the cleanup outcome say cancelled.
+// The source owner finishes later. Only then can the cleanup outcome say
+// cancelled.
 finish.resolve();
 console.log((await cleanup).status);
 ```
@@ -291,9 +316,15 @@ import * as schema from '@okikio/schema';
 const EntrySchema = schema.object({ name: schema.string() });
 const source = new Response('{"name":"Ada"}\n{"name":"Grace"}\n').body!;
 const names: string[] = [];
-for await (const value of lines(source, { maximumBytes: 1024, maximumLineBytes: 100, maximumItems: 10 })) {
-	const entry = await schema.parse(EntrySchema, value);
-	names.push(entry.name);
+for await (
+  const value of lines(source, {
+    maximumBytes: 1024,
+    maximumLineBytes: 100,
+    maximumItems: 10,
+  })
+) {
+  const entry = await schema.parse(EntrySchema, value);
+  names.push(entry.name);
 }
 console.log(names.join(', '));
 ```
@@ -357,13 +388,15 @@ import { split } from '@okikio/streams/frame';
 const source = new Response('Ada|Grace|').body!;
 const delimiter = new TextEncoder().encode('|');
 const decoder = new TextDecoder('utf-8', { fatal: true });
-for await (const record of split(source, delimiter, {
-	maximumBytes: 64,
-	maximumChunkBytes: 64,
-	maximumFrameBytes: 16,
-	incomplete: 'reject',
-})) {
-	console.log(decoder.decode(record));
+for await (
+  const record of split(source, delimiter, {
+    maximumBytes: 64,
+    maximumChunkBytes: 64,
+    maximumFrameBytes: 16,
+    incomplete: 'reject',
+  })
+) {
+  console.log(decoder.decode(record));
 }
 ```
 
@@ -418,29 +451,41 @@ const nextRecord = Promise.withResolvers<void>();
 let closed = false;
 /** Keep the source open after record 1 until this example permits record 2. */
 async function* records() {
-	try {
-		yield 1;
-		await nextRecord.promise;
-		yield 2;
-	} finally {
-		closed = true;
-	}
+  try {
+    yield 1;
+    await nextRecord.promise;
+    yield 2;
+  } finally {
+    closed = true;
+  }
 }
-const batches = streams.batch(records(), { maximumItems: 3, maximumDelay: 50, clock });
+const batches = streams.batch(records(), {
+  maximumItems: 3,
+  maximumDelay: 50,
+  clock,
+});
 try {
-	const first = batches.next();
-	// Give the iterator time to accept record 1 and register its deadline.
-	// Bound this check so a broken setup fails rather than waiting forever.
-	for (let turn = 0; turn < 100 && clock.pending().length === 0; turn++) await Promise.resolve();
-	if (clock.pending().length !== 1) throw new Error('Expected one batch deadline.');
-	clock.advance({ milliseconds: 50 });
-	console.log(JSON.stringify((await first).value), 'source closed:', closed);
-	nextRecord.resolve();
-	console.log(JSON.stringify(await Array.fromAsync(batches)), 'source closed:', closed);
+  const first = batches.next();
+  // Give the iterator time to accept record 1 and register its deadline.
+  // Bound this check so a broken setup fails rather than waiting forever.
+  for (let turn = 0; turn < 100 && clock.pending().length === 0; turn++) {
+    await Promise.resolve();
+  }
+  if (clock.pending().length !== 1) {
+    throw new Error('Expected one batch deadline.');
+  }
+  clock.advance({ milliseconds: 50 });
+  console.log(JSON.stringify((await first).value), 'source closed:', closed);
+  nextRecord.resolve();
+  console.log(
+    JSON.stringify(await Array.fromAsync(batches)),
+    'source closed:',
+    closed,
+  );
 } finally {
-	// Release the producer before joining it, including when an assertion fails.
-	nextRecord.resolve();
-	await batches.return?.(undefined);
+  // Release the producer before joining it, including when an assertion fails.
+  nextRecord.resolve();
+  await batches.return?.(undefined);
 }
 ```
 
@@ -473,21 +518,23 @@ later, after native dispatch has finished; snapshot dispatch-only fields before 
 import * as events from '@okikio/streams/events';
 
 const target = new EventTarget();
-const source = events.observe<CustomEvent<number>>(target, 'value', { once: true });
+const source = events.observe<CustomEvent<number>>(target, 'value', {
+  once: true,
+});
 const values = events.readable(source, { maximumItems: 2, overflow: 'error' });
 const received: number[] = [];
 const piping = values.pipeThrough(
-	new TransformStream<CustomEvent<number>, number>({
-		transform(event, controller) {
-			controller.enqueue(event.detail);
-		},
-	}),
+  new TransformStream<CustomEvent<number>, number>({
+    transform(event, controller) {
+      controller.enqueue(event.detail);
+    },
+  }),
 ).pipeTo(
-	new WritableStream<number>({
-		write(value) {
-			received.push(value);
-		},
-	}),
+  new WritableStream<number>({
+    write(value) {
+      received.push(value);
+    },
+  }),
 );
 target.dispatchEvent(new CustomEvent('value', { detail: 7 }));
 await piping;

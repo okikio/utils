@@ -36,9 +36,9 @@ Dispose pool -> finish owned transitions and close its values
 This shows borrowing and cleanup, not a database transaction or cross-machine connection broker. The application
 supplies creation, health checks, and closing behavior for the actual resource.
 
-In the code below, `await` waits for acquisition to finish. `await using lease` also registers an automatic return when
-the current block ends, even if the callback throws. Returning the lease makes the value available to another caller;
-leaving the pool's own block closes the underlying values. Those are different operations.
+In the first example, `pool.withLease` waits for a session, calls your function and returns the session
+to the pool. The second example uses `await using lease` so two operations can share a session until
+the block ends. Leaving the pool's own block closes the underlying values.
 
 A callback waiting for network I/O still holds its lease. Other JavaScript can run during that wait, but another caller
 must not use the same exclusive connection until the first caller has finished and returned it.
@@ -50,6 +50,9 @@ your application can afford. `ctx` owns the pool's overall lifetime; the Context
 individual caller and can cancel that caller's wait without stopping other borrowers.
 
 ## Borrow, return, and reuse one session
+
+Use `pool.withLease` for one operation. Switch to `sessions.acquire(request)` when several steps
+must share a lease. Disposing the lease returns its value to the pool.
 
 The pool creates reusable sessions; each caller borrows one through a lease. This offline session simply labels a note.
 The counters make reuse and final closure visible without introducing a transaction API first.
@@ -63,23 +66,25 @@ import * as pool from '@okikio/pool';
 await using owner = context.create({ id: 'notes' });
 let opened = 0, closed = 0;
 {
-	await using sessions = await pool.create({
-		ctx: owner,
-		maximum: 1,
-		maximumWaiting: 1,
-		create: () => ({ id: ++opened, label: (text: string) => text.trim() }),
-		close() {
-			closed++;
-		},
-	});
-	// Each loop scope returns its lease, allowing the next iteration to reuse the same owned value.
-	for (const note of [' Ada ', ' Lin ']) {
-		await using lease = await sessions.acquire(owner);
-		console.log(lease.value.id, lease.value.label(note));
-	}
-	console.log('Open:', opened, 'borrowed:', sessions.stats().leased);
+  await using sessions = await pool.create({
+    ctx: owner,
+    maximum: 1,
+    maximumWaiting: 1,
+    create: () => ({ id: ++opened, label: (text: string) => text.trim() }),
+    close() {
+      closed++;
+    },
+  });
+  // Each callback returns the session to the pool, even if it throws.
+  for (const note of [' Ada ', ' Lin ']) {
+    await pool.withLease(sessions, owner, (session) => {
+      console.log(session.id, session.label(note));
+    });
+  }
+  console.log('Open:', opened, 'borrowed:', sessions.stats().leased);
 }
-// Exiting the pool scope closes the resource, rather than merely returning a lease.
+// Exiting the pool scope closes the resource, rather than merely returning a
+// lease.
 console.log('Closed:', closed);
 ```
 
@@ -103,38 +108,38 @@ const saved = new Map<string, string>();
 let opened = 0;
 let closed = 0;
 {
-	await using connections = await pool.create({
-		ctx,
-		maximum: 1,
-		maximumWaiting: 32,
-		create() {
-			opened++;
-			const pending = new Map<string, string>();
-			return {
-				stage(id: string, text: string): void {
-					pending.set(id, text);
-				},
-				async commit(): Promise<void> {
-					await Promise.resolve();
-					for (const [id, text] of pending) saved.set(id, text);
-					pending.clear();
-				},
-				close(): void {
-					pending.clear();
-					closed++;
-				},
-			};
-		},
-		close: (session) => session.close(),
-	});
-	async function save(id: string, text: string): Promise<void> {
-		await using lease = await connections.acquire(ctx);
-		lease.value.stage(id, text);
-		await lease.value.commit();
-	}
-	await Promise.all([save('note-1', 'Ada'), save('note-2', 'Lin')]);
-	console.log(saved.get('note-1'), saved.get('note-2'));
-	console.log(opened, connections.stats().leased);
+  await using connections = await pool.create({
+    ctx,
+    maximum: 1,
+    maximumWaiting: 32,
+    create() {
+      opened++;
+      const pending = new Map<string, string>();
+      return {
+        stage(id: string, text: string): void {
+          pending.set(id, text);
+        },
+        async commit(): Promise<void> {
+          await Promise.resolve();
+          for (const [id, text] of pending) saved.set(id, text);
+          pending.clear();
+        },
+        close(): void {
+          pending.clear();
+          closed++;
+        },
+      };
+    },
+    close: (session) => session.close(),
+  });
+  async function save(id: string, text: string): Promise<void> {
+    await using lease = await connections.acquire(ctx);
+    lease.value.stage(id, text);
+    await lease.value.commit();
+  }
+  await Promise.all([save('note-1', 'Ada'), save('note-2', 'Lin')]);
+  console.log(saved.get('note-1'), saved.get('note-2'));
+  console.log(opened, connections.stats().leased);
 }
 console.log(closed);
 ```
@@ -213,16 +218,16 @@ await using owner = context.create({ id: 'joined-close' });
 const finish = Promise.withResolvers<void>();
 let closed = 0;
 await using connections = await pool.create({
-	ctx: owner,
-	maximum: 1,
-	maximumWaiting: 32,
-	// A returned connection cannot stay idle, so release must close it.
-	maximumIdle: 0,
-	create: () => ({ id: 'connection' }),
-	async close() {
-		await finish.promise;
-		closed++;
-	},
+  ctx: owner,
+  maximum: 1,
+  maximumWaiting: 32,
+  // A returned connection cannot stay idle, so release must close it.
+  maximumIdle: 0,
+  create: () => ({ id: 'connection' }),
+  async close() {
+    await finish.promise;
+    closed++;
+  },
 });
 
 const lease = await connections.acquire(owner);
@@ -288,19 +293,19 @@ Reset and rotation are opt-in resource policies:
 
 ```ts
 await using sessions = await pool.create({
-	ctx,
-	maximum: 8,
-	maximumWaiting: 32,
-	maximumUses: 100,
-	maximumAge: 'PT1H',
-	create: () => ({ selected: '' }),
-	reset(value) {
-		value.selected = '';
-	},
-	close() {},
+  ctx,
+  maximum: 8,
+  maximumWaiting: 32,
+  maximumUses: 100,
+  maximumAge: 'PT1H',
+  create: () => ({ selected: '' }),
+  reset(value) {
+    value.selected = '';
+  },
+  close() {},
 });
 await pool.withLease(sessions, ctx, (session) => {
-	session.selected = 'asset-1';
+  session.selected = 'asset-1';
 });
 ```
 

@@ -38,7 +38,8 @@ The root module is intentionally small:
 ```ts
 import { packages } from '@okikio/utils';
 
-// This inventory discovers package names. Import a focused subpath when using its operations.
+// This inventory discovers package names. Import a focused subpath when using
+// its operations.
 console.log(packages.includes('@okikio/scheduler')); // true
 console.log(packages.includes('@okikio/telemetry')); // true
 ```
@@ -53,9 +54,14 @@ source cells intact so the application can validate them and show an import prev
 ```ts runnable=contact-preview.ts
 import { parse } from '@okikio/utils/format/csv';
 
-const document = parse('Name,Domain\n"Doe, Jane",EXAMPLE.COM\nLee,example.com\n', { headerRow: 1 });
+const document = parse(
+  'Name,Domain\n"Doe, Jane",EXAMPLE.COM\nLee,example.com\n',
+  { headerRow: 1 },
+);
 const domainColumn = document.columns.find((column) => column.key === 'domain');
-if (domainColumn === undefined) throw new Error('The contact file needs a Domain column.');
+if (domainColumn === undefined) {
+  throw new Error('The contact file needs a Domain column.');
+}
 const domains = document.rows.map((row) => row.values[domainColumn.index]);
 console.log(JSON.stringify(domains));
 ```

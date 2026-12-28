@@ -24,7 +24,8 @@ Save the following module as `example.ts` and run `mise exec -- deno run example
 
 ```ts runnable
 import * as permissions from '@okikio/runtime/deno/permissions';
-// Create an argument list only; the executable still decides whether to start a child with these permissions.
+// Create an argument list only; the executable still decides whether to start a
+// child with these permissions.
 const args = permissions.args({ read: ['/srv/input'], run: ['ffmpeg'] });
 console.log(JSON.stringify(args));
 ```
@@ -47,11 +48,11 @@ Deno; the child receives only the grants built below. Granting process launch is
 
 ```ts support=child.ts
 try {
-	await Deno.readTextFile('private-input.txt');
-	console.log('Unexpected read access');
+  await Deno.readTextFile('private-input.txt');
+  console.log('Unexpected read access');
 } catch (error) {
-	if (!(error instanceof Deno.errors.NotCapable)) throw error;
-	console.log('Child cannot read files');
+  if (!(error instanceof Deno.errors.NotCapable)) throw error;
+  console.log('Child cannot read files');
 }
 ```
 
@@ -59,9 +60,14 @@ try {
 import * as permissions from '@okikio/runtime/deno/permissions';
 const grants = permissions.args({ read: false, net: false });
 const child = new Deno.Command(Deno.execPath(), {
-	args: ['run', '--no-prompt', ...grants, new URL('./child.ts', import.meta.url).pathname],
-	stdout: 'piped',
-	stderr: 'piped',
+  args: [
+    'run',
+    '--no-prompt',
+    ...grants,
+    new URL('./child.ts', import.meta.url).pathname,
+  ],
+  stdout: 'piped',
+  stderr: 'piped',
 });
 const result = await child.output();
 if (!result.success) throw new Error(new TextDecoder().decode(result.stderr));

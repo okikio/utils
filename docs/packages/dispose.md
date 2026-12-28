@@ -31,18 +31,19 @@ manager. The same source runs with `deno run release-on-failure.ts`, `node relea
 import { AsyncDisposableStack } from '@okikio/dispose';
 const closed: string[] = [];
 try {
-	await using stack = new AsyncDisposableStack();
-	// Register each cleanup when its resource is acquired. Later cleanup runs first.
-	stack.defer(() => {
-		closed.push('connection');
-	});
-	stack.defer(() => {
-		closed.push('temporary file');
-	});
-	// Leaving this scope awaits both cleanups before the catch block runs.
-	throw new Error('Conversion failed');
+  await using stack = new AsyncDisposableStack();
+  // Register each cleanup when its resource is acquired. Later cleanup runs
+  // first.
+  stack.defer(() => {
+    closed.push('connection');
+  });
+  stack.defer(() => {
+    closed.push('temporary file');
+  });
+  // Leaving this scope awaits both cleanups before the catch block runs.
+  throw new Error('Conversion failed');
 } catch (error) {
-	console.log(error instanceof Error ? error.message : String(error));
+  console.log(error instanceof Error ? error.message : String(error));
 }
 console.log(closed.join(', '));
 ```
@@ -74,38 +75,39 @@ import { parseStream } from '@okikio/format/csv';
 
 // A small local source makes this program reproducible without a network service.
 // For a download, pass the checked response.body instead.
-const chunks = ['name,asset\nAda,photo.png\n', 'Grace,audio.wav\n'][Symbol.iterator]();
+const chunks = ['name,asset\nAda,photo.png\n', 'Grace,audio.wav\n']
+  [Symbol.iterator]();
 const source = new ReadableStream<Uint8Array>({
-	pull(controller) {
-		const next = chunks.next();
-		if (next.done) controller.close();
-		else controller.enqueue(new TextEncoder().encode(next.value));
-	},
+  pull(controller) {
+    const next = chunks.next();
+    if (next.done) controller.close();
+    else controller.enqueue(new TextEncoder().encode(next.value));
+  },
 });
 
 await using owned = new AsyncDisposableStack();
 const document = await parseStream(source, {
-	// This upload contract is known. Discovery need not wait for a larger sample.
-	delimiter: ',',
-	encoding: 'utf-8',
-	headerRow: 1,
-	maximumBytes: 1024 * 1024,
-	maximumRows: 1000,
-	maximumCellCharacters: 1000,
+  // This upload contract is known. Discovery need not wait for a larger sample.
+  delimiter: ',',
+  encoding: 'utf-8',
+  headerRow: 1,
+  maximumBytes: 1024 * 1024,
+  maximumRows: 1000,
+  maximumCellCharacters: 1000,
 });
 
 // The stack runs in reverse order: close the document, then join source cleanup.
 // Register the join first so an early exit follows that order too.
 owned.defer(async () => {
-	const cleanup = await document.cleanup;
-	if (cleanup.status === 'failed') throw cleanup.error;
+  const cleanup = await document.cleanup;
+  if (cleanup.status === 'failed') throw cleanup.error;
 });
 owned.use(document);
 
 for await (const row of document.rows) {
-	// Await a database write here in a real import. Keeping only this row avoids
-	// an output array that grows with the total number of rows.
-	console.log(row.values.join(':'));
+  // Await a database write here in a real import. Keeping only this row avoids
+  // an output array that grows with the total number of rows.
+  console.log(row.values.join(':'));
 }
 ```
 
@@ -133,9 +135,9 @@ exists; otherwise it is a local symbol. Neither import writes to `Symbol` or `gl
 import { DisposableStack, dispose } from '@okikio/dispose/ponyfill';
 const owned = new DisposableStack();
 owned.use({
-	[dispose]() {
-		console.log('closed');
-	},
+  [dispose]() {
+    console.log('closed');
+  },
 });
 owned.dispose();
 ```
@@ -172,15 +174,16 @@ await session.write(value);
 Use one stack when several resources share one owner and must unwind in reverse acquisition order:
 
 ```ts
-// Integration sketch: supply the connection, session and copy functions used below.
+// Integration sketch: supply the connection, session and copy functions used
+// below.
 async function copyAsset() {
-	await using resources = new AsyncDisposableStack();
+  await using resources = new AsyncDisposableStack();
 
-	const source = resources.use(await openSource());
-	const target = resources.use(await openTarget());
-	resources.defer(() => recordCopyFinished());
+  const source = resources.use(await openSource());
+  const target = resources.use(await openTarget());
+  resources.defer(() => recordCopyFinished());
 
-	await source.pipeTo(target.writable);
+  await source.pipeTo(target.writable);
 }
 ```
 

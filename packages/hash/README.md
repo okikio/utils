@@ -27,12 +27,15 @@ import { id, sha256 } from '@okikio/hash';
 import { random } from '@okikio/hash/id';
 
 const source = 'Name\nAda\n';
-// Hash the exact UTF-8 content, including newlines, for later integrity comparison.
+// Hash the exact UTF-8 content, including newlines, for later integrity
+// comparison.
 const digest = await sha256(source);
-// Derive a compact correlation key separately; retain the full digest for integrity checks.
+// Derive a compact correlation key separately; retain the full digest for
+// integrity checks.
 const key = await id('import', ['dataset-42', digest]);
 console.log(digest.length, key.startsWith('import-'));
-// Content identity repeats; attempt identity is chosen independently for each invocation.
+// Content identity repeats; attempt identity is chosen independently for each
+// invocation.
 const repeated = await id('import', ['dataset-42', digest]);
 const attempt = random();
 console.log(key === repeated, attempt.length);
@@ -56,6 +59,9 @@ digest, an ordinary hash does not authenticate the file. An **HMAC** is a keyed 
 hash nor an HMAC hides the original content as encryption would.
 
 ## Hash the selected bytes, not the whole backing buffer
+
+Use `sha256` alone when identical bytes mean the same file. Add the dataset ID with `id` when two
+datasets should track separate imports of those bytes.
 
 An uploaded file can be a view into a larger buffer. Hashing its backing buffer would accidentally include bytes outside
 the selected input. The utility reads only the visible view, and it reads it before `sha256()` returns, so a caller can
@@ -105,7 +111,9 @@ import { hex } from '@okikio/hash/hex';
 
 await ready();
 console.log(hex(hash('shake128', 'abc', { length: 8 })));
-console.log(hex(hash('sha3-256', 'abc', { key: new TextEncoder().encode('key') })).length);
+console.log(
+  hex(hash('sha3-256', 'abc', { key: new TextEncoder().encode('key') })).length,
+);
 ```
 
 ```text output

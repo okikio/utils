@@ -41,12 +41,12 @@ and a loop are enough. Save `account-import.ts` and run `mise exec -- deno run a
 
 ```ts runnable=account-import.ts
 const rows = [
-	{ name: 'Northstar, Inc.', website: 'https://northstar.example' },
-	{ name: 'Harbor', website: 'https://harbor.example' },
+  { name: 'Northstar, Inc.', website: 'https://northstar.example' },
+  { name: 'Harbor', website: 'https://harbor.example' },
 ];
 const companies = new Map<string, string>();
 for (const row of rows) {
-	companies.set(new URL(row.website).hostname, row.name);
+  companies.set(new URL(row.website).hostname, row.name);
 }
 console.log(JSON.stringify(Object.fromEntries(companies)));
 ```
@@ -100,36 +100,48 @@ import * as schema from '@okikio/schema';
 import * as streams from '@okikio/streams';
 
 const CompanySchema = schema.string({ minLength: 1 });
-const WebsiteSchema = schema.refine(schema.string(), (value) => URL.canParse(value), 'Expected an absolute URL.');
-const input = 'Company,Website\n"Northstar, Inc.",https://northstar.example\nHarbor,https://harbor.example\n';
+const WebsiteSchema = schema.refine(
+  schema.string(),
+  (value) => URL.canParse(value),
+  'Expected an absolute URL.',
+);
+const input =
+  'Company,Website\n"Northstar, Inc.",https://northstar.example\nHarbor,https://harbor.example\n';
 
-// One deadline owns parser cancellation, batch admission, and admitted mapper calls.
+// One deadline owns parser cancellation, batch admission, and admitted mapper
+// calls.
 await using parent = context.create({ id: 'account-import' });
 await using owner = context.timeout(parent, { seconds: 2 });
 await using document = await csv.parseStream(new Response(input).body!, {
-	headerRow: 1,
-	maximumBytes: 20_000,
-	maximumRows: 1_000,
-	signal: owner.signal,
+  headerRow: 1,
+  maximumBytes: 20_000,
+  maximumRows: 1_000,
+  signal: owner.signal,
 });
 const companies = new Map<string, string>();
 
-for await (const rows of streams.batch(document.rows, { maximumItems: 2, signal: owner.signal })) {
-	const accounts = concurrency.mapOrdered({
-		items: rows,
-		concurrency: 2,
-		signal: owner.signal,
-		async map(row, { signal }) {
-			signal.throwIfAborted();
-			const name = await schema.parse(CompanySchema, row.values[0]);
-			const website = await schema.parse(WebsiteSchema, row.values[1]);
-			return { domain: new URL(website).hostname, name };
-		},
-	});
-	for await (const account of accounts) {
-		// Retained application output is separate from the batch's working-memory limit.
-		companies.set(account.domain, account.name);
-	}
+for await (
+  const rows of streams.batch(document.rows, {
+    maximumItems: 2,
+    signal: owner.signal,
+  })
+) {
+  const accounts = concurrency.mapOrdered({
+    items: rows,
+    concurrency: 2,
+    signal: owner.signal,
+    async map(row, { signal }) {
+      signal.throwIfAborted();
+      const name = await schema.parse(CompanySchema, row.values[0]);
+      const website = await schema.parse(WebsiteSchema, row.values[1]);
+      return { domain: new URL(website).hostname, name };
+    },
+  });
+  for await (const account of accounts) {
+    // Retained application output is separate from the batch's working-memory
+    // limit.
+    companies.set(account.domain, account.name);
+  }
 }
 console.log(JSON.stringify(Object.fromEntries(companies)));
 ```
@@ -170,8 +182,11 @@ permission, and scheduling.
 import * as sitemap from '@okikio/format/sitemap';
 
 const text = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-	'<url><loc>https://example.com/guide</loc></url></urlset>';
-const candidates = sitemap.locations({ url: 'https://example.com/sitemap.xml', text });
+  '<url><loc>https://example.com/guide</loc></url></urlset>';
+const candidates = sitemap.locations({
+  url: 'https://example.com/sitemap.xml',
+  text,
+});
 console.log(JSON.stringify(candidates));
 ```
 
@@ -195,34 +210,34 @@ import * as resource from '@okikio/capability/resource';
 import * as task from '@okikio/task';
 
 const ManifestStore = resource.define<{
-	/** Save manifest text under the application's stable asset ID. */
-	put(id: string, value: string): void;
-	/** Read the saved text, or undefined when this asset has not been saved. */
-	get(id: string): string | undefined;
-}>()({
-	id: 'manifest-store',
-	description: 'Store application-owned manifest text.',
+  /** Save manifest text under the application's stable asset ID. */
+  put(id: string, value: string): void;
+  /** Read the saved text, or undefined when this asset has not been saved. */
+  get(id: string): string | undefined;
+}>({
+  id: 'manifest-store',
+  description: 'Store application-owned manifest text.',
 });
 const values = new Map<string, string>();
 
-// The implementation supplies storage; the declaration above only describes access to it.
-const live = resource.implement(ManifestStore, {
-	create: () => ({
-		put: (id, value) => {
-			values.set(id, value);
-		},
-		get: (id) => values.get(id),
-	}),
-});
+// The implementation supplies storage; the declaration above only describes
+// access to it.
+const live = resource.handler(ManifestStore, () => ({
+  put: (id, value) => {
+    values.set(id, value);
+  },
+  get: (id) => values.get(id),
+}));
 await using owner = context.create({ id: 'media-job' });
-await using stores = resource.create(resource.implementations(live), { ctx: owner, host: {} });
+await using stores = await resource.open(live, { ctx: owner });
 await using work = task.start(async (ctx) => {
-	const store = await ctx.get(ManifestStore);
-	// Pause takes effect before the application's write; it cannot undo an accepted write.
-	await ctx.checkpoint();
-	store.put('asset-1', JSON.stringify({ title: 'Guide', ready: true }));
-	return store.get('asset-1');
-}, { ctx: owner, resources: stores, allowed: [ManifestStore] });
+  const store = await ctx.get(ManifestStore);
+  // Pause takes effect before the application's write; it cannot undo an
+  // accepted write.
+  await ctx.checkpoint();
+  store.put('asset-1', JSON.stringify({ title: 'Guide', ready: true }));
+  return store.get('asset-1');
+}, { ctx: owner, resources: stores.collection, allowed: [ManifestStore] });
 await work.pause();
 console.log('Saved while paused:', values.has('asset-1'));
 work.resume();
@@ -234,9 +249,9 @@ Saved while paused: false
 {"title":"Guide","ready":true}
 ```
 
-`resource.create()` returns a `ResourceCollection` that owns acquired implementations. `task.start()` returns a
+`resource.open` owns the clients it creates and lends them through `stores.collection`. `task.start()` returns a
 `Task<string | undefined>`; `done` is its terminal `Promise<string | undefined>`, resolved after task-owned cleanup. The
-task borrows `stores`, so disposing the task does not dispose the collection. Lexical cleanup runs task, collection,
+task borrows `stores.collection`, so disposing the task does not dispose the collection. Lexical cleanup runs task, collection,
 then parent context. A provider implementation can register its actual disposable connection during creation.
 
 The first line confirms that pausing has stopped admission before the manifest is stored; resuming allows the write.
@@ -256,11 +271,23 @@ import * as fault from '@okikio/result/fault';
 import * as telemetry from '@okikio/telemetry';
 
 const output = telemetry.memory();
-const history = telemetry.buffer(output, { capacity: 2, maximumKeys: 10, maximumRecords: 20 });
-const operation = telemetry.create(history, { fields: { operation_id: 'import-1' } });
+const history = telemetry.buffer(output, {
+  capacity: 2,
+  maximumKeys: 10,
+  maximumRecords: 20,
+});
+const operation = telemetry.create(history, {
+  fields: { operation_id: 'import-1' },
+});
 await operation.report({ name: 'import.started', level: 'debug' });
-const diagnostic = fault.encode(new TypeError('Invalid provider reply.'), { includeStack: false });
-await operation.report({ name: 'import.failed', level: 'error', fields: { diagnostic: JSON.stringify(diagnostic) } });
+const diagnostic = fault.encode(new TypeError('Invalid provider reply.'), {
+  includeStack: false,
+});
+await operation.report({
+  name: 'import.failed',
+  level: 'error',
+  fields: { diagnostic: JSON.stringify(diagnostic) },
+});
 console.log(output.records.map((event) => event.name).join(','));
 ```
 

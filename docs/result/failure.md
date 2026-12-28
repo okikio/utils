@@ -18,25 +18,28 @@ Save the next complete TypeScript block as
 import * as failure from '@okikio/result/failure';
 import * as schema from '@okikio/schema';
 
-// Declare the expected reason once; receivers must trust this declaration independently.
+// Declare the expected reason once; receivers must trust this declaration
+// independently.
 const Missing = failure.define({
-	id: 'file.missing',
-	description: 'The requested file does not exist.',
-	data: schema.object({ path: schema.string() }),
+  id: 'file.missing',
+  description: 'The requested file does not exist.',
+  data: schema.object({ path: schema.string() }),
 });
 
 // The local lookup can raise an occurrence of that declared reason.
 const files = new Map<string, string>([['photo.txt', 'saved']]);
 async function read(path: string): Promise<string> {
-	const text = files.get(path);
-	if (text === undefined) throw await failure.create(Missing, { data: { path } });
-	return text;
+  const text = files.get(path);
+  if (text === undefined) {
+    throw await failure.create(Missing, { data: { path } });
+  }
+  return text;
 }
 try {
-	console.log(await read('missing.txt'));
+  console.log(await read('missing.txt'));
 } catch (error) {
-	if (!failure.is(error, Missing)) throw error;
-	console.log(`Choose another file: ${error.data.path}`);
+  if (!failure.is(error, Missing)) throw error;
+  console.log(`Choose another file: ${error.data.path}`);
 }
 ```
 
@@ -70,12 +73,16 @@ To carry the missing-file reason to another component, create one occurrence, en
 that receiver's trusted definitions. Append this to the earlier program; it reuses its exact Missing declaration.
 
 ```ts
-const occurrence = await failure.create(Missing, { data: { path: 'absent.txt' } });
+const occurrence = await failure.create(Missing, {
+  data: { path: 'absent.txt' },
+});
 
-// Encoding produces transport data, not a transferable JavaScript object identity.
+// Encoding produces transport data, not a transferable JavaScript object
+// identity.
 const wire = await failure.encode(occurrence);
 
-// A real receiver imports its own trusted catalog; incoming JSON cannot extend it.
+// A real receiver imports its own trusted catalog; incoming JSON cannot extend
+// it.
 const restored = await failure.decode(wire, [Missing]);
 console.log(failure.is(restored, Missing)); // true
 ```

@@ -19,7 +19,8 @@ Save the next complete TypeScript block as
 import { min, ms, sec } from '@okikio/duration/units';
 import { elapsed, total } from '@okikio/duration/conversion';
 
-// Retain named units while combining settings; convert only when the consumer needs a numeric unit.
+// Retain named units while combining settings; convert only when the consumer
+// needs a numeric unit.
 const retry = sec(2.5);
 const budget = min(2).add(ms(250));
 console.log(elapsed(retry));
@@ -83,7 +84,9 @@ const count = 9_007_199_254_740_993n;
 console.log(elapsedNanoseconds(ns(count)).toString());
 const now = temporal.Instant.from('2026-01-01T00:00:00Z');
 const offset = elapsedNanoseconds(days(1).add(ns(1n)));
-const deadline = temporal.Instant.fromEpochNanoseconds(now.epochNanoseconds + offset);
+const deadline = temporal.Instant.fromEpochNanoseconds(
+  now.epochNanoseconds + offset,
+);
 console.log(deadline.toString());
 ```
 
@@ -122,11 +125,11 @@ import { min, round, sec } from '@okikio/duration';
 
 console.log(round(sec(1.6), 'seconds').toString());
 console.log(
-	round(min(6), {
-		smallestUnit: 'minute',
-		roundingIncrement: 5,
-		roundingMode: 'ceil',
-	}).toString(),
+  round(min(6), {
+    smallestUnit: 'minute',
+    roundingIncrement: 5,
+    roundingMode: 'ceil',
+  }).toString(),
 );
 console.log(round(min(130), { largestUnit: 'hour' }).toString());
 ```

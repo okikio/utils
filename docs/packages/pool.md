@@ -30,43 +30,43 @@ const saved = new Map<string, string>();
 let opened = 0;
 let closed = 0;
 {
-	await using connections = await pool.create({
-		ctx,
-		maximum: 1,
-		maximumWaiting: 32,
-		/** Create one demo session with its own staged writes. This is not a real database connection. */
-		create() {
-			opened++;
-			const pending = new Map<string, string>();
-			return {
-				/** Keep writes private to the leased session until commit. */
-				stage(id: string, text: string): void {
-					pending.set(id, text);
-				},
-				/** Publish the staged values to this demo's in-memory store before releasing the lease. */
-				async commit(): Promise<void> {
-					await Promise.resolve();
-					for (const [id, text] of pending) saved.set(id, text);
-					pending.clear();
-				},
-				/** Discard unfinished staged values when the pool closes the owned session. */
-				close(): void {
-					pending.clear();
-					closed++;
-				},
-			};
-		},
-		close: (session) => session.close(),
-	});
-	/** Hold the exclusive lease through commit so concurrent callers cannot mix staged writes. */
-	async function save(id: string, text: string): Promise<void> {
-		await using lease = await connections.acquire(ctx);
-		lease.value.stage(id, text);
-		await lease.value.commit();
-	}
-	await Promise.all([save('note-1', 'Ada'), save('note-2', 'Lin')]);
-	console.log(saved.get('note-1'), saved.get('note-2'));
-	console.log(opened, connections.stats().leased);
+  await using connections = await pool.create({
+    ctx,
+    maximum: 1,
+    maximumWaiting: 32,
+    /** Create one demo session with its own staged writes. This is not a real database connection. */
+    create() {
+      opened++;
+      const pending = new Map<string, string>();
+      return {
+        /** Keep writes private to the leased session until commit. */
+        stage(id: string, text: string): void {
+          pending.set(id, text);
+        },
+        /** Publish the staged values to this demo's in-memory store before releasing the lease. */
+        async commit(): Promise<void> {
+          await Promise.resolve();
+          for (const [id, text] of pending) saved.set(id, text);
+          pending.clear();
+        },
+        /** Discard unfinished staged values when the pool closes the owned session. */
+        close(): void {
+          pending.clear();
+          closed++;
+        },
+      };
+    },
+    close: (session) => session.close(),
+  });
+  /** Hold the exclusive lease through commit so concurrent callers cannot mix staged writes. */
+  async function save(id: string, text: string): Promise<void> {
+    await using lease = await connections.acquire(ctx);
+    lease.value.stage(id, text);
+    await lease.value.commit();
+  }
+  await Promise.all([save('note-1', 'Ada'), save('note-2', 'Lin')]);
+  console.log(saved.get('note-1'), saved.get('note-2'));
+  console.log(opened, connections.stats().leased);
 }
 console.log(closed);
 ```
@@ -130,24 +130,24 @@ real client's health; the pool cannot infer whether a socket or login session is
 
 ```ts
 await using clients = await pool.create({
-	ctx,
-	minimum: 2,
-	maximum: 8,
-	maximumWaiting: 32,
-	maximumIdle: 4,
-	maximumIdleAge: { minutes: 5 },
-	acquireTimeout: { seconds: 2 },
-	create: (createCtx) => connectClient(createCtx.signal),
-	check: (client) => client.ping(),
-	close: (client, reason) => client.close(reason),
+  ctx,
+  minimum: 2,
+  maximum: 8,
+  maximumWaiting: 32,
+  maximumIdle: 4,
+  maximumIdleAge: { minutes: 5 },
+  acquireTimeout: { seconds: 2 },
+  create: (createCtx) => connectClient(createCtx.signal),
+  check: (client) => client.ping(),
+  close: (client, reason) => client.close(reason),
 });
 
 await using lease = await clients.acquire(ctx);
 try {
-	await lease.value.request(request);
+  await lease.value.request(request);
 } catch (error) {
-	lease.invalidate(error);
-	throw error;
+  lease.invalidate(error);
+  throw error;
 }
 
 await clients.maintain();

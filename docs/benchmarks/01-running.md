@@ -344,6 +344,22 @@ Retained reports are revision-specific. The implementation delivery ledger links
 fixture attempts and their separately named corrected runs. Their source hashes are
 required evidence; their initial timings do not replace the matched sampling and memory protocol described above.
 
+Run `mise exec -- node bench/sql-text.bench.ts` to compare a literal, formatting at
+each call and reuse of the same formatted SQL. This measures text construction alone.
+The statement always contains parameter placeholders. Pass values to the driver separately.
+
+On an M1 Pro, calling Undent 0.3.3 at the same template site cost about 9.5 ns on Node,
+8.4 ns on Deno and 16.4 ns on Bun per call. Reusing the formatted string cost under 5 ns
+on all three hosts. A literal took under 1 ns. Optimizers can fold constants in this test.
+Format a fixed multiline statement once for readability and reuse it. These numbers say
+nothing about database latency.
+
+For a disposable local PostgreSQL database, set `UTILS_BENCH_DATABASE_URL` and run
+`mise exec -- node bench/transactions.bench.ts`. The program measures a retry of an
+already committed request and a duplicate plain submission. Setup creates one row
+and one job outside timing. Discard the database afterwards. The measurements
+exclude worker execution, fresh inserts and connection setup.
+
 `bench/outbox.bench.ts` is another optional SQL program, selected with `--program=bench/outbox.bench.ts`. It uses the
 same explicit `UTILS_BENCH_DATABASE_URL`. Each sample accepts sixteen messages with 4 KiB text payloads, claims batches
 of one or sixteen, acknowledges all messages and prunes the sample's retained rows. Startup and migration are outside

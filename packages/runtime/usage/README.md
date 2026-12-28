@@ -14,10 +14,12 @@ import * as usage from '@okikio/runtime/usage';
 
 await using ctx = context.create({ id: 'resize' });
 const { usage: used } = await usage.measure(ctx, { pid: 'self' }, async () => {
-	// Work that allocates 16 MiB.
-	new Uint8Array(16 * 1024 * 1024).fill(1);
+  // Work that allocates 16 MiB.
+  new Uint8Array(16 * 1024 * 1024).fill(1);
 });
-console.log(typeof used.cpu.userNs === 'bigint' || used.cpu.userNs === 'unavailable');
+console.log(
+  typeof used.cpu.userNs === 'bigint' || used.cpu.userNs === 'unavailable',
+);
 ```
 
 ```text output

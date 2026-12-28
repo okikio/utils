@@ -46,12 +46,14 @@ Save the next complete TypeScript block as
 ```ts runnable=bounded-report.ts
 import { encode } from '@okikio/result/fault';
 
-const report: { message: string; details?: unknown } = { message: 'Provider response was invalid.' };
+const report: { message: string; details?: unknown } = {
+  message: 'Provider response was invalid.',
+};
 report.details = report;
 const diagnostic = encode(report, {
-	maximumDepth: 3,
-	maximumEntries: 4,
-	maximumStringLength: 64,
+  maximumDepth: 3,
+  maximumEntries: 4,
+  maximumStringLength: 64,
 });
 console.log(JSON.stringify(diagnostic));
 ```
