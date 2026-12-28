@@ -90,8 +90,8 @@ exclusion, restart recovery, and eviction behavior on that exact backend. [OPFS 
 
 ## Reproduce the timing sample
 
-Run `mise exec -- node bench/actors-sqlite.bench.ts --check` for a disposable file and a receipt-checked smoke run.
-Without `--check`, it collects 24 samples. Each sample pre-admits 24 commands and times claim through commit
+Run `mise exec -- node --test packages/storage/actors/sqlite/receipts.node.test.ts` to verify every receipt.
+Run `mise exec -- node bench/actors-sqlite.bench.ts` to collect 24 samples. Each sample pre-admits 24 commands and times claim through commit
 through four connections on one Node process. The first local run measured 7.82 ms p50 and 11.03 ms p95 for one
 actor, and 7.80 ms p50 and 21.41 ms p95 for eight actors. The file still has one writer. Measure contention across
 processes and admission and receipt latency separately before using these numbers for capacity planning.
