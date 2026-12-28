@@ -173,7 +173,8 @@ export async function acquire(
 ): Promise<FairLeaseType> {
 	const state = stateFor(pool);
 	const demand = possible(pool, normalize(request.demand ?? {}, 'capacity request'));
-	const signal = cancellation === undefined ? undefined : 'signal' in cancellation ? cancellation.signal : cancellation;
+	let signal: AbortSignal | undefined;
+	if (cancellation !== undefined) signal = 'signal' in cancellation ? cancellation.signal : cancellation;
 	signal?.throwIfAborted();
 	if (state.waiters.size >= state.maximumPending) {
 		// Without waiting room, a request may still start at once when nothing else waits.

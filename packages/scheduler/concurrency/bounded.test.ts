@@ -9,13 +9,12 @@ describe('pooled mapper failure values', () => {
 	for (const operation of ['queue', 'ordered', 'unordered'] as const) {
 		for (const kind of ['undefined', 'null', 'string', 'object'] as const) {
 			it(`preserves a thrown ${kind} in ${operation} after joining its cancelled sibling`, async () => {
-				const reason = kind === 'undefined'
-					? undefined
-					: kind === 'null'
-					? null
-					: kind === 'string'
-					? 'provider unavailable'
-					: Object.freeze({ code: 'provider-unavailable' });
+				const reason = {
+					undefined: undefined,
+					null: null,
+					string: 'provider unavailable',
+					object: Object.freeze({ code: 'provider-unavailable' }),
+				}[kind];
 				const siblingReady = Promise.withResolvers<void>();
 				const started: number[] = [];
 				let siblingSettled = false;

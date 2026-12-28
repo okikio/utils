@@ -195,13 +195,16 @@ export async function step<State extends JsonValue, Message extends JsonValue, R
 			value = { ...value, effects: encoded };
 		}
 	} catch (cause) {
-		return await options.store.block(claim) ? { type: 'blocked', ticket, cause } : { type: 'lost', ticket };
+		const blocked = await options.store.block(claim);
+		return blocked ? { type: 'blocked', ticket, cause } : { type: 'lost', ticket };
 	}
 	try {
-		return await options.store.finish(claim, value) ? { type: 'committed', ticket } : { type: 'lost', ticket };
+		const committed = await options.store.finish(claim, value);
+		return committed ? { type: 'committed', ticket } : { type: 'lost', ticket };
 	} catch (cause) {
 		// An explicit capacity refusal precedes any settlement write. Other errors can be ambiguous.
 		if (!(cause instanceof ActorError) || cause.code !== 'retention') throw cause;
-		return await options.store.block(claim) ? { type: 'blocked', ticket, cause } : { type: 'lost', ticket };
+		const blocked = await options.store.block(claim);
+		return blocked ? { type: 'blocked', ticket, cause } : { type: 'lost', ticket };
 	}
 }

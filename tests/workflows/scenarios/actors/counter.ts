@@ -27,10 +27,9 @@ export const AlarmCounter = actors.define({
 	}),
 	receive(state, { by, at, cancel }) {
 		const total = state + by;
-		return {
-			state: total,
-			reply: total,
-			...(at === undefined ? (cancel ? { alarm: null } : {}) : { alarm: { at, message: { by: 1000 } } }),
-		};
+		const update = { state: total, reply: total };
+		if (at !== undefined) return { ...update, alarm: { at, message: { by: 1000 } } };
+		if (cancel) return { ...update, alarm: null };
+		return update;
 	},
 });

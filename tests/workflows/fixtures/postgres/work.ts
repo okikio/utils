@@ -90,7 +90,8 @@ export async function admit(database: Sql, count: number, leaseMs: number, deadl
  * Schema, permission, and receipt-conflict errors must fail the test instead.
  */
 export function transient(error: unknown): boolean {
-	const code = error !== null && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+	const hasCode = error !== null && typeof error === 'object' && 'code' in error;
+	const code = hasCode ? String(error.code) : '';
 	return /^(?:CONNECTION_(?:CLOSED|DESTROYED|ENDED)|CONNECT_TIMEOUT|ECONNREFUSED|ECONNRESET|57P01|57P02|57P03)$/u.test(
 		code,
 	);

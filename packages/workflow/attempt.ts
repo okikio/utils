@@ -88,6 +88,7 @@ async function attemptWork(
 				}
 			},
 		};
+		const hasOrigin = job.path !== undefined && job.fingerprint !== undefined;
 		const value = await implementation.invoke({
 			effect: emitter,
 			ctx,
@@ -98,7 +99,7 @@ async function attemptWork(
 			location: job.location,
 			attempt: job.claim.sequence,
 			claim: job.claim,
-			origin: job.path === undefined || job.fingerprint === undefined ? undefined : {
+			origin: !hasOrigin ? undefined : {
 				workflowId: job.ref.definition.id,
 				workflowVersion: job.ref.definition.version,
 				runId: job.ref.id,
@@ -128,14 +129,14 @@ async function attemptWork(
 			? job.policy.failures.find((entry) => entry.definition === outcome.id)?.disposition
 			: undefined;
 		try {
-			await options.store.complete(
-				job,
-				outcome,
-				known ??
-					(error instanceof ExecutionError && error.code === 'engine_lost'
-						? (job.attempt.recovery === 'retry' ? 'transient' : 'unknown')
-						: options.classify?.(error) ?? 'permanent'),
-			);
+			let disposition: 'transient' | 'permanent' | 'unknown';
+			if (known !== undefined) disposition = known;
+			else if (error instanceof ExecutionError && error.code === 'engine_lost') {
+				disposition = job.attempt.recovery === 'retry' ? 'transient' : 'unknown';
+			} else {
+				disposition = options.classify?.(error) ?? 'permanent';
+			}
+			await options.store.complete(job, outcome, disposition);
 		} catch (rejected) {
 			if (!(rejected instanceof ExecutionError && rejected.code === 'stale_claim')) throw rejected;
 		}
@@ -152,14 +153,12 @@ const PROGRESS_BYTES = 1_048_576;
 
 /** Read the counters of a progress value. A value without counts reports zero done. */
 function counters(value: unknown): { readonly done: number; readonly total?: number } {
-	const input = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
-	const done = typeof input.completed === 'number' && Number.isFinite(input.completed) && input.completed >= 0
-		? input.completed
-		: 0;
-	const total = typeof input.total === 'number' && Number.isFinite(input.total) && input.total >= done
-		? input.total
-		: undefined;
-	return total === undefined ? { done } : { done, total };
+	if (typeof value !== 'object' || value === null) return { done: 0 };
+	const { completed, total } = value as Record<string, unknown>;
+	const validCount = typeof completed === 'number' && Number.isFinite(completed) && completed >= 0;
+	const done = validCount ? completed : 0;
+	if (typeof total !== 'number' || !Number.isFinite(total) || total < done) return { done };
+	return { done, total };
 }
 /** Persist declared failure data and a bounded safe message; diagnostic causes remain local. */
 export async function failure(reason: unknown): Promise<OutcomeType> {

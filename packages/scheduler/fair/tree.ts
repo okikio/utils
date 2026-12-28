@@ -368,13 +368,15 @@ function candidates<Value>(parent: NodeType<Value>, pick: PickType<Value>) {
 	};
 	const below = (child: NodeType<Value>) => {
 		const floor = bound(child, 'floor');
-		return floor !== undefined && share(child, pick.leased) < floor ? 0 : 1;
+		if (floor === undefined) return 1;
+		return share(child, pick.leased) < floor ? 0 : 1;
 	};
 	let children = [...parent.children.values()].filter((child) => open(child, pick));
 	if (children.some((child) => !atCeiling(child))) children = children.filter((child) => !atCeiling(child));
+	const orderBySegment = pick.strict && parent.parent === undefined;
 	const compare = (a: NodeType<Value>, b: NodeType<Value>) =>
 		below(a) - below(b) ||
-		(pick.strict && parent.parent === undefined ? a.segment.localeCompare(b.segment) : 0) ||
+		(orderBySegment ? a.segment.localeCompare(b.segment) : 0) ||
 		effective(a) - effective(b) ||
 		a.oldest - b.oldest ||
 		a.hash - b.hash;

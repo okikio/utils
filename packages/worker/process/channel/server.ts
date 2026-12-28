@@ -314,7 +314,8 @@ class Server<Request, Response, Notice, CallRequest, CallResponse> {
 
 	/** Serialize child frames through one writer to preserve newline framing. */
 	#send(frame: unknown): Promise<void> {
-		const charge = isRecord(frame) && frame.type === 'request' ? undefined : this.#budget.hold(frame);
+		const isRequest = isRecord(frame) && frame.type === 'request';
+		const charge = isRequest ? undefined : this.#budget.hold(frame);
 		try {
 			return this.#write(frame).finally(() => charge?.close());
 		} catch (error) {

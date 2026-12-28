@@ -293,7 +293,8 @@ describe('the import and research applications consumer recovery', () => {
 			else await client.send(ref, Approved, false);
 			const snapshot = await until(async () => {
 				const value = await client.get(Import, ref);
-				return ['cancelled', 'failed'].includes(value.state) ? value : undefined;
+				if (['cancelled', 'failed'].includes(value.state)) return value;
+				return undefined;
 			});
 			expect(snapshot.state).toBe(cancelled ? 'cancelled' : 'failed');
 			expect(

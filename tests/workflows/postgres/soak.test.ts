@@ -99,7 +99,8 @@ it('keeps exact SQL receipts and live leases throughout a PostgreSQL soak with m
 				await operation();
 				return;
 			} catch (error) {
-				const code = error !== null && typeof error === 'object' && 'code' in error ? String(error.code) : 'unknown';
+				const hasCode = error !== null && typeof error === 'object' && 'code' in error;
+				const code = hasCode ? String(error.code) : 'unknown';
 				errors[code] = (errors[code] ?? 0) + 1;
 				if (!transient(error) || attempt >= 400 || performance.now() - entered > 20000 || !running) throw error;
 				await pause(50);

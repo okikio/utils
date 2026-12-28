@@ -87,9 +87,9 @@ export function adapt(binding: EngineBinding): BoundEngine {
 					}
 					if (result.type === 'failure') throw result.failure;
 					if (result.type === 'lost') {
-						throw new ExecutionError(
-							result.code === 'busy' ? 'host_busy' : result.code === 'lost' ? 'host_lost' : 'engine_lost',
-						);
+						if (result.code === 'busy') throw new ExecutionError('host_busy');
+						if (result.code === 'lost') throw new ExecutionError('host_lost');
+						throw new ExecutionError('engine_lost');
 					}
 					throw result.type === 'fault' ? result.fault : result.reason;
 				} finally {

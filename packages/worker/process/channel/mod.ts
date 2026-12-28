@@ -255,7 +255,8 @@ class Channel<Request, Response, Notice, CallRequest, CallResponse> {
 
 	/** Route one child frame while keeping notices and reverse calls non-terminal. */
 	async #receive(message: unknown): Promise<void> {
-		const charge = isRecord(message) && message.type === 'call' ? undefined : this.#budget.hold(message);
+		const isCall = isRecord(message) && message.type === 'call';
+		const charge = isCall ? undefined : this.#budget.hold(message);
 		try {
 			await this.#read(message);
 		} finally {
@@ -289,15 +290,12 @@ class Channel<Request, Response, Notice, CallRequest, CallResponse> {
 		if (
 			message.type === 'cancelled' || (entry.cancelling && (message.type === 'result' || message.type === 'failure'))
 		) {
-			this.#settle(
-				id,
-				(current) =>
-					current.reject(
-						current.cancelling || this.#state === 'open'
-							? new contextCore.ContextCancelledError(current.ctx.signal.reason)
-							: new ChannelClosedError(),
-					),
-			);
+			this.#settle(id, (current) => {
+				const cancelled = current.cancelling || this.#state === 'open';
+				current.reject(
+					cancelled ? new contextCore.ContextCancelledError(current.ctx.signal.reason) : new ChannelClosedError(),
+				);
+			});
 			return;
 		}
 		if (entry.cancelling && (message.type === 'notice' || message.type === 'call')) return;
@@ -375,7 +373,8 @@ class Channel<Request, Response, Notice, CallRequest, CallResponse> {
 
 	/** Serialize parent frames through one writer so newline-delimited JSON cannot interleave. */
 	#send(frame: unknown): Promise<void> {
-		const charge = isRecord(frame) && frame.type === 'request' ? undefined : this.#budget.hold(frame);
+		const isRequest = isRecord(frame) && frame.type === 'request';
+		const charge = isRequest ? undefined : this.#budget.hold(frame);
 		try {
 			return this.#write(frame).finally(() => charge?.close());
 		} catch (error) {

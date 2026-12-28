@@ -22,13 +22,14 @@ export function snapshot<Value>(view: ViewType<Value>): FairSnapshotType {
 	const visit = (target: tree.NodeType<Value>, siblings: number): FairNodeSnapshotType => {
 		const children = [...target.children.values()];
 		const backlogged = children.reduce((sum, child) => sum + (child.total > 0 ? tree.weight(child) : 0), 0);
+		const hasShare = target.total > 0 && siblings > 0;
 		return Object.freeze({
 			path: target.path,
 			weight: tree.weight(target),
 			pass: target.pass,
 			active: target.active,
 			backlog: target.total,
-			share: target.total > 0 && siblings > 0 ? tree.weight(target) / siblings : 0,
+			share: hasShare ? tree.weight(target) / siblings : 0,
 			children: Object.freeze(children.map((child) => visit(child, backlogged))),
 		});
 	};
@@ -49,11 +50,12 @@ export function explain<Value>(view: ViewType<Value>, id: string, requested?: Ba
 	if (leased !== undefined) return Object.freeze({ state: 'leased', band: leased.lease.band });
 	const entry = view.entries.get(id);
 	if (entry === undefined) return Object.freeze({ state: 'unknown' });
+	const lowered = requested !== undefined && requested < entry.band;
 	const answer = (blocked: BlockType): ExplainType =>
 		Object.freeze({
 			state: 'queued',
 			band: entry.band,
-			...(requested !== undefined && requested < entry.band ? { lowered: { from: requested, to: entry.band } } : {}),
+			...(lowered ? { lowered: { from: requested, to: entry.band } } : {}),
 			waitedMs: view.now - entry.addedAt,
 			blocked,
 		});

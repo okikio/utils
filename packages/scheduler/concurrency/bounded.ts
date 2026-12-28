@@ -265,11 +265,9 @@ export async function* mapUnordered<T, R>(input: {
 			}
 			completions.close();
 		} catch (error) {
-			const reason = failure !== undefined
-				? failure.error
-				: operationController.signal.aborted
-				? operationController.signal.reason
-				: error;
+			let reason = error;
+			if (failure !== undefined) reason = failure.error;
+			else if (operationController.signal.aborted) reason = operationController.signal.reason;
 			completions.close(reason);
 			throw reason;
 		}

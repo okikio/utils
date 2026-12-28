@@ -160,11 +160,9 @@ describe('versioned dedicated-port byte streaming', () => {
 				maximumBytes: mode === 'total' ? 1 : 64,
 			};
 			await using _producer = stream.serve(ctx, port1, async function* () {
-				yield mode === 'chunk'
-					? new Uint8Array(3)
-					: mode === 'shared'
-					? new Uint8Array(new SharedArrayBuffer(1))
-					: Uint8Array.of(1);
+				if (mode === 'chunk') yield new Uint8Array(3);
+				else if (mode === 'shared') yield new Uint8Array(new SharedArrayBuffer(1));
+				else yield Uint8Array.of(1);
 				yield Uint8Array.of(2);
 			}, local);
 			await using receiver = stream.open(ctx, port2, options);

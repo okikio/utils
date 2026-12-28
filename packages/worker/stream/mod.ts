@@ -149,13 +149,10 @@ export function open(ctx: Context, port: Port, options: OpenOptionsType): Receiv
 				if (frame.status === 'complete' && !cancelling && credit === undefined) {
 					throw new StreamProtocolError('Unsolicited EOF.');
 				}
-				const cause = cancelling
-					? reason
-					: frame.status === 'complete'
-					? undefined
-					: new StreamProtocolError('Remote producer ended with ' + frame.status + '.');
 				// Cancellation keeps its exact local reason, but cannot hide a remote cleanup fault.
-				finish(frame.status === 'fault' ? 'fault' : cancelling ? desired : frame.status, cause);
+				if (cancelling) finish(frame.status === 'fault' ? 'fault' : desired, reason);
+				else if (frame.status === 'complete') finish('complete', undefined);
+				else finish(frame.status, new StreamProtocolError('Remote producer ended with ' + frame.status + '.'));
 			} else throw new StreamProtocolError('Unexpected stream frame or sequence.');
 		} catch (error) {
 			void cancel(error, 'fault');

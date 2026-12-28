@@ -157,11 +157,8 @@ async function completion(command: WorkflowInstruction, outcome: OutcomeType): P
 	if (outcome.type === 'fault') return { type: 'fault', fault: outcome };
 	if (outcome.type === 'cancelled') return { type: 'cancelled', reason: outcome.reason };
 	if (outcome.type === 'failure') {
-		const definitions = command.type === 'activity'
-			? command.activity.failures
-			: command.type === 'child-workflow'
-			? command.workflow.failures
-			: [];
+		if (command.type !== 'activity' && command.type !== 'child-workflow') throw new ExecutionError('failure_binding');
+		const definitions = command.type === 'activity' ? command.activity.failures : command.workflow.failures;
 		const definition = definitions.find((entry) => entry.id === outcome.id);
 		if (!definition) throw new ExecutionError('failure_binding');
 		return {

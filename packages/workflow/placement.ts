@@ -99,11 +99,7 @@ function readSelection(input: unknown, strict: boolean): SelectionType {
 		seen.set(ref.id, ref.generation);
 	}
 	const on = value.on === undefined ? undefined : readReference(value.on, strict);
-	const parsed = value.host === undefined
-		? undefined
-		: strict
-		? HostSchema.parse(value.host)
-		: StoredHostSchema.parse(value.host);
+	const parsed = value.host === undefined ? undefined : (strict ? HostSchema : StoredHostSchema).parse(value.host);
 	const host = parsed === undefined ? undefined : Object.freeze({ pool: parsed.pool, id: parsed.id });
 	const borrow = value.session === undefined
 		? undefined
@@ -116,9 +112,10 @@ function readSelection(input: unknown, strict: boolean): SelectionType {
 	}
 	return Object.freeze({
 		within: Object.freeze(
-			[...seen].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([id, generation]) =>
-				Object.freeze({ id, generation })
-			),
+			[...seen].sort(([a], [b]) => {
+				if (a < b) return -1;
+				return a > b ? 1 : 0;
+			}).map(([id, generation]) => Object.freeze({ id, generation })),
 		),
 		...(on === undefined ? {} : { on }),
 		...(host === undefined ? {} : { host }),

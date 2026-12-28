@@ -52,9 +52,10 @@ async function start(
 	environment: Record<string, string> = {},
 ) {
 	let log = '';
+	const namedService = ['provider', 'collector'].includes(file);
 	const container = await new GenericContainer(images.Node)
 		.withNetwork(network)
-		.withNetworkAliases(['provider', 'collector'].includes(file) ? file : `worker-${crypto.randomUUID()}`)
+		.withNetworkAliases(namedService ? file : `worker-${crypto.randomUUID()}`)
 		.withWorkingDir('/app')
 		.withCopyDirectoriesToContainer([{ source: output, target: '/app' }])
 		.withEnvironment({
