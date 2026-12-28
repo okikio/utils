@@ -91,7 +91,11 @@ export interface Client extends Admission {
 		value: Value,
 		options?: { readonly key: string },
 	): Promise<void>;
-	/** Poll saved progress snapshots. Unsubscribe or abort to stop observing, never to cancel work. */
+	/**
+	 * Poll the latest saved progress for this run. Updates can be skipped or absent.
+	 * Completion alone says nothing about success. Use wait for the worker's output.
+	 * Unsubscribe or abort to stop observing while the job continues.
+	 */
 	watch(
 		ref: ReferenceType,
 		options?: { readonly signal?: AbortSignal; readonly intervalMs?: number; readonly children?: boolean },
@@ -107,8 +111,10 @@ export interface Client extends Admission {
 		options?: { readonly children?: boolean; readonly follow?: boolean },
 	): Promise<SnapshotType & { readonly value?: ValueType<D> }>;
 	/**
-	 * Follow bounded continuation links to a result or failed, cancelled, or blocked state. Aborting
-	 * stops only this observer.
+	 * Read the worker's saved output, waiting if the job is still queued or running.
+	 * A committed submission gives you the reference needed here. No watch is required.
+	 * Follow bounded continuations and reject on failure, cancellation or a blocked job.
+	 * Aborting stops only this observer.
 	 */
 	wait<D extends DefinitionType>(
 		definition: D,
