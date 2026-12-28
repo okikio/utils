@@ -44,9 +44,8 @@ export function create(settings: OptionsType = {}): Adapter {
 				stdout: stdio(options.stdout),
 				stderr: stdio(options.stderr),
 			}).spawn();
-			const group = options.tree === 'posix-process-group' && settings.groupHost === 'system-kill'
-				? systemGroup(child.pid)
-				: undefined;
+			const useSystemGroup = options.tree === 'posix-process-group' && settings.groupHost === 'system-kill';
+			const group = useSystemGroup ? systemGroup(child.pid) : undefined;
 			return Object.freeze({
 				pid: child.pid,
 				...(options.stdin === 'piped' ? { stdin: child.stdin } : {}),
@@ -87,8 +86,11 @@ function systemGroup(pid: number): (signal: SignalType) => boolean {
 	if (!Number.isSafeInteger(pid) || pid < 2) throw new TypeError('Invalid owned process-group identity.');
 	const decoder = new TextDecoder('utf-8', { fatal: true });
 	return (signal) => {
-		const selected = signal === 'SIGTERM' ? 'TERM' : signal === 'SIGKILL' ? 'KILL' : signal === 0 ? '0' : undefined;
-		if (selected === undefined) throw new TypeError('The system group host supports only TERM, KILL and signal zero.');
+		let selected: string;
+		if (signal === 'SIGTERM') selected = 'TERM';
+		else if (signal === 'SIGKILL') selected = 'KILL';
+		else if (signal === 0) selected = '0';
+		else throw new TypeError('The system group host supports only TERM, KILL and signal zero.');
 		const result = childProcess.spawnSync('/bin/kill', [`-${selected}`, '--', `-${pid}`], {
 			stdio: ['ignore', 'ignore', 'pipe'],
 			env: { LC_ALL: 'C', LANG: 'C' },

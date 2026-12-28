@@ -24,15 +24,11 @@ export function inspect(): InspectionType {
 		Bun?: { version?: unknown };
 		process?: { versions?: { node?: unknown } };
 	};
-	const host: InspectionType['host'] = typeof globals.Deno?.version?.deno === 'string'
-		? 'deno'
-		: typeof globals.Bun?.version === 'string'
-		? 'bun'
-		: typeof globals.process?.versions?.node === 'string'
-		? 'node'
-		: typeof navigator !== 'undefined'
-		? 'browser'
-		: 'unknown';
+	let host: InspectionType['host'];
+	if (typeof globals.Deno?.version?.deno === 'string') host = 'deno';
+	else if (typeof globals.Bun?.version === 'string') host = 'bun';
+	else if (typeof globals.process?.versions?.node === 'string') host = 'node';
+	else host = typeof navigator !== 'undefined' ? 'browser' : 'unknown';
 	return Object.freeze({
 		host,
 		adapters: Object.freeze({

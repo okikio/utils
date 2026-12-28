@@ -4,7 +4,9 @@ import { inspect } from './inspect.ts';
 describe('host evidence without acquisition', () => {
 	it('reports actual API presence and package coverage separately from permission', () => {
 		const report = inspect();
-		const expected = 'Deno' in globalThis ? 'deno' : 'Bun' in globalThis ? 'bun' : 'node';
+		let expected = 'node';
+		if ('Deno' in globalThis) expected = 'deno';
+		else if ('Bun' in globalThis) expected = 'bun';
 		expect(report.host).toBe(expected);
 		expect(report.permissions).toBe('unqueried');
 		expect(report.adapters.file).toBe(expected === 'deno');

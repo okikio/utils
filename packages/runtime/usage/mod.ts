@@ -71,11 +71,12 @@ export async function read(target: UsageTargetType = SELF, options: ReadOptionsT
 export function delta(a: UsageType, b: UsageType): UsageDeltaType {
 	if (a.scope !== b.scope) throw new TypeError('Usage delta needs two readings of one scope.');
 	const wallMs = Date.parse(b.at) - Date.parse(a.at);
+	const elapsed = Number.isFinite(wallMs) && wallMs > 0;
 	return Object.freeze({
 		from: a.at,
 		to: b.at,
 		scope: b.scope,
-		wallNs: Number.isFinite(wallMs) && wallMs > 0 ? BigInt(Math.round(wallMs)) * 1_000_000n : 0n,
+		wallNs: elapsed ? BigInt(Math.round(wallMs)) * 1_000_000n : 0n,
 		cpu: Object.freeze({
 			userNs: minus(a.cpu.userNs, b.cpu.userNs),
 			systemNs: minus(a.cpu.systemNs, b.cpu.systemNs),
@@ -182,7 +183,8 @@ export async function measure<T>(
 
 /** Subtract two counters, or give unavailable when one is missing or the counter went backwards. */
 function minus(a: CounterType, b: CounterType): CounterType {
-	return a === 'unavailable' || b === 'unavailable' || b < a ? 'unavailable' : b - a;
+	if (a === 'unavailable' || b === 'unavailable' || b < a) return 'unavailable';
+	return b - a;
 }
 
 /** Larger of two levels; an unavailable level loses to an available one. */

@@ -11,7 +11,7 @@ import type { AlgorithmType, EncodingType } from '../digest.ts';
  */
 export async function web(name: AlgorithmType, input: InputType, encoding: EncodingType): Promise<Uint8Array | string> {
 	const label = algorithm(name);
-	const storage = typeof input === 'string' ? undefined : ArrayBuffer.isView(input) ? input.buffer : input;
+	const storage = ArrayBuffer.isView(input) ? input.buffer : input;
 	const source = storage instanceof ArrayBuffer ? input as ArrayBuffer | ArrayBufferView<ArrayBuffer> : copy(input);
 	return output(new Uint8Array(await crypto.subtle.digest(label, source)), encoding);
 }

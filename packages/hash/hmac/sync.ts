@@ -16,8 +16,20 @@ export interface Signer {
 }
 /** Import a copied nonempty key for repeated signing; destroy it when finished. */
 export function create(name: AlgorithmType, secret: Uint8Array): Signer {
-	const hash = name === 'sha256' ? sha256 : name === 'sha384' ? sha384 : name === 'sha512' ? sha512 : undefined;
-	if (hash === undefined) throw new TypeError('Unsupported HMAC SHA-2 algorithm.');
+	let hash;
+	switch (name) {
+		case 'sha256':
+			hash = sha256;
+			break;
+		case 'sha384':
+			hash = sha384;
+			break;
+		case 'sha512':
+			hash = sha512;
+			break;
+		default:
+			throw new TypeError('Unsupported HMAC SHA-2 algorithm.');
+	}
 	const raw = copy(secret);
 	if (raw.length === 0) throw new RangeError('HMAC key must not be empty.');
 	/** Disposed key material must never silently become a zero-key signer. */

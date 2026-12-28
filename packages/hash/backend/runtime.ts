@@ -228,11 +228,12 @@ export function runtime<F extends FamilyType, S>(
 					throw new TypeError(`Pass the compiled ${config.family} module to ready().`);
 				}
 				if (packed !== undefined && !loader.unpack) throw new TypeError('This entry point cannot unpack modules.');
-				engine = await loader.load(
-					packed === undefined
-						? typeof raw === 'function' ? raw() : raw!
-						: await loader.unpack!(typeof packed === 'function' ? await packed() : packed),
-				);
+				if (packed === undefined) {
+					engine = await loader.load(typeof raw === 'function' ? raw() : raw!);
+				} else {
+					const bytes = typeof packed === 'function' ? await packed() : packed;
+					engine = await loader.load(await loader.unpack!(bytes));
+				}
 			} catch (error) {
 				// A Content Security Policy without 'wasm-unsafe-eval', or a host without WebAssembly. Recorded
 				// once so later calls move straight to the fallbacks instead of retrying a refused compile.
@@ -287,7 +288,8 @@ export function runtime<F extends FamilyType, S>(
 		if (!engine && !loading && failure === undefined) ready().catch(() => {});
 		const from = accelerated.get(name);
 		const prefer = from !== undefined && (length === undefined || length >= from);
-		const host = prefer || !module ? native(name, key, size) : undefined;
+		const useNative = prefer || !module;
+		const host = useNative ? native(name, key, size) : undefined;
 		if (host) return { kind: 'native' as const, host };
 		if (module) return { kind: 'wasm' as const, spec, key, size };
 		const portable = fallback?.portable?.(key, size);

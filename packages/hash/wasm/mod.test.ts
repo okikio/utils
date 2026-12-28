@@ -322,11 +322,9 @@ describe('hash WebAssembly families', () => {
 			const wasm = await engine(family);
 			for (const [name, algorithm] of Object.entries(families[family] as Record<string, AlgorithmType>)) {
 				const data = input(3 * WINDOW + 7);
-				const key = family === 'mac'
-					? keys.mac!.subarray(0, name.startsWith('siphash') ? 16 : 32)
-					: algorithm.key === 'required'
-					? keys.mac
-					: undefined;
+				let key;
+				if (family === 'mac') key = keys.mac!.subarray(0, name.startsWith('siphash') ? 16 : 32);
+				else if (algorithm.key === 'required') key = keys.mac;
 				const options = key ? { key } : {};
 				const state = wasm.create(algorithm, options);
 				for (let offset = 0; offset < data.length; offset += 1000) state.update(data.subarray(offset, offset + 1000));

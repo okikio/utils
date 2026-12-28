@@ -193,7 +193,8 @@ export function create(options: Options = {}): PortableInstrument {
 /** Bounded exception kind without serializing customer data or invoking arbitrary coercion hooks. */
 export function errorType(reason: unknown): string {
 	try {
-		return reason instanceof Error && typeof reason.name === 'string' ? reason.name.slice(0, 128) : typeof reason;
+		if (reason instanceof Error && typeof reason.name === 'string') return reason.name.slice(0, 128);
+		return typeof reason;
 	} catch {
 		return 'unknown';
 	}

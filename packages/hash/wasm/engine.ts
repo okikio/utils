@@ -80,7 +80,8 @@ function select(algorithm: AlgorithmType, options: OptionsType): { id: number; p
 	}
 	if (key && algorithm.key === 'none') throw new TypeError('this algorithm takes no key');
 	if (!key && algorithm.key === 'required') throw new TypeError('this algorithm needs a key');
-	const id = key && algorithm.key === 'hmac' ? algorithm.id | HMAC : algorithm.id;
+	const useHmac = key && algorithm.key === 'hmac';
+	const id = useHmac ? algorithm.id | HMAC : algorithm.id;
 	return { id, param: algorithm.xof ? length : 0, length };
 }
 

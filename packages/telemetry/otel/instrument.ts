@@ -121,11 +121,10 @@ export function create(options: Options = {}): Instrument {
 			const invoke = (): Promise<Value> => pending ??= work();
 			try {
 				const identity = active?.spanContext();
+				const valid = identity !== undefined && isSpanContextValid(identity);
 				const props = {
 					...fields,
-					...(identity !== undefined && isSpanContextValid(identity)
-						? { trace_id: identity.traceId, span_id: identity.spanId }
-						: {}),
+					...(valid ? { trace_id: identity.traceId, span_id: identity.spanId } : {}),
 				};
 				const enter = () => getConfig()?.contextLocalStorage === undefined ? invoke() : withContext(props, invoke);
 				return await context.with(active === undefined ? scope : trace.setSpan(scope, active), enter);

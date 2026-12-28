@@ -81,13 +81,12 @@ export function open(options: Options): Health {
 	const reportPolls = () => {
 		if (status.state === 'stopping') return;
 		const results = [...polls.values()];
-		status = Object.freeze(
-			results.includes(false)
-				? { state: 'degraded', reason: 'dependency-unavailable' }
-				: results.every((value) => value === true)
-				? { state: 'ready' }
-				: { state: 'booting' },
-		);
+		if (results.includes(false)) {
+			status = Object.freeze({ state: 'degraded', reason: 'dependency-unavailable' });
+			return;
+		}
+		const ready = results.every((value) => value === true);
+		status = Object.freeze({ state: ready ? 'ready' : 'booting' });
 	};
 	let server: Deno.HttpServer<Deno.NetAddr> | undefined;
 	let closing: Promise<void> | undefined;
