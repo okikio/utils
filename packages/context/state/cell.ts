@@ -75,6 +75,69 @@ export interface Options<Value> {
 	readonly onError?: (error: unknown) => void | PromiseLike<void>;
 }
 
+/** Keep reporting failures separate from committed state, even for a rejecting async reporter. */
+export function reportFailure(
+	options: Pick<Options<unknown>, 'onError'>,
+	error: unknown,
+	remember: (reason: unknown) => void,
+): void {
+	remember(error);
+	if (!options.onError) return;
+	try {
+		const pending = options.onError(error);
+		if (pending !== undefined) Promise.resolve(pending).catch(remember);
+	} catch (failure) {
+		remember(failure);
+	}
+}
+
+/** An observer can return a promise at runtime even though its public return type is void. */
+function notify<Value>(
+	observer: (change: Change<Value>) => void,
+	change: Change<Value>,
+	report: (failure: unknown) => void,
+): void {
+	try {
+		const result: unknown = observer(change);
+		if (result !== null && typeof result === 'object' && 'then' in result) Promise.resolve(result).catch(report);
+	} catch (error) {
+		report(error);
+	}
+}
+
+/** A structural signal can close the cell before add returns or retain the listener and throw.
+ * The two guards preserve both errors when unlinking also fails.
+ */
+function listen(signal: AbortSignal, subscription: Subscription): void {
+	const stop = subscription.unsubscribe;
+	using rollback = new DisposableStack();
+	let attached = false;
+	rollback.defer(() => {
+		if (!attached) stop();
+	});
+	using registration = new DisposableStack();
+	registration.defer(() => {
+		if (!attached || subscription.closed) signal.removeEventListener('abort', stop);
+	});
+	signal.addEventListener('abort', stop, { once: true });
+	if (signal.aborted) stop();
+	attached = true;
+}
+
+/** A read-only stream must hide EventBus.emit and close. Subscribe only to later revisions. */
+function changesOf<Value>(bus: EventBus<Change<Value>>, reader: Reader<Value>): Observable<Change<Value>> {
+	return new Observable<Change<Value>>((observer) => {
+		const after = reader.revision;
+		return bus.subscribe({
+			next(change) {
+				if (change.revision > after) observer.next(change);
+			},
+			complete: () => observer.complete(),
+			error: (error) => observer.error(error),
+		});
+	});
+}
+
 /**
  * Create one state cell without installing listeners or timers elsewhere.
  *
@@ -104,7 +167,10 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 	}
 	const equal = options.equal ?? Object.is;
 	const bus = new EventBus<Change<Value>>();
-	const subscriptions = new Set<Subscription>();
+	// EventBus owns the only subscriber registry. Signal removal can throw, so
+	// collect those releases during close and run them after every observer completes.
+	let closing: DisposableStack | undefined;
+	let changes: Observable<Change<Value>> | undefined;
 	let current = initial;
 	let revision = 0;
 	let closed = false;
@@ -113,17 +179,10 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 	let pending: Change<Value> | undefined;
 	let observerError: unknown;
 
-	/** Keep reporting failure separate from committed state and other observers. */
-	const report = (error: unknown): void => {
+	const remember = (error: unknown): void => {
 		observerError = error;
-		try {
-			void Promise.resolve(options.onError?.(error)).catch((reportError: unknown) => {
-				observerError = reportError;
-			});
-		} catch (reportError) {
-			observerError = reportError;
-		}
 	};
+	const report = (error: unknown): void => reportFailure(options, error, remember);
 
 	/** Deliver bounded synchronous feedback with at most one pending aggregate. */
 	const flush = (): void => {
@@ -163,58 +222,28 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 		flush();
 	};
 
-	/**
-	 * Keep the actual EventBus private: its events getter returns the bus itself.
-	 * A separate Observable permits pipelines and completion without exposing emit
-	 * or close. A subscriber joining during emission observes only later revisions,
-	 * so the bus's live Set iteration cannot replay the in-flight change to it.
-	 */
-	const changes = new Observable<Change<Value>>((observer) => {
-		const subscribedAfter = revision;
-		return bus.subscribe({
-			next(change) {
-				if (change.revision > subscribedAfter) observer.next(change);
-			},
-			complete: () => observer.complete(),
-			error: (error) => observer.error(error),
-		});
-	});
-
 	const reader: Reader<Value> = Object.freeze({
 		get revision() {
 			return revision;
 		},
 		get: () => current,
-		changes,
-		/** Link one observer to future revisions without granting writes or disposal of the source cell. */
-		subscribe(observer: (change: Change<Value>) => void, subscribeOptions: SubscribeOptions = {}): Subscription {
-			const { signal, immediate = false } = subscribeOptions;
+		get changes() {
+			return changes ??= changesOf(bus, reader);
+		},
+		subscribe(
+			observer: (change: Change<Value>) => void,
+			{ signal, immediate = false }: SubscribeOptions = {},
+		): Subscription {
+			const after = revision;
 			let stopped = closed || signal?.aborted === true;
-			// A subscription created during notification must not receive the update
-			// already in flight. immediate below is the separate current-value choice.
-			const subscribedAfter = revision;
-			// Each subscription owns its bus registration and borrowed-signal link.
-			// Closing either must still release the other if one host method throws.
-			const resources = new DisposableStack();
-			/** Subscriber callbacks cannot veto a committed value or skip later observers. */
-			const notify = (change: Change<Value>): void => {
-				if (stopped) return;
-				try {
-					const result: unknown = observer(change);
-					// JavaScript callers can return a Promise despite the synchronous observer type.
-					// Observe its rejection without claiming to await or cancel caller-owned work.
-					if (result !== null && typeof result === 'object' && 'then' in result) {
-						void Promise.resolve(result).catch(report);
-					}
-				} catch (error) {
-					report(error);
-				}
-			};
-			/** Stop delivery before releasing registrations, since their cleanup may call back into the cell. */
+			let linked = false;
+			// Completion and cancellation release the same registration. While add is
+			// reentrant, listen owns removal until the host has finished registering it.
 			const unsubscribe = (): void => {
 				if (stopped) return;
 				stopped = true;
-				resources.dispose();
+				source.unsubscribe();
+				if (linked) signal?.removeEventListener('abort', unsubscribe);
 			};
 			const subscription: Subscription = Object.freeze({
 				get closed() {
@@ -224,40 +253,22 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 				[dispose]: unsubscribe,
 			});
 			if (stopped) return subscription;
-			// A structural signal can retain a listener and then throw from add.
-			// The acquisition guard rolls back all local registrations and language
-			// disposal preserves both that failure and a possible cleanup failure.
-			using acquisition = new DisposableStack();
-			let handedOff = false;
-			acquisition.defer(() => {
-				if (!handedOff) unsubscribe();
+			const source = bus.subscribe({
+				next(change) {
+					if (!stopped && change.revision > after) notify(observer, change, report);
+				},
+				complete() {
+					if (linked && closing) closing.use(subscription);
+					else unsubscribe();
+				},
 			});
-			const source = bus.subscribe((change) => {
-				if (change.revision > subscribedAfter) notify(change);
-			});
-			resources.defer(() => subscriptions.delete(subscription));
-			resources.defer(() => source.unsubscribe());
-			subscriptions.add(subscription);
-			if (signal !== undefined) {
-				// Registration can reenter closure before the host retains its listener.
-				// Delay an early removal until add unwinds; language disposal also keeps
-				// both failures if registration and that late removal throw.
-				let attaching = true;
-				let removalPending = false;
-				resources.defer(() => {
-					if (attaching) removalPending = true;
-					else signal.removeEventListener('abort', unsubscribe);
-				});
-				using registration = new DisposableStack();
-				registration.defer(() => {
-					attaching = false;
-					if (removalPending) signal.removeEventListener('abort', unsubscribe);
-				});
-				signal.addEventListener('abort', unsubscribe, { once: true });
+			if (signal) {
+				listen(signal, subscription);
+				linked = !stopped;
 			}
-			if (signal?.aborted) unsubscribe();
-			else if (immediate) notify(Object.freeze({ previous: current, value: current, revision }));
-			handedOff = true;
+			if (!stopped && immediate) {
+				notify(observer, Object.freeze({ previous: current, value: current, revision }), report);
+			}
 			return subscription;
 		},
 	});
@@ -289,12 +300,13 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 			if (closed) return;
 			closed = true;
 			pending = undefined;
-			// Snapshot ownership into a disposal stack before release mutates the
-			// subscription set. Every observer and the raw Observable completion are
-			// attempted even when one borrowed signal fails to unlink.
 			using cleanup = new DisposableStack();
-			cleanup.defer(() => bus.close());
-			for (const subscription of subscriptions) cleanup.use(subscription);
+			closing = cleanup;
+			try {
+				bus.close();
+			} finally {
+				closing = undefined;
+			}
 		},
 	});
 }

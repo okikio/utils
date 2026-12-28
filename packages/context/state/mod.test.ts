@@ -323,3 +323,19 @@ describe('explicit context state', () => {
 		expect(cell.reader.get()).toBe(2);
 	});
 });
+
+it('keeps one read-only stream even when first requested after closing the cell', () => {
+	const cell = state.create(1);
+	cell[Symbol.dispose]();
+	const stream = cell.reader.changes;
+	expect(cell.reader.changes).toBe(stream);
+	expect('emit' in stream).toBe(false);
+	expect('close' in stream).toBe(false);
+	let completed = 0;
+	stream.subscribe({
+		complete() {
+			completed++;
+		},
+	});
+	expect(completed).toBe(1);
+});
