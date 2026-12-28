@@ -1,3 +1,4 @@
+import { argv } from 'node:process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import type { ProfileType } from './types.ts';
@@ -12,7 +13,7 @@ type BranchType = {
 	children: Map<string, BranchType>;
 };
 import { profileReceipt } from '#tools/bench/profile/startup.ts';
-const folder = process.argv[2];
+const folder = argv[2];
 if (folder === undefined) throw new TypeError('Provide a profile directory.');
 const escape = (value: unknown) =>
 	String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');

@@ -1,9 +1,9 @@
 /**
  * Container images the tests start, pinned by digest. This file is the one owner of these
- * references: tests import them, and CI pulls and caches exactly this list before the Docker lanes
- * run (`node tests/fixtures/images.ts` prints it).
+ * references: tests import them, and Mise reads the same fixtures for the database and sidecar
+ * tasks (`node tests/fixtures/images.ts` prints it).
  *
- * A digest pins the bytes, so a cached image can never differ from the one a test asks for. To
+ * A digest pins the bytes, so a pulled image can never differ from the one a test asks for. To
  * update an image, change its tag and digest here.
  * @module
  */
@@ -21,13 +21,13 @@ export const Nginx = 'nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf613
 
 /**
  * Ryuk, the testcontainers sidecar that removes containers when a test process dies. CI sets
- * `RYUK_CONTAINER_IMAGE` to this value, so testcontainers starts the cached image instead of its
+ * `RYUK_CONTAINER_IMAGE` to this value, so testcontainers starts the pinned image instead of its
  * own default tag.
  */
 export const Ryuk =
 	'testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0';
 
-/** Every image above, in a stable order for the CI cache key. */
+/** Every image above, in a stable order for inspection. */
 export const Images = [Postgres, Node, Nginx, Ryuk] as const;
 
 if (import.meta.main) process.stdout.write(`${Images.join('\n')}\n`);

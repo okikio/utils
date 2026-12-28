@@ -22,7 +22,7 @@ import { define as defineEnvironment, record as environmentRecord, variable } fr
 import { parseJson } from '@okikio/http/request';
 import { fail, match, ok as resultOk, unwrapOr } from '@okikio/result';
 import type { Result } from '@okikio/result';
-import { parse as parseSchema } from '@okikio/schema';
+import { coerce, parse as parseSchema } from '@okikio/schema';
 import { create as createServer, route } from '@okikio/server/http';
 import { locations } from '@okikio/format/sitemap';
 import { lines } from '@okikio/streams';
@@ -42,7 +42,7 @@ export const PortSchema = z.coerce.number().int().min(1).max(65535).describe('TC
 /** Validate mode values at the fixture boundary. */
 export const ModeSchema = z.enum(['development', 'production']).describe('Application mode.');
 /** Validate owned port values at the fixture boundary. */
-export const OwnedPortSchema = schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 });
+export const OwnedPortSchema = coerce.number({ integer: true, minimum: 1, maximum: 65535 });
 /** Parsed environment settings shared by the comparison implementations. */
 export const Environment = defineEnvironment({
 	PORT: variable(OwnedPortSchema, { description: 'TCP listener port.' }),

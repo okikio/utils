@@ -5,7 +5,7 @@ import '@okikio/dispose/polyfill';
 import { bench, do_not_optimize, group } from 'mitata';
 import { run as measure } from '#tools/bench/run.ts';
 import * as context from '@okikio/context';
-import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { compute, Engine } from '#fixtures/nested/contract.ts';
 import { open, run, scheduler as createScheduler } from '#fixtures/nested/host.ts';
 
@@ -25,7 +25,7 @@ async function openHost(kind: 'thread' | 'process', concurrency: number) {
 			capacity: 8,
 		}),
 	);
-	const location = workflow.placement.on({ id: `${kind}:${name}`, generation: 1 });
+	const location = placement.on({ id: `${kind}:${name}`, generation: 1 });
 	return { scheduler, location };
 }
 

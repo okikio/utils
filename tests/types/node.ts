@@ -1,3 +1,4 @@
+import { version as hostVersion } from 'node:process';
 import './portable.ts';
 import * as events from '@okikio/context/events';
 import '@okikio/activity/worker';
@@ -17,7 +18,7 @@ const invalidObject: WorkerTransferable = { value: 1 };
 const invalidPrimitive: WorkerTransferable = 'text';
 void [invalidObject, invalidPrimitive];
 
-const version: string = process.version;
+const version: string = hostVersion;
 void version;
 const target: EventTarget = new EventTarget();
 void target;

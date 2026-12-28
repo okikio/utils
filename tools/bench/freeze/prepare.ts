@@ -12,7 +12,7 @@ import { digest, provenance } from '#tools/bench/freeze/provenance.ts';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const output = resolve(root, '.tmp/artifacts/bench/freeze');
 /** Use the compiler already installed by the selected source snapshot. */
-const require = createRequire(resolve(root, 'package.json'));
+const require = createRequire(import.meta.url);
 const ts = require('typescript') as typeof TypeScript;
 /** Source paths under the package workspace, including tests for separate counts. */
 const files: string[] = [];

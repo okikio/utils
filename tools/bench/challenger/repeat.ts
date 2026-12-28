@@ -1,4 +1,5 @@
 /** Record eight fresh native-runtime challenger reports before computing paired uncertainty. */
+import { arch as hostArch, argv, env as hostEnv, execPath, platform as hostPlatform, version } from 'node:process';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -14,7 +15,7 @@ import {
 } from '#tools/bench/challenger/compare.ts';
 import { measurements } from '#tools/bench/validate.ts';
 
-const args = process.argv.slice(2);
+const args = argv.slice(2);
 for (const value of args) {
 	if (value.startsWith('--') && !['--runtime=', '--executable='].some((prefix) => value.startsWith(prefix))) {
 		throw new TypeError(`Unknown comparison option: ${value}`);
@@ -25,7 +26,7 @@ if (positional.length > 1) throw new TypeError('Provide one comparison output di
 const runtime = args.find((value) => value.startsWith('--runtime='))?.slice(10) ?? 'deno';
 if (!['deno', 'node', 'bun'].includes(runtime)) throw new TypeError('Select deno, node or bun.');
 const executable = args.find((value) => value.startsWith('--executable='))?.slice(13) ??
-	(runtime === 'node' ? process.execPath : runtime);
+	(runtime === 'node' ? execPath : runtime);
 if (!executable) throw new TypeError('Runtime executable cannot be empty.');
 const root = new URL('../../../', import.meta.url);
 const program = fileURLToPath(new URL('../../../bench/http/challengers.bench.ts', import.meta.url));
@@ -35,7 +36,7 @@ const output = resolve(
 // A failed rerun must never leave a successful comparison from an older run.
 await mkdir(resolve(output, '..'), { recursive: true });
 await mkdir(output);
-const policy = { ...process.env, NODE_DISABLE_COLORS: '1', NO_COLOR: '1', FORCE_COLOR: '0' };
+const policy = { ...hostEnv, NODE_DISABLE_COLORS: '1', NO_COLOR: '1', FORCE_COLOR: '0' };
 type TrialType = {
 	index: number;
 	order: typeof challengerOrders[number] | undefined;
@@ -59,13 +60,13 @@ type MetadataType = Record<string, unknown> & {
 const metadata: MetadataType = {
 	status: 'running',
 	createdAt: new Date().toISOString(),
-	controller: process.version,
+	controller: version,
 	workloadRuntime: runtime,
 	workloadVersions: undefined,
 	candidateConfiguration: undefined,
 	platform: {
-		platform: process.platform,
-		arch: process.arch,
+		platform: hostPlatform,
+		arch: hostArch,
 		osRelease: release(),
 		cpu: cpus()[0]?.model,
 		cpus: cpus().length,

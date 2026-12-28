@@ -1,4 +1,5 @@
 /** Check that both treatments behave the same, and the source hashes used in this experiment. */
+import { argv } from 'node:process';
 import type * as TypeScript from 'typescript';
 import type { GeneratedType, ProvenanceType } from '#tools/bench/freeze/provenance.ts';
 import { createRequire } from 'node:module';
@@ -11,7 +12,7 @@ import { digest, provenance } from '#tools/bench/freeze/provenance.ts';
 /** Resolve ignored experiment output from the repository root, independent of the caller's working directory. */
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const directory = resolve(root, '.tmp/artifacts/bench/freeze');
-const options = process.argv.slice(2);
+const options = argv.slice(2);
 if (options.some((value) => value !== '--write')) {
 	throw new TypeError('Only --write is supported; verification is read-only by default.');
 }
@@ -28,7 +29,7 @@ if (inventory.schemaVersion !== 2) {
 	throw new Error('Run mise run bench:freeze:prepare for this source checkpoint first.');
 }
 /** Use the source snapshot's compiler instead of introducing another parser version. */
-const require = createRequire(resolve(root, 'package.json'));
+const require = createRequire(import.meta.url);
 const ts = require('typescript') as typeof TypeScript;
 const current = await provenance(root, directory, inventory.generated, ts, require);
 if (JSON.stringify(current) !== JSON.stringify(inventory.provenance)) {

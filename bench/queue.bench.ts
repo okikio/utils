@@ -6,6 +6,7 @@
  * Run through `mise run bench:queue`, which records provenance and fresh processes.
  * @module
  */
+import process from 'node:process';
 import { resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import postgresjs from 'postgres';

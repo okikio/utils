@@ -1,4 +1,5 @@
 /** Record genuine JavaScriptCore CPU graphs for the existing tested HTTP operations. */
+import { argv, env as hostEnv } from 'node:process';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -7,7 +8,7 @@ import { createInterface } from 'node:readline';
 import type { DoneType, ExitType, HttpGateType, ReadyType, WorkloadType } from './types.ts';
 import { profileReceipt } from '#tools/bench/profile/startup.ts';
 
-const args = process.argv.slice(2);
+const args = argv.slice(2);
 for (const value of args) {
 	if (value.startsWith('--') && !['--match=', '--duration='].some((prefix) => value.startsWith(prefix))) {
 		throw new TypeError(`Unknown Bun profile option: ${value}.`);
@@ -19,13 +20,13 @@ const output = resolve(positional[0]!);
 const match = args.find((value) => value.startsWith('--match='))?.slice(8) ?? 'challenger-';
 const duration = args.find((value) => value.startsWith('--duration='))?.slice(11) ?? '3000';
 if (!Number.isFinite(Number(duration)) || Number(duration) < 1) throw new TypeError('Invalid profile duration.');
-const env: NodeJS.ProcessEnv = { ...process.env, NODE_DISABLE_COLORS: '1', NO_COLOR: '1' };
+const env: NodeJS.ProcessEnv = { ...hostEnv, NODE_DISABLE_COLORS: '1', NO_COLOR: '1' };
 delete env.FORCE_COLOR;
 // Never allow stale native graphs to satisfy a later capture.
 await mkdir(resolve(output, '..'), { recursive: true });
 await mkdir(output);
-const files = process.env.UTILS_PROFILE_INPUTS
-	? JSON.parse(await readFile(process.env.UTILS_PROFILE_INPUTS, 'utf8'))
+const files = hostEnv.UTILS_PROFILE_INPUTS
+	? JSON.parse(await readFile(hostEnv.UTILS_PROFILE_INPUTS, 'utf8'))
 	: execFileSync('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'])
 		.toString().split('\0').filter(Boolean);
 for (const name of ['.tmp/artifacts/challengers/vixeny.mjs', '.tmp/artifacts/challengers/vixeny-build.json']) {

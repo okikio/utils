@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { describe, it } from 'node:test';
 import { spawn } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';

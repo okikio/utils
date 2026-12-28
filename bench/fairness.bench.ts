@@ -15,6 +15,7 @@
  * These are local measurements of one machine, not a published result.
  * @module
  */
+import process from 'node:process';
 import postgresjs from 'postgres';
 import { removeSample } from './workflow/sample.ts';
 import * as schema from '@okikio/schema';

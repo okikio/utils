@@ -1,4 +1,5 @@
 /** Profile the actual finite READY child, not the parent process orchestration. */
+import process from 'node:process';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';

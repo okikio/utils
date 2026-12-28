@@ -11,6 +11,7 @@
  * `shared` (every host under one compute node that declares a capacity) or `split` (one capacity node per host).
  * @module
  */
+import process from 'node:process';
 import { resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import postgresjs from 'postgres';
