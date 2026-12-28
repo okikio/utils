@@ -74,13 +74,13 @@ create table if not exists "utils_actors"."version" ("id" boolean not null defau
 insert into "utils_actors"."version" ("revision") values (($1::text)::int4) on conflict do nothing;
 
 -- migration.install.3
-create table if not exists "utils_actors"."actors" ("scope" text not null, "kind" text not null, "id" text not null, "version" text not null, "state" jsonb not null, "head" int4 not null default ('1'::text)::int4, "next" int4 not null default ('1'::text)::int4, "generation" bigint not null default ('0'::text)::bigint, "ready" bigint, "blocked" boolean not null default false::boolean, "alarm_at" bigint, "alarm_input" jsonb, "alarm_generation" int4, primary key ("scope", "kind", "id"), check ("head" >= ('1'::text)::int4), check ("head" <= "next"), check ("next" <= ('4097'::text)::int4), check ("generation" >= ('0'::text)::bigint), check (("ready" is not null) = (("head" < "next") and ("blocked" = false::boolean))));
+create table if not exists "utils_actors"."actors" ("scope" text not null, "kind" text not null, "id" text not null, "version" text not null, "state" jsonb not null, "head" int4 not null default ('1'::text)::int4, "next" int4 not null default ('1'::text)::int4, "generation" bigint not null default ('0'::text)::bigint, "ready" bigint, "blocked" boolean not null default false::boolean, "alarm_at" bigint, "alarm_input" jsonb, "alarm_generation" int4, primary key ("scope", "kind", "id"), check ("head" >= ('1'::text)::int4), check ("head" <= "next"), check ("generation" >= ('0'::text)::bigint), check (("ready" is not null) = (("head" < "next") and ("blocked" = false::boolean))));
 
 -- migration.install.4
 create index if not exists "actors_ready" on "utils_actors"."actors" ("scope", "kind", "version", "ready", "id") where "ready" is not null;
 
 -- migration.install.5
-create table if not exists "utils_actors"."messages" ("scope" text not null, "kind" text not null, "id" text not null, "sequence" int4 not null, "key" text not null, "fingerprint" text not null, "input" jsonb not null, "status" text not null, "reply" jsonb, "expired" boolean not null default false::boolean, "skipped" boolean not null default false::boolean, primary key ("scope", "kind", "id", "sequence"), unique ("scope", "kind", "id", "key"), check ("sequence" between ('1'::text)::int4 and ('4096'::text)::int4), check ("status" in ('pending'::text, 'committed'::text, 'blocked'::text)), check (("status" = 'committed'::text) or ("reply" is null)), foreign key ("scope", "kind", "id") references "utils_actors"."actors" ("scope", "kind", "id"));
+create table if not exists "utils_actors"."messages" ("scope" text not null, "kind" text not null, "id" text not null, "sequence" int4 not null, "key" text not null, "fingerprint" text not null, "input" jsonb not null, "status" text not null, "reply" jsonb, "expired" boolean not null default false::boolean, "skipped" boolean not null default false::boolean, primary key ("scope", "kind", "id", "sequence"), unique ("scope", "kind", "id", "key"), check ("sequence" >= ('1'::text)::int4), check ("status" in ('pending'::text, 'committed'::text, 'blocked'::text)), check (("status" = 'committed'::text) or ("reply" is null)), foreign key ("scope", "kind", "id") references "utils_actors"."actors" ("scope", "kind", "id"));
 
 -- migration.install.6
 create index if not exists "actors_alarm" on "utils_actors"."actors" ("scope", "kind", "version", "alarm_at", "id") where ("alarm_at" is not null) and (not "blocked");
@@ -102,9 +102,6 @@ alter table "utils_actors"."messages" add column if not exists "skipped" boolean
 
 -- migration.maintenance.2
 create table if not exists "utils_actors"."repairs" ("scope" text not null, "kind" text not null, "id" text not null, "sequence" int4 not null, "generation" bigint not null, "action" text not null, "operator" text not null, "reason" text not null, "at" bigint not null, primary key ("scope", "kind", "id", "sequence", "generation"), foreign key ("scope", "kind", "id", "sequence") references "utils_actors"."messages" ("scope", "kind", "id", "sequence"));
-
--- migration.maintenance.3
-update "utils_actors"."version" set "revision" = ($1::text)::int4 where "utils_actors"."version"."id";
 
 -- migration.stored
 select ("utils_actors"."version"."revision")::int4 as "revision" from "utils_actors"."version" where "utils_actors"."version"."id";

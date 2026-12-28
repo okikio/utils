@@ -102,7 +102,7 @@ and set its bounds consistently across every pool that serves it.
 
 ## Retain receipts and repair actors
 
-An actor retains up to 4,096 admission keys. Call `store.compact({ ticket, limit: 100 })` after the application has
+An actor keeps its admission keys so a delayed retry cannot apply the same command again. Call `store.compact({ ticket, limit: 100 })` after the application has
 decided which replies it no longer needs. It removes selected finished inputs and replies through that ticket in
 bounded batches. Repeating a compacted command with the same key returns the original ticket and status `expired`.
 Changed input still conflicts. A skipped turn keeps its `skipped` disposition. The key and fingerprint stay

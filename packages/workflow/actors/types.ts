@@ -33,21 +33,33 @@ export interface Definition<State extends JsonValue, Message extends JsonValue, 
 	readonly receive: (state: State, message: Message) => Transition<State, Message, Reply>;
 }
 
-/** A one-shot alarm sends an ordinary typed message back to the same actor. */
-export interface Alarm<Message = JsonValue> {
+/** One command the actor asks its store to admit at or after a deadline. */
+export interface Schedule<Message = JsonValue> {
 	/** Earliest admission time, in whole Unix epoch milliseconds. */
 	readonly at: number;
-	/** The message the worker will receive once the alarm reaches the head. */
+	/** The command the worker receives after the work ahead of it finishes. */
 	readonly message: Message;
 }
 
-/** Replacement state, reply, and optional alarm and effect changes committed by one turn. */
+/** Compatibility name for the scheduled command stored by the actor. */
+export type Alarm<Message = JsonValue> = Schedule<Message>;
+
+/** State and reply committed with one turn, plus optional scheduled work and effects. */
 export interface Transition<State = JsonValue, Message = JsonValue, Reply = JsonValue> {
 	/** State seen by the next turn. */
 	readonly state: State;
 	/** Durable outcome of the current turn. */
 	readonly reply: Reply;
-	/** Replace the armed alarm, cancel with null, or omit to leave it alone. */
+	/**
+	 * Set one scheduled command. Pass null to clear it or omit the field to keep it.
+	 * A command already admitted to the work queue keeps its position.
+	 * @example Set a cart reset at an explicit Unix epoch deadline
+	 * ```ts
+	 * return { state: total, reply: total, schedule: { at: resetAt, message: { type: 'reset' } } };
+	 * ```
+	 */
+	readonly schedule?: Schedule<Message> | null;
+	/** Schedule one command using the older spelling. @deprecated Use schedule. */
 	readonly alarm?: Alarm<Message> | null;
 	/** Consequences to stage with the reply. The order fixes their identities within this turn. */
 	readonly effects?: readonly EffectIntent[];
@@ -62,7 +74,7 @@ export interface EffectIntent {
 }
 
 /** Checked settlement reaching a store. Effects already have stable delivery keys. */
-export interface Settlement extends Omit<Transition, 'effects'> {
+export interface Settlement extends Omit<Transition, 'effects' | 'schedule'> {
 	/** Wire envelopes that must commit in the same transaction as the actor reply. */
 	readonly effects?: readonly EffectEncoded[];
 }
