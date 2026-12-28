@@ -115,6 +115,20 @@ Structural provider contract avoids a dependency cycle from workflow back to act
 - `definition` — Pinned definition kind, ID and version used for exact binding.
 - `invoke` — Validate and run one attempt through the activity package's joined resource and cleanup lifecycle.
 
+### `SavedStep`
+
+```ts
+interface SavedStep {
+  readonly path: string;
+  readonly parent: string | null;
+  readonly fingerprint: string;
+  readonly type: string;
+  readonly outcome: OutcomeType | null;
+}
+```
+
+A single immutable step identity and its answer at the start of one activation.
+
 ## Related
 
 - [Saved state and execution policies](state.md)

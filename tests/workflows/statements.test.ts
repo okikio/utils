@@ -251,6 +251,7 @@ const catalog: sql.CatalogType = {
 	'hosts.guard.update': hosts.guard(ns, host, 'update'),
 	'hosts.renew': hosts.renew(ns, host, 1000),
 	'hosts.drain': hosts.drain(ns, host),
+	'history.steps': history.steps(ns,id),
 	'history.instruction': history.instruction(ns, id, 'p'),
 	'history.race': history.race(ns, id, 'p'),
 	'history.count': history.count(ns, id),

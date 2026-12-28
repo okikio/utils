@@ -76,6 +76,12 @@ interface ExecutionStore extends AsyncDisposable {
     },
   ): Promise<readonly JobType[]>;
   renew(claim: Claim): Promise<void>;
+  readSteps?(activation: ActivationType): Promise<readonly SavedStep[]>;
+  publish?(
+    activation: ActivationType,
+    pending: readonly string[],
+    requests: readonly IntentType[],
+  ): Promise<void>;
   instruction(
     activation: ActivationType,
     intent: IntentType,
@@ -135,6 +141,8 @@ Storage operations used by clients and workers. Each state change must commit as
 - `take` — Take one eligible queued activity and save its started attempt in the same transaction.
 - `takeBatch` — Take up to `limit` (1 to 64) eligible queued activities in one transaction, never more than the free slots of the host and its compute ancestors. A store without it is served one `take()` at a time. With `wait: false`, a shared compute node whose free capacity other claims hold now rejects with `ExecutionError('capacity_busy')` instead of queueing behind them. In this mode PostgreSQL also skips locked jobs, so the batch can be empty while another transaction holds matching jobs.
 - `renew` — Renew current attempt permission up to its fixed deadline. Renewal does not mean the business work advanced.
+- `readSteps` — Read this claim's bounded history once. A missing answer may arrive before park.
+- `publish` — Recheck ownership, publish new waiting jobs together and park without losing concurrent completions.
 - `instruction` — Compare replay identity or atomically admit one job/child/timer and its waiting condition.
 - `park` — Release this replay slot after saving every currently runnable branch. Recheck completions under the run lock.
 - `cleanupScope` — Close one branch's saved cleanup scope. False means cleanup work is still pending.

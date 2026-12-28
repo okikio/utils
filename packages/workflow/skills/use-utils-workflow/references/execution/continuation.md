@@ -15,6 +15,7 @@
 - [`InvocationType`](../continuation.md#invocationtype)
 - [`JobType`](../continuation.md#jobtype)
 - [`LocalActivity`](../continuation.md#localactivity)
+- [`SavedStep`](../continuation.md#savedstep)
 
 ## Related
 

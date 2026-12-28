@@ -8,6 +8,7 @@ import type {
 	IntentType,
 	JobType,
 	OutcomeType,
+	SavedStep,
 } from '@okikio/workflow';
 import { cleanups, history, jobs, maintenance, runs } from './statements/mod.ts';
 import * as continuation from './continuation.ts';
@@ -51,11 +52,40 @@ async function runInstruction(
 	});
 }
 
+/** Keep the run lock only for the read. User code and codecs run after the transaction returns. */
+async function readSteps(session: StoreSession, activation: ActivationType): Promise<readonly SavedStep[]> {
+	return await session.transaction(async (transaction) => {
+		const { run } = await session.guard(transaction, activation.claim, true);
+		const entries = await rows(transaction, history.steps(session.namespace, run.id));
+		return entries.map((entry) => ({
+			...entry,
+			outcome: entry.outcome === null ? null : OutcomeSchema.parse(entry.outcome),
+		}));
+	});
+}
+
 /** No completion can fall between the final check and the saved waiting state. */
-async function runPark(session: StoreSession, activation: ActivationType, pending: readonly string[]): Promise<void> {
+async function runPark(
+	session: StoreSession,
+	activation: ActivationType,
+	pending: readonly string[],
+	requests: readonly IntentType[] = [],
+): Promise<void> {
 	await session.transaction(async (transaction) => {
 		const { run } = await session.guard(transaction, activation.claim, true);
 		if (pending.length === 0) throw new ExecutionError('empty_wait');
+		// The same run lock protects every insert and the final wake check. A conflict
+		// on the last sibling rolls back all earlier jobs, including their reservations.
+		if (requests.length) {
+			const waiting = new Set(pending);
+			for (const request of requests) {
+				if (
+					!waiting.delete(request.path) ||
+					!(request.type === 'activity' || (request.type === 'child-workflow' && !request.discard))
+				) throw new ExecutionError('replay_conflict');
+				await saveInstruction(session.scope, transaction, run, request, { park: false });
+			}
+		}
 		const scopes = pending.filter((path) => path.startsWith('@cleanup:')).map((path) => path.slice(9));
 		const ordinary = pending.filter((path) => !path.startsWith('@cleanup:'));
 		const completed = ordinary.length
@@ -272,6 +302,7 @@ async function runRecover(session: StoreSession, limit: number): Promise<void> {
 	}
 }
 export {
+	readSteps,
 	runBlock,
 	runChoose,
 	runCleanupScope,

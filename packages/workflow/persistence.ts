@@ -158,6 +158,14 @@ export interface AdmissionType {
 	/** Temporary permission supplied by the store for this attempt. Business authorization still belongs to the application. */
 	readonly claim?: Claim;
 }
+/** A single immutable step identity and its answer at the start of one activation. */
+export interface SavedStep {
+	readonly path: string;
+	readonly parent: string | null;
+	readonly fingerprint: string;
+	readonly type: string;
+	readonly outcome: OutcomeType | null;
+}
 /** Storage operations used by clients and workers. Each state change must commit as one consistent operation. */
 export interface ExecutionStore extends AsyncDisposable {
 	/** Namespace isolation boundary included in every storage lookup. */
@@ -230,6 +238,10 @@ export interface ExecutionStore extends AsyncDisposable {
 	): Promise<readonly JobType[]>;
 	/** Renew current attempt permission up to its fixed deadline. Renewal does not mean the business work advanced. */
 	renew(claim: Claim): Promise<void>;
+	/** Read this claim's bounded history once. A missing answer may arrive before park. */
+	readSteps?(activation: ActivationType): Promise<readonly SavedStep[]>;
+	/** Recheck ownership, publish new waiting jobs together and park without losing concurrent completions. */
+	publish?(activation: ActivationType, pending: readonly string[], requests: readonly IntentType[]): Promise<void>;
 	/** Compare replay identity or atomically admit one job/child/timer and its waiting condition. */
 	instruction(
 		activation: ActivationType,

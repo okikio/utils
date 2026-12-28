@@ -18,6 +18,12 @@ function step(namespace: string, run: string): sql.Expr<boolean, typeof instruct
 	return [i.namespace.eq(namespace), i.run.eq(run)];
 }
 
+/** Only the replay fields of one run. The store enforces the history byte limit on writes. */
+export function steps(namespace: string, run: string) {
+	return sql.select({ path: i.path, parent: i.parent, fingerprint: i.fingerprint, type: i.type, outcome: i.outcome })
+		.from(instructions).where(...step(namespace, run));
+}
+
 /** One saved instruction. */
 export function instruction(namespace: string, run: string, path: string) {
 	return sql.select(i).from(instructions).where(...step(namespace, run), i.path.eq(path));

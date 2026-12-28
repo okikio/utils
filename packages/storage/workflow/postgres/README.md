@@ -7,6 +7,19 @@ can continue from committed steps and use saved write receipts. The adapter supp
 The application owns its Postgres.js pool, business SQL, authorization, and remote-write safety. The adapter borrows
 that pool and owns the tables in `utils_workflow`. Importing it starts no worker, opens no pool, and runs no migration.
 
+## What a replacement worker reads
+
+One activation reads the run's instruction paths, fingerprints and saved answers under its claim.
+It releases the connection before running generator code. A changed key at an occupied position blocks
+the run. Newly requested activities and children that the workflow awaits become visible together
+when the store checks the claim again and records the wait. A competing completion wakes the run
+even if it arrived between the read and the wait.
+
+The snapshot lives for one activation. Limit its size with the workflow's instruction and history byte
+budgets. Store large page bodies separately. Timers, event delivery, detached children, race winners and
+cleanup registrations keep their own guarded writes. Remote effects still require receipts or a way to
+check the provider's outcome. No schema migration is needed for this change.
+
 ## Save a job with a record
 
 If the worker can do all the work, just queue it. Open the store once at service

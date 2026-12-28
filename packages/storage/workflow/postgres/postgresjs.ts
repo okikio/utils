@@ -21,6 +21,7 @@ import {
 	runTakeBatch,
 } from './store-placement.ts';
 import {
+	readSteps,
 	runBlock,
 	runChoose,
 	runCleanupScope,
@@ -73,6 +74,7 @@ import type {
 	JobType,
 	OutcomeType,
 	ReferenceType,
+	SavedStep,
 	SnapshotType,
 } from '@okikio/workflow';
 import { isClient } from '@okikio/sql/postgres/postgresjs';
@@ -325,6 +327,14 @@ class PostgresStore implements JobStore<Tx> {
 		options = { park: true },
 	): Promise<OutcomeType | undefined> {
 		return runInstruction(this.#session, activation, intent, options);
+	}
+	/** Snapshot a single activation without keeping a transaction open during replay. */
+	readSteps(activation: ActivationType): Promise<readonly SavedStep[]> {
+		return readSteps(this.#session, activation);
+	}
+	/** Publish eligible siblings only after replay has checked their saved history. */
+	publish(activation: ActivationType, pending: readonly string[], requests: readonly IntentType[]): Promise<void> {
+		return runPark(this.#session, activation, pending, requests);
 	}
 	/** No completion can fall between the final check and the saved waiting state. */
 	park(activation: ActivationType, pending: readonly string[]): Promise<void> {
