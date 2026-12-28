@@ -160,10 +160,15 @@ export interface AdmissionType {
 }
 /** A single immutable step identity and its answer at the start of one activation. */
 export interface SavedStep {
+	/** Stable instruction path including the ordinal and the optional key. */
 	readonly path: string;
+	/** Enclosing branch path, or null at the root of the workflow. */
 	readonly parent: string | null;
+	/** Digest of the recorded request. A mismatch stops replay before publication. */
 	readonly fingerprint: string;
+	/** Recorded operation kind, such as activity or child-workflow. */
 	readonly type: string;
+	/** Recorded answer, or null if the operation has no answer in this snapshot. */
 	readonly outcome: OutcomeType | null;
 }
 /** Storage operations used by clients and workers. Each state change must commit as one consistent operation. */
