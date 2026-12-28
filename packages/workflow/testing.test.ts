@@ -203,3 +203,39 @@ it('preserves undefined input with an explicit archive marker', async () => {
 	expect((await replay.check(Live, fixture, { ...limits, ctx })).value).toBe(true);
 	expect(commands).toBe(1);
 });
+
+it('rejects reordered names and changed results even when both timers returned the same instant', async () => {
+	await using ctx = context.create({ id: 'ordered' });
+	const original = workflow.handler(Definition, function* () {
+		yield* workflow.sleep('PT1S', { key: 'z' });
+		yield* workflow.sleep('PT1S', { key: 'a' });
+		return 'done';
+	});
+	const reversed = workflow.handler(Definition, function* () {
+		yield* workflow.sleep('PT1S', { key: 'a' });
+		yield* workflow.sleep('PT1S', { key: 'z' });
+		return 'done';
+	});
+	const options = { ...limits, ctx, controls: 'verify' as const };
+	const { fixture } = await testing.run(original, {
+		...options,
+		runId: 'order',
+		input: '',
+		scheduler: {
+			async command() {
+				return workflow.success(Temporal.Instant.from('2026-01-01T00:00:00Z'));
+			},
+		},
+	});
+	const saved = await testing.decode(await testing.encode(fixture, limits), limits);
+	expect((await replay.check(original, saved, options)).value).toBe('done');
+	await expect(replay.check(reversed, saved, options)).rejects.toMatchObject({ code: 'order' });
+	const changed = workflow.handler(Definition, function* () {
+		yield* workflow.sleep('PT1S', { key: 'z' });
+		yield* workflow.sleep('PT1S', { key: 'a' });
+		return 'different';
+	});
+	await expect(replay.check(changed, saved, options)).rejects.toMatchObject({ code: 'result' });
+	const legacy = { format: 1 as const, definition: saved.definition, input: saved.input, history: saved.history };
+	await expect(replay.check(original, legacy, options)).rejects.toMatchObject({ code: 'legacy' });
+});

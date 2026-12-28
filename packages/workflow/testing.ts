@@ -2,6 +2,8 @@
 import * as json from '@okikio/collection/record/json';
 import type { Context } from '@okikio/context';
 import * as workflow from './mod.ts';
+import * as codec from '@okikio/schema/codec';
+import * as durable from './durable.ts';
 import * as history from './history.ts';
 import type {
 	HistorySnapshotType,
@@ -12,17 +14,23 @@ import type {
 	WorkflowResult,
 } from './types.ts';
 
-/** Explicit replay fixture identity. Exported data is diagnostic, never an executable or authorized job. */
-export interface FixtureType {
-	/** Fixed archive schema revision. */
-	readonly format: 1;
-	/** Exact workflow contract recorded by the fixture. */
-	readonly definition: Readonly<{ id: string; version: string }>;
-	/** Original JSON wire value or explicit undefined marker; codecs still validate it on replay. */
-	readonly input: HistoryValueType;
-	/** Bounded process-local instruction history, not PostgreSQL lifecycle/attempt history. */
-	readonly history: HistorySnapshotType;
-}
+/**
+ * A diagnostic recording cannot authorize a job. Older fixtures sorted paths for display.
+ * Only format 2 preserves request order within each branch and the final encoded result.
+ */
+export type FixtureType =
+	& {
+		/** Exact workflow contract recorded by the fixture. */
+		readonly definition: Readonly<{ id: string; version: string }>;
+		/** Original JSON wire value or explicit undefined marker; codecs still validate it on replay. */
+		readonly input: HistoryValueType;
+		/** Bounded process-local instruction history, not PostgreSQL lifecycle/attempt history. */
+		readonly history: HistorySnapshotType;
+	}
+	& (
+		| { readonly format: 1 }
+		| { readonly format: 2; readonly result: HistoryValueType }
+	);
 /** Required limits apply to both returned fixtures and imported archives. */
 export interface LimitsType {
 	/** Maximum retained instruction records. */
@@ -107,11 +115,15 @@ export async function run<Definition extends WorkflowDefinition>(
 		ctx: options.ctx,
 	});
 	const value = await workflow.run({ ctx, implementation, scheduler });
+	// inspect sorts for display. Restore request order, independent of completion timing.
+	const snapshot = records.inspect(options.runId);
+	const byPath = new Map(snapshot.entries.map((entry) => [entry.path, entry]));
 	const fixture = freeze({
-		format: 1,
+		format: 2,
+		result: durable.value(await codec.write(implementation.definition.result, value), 'workflow result'),
 		definition: { id: implementation.definition.id, version: implementation.definition.version },
 		input,
-		history: records.inspect(options.runId),
+		history: { runId: snapshot.runId, entries: Array.from(measured, (path) => byPath.get(path)) },
 	}, options);
 	return Object.freeze({ value, fixture });
 }
@@ -127,12 +139,16 @@ export function freeze(input: unknown, options: LimitsType): FixtureType {
 	});
 	const value: unknown = JSON.parse(text);
 	if (
-		!record(value) || value.format !== 1 || !record(value.definition) || typeof value.definition.id !== 'string' ||
+		!record(value) || (value.format !== 1 && value.format !== 2) ||
+		(value.format === 2 && !historyValue(value.result)) || !record(value.definition) ||
+		typeof value.definition.id !== 'string' ||
 		typeof value.definition.version !== 'string' || !record(value.history) || typeof value.history.runId !== 'string' ||
 		!Array.isArray(value.history.entries) || !historyValue(value.input)
 	) throw new TypeError('Invalid workflow fixture.');
 	if (
-		Object.keys(value).some((key) => !['format', 'definition', 'input', 'history'].includes(key)) ||
+		Object.keys(value).some((key) =>
+			!['format', 'definition', 'input', 'history'].includes(key) && !(value.format === 2 && key === 'result')
+		) ||
 		Object.keys(value.definition).some((key) => !['id', 'version'].includes(key)) ||
 		Object.keys(value.history).some((key) => !['runId', 'entries'].includes(key))
 	) throw new TypeError('Unknown workflow fixture field.');

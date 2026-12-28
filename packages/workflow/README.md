@@ -493,6 +493,12 @@ runs and must obey the normal rule that external work goes through yielded instr
 uses a saved control result as one step. `opaqueControls` lists paths where the checker did not enter the branches.
 A changed timer inside a completed parallel branch can therefore go undetected.
 
+Record a fresh fixture before checking a release. Fixture format 2 keeps each branch's instruction order
+and the encoded workflow result. Reversing two named waits now fails even if they return equal values.
+Concurrent branches may complete in either order. The archive envelope still uses version 1. You can decode
+an older fixture for inspection, but replay cannot prove its order or final result. Record it again with the
+original implementation before comparing a proposed change. Treat recorded outputs as sensitive data.
+
 For a release check, use `controls: 'verify'` as shown above. It checks each successful `parallel()` and `map()`.
 The checker runs the branch logic, reads each leaf result from the fixture and compares the reconstructed control
 result with the saved one. No activity or timer is dispatched. A changed instruction raises `ReplayError`. A missing
