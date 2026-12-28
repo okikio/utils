@@ -5,7 +5,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { events, instructions, jobs, progress, runs } from '../schema/mod.ts';
 import { clock, keyed } from './shared.ts';
@@ -31,7 +31,7 @@ export function race(namespace: string, run: string, path: string) {
 /** How many instructions a run saved: all, the root ones, or the ones nested under one control step. */
 export function count(namespace: string, run: string, parent?: string | null) {
 	const nested = parent === undefined ? [] : [parent === null ? i.parent.isNull() : i.parent.eq(parent)];
-	return sql.select({ count: sql.fn.count() }).from(instructions).where(...step(namespace, run), ...nested);
+	return sql.select({ count: fn.count() }).from(instructions).where(...step(namespace, run), ...nested);
 }
 
 /** Save a requested instruction, with its result when it already has one. */
@@ -70,7 +70,7 @@ export function waiting(namespace: string, run: string, event: string, key: stri
 export function abandoned(namespace: string, run: string, prefix: string) {
 	return sql.select({ path: i.path }).from(instructions).where(
 		...step(namespace, run),
-		sql.fn.startsWith(i.path, prefix),
+		fn.startsWith(i.path, prefix),
 		i.outcome.isNull(),
 	);
 }

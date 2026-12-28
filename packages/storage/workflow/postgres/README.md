@@ -7,6 +7,65 @@ can continue from committed steps and use saved write receipts. The adapter supp
 The application owns its Postgres.js pool, business SQL, authorization, and remote-write safety. The adapter borrows
 that pool and owns the tables in `utils_workflow`. Importing it starts no worker, opens no pool, and runs no migration.
 
+## Save a job with a record
+
+If the worker can do all the work, just queue it. Open the store once at service
+startup after migrations and reuse a client for jobs with the same retry policy.
+
+```ts
+import * as postgres from '@okikio/storage/workflow/postgres';
+
+await using store = postgres.open({ database, namespace: 'receipts' });
+const jobs = store.jobs(policy);
+
+const ref = await jobs.submit(ReadReceipt, input, { scope: accountId, key });
+```
+
+The store saves the job, its progress and its result. Often that is all you need.
+A worker runs the handler later. Use the reference to check progress.
+
+If a receipt must appear in the inbox as soon as the upload succeeds, save it
+and queue one job together. Here `receipts.save` is your application function.
+It uses the supplied transaction and returns the database-generated ID.
+
+```ts
+const request = { scope: accountId, key: `upload:${uploadId}`, input };
+const result = await jobs.transaction(
+  request,
+  async ({ tx, submit, input }) => {
+    const receipt = await receipts.save(tx, input);
+    const job = await submit(ReadReceipt, { receiptId: receipt.id });
+    return { receiptId: receipt.id, job };
+  },
+);
+```
+
+The store opens and closes the transaction. `submit` inherits the scope and key.
+Await every write and let errors escape. A rejected callback or submission rolls
+back both writes, even if you catch the submission error inside the callback.
+Catch errors around `jobs.transaction`. If the connection drops during commit,
+retry with the same request. A committed retry returns the saved result without
+calling your function again. Concurrent requests wait for the first writer
+for up to two seconds. On a lock timeout, retry the same request with backoff.
+The store sets a five-second statement timeout and a ten-second transaction
+timeout after checkout. These limits do not cancel JavaScript or time spent
+waiting for the pool.
+
+Choose a key unique to this operation and version in the account. Put every
+value that affects the write in `input`. Changing the input or policy for a
+retained key raises `admission_conflict`. A job submitted without a saved
+answer cannot be adopted by a later transaction. Reusing that job key rolls
+back the new writes. Return small, serializable values.
+Pruning the run removes its saved answer. For longer protection, keep a unique
+business key in your own table. Keep remote calls in the worker.
+
+Already inside `postgres.begin` on the same pool? Use
+`jobs.in(tx).submit(ReadReceipt, input, options)` there. The caller owns the commit
+in that case. Passing a missing transaction throws `transaction_required`.
+For another storage adapter use `workflow.client({ store, policy })`.
+
+## Inspect the SQL
+
 The adapter sends no SQL strings. Its tables, trigger functions and triggers are typed definitions in `schema/`, and
 every statement is a named function in `statements/`, built with [`@okikio/sql`](../../../sql/README.md).
 `statements.sql` holds their compiled SQL. The statement tests compare it and ask PostgreSQL to describe each one, so a
@@ -16,7 +75,7 @@ The adapter uses PostgreSQL `transaction_timeout` for its owned transactions. Ru
 PostgreSQL 18.3, which matches CI; a server without that setting rejects this workflow path. The separate state and
 queue adapters have their own contracts and do not imply compatibility for this one.
 
-[Drain workers before upgrading to schema revision 8](../../../../docs/workflows/16-operations.md#upgrade-the-schema-deliberately).
+[Drain workers before upgrading to schema revision 9](../../../../docs/workflows/16-operations.md#upgrade-the-schema-deliberately).
 The normal `workflow.serve()` path registers the accepted policy fingerprints automatically. If you register hosts
 directly, pass `policyHashes` in the last argument to `register()` and use the same list in `next()`. Omitting the
 list keeps the old unrestricted behavior. An empty list accepts no jobs or workflow turns. Reusing a host ID
@@ -69,7 +128,7 @@ The names in the program describe different jobs:
 | `Policy` | Sets queue limits, attempt limits, lease renewal, and retention for accepted work. |
 | `client` / `worker` | The client accepts commands and reads results. The worker claims accepted jobs and runs activities. |
 
-Use a **disposable PostgreSQL 18.3 database**, Postgres.js 4.0.0 from this checkout, and the pinned Deno host. The
+Use a **disposable PostgreSQL 18.3 database**, the Postgres.js version pinned in this checkout, and the pinned Deno host. The
 example creates application tables and explicitly migrates `utils_workflow`; do not point it at a production database.
 From the repository root:
 
@@ -78,11 +137,11 @@ mise run prepare
 docker run --name utils-docs-postgres --rm -d -e POSTGRES_PASSWORD=example -p 55432:5432 postgres:18.3
 ```
 
-Wait until `docker exec utils-docs-postgres pg_isready -U postgres` succeeds. Save the following program as `save-note.ts`
-at the repository root, then run:
+Wait until `docker exec utils-docs-postgres pg_isready -U postgres` succeeds. Save the following program as `tests/save-note.ts`.
+Run the command from the repository root.
 
 ```sh
-DATABASE_URL=postgres://postgres:example@127.0.0.1:55432/postgres mise exec -- deno run --allow-env --allow-net save-note.ts
+DATABASE_URL=postgres://postgres:example@127.0.0.1:55432/postgres mise exec -- deno run --allow-env --allow-net tests/save-note.ts
 ```
 
 The environment permission lets the program read its URL and Postgres.js read driver defaults; network permission lets
@@ -95,133 +154,162 @@ import * as postgres from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
 import * as activity from '@okikio/activity';
 import * as engine from '@okikio/activity/engine';
-import * as context from '@okikio/context';
 import * as resource from '@okikio/capability/resource';
 import * as schema from '@okikio/schema';
 
 // The application owns this pool. Close it after the worker and store views stop.
 const url = Deno.env.get('DATABASE_URL');
-if (!url) throw new Error('DATABASE_URL must select a disposable PostgreSQL 18.3 database.');
+if (!url) {
+  throw new Error(
+    'DATABASE_URL must select a disposable PostgreSQL 18.3 database.',
+  );
+}
 const sql = postgresjs(url, { max: 4, onnotice() {} });
 const namespace = 'docs-save-note-v1';
 
 // Describe where the activity can run and which borrowed resource it needs.
 const Local = engine.define({ id: 'notes.local' });
-const Store = resource.define<postgres.Store>()({
-	id: 'notes.store',
-	description: 'Borrow the workflow store for guarded SQL.',
+const Store = resource.define<postgres.Store>({
+  id: 'notes.store',
+  description: 'Borrow the workflow store for guarded SQL.',
 });
 
-// This declaration checks input and output. The implementation below performs the write.
+// This declaration checks input and output. The implementation below performs
+// the write.
 const SaveNote = activity.define({
-	id: 'notes.save',
-	version: '1',
-	input: schema.object({ id: schema.string(), title: schema.string({ minLength: 1 }) }),
-	result: schema.object({ id: schema.string() }),
-	placement: engine.require(Local),
-	resources: [Store],
+  id: 'notes.save',
+  version: '1',
+  input: schema.object({
+    id: schema.string(),
+    title: schema.string({ minLength: 1 }),
+  }),
+  result: schema.object({ id: schema.string() }),
+  placement: engine.require(Local),
+  resources: [Store],
 });
 
-// Bound accepted work, retries, and saved data. Lease durations and deadlines are milliseconds.
+// Bound accepted work, retries, and saved data. Lease durations and deadlines
+// are milliseconds.
 const Policy = workflow.PolicySchema.parse({
-	id: 'notes.policy',
-	version: '1',
-	limits: {
-		inputBytes: 4096,
-		resultBytes: 4096,
-		historyBytes: 16384,
-		pendingRoots: 4,
-		reservedSuccessors: 0,
-		pendingChildren: 0,
-		pendingFinalizers: 0,
-	},
-	claims: { leaseMs: 5000, renewEveryMs: 500, recoverEveryMs: 100 },
-	activities: [{
-		definition: SaveNote,
-		maxAttempts: 3,
-		deadlineMs: 20000,
-		retry: 'transient',
-		delay: { initialMs: 50, maximumMs: 500 },
-		recovery: 'retry',
-		requires: ['postgres.transactions', 'postgres.receipts'],
-	}],
-	workflows: [],
-	successors: [],
-	finalizers: [],
-	retention: { dedupeMs: 60000, resultsMs: 60000, auditMs: 60000 },
+  id: 'notes.policy',
+  version: '1',
+  limits: {
+    inputBytes: 4096,
+    resultBytes: 4096,
+    historyBytes: 16384,
+    pendingRoots: 4,
+    reservedSuccessors: 0,
+    pendingChildren: 0,
+    pendingFinalizers: 0,
+  },
+  claims: { leaseMs: 5000, renewEveryMs: 500, recoverEveryMs: 100 },
+  activities: [{
+    definition: SaveNote,
+    maxAttempts: 3,
+    deadlineMs: 20000,
+    retry: 'transient',
+    delay: { initialMs: 50, maximumMs: 500 },
+    recovery: 'retry',
+    requires: ['postgres.transactions', 'postgres.receipts'],
+  }],
+  workflows: [],
+  successors: [],
+  finalizers: [],
+  retention: { dedupeMs: 60000, resultsMs: 60000, auditMs: 60000 },
 });
 try {
-	// An explicit setup step for this disposable example, not import-time behavior.
-	await postgres.migrate({ database: sql });
-	await sql`create table if not exists utils_docs_commands(namespace text, id text, title text, primary key(namespace,id))`;
-	await sql`create table if not exists utils_docs_notes(namespace text, id text, title text)`;
-	let ref: workflow.ReferenceType;
-	{
-		await using store = postgres.open({ database: sql, namespace, notifications: false });
-		const client = workflow.client({ store, policy: Policy });
-		const input = { id: 'note-1', title: 'Summer trip' };
+  // An explicit setup step for this disposable example, not import-time behavior.
+  await postgres.migrate({ database: sql });
+  await sql`create table if not exists utils_docs_commands(namespace text, id text, title text, primary key(namespace,id))`;
+  await sql`create table if not exists utils_docs_notes(namespace text, id text, title text)`;
+  let ref: workflow.ReferenceType;
+  {
+    await using store = postgres.open({
+      database: sql,
+      namespace,
+      notifications: false,
+    });
+    const client = store.jobs(Policy);
+    const input = { id: 'note-1', title: 'Summer trip' };
 
-		// Commit the source command and its accepted job together. No activity runs in this transaction.
-		ref = await postgres.begin(sql, async (tx) => {
-			await tx`insert into utils_docs_commands values (${namespace},${input.id},${input.title}) on conflict do nothing`;
-			return await client.in(tx).submit(SaveNote, input, { scope: 'account-1', key: input.id });
-		});
-		const repeated = await client.trigger(SaveNote, input, { scope: 'account-1', key: input.id });
-		console.log('Same accepted run:', ref.id === repeated.id);
+    // Commit the source command and its accepted job together. No activity runs
+    // in this transaction.
+    const request = { scope: 'account-1', key: input.id, input };
+    const save = () =>
+      client.transaction(request, async ({ tx, input: note, submit }) => {
+        await tx`
+          insert into utils_docs_commands values (
+            ${namespace}, ${note.id}, ${note.title}
+          )
+        `;
+        return await submit(SaveNote, note);
+      });
+    ref = await save();
+    const repeated = await save();
+    console.log('Same accepted run:', ref.id === repeated.id);
 
-		/** Save the note once for this job and write key, including after a lost commit reply. */
-		const SaveNoteLive = activity.implement(SaveNote, {
-			/** Use the worker-issued claim to check permission before changing business data. */
-			async run(ctx) {
-				const database = await ctx.get(Store);
-				const saved = await database.transaction(ctx.claim, {
-					key: 'note-write-v1',
-					input: ctx.input,
-					result: SaveNote.result,
-				}, async (tx, receipt) => {
-					// A prior receipt means this insert already committed. Return it without inserting again.
-					const previous = await receipt.get();
-					if (previous !== undefined) return previous;
-					await tx`insert into utils_docs_notes values (${namespace},${ctx.input.id},${ctx.input.title})`;
-					// The note and receipt commit together when this callback returns.
-					return await receipt.save({ id: ctx.input.id });
-				});
-				return saved.value;
-			},
-		});
+    /** Save the note once for this job and write key, including after a lost commit reply. */
+    const SaveNoteLive = activity.handler(SaveNote, async (ctx) => {
+      const database = await ctx.get(Store);
+      const saved = await database.transaction(ctx.claim, {
+        key: 'note-write-v1',
+        input: ctx.input,
+        result: SaveNote.result,
+      }, async (tx, receipt) => {
+        // A prior receipt means this insert already committed. Return it
+        // without inserting again.
+        const previous = await receipt.get();
+        if (previous !== undefined) return previous;
+        await tx`insert into utils_docs_notes values (${namespace},${ctx.input.id},${ctx.input.title})`;
+        // The note and receipt commit together when this callback returns.
+        return await receipt.save({ id: ctx.input.id });
+      });
+      return saved.value;
+    });
 
-		// The context owns local resource lifetime. The resource collection lends the store to the activity.
-		await using owner = context.create({ id: 'note-host' });
-		await using resources = resource.create(
-			resource.implementations(resource.implement(Store, { create: () => store })),
-			{ ctx: owner, host: {} },
-		);
+    // The application already owns the open store. The activity borrows it.
+    const binding = resource.borrow(Store, store);
+    await using resources = await resource.open(binding);
 
-		// Start the worker after setup and activity implementation. It claims the accepted job.
-		await using worker = await workflow.serve({
-			store,
-			resources,
-			engine: Local,
-			policies: [Policy],
-			activities: [SaveNoteLive],
-			workflows: [],
-			hostId: 'note-host',
-			shutdown: new AbortController().signal,
-			pollIntervalMs: 100,
-			capacity: { activations: 1, activities: 1, finalizers: 1, control: 1 },
-		});
-		console.log('Saved:', (await client.wait(SaveNote, ref, { signal: AbortSignal.timeout(30000) })).id);
-		// Stop accepting local work and wait for active work before the scope disposes its owners.
-		await worker.drain();
-	}
-	// A new view reads committed state. This is owner reconstruction, not a process-kill test.
-	await using reopened = postgres.open({ database: sql, namespace, notifications: false });
-	const reader = workflow.client({ store: reopened, policy: Policy });
-	console.log('Reopened result:', (await reader.wait(SaveNote, ref, { signal: AbortSignal.timeout(5000) })).id);
-	const rows = await sql`select count(*)::integer as count from utils_docs_notes where namespace=${namespace}`;
-	console.log('Business writes:', rows[0]!.count);
+    // Start the worker after setup and activity implementation. It claims the
+    // accepted job.
+    await using worker = await workflow.serve({
+      store,
+      resources: resources.collection,
+      engine: Local,
+      policies: [Policy],
+      activities: [SaveNoteLive],
+      hostId: 'note-host',
+      shutdown: new AbortController().signal,
+      pollIntervalMs: 100,
+    });
+    console.log(
+      'Saved:',
+      (await client.wait(SaveNote, ref, { signal: AbortSignal.timeout(30000) }))
+        .id,
+    );
+    // Stop accepting local work and wait for active work before the scope
+    // disposes its owners.
+    await worker.drain();
+  }
+  // A new view reads committed state. This is owner reconstruction, not a
+  // process-kill test.
+  await using reopened = postgres.open({
+    database: sql,
+    namespace,
+    notifications: false,
+  });
+  const reader = reopened.jobs(Policy);
+  console.log(
+    'Reopened result:',
+    (await reader.wait(SaveNote, ref, { signal: AbortSignal.timeout(5000) }))
+      .id,
+  );
+  const rows =
+    await sql`select count(*)::integer as count from utils_docs_notes where namespace=${namespace}`;
+  console.log('Business writes:', rows[0]!.count);
 } finally {
-	await sql.end();
+  await sql.end();
 }
 ```
 
@@ -355,7 +443,11 @@ choosing a job. A partial result must never hide a pause or erase a tenant's cha
 ### Limits on scopes and shared keys
 
 ```ts
-await store.configureScope('acme', { weight: 2000, maxActive: 20, rate: { perSecond: 5, burst: 10 } });
+await store.configureScope('acme', {
+  weight: 2000,
+  maxActive: 20,
+  rate: { perSecond: 5, burst: 10 },
+});
 await store.configureScope('acme/sales', { paused: true });
 await store.configureConstraint('host:example.com', { maxActive: 2 });
 ```
@@ -391,8 +483,8 @@ const db = database(new pg.Pool({ connectionString }));
 await postgres.migrate({ database: db });
 const store = postgres.open({ database: db, namespace: 'imports' });
 await store.transaction(claim, write, async (tx, receipt) => {
-	await sql.execute(tx, sql.insert(notes, { id, value }));
-	return await receipt.save(value);
+  await sql.execute(tx, sql.insert(notes, { id, value }));
+  return await receipt.save(value);
 });
 ```
 

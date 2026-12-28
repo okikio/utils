@@ -14,6 +14,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { fn } from '@okikio/sql/postgres';
 import { jobs, nodes as tree, pending, runs, scopes } from '../schema/mod.ts';
 
 const r = runs.c;
@@ -51,7 +52,7 @@ export function ensure(namespace: string, list: readonly NodeType[]) {
  */
 export function topBand(namespace: string, paths: readonly string[]) {
 	const s = scopes.c;
-	return sql.select({ band: sql.fn.max(s.top_band) }).from(scopes).where(s.namespace.eq(namespace), s.path.in(paths));
+	return sql.select({ band: fn.max(s.top_band) }).from(scopes).where(s.namespace.eq(namespace), s.path.in(paths));
 }
 
 /** Up to `limit` distinct stored run scopes after `after`, in order, so a large table is read in pages. */

@@ -5,7 +5,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import {
 	attempts,
 	audit,
@@ -101,7 +101,7 @@ export function next(namespace: string, filter?: FilterType) {
 			).orderBy(i.due).limit(1),
 	);
 	const deadlines = sql.cte('deadlines', sql.unionAll(branches[0]!, ...branches.slice(1)));
-	return sql.select({ due: sql.fn.min(deadlines.c.due), now: clock }).with(deadlines).from(deadlines);
+	return sql.select({ due: fn.min(deadlines.c.due), now: clock }).with(deadlines).from(deadlines);
 }
 
 /** Activations whose lease ended, oldest first, locked and skipped by other recovering hosts. */
@@ -163,7 +163,7 @@ function prunable<A extends string>(root: sql.Aliased<typeof runs.columns, A>): 
 				sql.or(
 					sql.not(m.state.in(terminal)),
 					m.finished_at.isNull(),
-					sql.later(m.finished_at, sql.fn.greatest(retention('dedupeMs'), retention('resultsMs'), retention('auditMs')))
+					sql.later(m.finished_at, fn.greatest(retention('dedupeMs'), retention('resultsMs'), retention('auditMs')))
 						.gt(clock),
 				),
 			),

@@ -15,6 +15,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { fn } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { constraints, hosts, jobs, runs, scopes } from '../schema/mod.ts';
 
@@ -63,7 +64,7 @@ function filtered(namespace: string, filter: FilterType) {
 		r.state.in([...filter.states]),
 		r.outcome.isNull(),
 		r.continuation.isNull(),
-		...(filter.scope === '' ? [] : [sql.or(r.scope.eq(filter.scope), sql.fn.startsWith(r.scope, `${filter.scope}/`))]),
+		...(filter.scope === '' ? [] : [sql.or(r.scope.eq(filter.scope), fn.startsWith(r.scope, `${filter.scope}/`))]),
 		...(filter.definition === undefined ? [] : [
 			r.kind.eq(filter.definition.kind),
 			r.definition.eq(filter.definition.id),
@@ -82,7 +83,7 @@ export function matching(namespace: string, filter: FilterType, limit: number) {
 
 /** How many runs match `filter`. */
 export function counted(namespace: string, filter: FilterType) {
-	return sql.select({ count: sql.fn.count() }).from(runs).where(...filtered(namespace, filter));
+	return sql.select({ count: fn.count() }).from(runs).where(...filtered(namespace, filter));
 }
 
 /** One job of a run, locked, with the fields a band move needs. */

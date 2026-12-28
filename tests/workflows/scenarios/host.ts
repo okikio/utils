@@ -225,19 +225,19 @@ try {
 	const shutdown = new AbortController();
 	let draining = false;
 	let serving: workflow.Serving | undefined;
-	const server = createServer(async (req, res) => {
+	const server = createServer(async (req, response) => {
 		if (req.url === '/live') {
-			res.writeHead(200).end('live');
+			response.writeHead(200).end('live');
 			return;
 		}
 		if (req.url !== '/ready') {
-			res.writeHead(404).end();
+			response.writeHead(404).end();
 			return;
 		}
 		const deadline = AbortSignal.timeout(1000);
 		try {
 			if (draining || serving === undefined) {
-				res.writeHead(503).end('starting or draining');
+				response.writeHead(503).end('starting or draining');
 				return;
 			}
 			const [host, providerReady] = await Promise.all([
@@ -245,10 +245,10 @@ try {
 				provider.check(deadline),
 			]);
 			const ready = !draining && host.ready && providerReady && !deadline.aborted;
-			res.writeHead(ready ? 200 : 503, { 'content-type': 'application/json' })
+			response.writeHead(ready ? 200 : 503, { 'content-type': 'application/json' })
 				.end(JSON.stringify({ ready, host, providerReady }));
 		} catch {
-			res.writeHead(503).end('dependency or authority unavailable');
+			response.writeHead(503).end('dependency or authority unavailable');
 		}
 	});
 	const stop = () => {

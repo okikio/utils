@@ -1,4 +1,5 @@
 /** Verify trusted TLS and nginx failure boundaries against a real container provider. @module */
+import { env } from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -9,7 +10,7 @@ import { until } from '../fixtures/evidence.ts';
 
 type Edge = Awaited<ReturnType<typeof open>>;
 let edge: Edge;
-const output = resolve(process.env.UTILS_DUPLEX_OUTPUT ?? '.tmp/artifacts/tests/duplex-proxy');
+const output = resolve(env.UTILS_DUPLEX_OUTPUT ?? '.tmp/artifacts/tests/duplex-proxy');
 before(async () => {
 	edge = await open();
 });

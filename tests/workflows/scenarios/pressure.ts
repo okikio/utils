@@ -1,4 +1,5 @@
 /** One-slot worker fixture: parked approvals must release capacity and survive process replacement. @module */
+import { env, pid as hostPid } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import * as schemaCore from '@okikio/schema';
@@ -12,7 +13,7 @@ import { Approved, Engine } from './events.ts';
 import { Policy as Base, Work, WorkLive } from './execution.ts';
 
 /** Explicit test load, bounded to keep accidental local runs finite. */
-export const count = Number(process.env.UTILS_WORKFLOW_PRESSURE_RUNS ?? 128);
+export const count = Number(env.UTILS_WORKFLOW_PRESSURE_RUNS ?? 128);
 if (!Number.isSafeInteger(count) || count < 33 || count > 2000) throw new RangeError('Pressure runs must be 33..2000.');
 /** Entry workflow driven by this scenario's test host. */
 export const Program = workflow.define({
@@ -37,9 +38,9 @@ export const Policy = workflow.PolicySchema.parse({
 });
 
 if (import.meta.main) {
-	const sql = postgresjs(process.env.DATABASE_URL!, { max: 8, onnotice() {} });
+	const sql = postgresjs(env.DATABASE_URL!, { max: 8, onnotice() {} });
 	try {
-		await using store = postgres.open({ database: sql, namespace: process.env.EXECUTION_NAMESPACE! });
+		await using store = postgres.open({ database: sql, namespace: env.EXECUTION_NAMESPACE! });
 		await using ctx = context.create({ id: 'pressure-host' });
 		await using resources = resource.create(resource.implementations(), { ctx, host: {} });
 		await using worker = await workflow.serve({
@@ -54,7 +55,7 @@ if (import.meta.main) {
 			pollIntervalMs: 100,
 			capacity: { activations: 1, activities: 4, finalizers: 1, control: 1 },
 		});
-		console.log(JSON.stringify({ ready: true, pid: process.pid }));
+		console.log(JSON.stringify({ ready: true, pid: hostPid }));
 		const timer = setInterval(() => console.log(JSON.stringify({ state: worker.state() })), 50);
 		try {
 			await worker.closed;

@@ -1,11 +1,12 @@
 /** Fixture ownership against the same real database used by the workflow suites. @module */
+import { env } from 'node:process';
 import '@okikio/dispose/polyfill';
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import postgres from 'postgres';
 import { ownSchema } from './fixtures/database.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 
 describe('borrowed PostgreSQL fixture ownership', { skip: url === undefined }, () => {
 	it('isolates equal table names and carries the scope into a newly connected pool', async () => {

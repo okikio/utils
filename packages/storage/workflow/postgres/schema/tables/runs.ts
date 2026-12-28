@@ -56,11 +56,20 @@ export const runs = space.table('runs', {
 	location: sql.column(types.jsonb()).nullable(),
 	/** Requested priority band, 1 (first) to 5 (last). Runs from older revisions read as band 3. */
 	priority: sql.column(types.smallint).default(3),
+	/** A transaction keeps its answer until this row is pruned, including across partial retention passes. */
+	request_hash: sql.column(types.text()).nullable(),
+	request_result: sql.column(types.jsonb()).nullable(),
 }, (c) => ({
 	primaryKey: [c.namespace, c.id],
 	unique: [[c.namespace, c.scope, c.kind, c.definition, c.key]],
 	checks: [c.kind.in(['activity', 'workflow']), c.state.in(runStates)],
 	indexes: [
+		{
+			name: 'runs_request',
+			on: [c.namespace, c.scope, c.key],
+			unique: true,
+			where: c.request_hash.isNotNull(),
+		},
 		{ name: 'runs_ready', on: [c.namespace, c.state, c.created] },
 		{ name: 'runs_expiry', on: [c.namespace, c.expires], where: c.state.eq('advancing') },
 		{ name: 'runs_family', on: [c.namespace, c.family, c.state] },

@@ -1,4 +1,5 @@
 /** Receipt concurrency and transaction lifetime against real PostgreSQL. @module */
+import { env } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before, describe, it } from 'node:test';
@@ -66,7 +67,7 @@ function delayed(direction: 'encode' | 'decode', rejection?: Error) {
 
 describe('PostgreSQL receipt transaction ownership', { concurrency: false, timeout: 30_000 }, () => {
 	before(async (test) => {
-		let url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+		let url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 		if (url === undefined) {
 			container = await new PostgreSqlContainer(
 				images.Postgres,
@@ -95,15 +96,30 @@ describe('PostgreSQL receipt transaction ownership', { concurrency: false, timeo
 		await cleanup.disposeAsync();
 	});
 
-	it('sets all four waits before running domain SQL', async (test) => {
-		const { store, job, options } = await fixture(test);
-		await store.transaction(job.claim, options, async (tx, receipt) => {
-			const [limits] = await tx`select
+	/** Check the server settings inside the application callback. Pool defaults are not enough. */
+	async function checkLimits(connection: storage.Transaction) {
+		const [limits] = await connection`select
 				current_setting('statement_timeout') as statement,
 				current_setting('lock_timeout') as lock,
 				current_setting('idle_in_transaction_session_timeout') as idle,
 				current_setting('transaction_timeout') as transaction`;
-			expect(limits).toEqual({ statement: '5s', lock: '2s', idle: '10s', transaction: '10s' });
+		expect(limits).toEqual({ statement: '5s', lock: '2s', idle: '10s', transaction: '10s' });
+	}
+
+	it('bounds lock and SQL waits before handing a job transaction to the application', async () => {
+		await using store = storage.open({ database: sql, namespace: crypto.randomUUID(), notifications: false });
+		const jobs = store.jobs(Policy);
+		const request = { scope: 'receipts', key: 'limits', input: { value: 7 } };
+		await jobs.transaction(request, async ({ tx, submit, input }) => {
+			await checkLimits(tx);
+			return await submit(Work, input);
+		});
+	});
+
+	it('sets all four waits before running domain SQL', async (test) => {
+		const { store, job, options } = await fixture(test);
+		await store.transaction(job.claim, options, async (connection, receipt) => {
+			await checkLimits(connection);
 			return await receipt.save('bounded');
 		});
 	});
@@ -126,8 +142,8 @@ describe('PostgreSQL receipt transaction ownership', { concurrency: false, timeo
 
 	it('rolls back domain writes for conflicting concurrent saves, even if the callback catches the conflict', async (test) => {
 		const { namespace, store, job, options } = await fixture(test);
-		await expect(store.transaction(job.claim, options, async (tx, receipt) => {
-			await tx`insert into receipt_lifecycle values (${namespace},'provisional')`;
+		await expect(store.transaction(job.claim, options, async (connection, receipt) => {
+			await connection`insert into receipt_lifecycle values (${namespace},'provisional')`;
 			const first = receipt.save('first');
 			await receipt.save('different').catch(() => {});
 			return await first;
@@ -143,16 +159,20 @@ describe('PostgreSQL receipt transaction ownership', { concurrency: false, timeo
 			const returned = Promise.withResolvers<void>();
 			let retained!: Receipt<string>;
 			let settled = false;
-			const transaction = store.transaction(job.claim, { ...options, result: gate.contract }, async (tx, receipt) => {
-				retained = receipt;
-				await tx`insert into receipt_lifecycle values (${namespace},'committed')`;
-				const first = await receipt.save('same');
-				if (direction === 'encode') void receipt.save('same');
-				else void receipt.get();
-				await gate.entered.promise;
-				returned.resolve();
-				return first;
-			});
+			const transaction = store.transaction(
+				job.claim,
+				{ ...options, result: gate.contract },
+				async (connection, receipt) => {
+					retained = receipt;
+					await connection`insert into receipt_lifecycle values (${namespace},'committed')`;
+					const first = await receipt.save('same');
+					if (direction === 'encode') void receipt.save('same');
+					else void receipt.get();
+					await gate.entered.promise;
+					returned.resolve();
+					return first;
+				},
+			);
 			const observed = transaction.finally(() => {
 				settled = true;
 			});
@@ -176,14 +196,18 @@ describe('PostgreSQL receipt transaction ownership', { concurrency: false, timeo
 		const failure = new Error('encoder rejected');
 		const gate = delayed('encode', failure);
 		const returned = Promise.withResolvers<void>();
-		const transaction = store.transaction(job.claim, { ...options, result: gate.contract }, async (tx, receipt) => {
-			await tx`insert into receipt_lifecycle values (${namespace},'provisional')`;
-			const first = await receipt.save('same');
-			void receipt.save('same');
-			await gate.entered.promise;
-			returned.resolve();
-			return first;
-		});
+		const transaction = store.transaction(
+			job.claim,
+			{ ...options, result: gate.contract },
+			async (connection, receipt) => {
+				await connection`insert into receipt_lifecycle values (${namespace},'provisional')`;
+				const first = await receipt.save('same');
+				void receipt.save('same');
+				await gate.entered.promise;
+				returned.resolve();
+				return first;
+			},
+		);
 		const rejected = expect(transaction).rejects.toBe(failure);
 		await returned.promise;
 		gate.release.resolve();
@@ -198,14 +222,18 @@ describe('PostgreSQL receipt transaction ownership', { concurrency: false, timeo
 		const failure = new Error('callback rejected');
 		const returned = Promise.withResolvers<void>();
 		let settled = false;
-		const transaction = store.transaction(job.claim, { ...options, result: gate.contract }, async (tx, receipt) => {
-			await tx`insert into receipt_lifecycle values (${namespace},'provisional')`;
-			await receipt.save('same');
-			void receipt.save('same');
-			await gate.entered.promise;
-			returned.resolve();
-			throw failure;
-		}).finally(() => {
+		const transaction = store.transaction(
+			job.claim,
+			{ ...options, result: gate.contract },
+			async (connection, receipt) => {
+				await connection`insert into receipt_lifecycle values (${namespace},'provisional')`;
+				await receipt.save('same');
+				void receipt.save('same');
+				await gate.entered.promise;
+				returned.resolve();
+				throw failure;
+			},
+		).finally(() => {
 			settled = true;
 		});
 		const rejected = expect(transaction).rejects.toBe(failure);

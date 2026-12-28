@@ -45,19 +45,25 @@ import * as state from '@okikio/context/state';
 import * as stores from '@okikio/storage/state';
 import * as schema from '@okikio/schema';
 
-// This store outlives each state view, but its data still belongs to this process.
+// This store outlives each state view, but its data still belongs to this
+// process.
 const store = stores.memory();
 {
-	await using draft = await state.open({
-		store,
-		contract: 'draft.v1',
-		value: schema.string(),
-		initial: () => '',
-	});
-	await draft.set('Saved title');
+  await using draft = await state.open({
+    store,
+    contract: 'draft.v1',
+    value: schema.string(),
+    initial: () => '',
+  });
+  await draft.set('Saved title');
 }
-// Reopen the same contract after the first view closes; the store supplies the saved snapshot.
-await using restored = await state.open({ store, contract: 'draft.v1', value: schema.string() });
+// Reopen the same contract after the first view closes; the store supplies the
+// saved snapshot.
+await using restored = await state.open({
+  store,
+  contract: 'draft.v1',
+  value: schema.string(),
+});
 console.log(restored.reader.get());
 ```
 
@@ -156,6 +162,30 @@ Each prune removes at most 1,000 eligible terminal rows and skips rows held by e
 can temporarily exceed its configured limit under those locks or a pre-existing backlog. Pruning never deletes active
 work. Keep transaction callbacks short: terminal maintenance within one namespace waits for the current policy owner.
 
+## Save a record and queue work
+
+Use `const jobs = store.jobs(policy)` on a PostgreSQL workflow store.
+`await jobs.submit(Job, input, options)` queues a job alone. To save a row
+and queue work using its ID, give the store a stable key before it starts.
+
+```ts
+const request = { scope: accountId, key: `upload:${uploadId}`, input };
+const result = await jobs.transaction(
+  request,
+  async ({ tx, submit, input }) => {
+    const receipt = await receipts.save(tx, input);
+    const job = await submit(ReadReceipt, { receiptId: receipt.id });
+    return { receiptId: receipt.id, job };
+  },
+);
+```
+
+Handle failure outside `jobs.transaction`. The store rolls back rejected work.
+After a lost reply, retry with the same scope, operation key and input. While the
+run is retained the store returns its saved result without repeating the write.
+Use `jobs.in(tx).submit(Job, input, options)` only inside an existing
+`postgres.begin` callback on the same pool.
+
 ## Workflow receipts
 
 Workflow history and transaction receipts use the same explicit wire/application distinction. A durable receipt stores
@@ -185,11 +215,11 @@ const database = postgresjs('postgres://fixture:fixture@127.0.0.1:1/example');
 
 // This adapter borrows the pool; construction does not request a connection.
 const jobs = postgres.open({
-	database,
-	namespace: 'example',
-	contract: 'example-v1',
-	input: schema.string(),
-	output: schema.string(),
+  database,
+  namespace: 'example',
+  contract: 'example-v1',
+  input: schema.string(),
+  output: schema.string(),
 });
 
 // Close the adapter before the shared pool it borrows.

@@ -15,15 +15,15 @@ const sql = postgresjs(url, {
 	idle_timeout: 5,
 	connection: { statement_timeout: 2000, lock_timeout: 1000, transaction_timeout: 10000 },
 });
-const server = createServer(async (req, res) => {
+const server = createServer(async (req, response) => {
 	try {
 		if (req.url === '/ready') {
 			await sql`select 1`;
-			res.writeHead(200).end('ready');
+			response.writeHead(200).end('ready');
 			return;
 		}
 		if (req.url !== '/capture' || req.method !== 'POST') {
-			res.writeHead(404).end();
+			response.writeHead(404).end();
 			return;
 		}
 		const chunks: Uint8Array[] = [];
@@ -31,7 +31,7 @@ const server = createServer(async (req, res) => {
 		for await (const chunk of req) {
 			size += chunk.length;
 			if (size > 65_536) {
-				res.writeHead(413).end('', () => req.destroy());
+				response.writeHead(413).end('', () => req.destroy());
 				return;
 			}
 			chunks.push(chunk);
@@ -40,17 +40,17 @@ const server = createServer(async (req, res) => {
 		const input = ResearchInputSchema.parse(JSON.parse(text));
 		const key = `capture-v1:${input.scope}:${input.research}`;
 		if (req.headers['idempotency-key'] !== key) {
-			res.writeHead(409).end();
+			response.writeHead(409).end();
 			return;
 		}
 		const body = `fixture capture of ${input.url}`;
 		const checksum = await digest(body);
-		const manifest = await sql.begin(async (tx) => {
-			const owners = await tx`select * from research where scope = ${input.scope} and id = ${input.research}
+		const manifest = await sql.begin(async (transaction) => {
+			const owners = await transaction`select * from research where scope = ${input.scope} and id = ${input.research}
         and grant_id = ${input.grant} for update`;
 			const owner = owners[0];
 			if (!owner) throw new Error('authorization: research scope missing');
-			const existing = await tx`select * from captures where scope = ${input.scope}
+			const existing = await transaction`select * from captures where scope = ${input.scope}
         and research = ${input.research} and effect = ${key}`;
 			if (existing[0]) {
 				// A changed URL under the same effect key must conflict, even after raw bytes have expired.
@@ -62,15 +62,15 @@ const server = createServer(async (req, res) => {
 					version: existing[0].version,
 				};
 			}
-			const clocks = await tx`select clock_timestamp() as now`;
+			const clocks = await transaction`select clock_timestamp() as now`;
 			if (owner.closed || owner.expires_at <= clocks[0]!.now) throw new Error('authorization: raw scope closed');
 			const version = crypto.randomUUID();
-			await tx`insert into captures (scope, research, effect, version, digest, body)
+			await transaction`insert into captures (scope, research, effect, version, digest, body)
         values (${input.scope}, ${input.research}, ${key}, ${version}, ${checksum}, ${body})`;
-			await tx`update research set latest_at = clock_timestamp() where scope = ${input.scope} and id = ${input.research}`;
+			await transaction`update research set latest_at = clock_timestamp() where scope = ${input.scope} and id = ${input.research}`;
 			return { scope: input.scope, research: input.research, digest: checksum, version };
 		});
-		res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(manifest));
+		response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(manifest));
 	} catch (cause) {
 		const message = cause instanceof Error ? cause.message : 'invariant: provider error';
 		const status = cause instanceof schemaCore.SchemaValidationError || cause instanceof SyntaxError
@@ -80,7 +80,7 @@ const server = createServer(async (req, res) => {
 			: message.startsWith('conflict:')
 			? 409
 			: 503;
-		res.writeHead(status).end(message);
+		response.writeHead(status).end(message);
 	}
 });
 server.requestTimeout = 2000;

@@ -3,10 +3,13 @@
  * installed schema. Set `UPDATE_SQL=1` to rewrite `workflow/postgres/statements.sql` after an intended change, then
  * review the diff.
  */
+import { env } from 'node:process';
+import { databaseUrl } from './fixtures/database.ts';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import { readFileSync, writeFileSync } from 'node:fs';
 import postgres from 'postgres';
+import { helpers } from './fixtures/expressions.ts';
 import * as sql from '@okikio/sql/postgres';
 import { temporal } from '@okikio/duration/temporal';
 import * as store from '@okikio/storage/workflow/postgres';
@@ -14,8 +17,7 @@ import * as tables from '../../packages/storage/workflow/postgres/schema/mod.ts'
 import { exec, rows } from '../../packages/storage/workflow/postgres/queries.ts';
 import * as groups from '../../packages/storage/workflow/postgres/statements/mod.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('Statement checks require a disposable PostgreSQL database.');
+const url = databaseUrl();
 const client = postgres(url, { max: 2, onnotice() {} });
 before(async () => {
 	await store.migrate({ database: client });
@@ -74,29 +76,6 @@ const run = {
 	location: null,
 };
 
-/** Helpers that build expressions or hold constants rather than statements. */
-const helpers = new Set([
-	'shared.withinPaths',
-	'shared.policyFilter',
-	'shared.live',
-	'shared.clock',
-	'shared.after',
-	'shared.keyed',
-	'shared.keys',
-	'runs.row',
-	'jobs.row',
-	'maintenance.order',
-	'scopes.nodes',
-	'capacity.slot',
-	'capacity.node',
-	'capacity.borrow',
-	'capacity.session',
-	'capacity.room',
-	'claim.queue',
-	'claim.self',
-	'controls.cancellable',
-]);
-
 const catalog: sql.CatalogType = {
 	'migration.lock': tables.migrationLock,
 	'migration.registration': tables.registrationLock,
@@ -108,6 +87,8 @@ const catalog: sql.CatalogType = {
 	...Object.fromEntries(tables.prepare.map((item, index) => [`migration.prepare.${index}`, item])),
 	...Object.fromEntries(tables.install.map((item, index) => [`migration.install.${index}`, item])),
 	'shared.named': shared.named(ns, shared.keys.usage),
+	'runs.request': runs.request(ns, 'account', 'upload'),
+	'runs.remember': runs.remember(ns, id, 'digest', { kind: 'undefined' }),
 	'shared.history': shared.history(ns, id),
 	'shared.due': shared.due(at),
 	'shared.later': shared.later(1000),
@@ -428,7 +409,7 @@ describe('workflow statements', () => {
 
 	it('match the committed SQL', () => {
 		const text = sql.render(catalog);
-		if (process.env.UPDATE_SQL === '1') writeFileSync(committed, text);
+		if (env.UPDATE_SQL === '1') writeFileSync(committed, text);
 		expect(text).toBe(readFileSync(committed, 'utf8'));
 	});
 
@@ -440,9 +421,9 @@ describe('workflow statements', () => {
 				(${other}, 'band:3', 1, 5, 2)`;
 		try {
 			await Promise.all([1, 2].map((delta) =>
-				client.begin(async (tx) => {
+				client.begin(async (transaction) => {
 					await exec(
-						tx,
+						transaction,
 						fairClaim.charge(namespace, [
 							{ path: 'band:3', pass: delta, vtime: 5 },
 							{ path: 'band:3/a', pass: delta, vtime: delta + 1 },
@@ -450,15 +431,19 @@ describe('workflow statements', () => {
 					);
 				})
 			));
-			await client.begin(async (tx) => {
-				await exec(tx, fairClaim.charge(namespace, [{ path: 'band:3', pass: -2 }]));
+			await client.begin(async (transaction) => {
+				await exec(transaction, fairClaim.charge(namespace, [{ path: 'band:3', pass: -2 }]));
 				const paths = ['band:3', 'band:3/a'];
-				const state = await rows(tx, fairClaim.states(namespace, paths));
+				const state = await rows(transaction, fairClaim.states(namespace, paths));
 				expect(state.sort((a, b) => a.path.length - b.path.length)).toEqual([
 					{ path: 'band:3', pass: 11, vtime: 7 },
 					{ path: 'band:3/a', pass: 11, vtime: 3 },
 				]);
-				expect(await rows(tx, fairClaim.states(other, paths))).toEqual([{ path: 'band:3', pass: 5, vtime: 2 }]);
+				expect(await rows(transaction, fairClaim.states(other, paths))).toEqual([{
+					path: 'band:3',
+					pass: 5,
+					vtime: 2,
+				}]);
 			});
 		} finally {
 			await client`delete from utils_workflow.nodes where namespace in (${namespace}, ${other})`;
@@ -469,21 +454,21 @@ describe('workflow statements', () => {
 		const namespace = crypto.randomUUID();
 		const paths = Array.from({ length: 65_536 }, (_, index) => `band:3/t${index}`);
 		const last = paths.at(-1)!;
-		await client.begin(async (tx) => {
-			await tx`insert into utils_workflow.nodes (namespace, path, depth, pass, vtime)
+		await client.begin(async (transaction) => {
+			await transaction`insert into utils_workflow.nodes (namespace, path, depth, pass, vtime)
 				values (${namespace}, ${last}, 2, 0, 7),
 					(${namespace}, ${paths[0]!}, 2, 0, 0),
 					(${namespace}, 'band:3/outside', 2, 10, 1),
 					(${namespace + '-other'}, ${last}, 2, 5, 1)`;
 			// A generic plan must parse the path set once even when many charged rows miss it.
-			await tx`set local plan_cache_mode = force_generic_plan`;
-			await tx`set local statement_timeout = '5000ms'`;
-			await tx`insert into utils_workflow.nodes (namespace, path, depth, pass, vtime)
+			await transaction`set local plan_cache_mode = force_generic_plan`;
+			await transaction`set local statement_timeout = '5000ms'`;
+			await transaction`insert into utils_workflow.nodes (namespace, path, depth, pass, vtime)
 				select ${namespace}, 'band:3/idle' || i, 2, 1, 0 from generate_series(1, 1000) as i`;
 			const expected = [{ path: last, pass: 0, vtime: 7 }];
-			expect(await rows(tx, fairClaim.states(namespace, paths))).toEqual(expected);
-			expect(await rows(tx, fairClaim.states(namespace, [paths[0]!, last]))).toEqual(expected);
-			await tx`delete from utils_workflow.nodes where namespace in (${namespace}, ${namespace + '-other'})`;
+			expect(await rows(transaction, fairClaim.states(namespace, paths))).toEqual(expected);
+			expect(await rows(transaction, fairClaim.states(namespace, [paths[0]!, last]))).toEqual(expected);
+			await transaction`delete from utils_workflow.nodes where namespace in (${namespace}, ${namespace + '-other'})`;
 		});
 	});
 

@@ -2,6 +2,7 @@
  * Operator controls: each writes its audit row in the same transaction as the change, and fails without a change when
  * the revision the operator read is out of date.
  */
+import { databaseUrl } from './fixtures/database.ts';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import postgresjs from 'postgres';
@@ -11,8 +12,7 @@ import { encode, identity } from '@okikio/workflow/execution';
 import { Policy, Work } from './scenarios/execution.ts';
 import { Engine } from './scenarios/events.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('Control checks require an explicit disposable PostgreSQL database.');
+const url = databaseUrl();
 const sql = postgresjs(url, { max: 10, onnotice() {} });
 before(async () => {
 	await postgres.migrate({ database: sql });

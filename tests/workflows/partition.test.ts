@@ -2,6 +2,7 @@
  * Scope paths, priority bands, demand and shared limit keys of submitted work, saved by the PostgreSQL store. Each new
  * job gets a leaf in the fairness tree, and the store saves every tree node from the root to that leaf.
  */
+import { databaseUrl } from './fixtures/database.ts';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before, describe, it } from 'node:test';
@@ -10,11 +11,11 @@ import { expect } from '@std/expect';
 import postgres from 'postgres';
 import * as storage from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
+import { partition } from '@okikio/workflow';
 import { encode, identity } from '@okikio/workflow/execution';
 import { Policy, Work } from './scenarios/execution.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('Partition checks require a disposable PostgreSQL database.');
+const url = databaseUrl();
 const sql = postgres(url, { max: 4, onnotice() {} });
 const policy = workflow.PolicySchema.parse({
 	...Policy,
@@ -119,6 +120,6 @@ describe('fair-scheduling options on submit', { concurrency: false, timeout: 30_
 			policy,
 			scope: 'acme//sales',
 			key: 'direct',
-		})).rejects.toThrow(workflow.partition.ScopeError);
+		})).rejects.toThrow(partition.ScopeError);
 	});
 });

@@ -1,4 +1,5 @@
 /** Fault injection for plaintext PostgreSQL protocol v3 on owned loopback fixtures. @module */
+import { Buffer } from 'node:buffer';
 import { connect, createServer } from 'node:net';
 import type { Socket } from 'node:net';
 

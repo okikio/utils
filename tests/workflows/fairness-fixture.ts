@@ -1,12 +1,14 @@
+import { env } from 'node:process';
 import { after, before } from 'node:test';
 import postgresjs from 'postgres';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { encode, identity } from '@okikio/workflow/execution';
 import { Policy, Work } from './scenarios/execution.ts';
 import { Engine } from './scenarios/events.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 
 if (!url) throw new Error('Fairness checks require an explicit disposable PostgreSQL database.');
 
@@ -42,7 +44,7 @@ async function admit(
 	scope: string,
 	count: number,
 	prefix = scope,
-	location?: workflow.placement.SelectionType,
+	location?: placement.SelectionType,
 ): Promise<void> {
 	for (let index = 0; index < count; index++) {
 		await store.accept({

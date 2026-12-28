@@ -69,19 +69,19 @@ const sql = postgresjs(databaseUrl, {
 });
 try {
 	await using store = postgres.open({ database: sql, namespace, instrument: collection?.instrument });
-	const imports = workflow.client({ store, instrument: collection?.instrument, policy: ImportPolicy });
-	const research = workflow.client({ store, instrument: collection?.instrument, policy: ResearchPolicy });
+	const imports = store.jobs(ImportPolicy);
+	const research = store.jobs(ResearchPolicy);
 	let closing = false;
-	const server = createServer(async (req, res) => {
+	const server = createServer(async (req, response) => {
 		try {
 			const url = new URL(req.url ?? '/', 'http://service');
 			if (url.pathname === '/live') {
-				res.writeHead(200).end('live');
+				response.writeHead(200).end('live');
 				return;
 			}
 			if (url.pathname === '/ready') {
 				await store.check();
-				res.writeHead(closing ? 503 : 200).end(closing ? 'closing' : 'ready');
+				response.writeHead(closing ? 503 : 200).end(closing ? 'closing' : 'ready');
 				return;
 			}
 			if (req.method === 'GET' && (url.pathname === '/imports' || url.pathname === '/research')) {
@@ -94,11 +94,11 @@ try {
 					definition: identity(definition),
 				});
 				const snapshot = await client.get(definition, ref);
-				res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(snapshot));
+				response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(snapshot));
 				return;
 			}
 			if (req.method !== 'POST' || !['/imports', '/research'].includes(url.pathname)) {
-				res.writeHead(404).end();
+				response.writeHead(404).end();
 				return;
 			}
 			// These isolated fixtures use trusted test callers. A deployed service must authorize scope and commands here.
@@ -107,7 +107,7 @@ try {
 			for await (const chunk of req) {
 				bytes += chunk.length;
 				if (bytes > 2_097_152) {
-					res.writeHead(413).end('', () => req.destroy());
+					response.writeHead(413).end('', () => req.destroy());
 					return;
 				}
 				chunks.push(chunk);
@@ -117,27 +117,29 @@ try {
 			if (url.pathname === '/imports') {
 				const { body, key, ...source } = ImportSchema.parse(value);
 				const input = { ...source, digest: await digest(body) };
-				ref = await postgres.begin(sql, async (tx) => {
+				ref = await imports.transaction({ scope: input.scope, key, input }, async ({ tx, submit, input }) => {
 					await tx`insert into sources(scope,id,revision,digest,body)
               values (${input.scope},${input.source},${input.revision},${input.digest},${body})
               on conflict (scope,id) do nothing`;
-					return await imports.in(tx).submit(Parse, input, { scope: input.scope, key });
+					return await submit(Parse, input);
 				});
 			} else {
 				const { key, ...input } = ResearchSchema.parse(value);
-				ref = await postgres.begin(sql, async (tx) => {
+				ref = await research.transaction({ scope: input.scope, key, input }, async ({ tx, submit, input }) => {
 					await tx`insert into research(scope,id,grant_id,expires_at)
               values (${input.scope},${input.research},${input.grant},${input.expiresAt})
               on conflict (scope,id) do nothing`;
-					return await research.in(tx).submit(Acquire, input, { scope: input.scope, key });
+					return await submit(Acquire, input);
 				});
 			}
 			// A 202 response means the transaction committed. It does not mean a worker has completed the job.
-			res.writeHead(202, { 'content-type': 'application/json' }).end(JSON.stringify(ref));
+			response.writeHead(202, { 'content-type': 'application/json' }).end(JSON.stringify(ref));
 		} catch (error) {
 			const conflict = error instanceof workflow.ExecutionError && error.code === 'admission_conflict';
 			const invalid = error instanceof schemaCore.SchemaValidationError || error instanceof SyntaxError;
-			res.writeHead(conflict ? 409 : invalid ? 400 : 503).end(conflict ? 'Command key conflicts' : 'Request failed');
+			response.writeHead(conflict ? 409 : invalid ? 400 : 503).end(
+				conflict ? 'Command key conflicts' : 'Request failed',
+			);
 		}
 	});
 	server.requestTimeout = 5000;

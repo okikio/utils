@@ -19,33 +19,37 @@ import * as actors from '@okikio/workflow/actors';
 import * as postgres from '@okikio/storage/actors/postgres';
 
 const Cart = actors.define({
-	kind: 'cart',
-	version: '1',
-	state: schema.number({ integer: true, minimum: 0 }),
-	message: schema.object({ quantity: schema.number({ integer: true, minimum: 1 }) }),
-	reply: schema.object({ total: schema.number({ integer: true, minimum: 0 }) }),
-	initial: 0,
-	receive(total, { quantity }) {
-		const next = total + quantity;
-		return { state: next, reply: { total: next } };
-	},
+  kind: 'cart',
+  version: '1',
+  state: schema.number({ integer: true, minimum: 0 }),
+  message: schema.object({
+    quantity: schema.number({ integer: true, minimum: 1 }),
+  }),
+  reply: schema.object({ total: schema.number({ integer: true, minimum: 0 }) }),
+  initial: 0,
+  receive(total, { quantity }) {
+    const next = total + quantity;
+    return { state: next, reply: { total: next } };
+  },
 });
 
 const url = process.env.UTILS_TEST_DATABASE_URL;
-if (!url) throw new Error('Set UTILS_TEST_DATABASE_URL to a disposable database.');
+if (!url) {
+  throw new Error('Set UTILS_TEST_DATABASE_URL to a disposable database.');
+}
 const database = postgresjs(url);
 try {
-	await postgres.migrate({ database });
-	const store = postgres.open({ database });
-	const scope = 'cart-example-' + crypto.randomUUID();
-	const cart = actors.open(Cart, { store, scope, id: 'cart-42' });
+  await postgres.migrate({ database });
+  const store = postgres.open({ database });
+  const scope = 'cart-example-' + crypto.randomUUID();
+  const cart = actors.open(Cart, { store, scope, id: 'cart-42' });
 
-	const ticket = await cart.submit({ quantity: 2 }, { key: 'add-item-1' });
-	await actors.step(Cart, { store, scope });
-	const result = await cart.wait(ticket, { signal: AbortSignal.timeout(5000) });
-	if (result.type === 'committed') console.log(result.reply.total);
+  const ticket = await cart.submit({ quantity: 2 }, { key: 'add-item-1' });
+  await actors.step(Cart, { store, scope });
+  const result = await cart.wait(ticket, { signal: AbortSignal.timeout(5000) });
+  if (result.type === 'committed') console.log(result.reply.total);
 } finally {
-	await database.end();
+  await database.end();
 }
 ```
 
@@ -90,29 +94,34 @@ absolute deadline and sends it in the command, so a retried turn calculates the 
 
 ```ts
 const CartWithReset = actors.define({
-	kind: 'cart-with-reset',
-	version: '1',
-	state: schema.number({ integer: true, minimum: 0 }),
-	message: schema.union([
-		schema.object({ type: schema.literal('add'), quantity: schema.number({ integer: true, minimum: 1 }),
-			resetAt: schema.optional(schema.number({ integer: true, minimum: 0 })) }),
-		schema.object({ type: schema.literal('reset') }),
-		schema.object({ type: schema.literal('keep') }),
-	]),
-	reply: schema.number({ integer: true, minimum: 0 }),
-	initial: 0,
-	receive(total, command) {
-		if (command.type === 'reset') return { state: 0, reply: 0 };
-		if (command.type === 'keep') return { state: total, reply: total, alarm: null };
-		const next = total + command.quantity;
-		return {
-			state: next,
-			reply: next,
-			...(command.resetAt === undefined ? {} : {
-				alarm: { at: command.resetAt, message: { type: 'reset' } as const },
-			}),
-		};
-	},
+  kind: 'cart-with-reset',
+  version: '1',
+  state: schema.number({ integer: true, minimum: 0 }),
+  message: schema.union([
+    schema.object({
+      type: schema.literal('add'),
+      quantity: schema.number({ integer: true, minimum: 1 }),
+      resetAt: schema.optional(schema.number({ integer: true, minimum: 0 })),
+    }),
+    schema.object({ type: schema.literal('reset') }),
+    schema.object({ type: schema.literal('keep') }),
+  ]),
+  reply: schema.number({ integer: true, minimum: 0 }),
+  initial: 0,
+  receive(total, command) {
+    if (command.type === 'reset') return { state: 0, reply: 0 };
+    if (command.type === 'keep') {
+      return { state: total, reply: total, alarm: null };
+    }
+    const next = total + command.quantity;
+    return {
+      state: next,
+      reply: next,
+      ...(command.resetAt === undefined ? {} : {
+        alarm: { at: command.resetAt, message: { type: 'reset' } as const },
+      }),
+    };
+  },
 });
 ```
 

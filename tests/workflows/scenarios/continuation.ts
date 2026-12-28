@@ -1,4 +1,5 @@
 /** Real-process fixture for finite continuation and cleanup publication boundaries. @module */
+import process from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import * as schemaCore from '@okikio/schema';
@@ -199,11 +200,11 @@ if (import.meta.main) {
 					key: 'write/v1',
 					input: ctx.input,
 					result: Write.result,
-				}, async (tx, receipt) => {
+				}, async (transaction, receipt) => {
 					const prior = await receipt.get();
 					if (prior !== undefined) return prior;
 					// Deliberately no domain uniqueness constraint: the receipt must prevent a repeated append.
-					await tx`insert into utils_continuation_writes(namespace,run,job,label,cursor,pid)
+					await transaction`insert into utils_continuation_writes(namespace,run,job,label,cursor,pid)
  values (${database.namespace},${ctx.claim!.runId},${ctx.jobId},${ctx.input.label},${ctx.input.cursor},${process.pid})`;
 					return await receipt.save(ctx.input.cursor);
 				});

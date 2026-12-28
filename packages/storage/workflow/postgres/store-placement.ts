@@ -65,15 +65,15 @@ async function runRegister(
 			(typeof value === 'number' && !Number.isFinite(value))
 		) throw new TypeError('Invalid host affinity.');
 	}
-	return await session.transaction(async (tx) => {
+	return await session.transaction(async (transaction) => {
 		// New registrations cannot cross the version check and an actual schema upgrade.
-		await exec(tx, tables.registrationLock);
-		if ((await one(tx, tables.stored))?.version !== tables.revision) {
+		await exec(transaction, tables.registrationLock);
+		if ((await one(transaction, tables.stored))?.version !== tables.revision) {
 			throw new ExecutionError('schema_version');
 		}
-		await lockPlacement(session.scope, tx, lineage);
+		await lockPlacement(session.scope, transaction, lineage);
 		for (const node of lineage) {
-			const saved = await one(tx, hosts.node(session.namespace, node.id));
+			const saved = await one(transaction, hosts.node(session.namespace, node.id));
 			if (
 				saved &&
 				(saved.generation > node.generation ||
@@ -81,12 +81,15 @@ async function runRegister(
 			) {
 				throw new ExecutionError('compute_conflict');
 			}
-			await exec(tx, hosts.saveNode(session.namespace, { id: node.id, generation: node.generation, value: node }));
+			await exec(
+				transaction,
+				hosts.saveNode(session.namespace, { id: node.id, generation: node.generation, value: node }),
+			);
 			// saveNode waited for every claim that holds a share lock on this node, so its units are not in use here.
-			await syncUnits(session.scope, tx, node, saved !== undefined && saved.generation !== node.generation);
+			await syncUnits(session.scope, transaction, node, saved !== undefined && saved.generation !== node.generation);
 		}
 		const registered = await one(
-			tx,
+			transaction,
 			hosts.register({
 				namespace: session.namespace,
 				id,
@@ -110,9 +113,9 @@ async function runRegister(
  * Renew this registration before renewing the attempts that depend on it.
  */
 async function runRenewHost(session: StoreSession, host: HostType, leaseMs: number): Promise<void> {
-	await session.transaction(async (tx) => {
-		await lockHost(session.scope, tx, host, 'update');
-		await exec(tx, hosts.renew(session.namespace, host, leaseMs));
+	await session.transaction(async (transaction) => {
+		await lockHost(session.scope, transaction, host, 'update');
+		await exec(transaction, hosts.renew(session.namespace, host, leaseMs));
 	});
 }
 
@@ -130,22 +133,22 @@ async function runActivate(
 	host: HostType,
 	definitions: readonly IdentityType[],
 ): Promise<ActivationType | undefined> {
-	return await session.transaction(async (tx) => {
-		await lockHost(session.scope, tx, host);
-		await checkCapacity(session.scope, tx, host);
-		const capacity = (await one(tx, runs.activations(session.namespace, host.id)))!;
+	return await session.transaction(async (transaction) => {
+		await lockHost(session.scope, transaction, host);
+		await checkCapacity(session.scope, transaction, host);
+		const capacity = (await one(transaction, runs.activations(session.namespace, host.id)))!;
 		if (capacity.active >= capacity.limit) return;
 		// The next run in fair order across scopes, not the oldest run of the namespace.
-		const found = await nextRun(tx, session.namespace, [...definitions], policyHashes(capacity.policyHashes));
+		const found = await nextRun(transaction, session.namespace, [...definitions], policyHashes(capacity.policyHashes));
 		if (!found) return;
 		const run = RunSchema.parse(found);
 		if (!definitions.some((entry) => address(entry) === address(referenceOf(session.scope, run).definition))) {
-			await exec(tx, runs.block(session.namespace, run.id, 'missing_version'));
+			await exec(transaction, runs.block(session.namespace, run.id, 'missing_version'));
 			return;
 		}
 		const generation = run.generation + 1;
 		await exec(
-			tx,
+			transaction,
 			runs.advance(session.namespace, run.id, {
 				generation,
 				host: host.id,
@@ -202,11 +205,11 @@ async function runTakeBatch(
 		throw new RangeError('A claim batch takes 1 to 64 jobs.');
 	}
 	const finalizer = options.finalizer;
-	return await session.transaction(async (tx) => {
+	return await session.transaction(async (transaction) => {
 		const taken: JobType[] = [];
-		await lockHost(session.scope, tx, host);
-		await checkCapacity(session.scope, tx, host);
-		const registered = (await one(tx, jobs.slots(session.namespace, host.id)))!;
+		await lockHost(session.scope, transaction, host);
+		await checkCapacity(session.scope, transaction, host);
+		const registered = (await one(transaction, jobs.slots(session.namespace, host.id)))!;
 		let room = Math.min(options.limit, registered.limit - registered.active);
 		if (room <= 0) return taken;
 		const lineage = registered.compute as placement.BoundaryType[];
@@ -221,11 +224,11 @@ async function runTakeBatch(
 		};
 		// Leaves with ready work in this host's lanes, and the tree above them. Capacity is locked only for as many
 		// jobs as the leaves hold, so an idle namespace locks nothing.
-		const found = await frontier(tx, session.namespace, definitions.map(lane), finalizer, room, hashes);
+		const found = await frontier(transaction, session.namespace, definitions.map(lane), finalizer, room, hashes);
 		if (found === undefined) return taken;
 		room = Math.min(room, found.tree.root.ready);
 		if (room <= 0) return taken;
-		const units = await lockUnits(session.scope, tx, lineage, room, options.wait === false);
+		const units = await lockUnits(session.scope, transaction, lineage, room, options.wait === false);
 		for (const held of units.values()) room = Math.min(room, held.length);
 		if (room <= 0) return taken;
 		const picks = { count: session.picks };
@@ -233,13 +236,13 @@ async function runTakeBatch(
 			...await fairBatch({
 				store: session.scope,
 				units,
-				tx,
+				tx: transaction,
 				lanes: definitions.map(lane),
 				filter,
 				room,
 				sweep: session.fairness,
 				picks,
-				take: (candidate) => session.takeOne(tx, host, candidate),
+				take: (candidate) => session.takeOne(transaction, host, candidate),
 			}, found),
 		);
 		session.picks = picks.count;
@@ -252,20 +255,20 @@ async function runAllocate(session: StoreSession, claim: Claim, provider: string
 	if (!provider.trim() || provider.length > 128) {
 		throw new RangeError('Expected a provider name of 1 to 128 characters.');
 	}
-	return await session.transaction(async (tx) => {
-		await session.guard(tx, claim);
-		const saved = await one(tx, allocations.attempt(session.namespace, claim));
+	return await session.transaction(async (transaction) => {
+		await session.guard(transaction, claim);
+		const saved = await one(transaction, allocations.attempt(session.namespace, claim));
 		if (saved) {
 			if (saved.provider !== provider || saved.stopped !== null) throw new ExecutionError('allocation_conflict');
 			return saved.id;
 		}
 		const host = await one(
-			tx,
+			transaction,
 			hosts.lineage(session.namespace, { id: claim.hostId, generation: claim.hostGeneration }),
 		);
 		const owners = (host!.compute as placement.BoundaryType[]).filter((node) => node.capacity !== undefined);
 		if (!owners.length) throw new ExecutionError('capacity_required');
-		const units = await rows(tx, allocations.units(session.namespace, claim));
+		const units = await rows(transaction, allocations.units(session.namespace, claim));
 		if (
 			units.length !== owners.length ||
 			owners.some((owner) => !units.some((unit) => unit.owner === capacity.node(owner.id)))
@@ -273,8 +276,8 @@ async function runAllocate(session: StoreSession, claim: Claim, provider: string
 			throw new ExecutionError('capacity_busy');
 		}
 		const id = crypto.randomUUID();
-		await exec(tx, allocations.record(session.namespace, id, provider, claim, owners));
-		await exec(tx, allocations.reserve(session.namespace, id, claim));
+		await exec(transaction, allocations.record(session.namespace, id, provider, claim, owners));
+		await exec(transaction, allocations.reserve(session.namespace, id, claim));
 		return id;
 	});
 }
@@ -295,14 +298,14 @@ async function runConfirmStopped(session: StoreSession, { id, provider, evidence
 	if (!evidence.trim() || evidence.length > 512) {
 		throw new RangeError('Expected a stop receipt of 1 to 512 characters.');
 	}
-	await session.transaction(async (tx) => {
-		const saved = await one(tx, allocations.receipt(session.namespace, id));
+	await session.transaction(async (transaction) => {
+		const saved = await one(transaction, allocations.receipt(session.namespace, id));
 		if (!saved || saved.provider !== provider || (saved.evidence !== null && saved.evidence !== evidence)) {
 			throw new ExecutionError('allocation_conflict');
 		}
 		if (saved.evidence !== null) return;
-		await exec(tx, allocations.stop(session.namespace, id, evidence));
-		await exec(tx, allocations.release(session.namespace, id));
+		await exec(transaction, allocations.stop(session.namespace, id, evidence));
+		await exec(transaction, allocations.release(session.namespace, id));
 	});
 }
 export {

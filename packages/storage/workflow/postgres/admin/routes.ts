@@ -340,7 +340,7 @@ function failure(error: unknown): Response {
 
 /**
  * Serve a route list as a Web Fetch handler. Paths are matched exactly, so mount the handler under a prefix with a
- * framework that strips the prefix, such as Hono's `app.mount('/admin', handler)`.
+ * framework that strips the prefix, such as Hono 5 with `app.all('/admin/*', mount(handler))` from `hono/mount`.
  */
 export function handler(list: readonly RouteType[], access: AccessType): (request: Request) => Promise<Response> {
 	return async (request) => {

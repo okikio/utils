@@ -1,15 +1,16 @@
 /** Real PostgreSQL claims, ancestor budgets, restart inheritance and fencing. @module */
+import { databaseUrl } from './fixtures/database.ts';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import postgresjs from 'postgres';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { encode, identity } from '@okikio/workflow/execution';
 import { Policy, Program, Work } from './scenarios/execution.ts';
 import { Engine } from './scenarios/events.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('Placement checks requires an explicit disposable PostgreSQL database.');
+const url = databaseUrl();
 const sql = postgresjs(url, { max: 8, onnotice() {} });
 before(async () => {
 	await postgres.migrate({ database: sql });
@@ -47,7 +48,7 @@ describe('durable nested placement', () => {
 					policy,
 					scope: 'placement',
 					key: String(index),
-					location: workflow.placement.on({ id: index < 34 ? 'elsewhere' : 'a', generation: 1 }),
+					location: placement.on({ id: index < 34 ? 'elsewhere' : 'a', generation: 1 }),
 				}),
 			);
 		}
@@ -81,7 +82,7 @@ describe('durable nested placement', () => {
 				policy: Policy,
 				scope: 'race',
 				key,
-				location: workflow.placement.within({ id: 'container', generation: 1 }),
+				location: placement.within({ id: 'container', generation: 1 }),
 			});
 		}
 		const join = (id: string) =>
@@ -107,7 +108,7 @@ describe('durable nested placement', () => {
 			key: 'same',
 		};
 		await store.accept(request);
-		await expect(store.accept({ ...request, location: workflow.placement.within({ id: 'pod', generation: 1 }) }))
+		await expect(store.accept({ ...request, location: placement.within({ id: 'pod', generation: 1 }) }))
 			.rejects.toMatchObject({ code: 'admission_conflict' });
 	});
 
@@ -142,13 +143,13 @@ describe('durable nested placement', () => {
 				fingerprint: 'child',
 				definition: identity(Program),
 				input: encode({ mode: 'parallel' }, 1024),
-				location: workflow.placement.within({ id: 'pod', generation: 1 }),
+				location: placement.within({ id: 'pod', generation: 1 }),
 			});
 			await store[Symbol.asyncDispose]();
 			await using restored = postgres.open({ database: sql, namespace });
 			const child = (await restored.activate(coordinator, [identity(Program)]))!;
 			expect(child).toBeDefined();
-			expect(child.location).toEqual(workflow.placement.within({ id: 'pod', generation: 1 }));
+			expect(child.location).toEqual(placement.within({ id: 'pod', generation: 1 }));
 			await restored.instruction(child, {
 				type: 'activity',
 				path: '0',

@@ -5,7 +5,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import { attempts, hosts, jobs, runs } from '../schema/mod.ts';
 import { after, clock, keyed, live } from './shared.ts';
 import { room } from './capacity.ts';
@@ -26,7 +26,7 @@ export function add(job: sql.InsertRow<typeof jobs.columns, never>) {
 /** Read the host's placement and policy with its free slots while the claim holds the registration lock. */
 export function slots(namespace: string, host: string) {
 	const running = sql.aggregate(
-		sql.select({ count: sql.fn.count() }).from(jobs).where(
+		sql.select({ count: fn.count() }).from(jobs).where(
 			j.namespace.eq(h.namespace),
 			j.host.eq(h.id),
 			j.host_generation.eq(h.generation),
@@ -88,7 +88,7 @@ export function candidates(
 		run: j.run,
 		leaf: j.leaf,
 		cost: j.cost,
-		head: sql.fn.epochMilliseconds(j.available),
+		head: fn.epochMilliseconds(j.available),
 		constraints: j.constraints,
 	}).from(jobs).join(
 		runs,
@@ -114,7 +114,7 @@ export function candidates(
 			sql.or(j.affinity.isNull(), json.within(j.affinity, sql.value(host.affinity, types.jsonb()))),
 			room(j.location),
 			...(host.leaf === undefined ? [] : [j.leaf.eq(host.leaf)]),
-			...(host.before === undefined ? [] : [sql.fn.epochMilliseconds(j.available).lt(host.before)]),
+			...(host.before === undefined ? [] : [fn.epochMilliseconds(j.available).lt(host.before)]),
 		).orderBy(...order).limit(host.limit ?? 32).for({
 			of: host.wait === false ? [jobs, runs] : [runs],
 			skipLocked: true,
@@ -155,7 +155,7 @@ export function claim(
 		sequence: claim.sequence,
 		host: claim.host,
 		host_generation: claim.hostGeneration,
-		expires: sql.fn.least(after(claim.lease), after(claim.deadline)),
+		expires: fn.least(after(claim.lease), after(claim.deadline)),
 		deadline: after(claim.deadline),
 	}).where(j.namespace.eq(namespace), j.id.eq(id));
 }
@@ -185,7 +185,7 @@ export function guard(
 
 /** Extend an attempt lease from now, but never past its deadline. */
 export function extend(namespace: string, id: string, lease: number) {
-	return sql.update(jobs, { expires: sql.fn.least(j.deadline, after(lease)) }).where(
+	return sql.update(jobs, { expires: fn.least(j.deadline, after(lease)) }).where(
 		j.namespace.eq(namespace),
 		j.id.eq(id),
 	);
@@ -200,7 +200,7 @@ export function at(namespace: string, run: string, path: string) {
 export type ScopeType = { readonly prefix: string } | { readonly ordinary: true };
 
 function covered(scope: ScopeType): sql.Expr<boolean, typeof jobs.key> {
-	return 'prefix' in scope ? sql.fn.startsWith(j.path, scope.prefix) : sql.not(j.finalizer);
+	return 'prefix' in scope ? fn.startsWith(j.path, scope.prefix) : sql.not(j.finalizer);
 }
 
 /** End the running attempts of revoked jobs: a race's losing branch, or every ordinary job of a finished run. */

@@ -15,7 +15,7 @@ import {
 import type { AdmissionType, AttemptType, Claim, HostType, IdentityType, ReferenceType } from '@okikio/workflow';
 import { allocations, capacity, cleanups, hosts, jobs, runs, shared } from './statements/mod.ts';
 import { type ReceiptType, type WriteOptions } from './store.ts';
-import { exec, type Native, one, reserve, rows, RunSchema, type RunType, type Tx } from './queries.ts';
+import { exec, type Native, one, reserve, rows, RunSchema, type RunType, transactions, type Tx } from './queries.ts';
 import { place, type PlaceOptionsType } from './fairness.ts';
 
 /** What the shared store functions need from one store view: its namespace and its instrument. */
@@ -43,8 +43,8 @@ export function referenceOf(
  * Read and validate one namespace-owned row; mutating callers request its update lock before
  * dependent writes.
  */
-export async function readRun(store: StoreScopeType, tx: Native, id: string, lock = false): Promise<RunType> {
-	const found = await one(tx, runs.run(store.namespace, id, lock));
+export async function readRun(store: StoreScopeType, transaction: Native, id: string, lock = false): Promise<RunType> {
+	const found = await one(transaction, runs.run(store.namespace, id, lock));
 	if (!found) throw new ExecutionError('not_found');
 	return RunSchema.parse(found);
 }
@@ -60,7 +60,7 @@ export async function readRun(store: StoreScopeType, tx: Native, id: string, loc
  */
 export async function acceptQueued(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	input: AdmissionType,
 	parent?: RunType,
 	relation?: 'child' | 'successor',
@@ -85,14 +85,17 @@ export async function acceptQueued(
 	);
 	const policyhash = await fingerprint(policy);
 	const keyed = { scope, kind: contract.kind, definition: contract.id, key: input.key };
-	let found = await one(tx, runs.keyed(store.namespace, keyed));
+	let found = await one(transaction, runs.keyed(store.namespace, keyed));
 	const id = crypto.randomUUID();
 	if (!found && !parent) {
-		await exec(tx, shared.named(JSON.stringify([store.namespace, policy.id, policy.version]), shared.keys.usage));
+		await exec(
+			transaction,
+			shared.named(JSON.stringify([store.namespace, policy.id, policy.version]), shared.keys.usage),
+		);
 	}
 	const reservation = reserve(policy, contract);
 	const inserted = found ? undefined : await one(
-		tx,
+		transaction,
 		runs.admit({
 			namespace: store.namespace,
 			id,
@@ -116,8 +119,11 @@ export async function acceptQueued(
 		}),
 	);
 	// Without an insert, this key was saved before, or by a transaction that committed while this one waited.
-	found ??= inserted ? undefined : await one(tx, runs.keyed(store.namespace, keyed));
+	found ??= inserted ? undefined : await one(transaction, runs.keyed(store.namespace, keyed));
 	if (found) {
+		// This includes a concurrent plain submission that won the unique index while we waited.
+		// A job that can already be running cannot depend on application rows we just created.
+		if (transactions.get(transaction)?.mode === 'submit') throw new ExecutionError('admission_conflict');
 		if (
 			found.fingerprint !== digest ||
 			await fingerprint(found.location ?? null) !== await fingerprint(location ?? null) ||
@@ -129,7 +135,7 @@ export async function acceptQueued(
 	if (!parent) {
 		// Charge a family's root reservation once while any member is live, including after root completion.
 		// The counts include the run just inserted.
-		const current = (await one(tx, runs.usage(store.namespace, policy)))!;
+		const current = (await one(transaction, runs.usage(store.namespace, policy)))!;
 		if (
 			current.roots > policy.limits.pendingRoots ||
 			current.successors > policy.limits.reservedSuccessors ||
@@ -144,24 +150,24 @@ export async function acceptQueued(
 			!allowed || parent.successors >= allowed.maximum ||
 			!allowed.choices.some((entry) => address(entry) === address(contract))
 		) throw new ExecutionError('successor_capacity');
-		await exec(tx, runs.addSuccessor(store.namespace, parent.id));
+		await exec(transaction, runs.addSuccessor(store.namespace, parent.id));
 	} else {
 		const owner = policy.workflows.find((entry) =>
 			entry.definition.id === parent.definition && entry.definition.version === parent.version
 		);
 		const allowed = owner?.children.find((entry) => address(entry.definition) === address(contract));
 		// The count includes the child just inserted.
-		const prior = (await one(tx, runs.children(store.namespace, parent.id, contract)))!.count - 1;
+		const prior = (await one(transaction, runs.children(store.namespace, parent.id, contract)))!.count - 1;
 		if (!owner || !allowed || parent.children >= owner.maximumChildren || prior >= allowed.maximum) {
 			throw new ExecutionError('child_capacity');
 		}
-		await exec(tx, runs.addChild(store.namespace, parent.id));
+		await exec(transaction, runs.addChild(store.namespace, parent.id));
 	}
-	const saved = await readRun(store, tx, id);
+	const saved = await readRun(store, transaction, id);
 	if (contract.kind === 'activity') {
 		await saveJob(
 			store,
-			tx,
+			transaction,
 			saved,
 			'root',
 			contract,
@@ -177,8 +183,13 @@ export async function acceptQueued(
 }
 
 /** All retained event and report data shares the run's explicit history budget. */
-export async function checkBudget(store: StoreScopeType, tx: Tx, run: RunType, additional: number): Promise<void> {
-	const used = (await one(tx, shared.history(store.namespace, run.id)))!.bytes;
+export async function checkBudget(
+	store: StoreScopeType,
+	transaction: Tx,
+	run: RunType,
+	additional: number,
+): Promise<void> {
+	const used = (await one(transaction, shared.history(store.namespace, run.id)))!.bytes;
 	if (used + additional > run.policy.limits.historyBytes) throw new ExecutionError('history_limit');
 }
 
@@ -189,18 +200,20 @@ export async function checkBudget(store: StoreScopeType, tx: Tx, run: RunType, a
  */
 export async function lockHost(
 	store: StoreScopeType,
-	tx: Native,
+	transaction: Native,
 	host: HostType,
 	mode: 'share' | 'update' = 'share',
 ): Promise<void> {
-	const path = await one(tx, hosts.lineage(store.namespace, host));
+	const path = await one(transaction, hosts.lineage(store.namespace, host));
 	if (!path) throw new ExecutionError('stale_claim');
 	// Lock ancestors root first, before the host row, matching registration lock order.
 	for (const node of path.compute as placement.BoundaryType[]) {
-		const current = await one(tx, hosts.nodeShare(store.namespace, node.id));
+		const current = await one(transaction, hosts.nodeShare(store.namespace, node.id));
 		if (current?.generation !== node.generation) throw new ExecutionError('stale_claim');
 	}
-	if ((await rows(tx, hosts.guard(store.namespace, host, mode))).length !== 1) throw new ExecutionError('stale_claim');
+	if ((await rows(transaction, hosts.guard(store.namespace, host, mode))).length !== 1) {
+		throw new ExecutionError('stale_claim');
+	}
 }
 
 /**
@@ -210,11 +223,11 @@ export async function lockHost(
  */
 export async function lockPlacement(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	lineage: readonly placement.BoundaryType[],
 ): Promise<void> {
 	for (const node of lineage) {
-		await exec(tx, shared.named(JSON.stringify([store.namespace, node.id]), shared.keys.placement));
+		await exec(transaction, shared.named(JSON.stringify([store.namespace, node.id]), shared.keys.placement));
 	}
 }
 
@@ -239,7 +252,7 @@ export type UnitsType = ReadonlyMap<string, readonly number[]>;
  */
 export async function lockUnits(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	lineage: readonly placement.BoundaryType[],
 	limit: number,
 	skip: boolean,
@@ -248,10 +261,13 @@ export async function lockUnits(
 	for (const node of lineage) {
 		if (node.capacity === undefined) continue;
 		const owner = capacity.node(node.id);
-		const locked = await lockFree(store, tx, owner, limit, true);
-		if (locked.length === 0 && (await one(tx, capacity.available(store.namespace, owner, capacity.slot)))!.count > 0) {
+		const locked = await lockFree(store, transaction, owner, limit, true);
+		if (
+			locked.length === 0 &&
+			(await one(transaction, capacity.available(store.namespace, owner, capacity.slot)))!.count > 0
+		) {
 			if (skip) throw new ExecutionError('capacity_busy');
-			locked.push(...await lockFree(store, tx, owner, limit, false));
+			locked.push(...await lockFree(store, transaction, owner, limit, false));
 		}
 		units.set(owner, locked);
 		limit = Math.min(limit, locked.length);
@@ -265,15 +281,21 @@ export async function lockUnits(
  * look free under the lock, because PostgreSQL rechecks the job test against that older snapshot. A new statement
  * sees the commit, so each batch is confirmed and the rejected units are replaced by skipping, never waiting, passes.
  */
-async function lockFree(store: StoreScopeType, tx: Tx, owner: string, limit: number, skip: boolean): Promise<number[]> {
+async function lockFree(
+	store: StoreScopeType,
+	transaction: Tx,
+	owner: string,
+	limit: number,
+	skip: boolean,
+): Promise<number[]> {
 	const locked: number[] = [];
 	for (let pass = 0; pass < 4 && locked.length < limit; pass++, skip = true) {
 		const taken = (await rows(
-			tx,
+			transaction,
 			capacity.take(store.namespace, owner, capacity.slot, limit - locked.length, skip, locked),
 		)).map((row) => row.unit);
 		if (taken.length === 0) break;
-		const free = (await rows(tx, capacity.confirm(store.namespace, owner, capacity.slot, taken))).map((row) =>
+		const free = (await rows(transaction, capacity.confirm(store.namespace, owner, capacity.slot, taken))).map((row) =>
 			row.unit
 		);
 		locked.push(...free);
@@ -289,18 +311,18 @@ async function lockFree(store: StoreScopeType, tx: Tx, owner: string, limit: num
  */
 export async function lockBorrow(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	session: placement.BorrowType,
 ): Promise<number | undefined> {
 	const owner = capacity.session(session.id);
 	for (let pass = 0, except: number[] = []; pass < 4; pass++) {
 		const taken = await one(
-			tx,
+			transaction,
 			capacity.take(store.namespace, owner, capacity.borrow, 1, true, except, session.borrows),
 		);
 		if (!taken) return undefined;
 		const free = await one(
-			tx,
+			transaction,
 			capacity.confirm(store.namespace, owner, capacity.borrow, [taken.unit], session.borrows),
 		);
 		if (free) return free.unit;
@@ -313,24 +335,29 @@ export async function lockBorrow(
  * Make sure a session has a unit row for each of its `borrows`, so a claim only has to lock one. Units are made on
  * demand, so a session needs no registration. Rows above a lower `borrows` stay but no longer admit work.
  */
-export async function saveBorrows(store: StoreScopeType, tx: Tx, session: placement.BorrowType): Promise<void> {
+export async function saveBorrows(
+	store: StoreScopeType,
+	transaction: Tx,
+	session: placement.BorrowType,
+): Promise<void> {
 	const owner = capacity.session(session.id);
-	const present = (await one(tx, capacity.present(store.namespace, owner, capacity.borrow, session.borrows)))!.count;
+	const present =
+		(await one(transaction, capacity.present(store.namespace, owner, capacity.borrow, session.borrows)))!.count;
 	if (present < session.borrows) {
-		await exec(tx, capacity.grow(store.namespace, owner, capacity.borrow, 0, session.borrows));
+		await exec(transaction, capacity.grow(store.namespace, owner, capacity.borrow, 0, session.borrows));
 	}
 }
 
 /** Hold a locked session borrow for a claimed job. */
 export async function holdBorrow(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	session: placement.BorrowType,
 	unit: number,
 	claim: Pick<Claim, 'jobId' | 'generation'>,
 ): Promise<void> {
 	await exec(
-		tx,
+		transaction,
 		capacity.hold(store.namespace, capacity.session(session.id), capacity.borrow, unit, {
 			id: claim.jobId,
 			generation: claim.generation,
@@ -341,14 +368,14 @@ export async function holdBorrow(
 /** Hold the first locked unit of each owner for each claimed job, in claim order. Unused locked units stay free. */
 export async function holdUnits(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	units: UnitsType,
 	claims: readonly Pick<Claim, 'jobId' | 'generation'>[],
 ): Promise<void> {
 	for (const [owner, locked] of units) {
 		for (const [index, claim] of claims.entries()) {
 			await exec(
-				tx,
+				transaction,
 				capacity.hold(store.namespace, owner, capacity.slot, locked[index]!, {
 					id: claim.jobId,
 					generation: claim.generation,
@@ -364,28 +391,28 @@ export async function holdUnits(
  */
 export async function syncUnits(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	node: placement.BoundaryType,
 	replaced: boolean,
 ): Promise<void> {
 	const owner = capacity.node(node.id);
 	const total = node.capacity ?? 0;
 	if (replaced) {
-		if (await one(tx, allocations.displaced(store.namespace, owner, total))) {
+		if (await one(transaction, allocations.displaced(store.namespace, owner, total))) {
 			throw new ExecutionError('allocation_active');
 		}
-		await exec(tx, capacity.clear(store.namespace, owner));
+		await exec(transaction, capacity.clear(store.namespace, owner));
 	}
-	await exec(tx, capacity.shrink(store.namespace, owner, capacity.slot, total));
+	await exec(transaction, capacity.shrink(store.namespace, owner, capacity.slot, total));
 	// Insert in chunks, so a large capacity stays under the bind-parameter limit of one statement.
 	for (let from = 0; from < total; from += 1024) {
-		await exec(tx, capacity.grow(store.namespace, owner, capacity.slot, from, Math.min(total, from + 1024)));
+		await exec(transaction, capacity.grow(store.namespace, owner, capacity.slot, from, Math.min(total, from + 1024)));
 	}
 }
 
 /** Check this worker's free slots one at a time. Release the slot-check lock before running activity code. */
-export async function checkCapacity(store: StoreScopeType, tx: Tx, host: HostType): Promise<void> {
-	await exec(tx, shared.named(JSON.stringify([store.namespace, host.id]), shared.keys.capacity));
+export async function checkCapacity(store: StoreScopeType, transaction: Tx, host: HostType): Promise<void> {
+	await exec(transaction, shared.named(JSON.stringify([store.namespace, host.id]), shared.keys.capacity));
 }
 
 /**
@@ -394,7 +421,7 @@ export async function checkCapacity(store: StoreScopeType, tx: Tx, host: HostTyp
  */
 export async function saveJob(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	run: RunType,
 	path: string,
 	definition: IdentityType,
@@ -407,17 +434,17 @@ export async function saveJob(
 ): Promise<string> {
 	const id = crypto.randomUUID();
 	const location = placement.intersect(run.location, selection);
-	if (location?.session !== undefined) await saveBorrows(store, tx, location.session);
+	if (location?.session !== undefined) await saveBorrows(store, transaction, location.session);
 	// Session work is class `continue`: the session already holds its borrow, so it never waits behind first jobs.
 	const placed = await place(
 		store.namespace,
-		tx,
+		transaction,
 		run,
 		definition,
 		location?.session === undefined ? fair : { ...fair, start: false },
 	);
 	await exec(
-		tx,
+		transaction,
 		jobs.add({
 			namespace: store.namespace,
 			id,
@@ -446,14 +473,14 @@ export async function saveJob(
  */
 export async function readReceipt<Input, Value>(
 	store: StoreScopeType,
-	tx: Tx,
+	transaction: Tx,
 	claim: Claim,
 	options: WriteOptions<Input, Value>,
 	expected?: ReturnType<typeof encode>,
 ): Promise<ReceiptType<Value> | undefined> {
 	if (!options.key.trim() || options.key.length > 512) throw new ExecutionError('receipt_key');
 	const digest = await fingerprint(options.input);
-	const saved = await one(tx, cleanups.receipt(store.namespace, claim.jobId, options.key));
+	const saved = await one(transaction, cleanups.receipt(store.namespace, claim.jobId, options.key));
 	if (!saved) return;
 	if (saved.fingerprint !== digest || saved.contract !== (options.contract ?? options.key)) {
 		throw new ExecutionError('receipt_conflict');

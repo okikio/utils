@@ -7,22 +7,29 @@
  * Both the Fetch handler and the endpoint declarations use the same readers. The host validates the caller's permission,
  * supplies the actor for the audit, and binds the workflow namespace. A request cannot select either identity.
  * A 409 response means the operator should read the latest run state before retrying.
-
  *
  * @example
  * ```ts
  * import { Hono } from 'hono';
+ * import { mount as mountHandler } from 'hono/mount';
  * import * as postgres from '@okikio/storage/workflow/postgres';
  * import * as admin from '@okikio/storage/workflow/postgres/admin';
  *
- * const store = postgres.open({ database, namespace: 'imports' });
- * const inspector = postgres.inspector({ database, namespace: 'imports' });
- * const app = new Hono();
- * // Hono strips `/admin`, so the handler sees `/scopes`, `/runs/cancel` and so on.
- * app.mount('/admin', admin.handler(admin.routes({ inspector, store }), {
- *   authorize: (request, permission) => session(request).can(permission),
- *   actor: (request) => session(request).user,
- * }));
+ * // Supply the application's PostgreSQL pool and authenticated session lookup.
+ * export function mount(
+ *   database: import('postgres').Sql,
+ *   session: (request: Request) => { user: string; can(permission: admin.PermissionType): boolean },
+ * ) {
+ *   const store = postgres.open({ database, namespace: 'imports' });
+ *   const inspector = postgres.inspector({ database, namespace: 'imports' });
+ *   const app = new Hono();
+ *   // Hono strips `/admin`, so the handler sees `/scopes`, `/runs/cancel` and so on.
+ *   app.all('/admin/*', mountHandler(admin.handler(admin.routes({ inspector, store }), {
+ *     authorize: (request, permission) => session(request).can(permission),
+ *     actor: (request) => session(request).user,
+ *   })));
+ *   return app;
+ * }
  * ```
  *
  * @module

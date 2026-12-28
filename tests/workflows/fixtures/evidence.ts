@@ -1,4 +1,5 @@
 /** Retain fresh receipts for each fault-injection run; never replace earlier local evidence. @module */
+import { env as hostEnv } from 'node:process';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,14 +48,14 @@ export async function until(read: () => Promise<boolean>, condition: string, mil
 /** Own one Deno host. Teardown joins process death and keeps diagnostics even when the test fails. */
 export async function host(receipt: Awaited<ReturnType<typeof evidence>>, bind = '127.0.0.1') {
 	const started = performance.now();
-	const child: ChildProcess = spawn(process.env.DENO_BIN ?? 'deno', [
+	const child: ChildProcess = spawn(hostEnv.DENO_BIN ?? 'deno', [
 		'run',
 		'--frozen',
 		'--allow-read',
 		'--allow-env',
 		'--allow-net',
 		'tests/workflows/scenarios/streaming/load.ts',
-	], { env: { ...process.env, STREAM_BIND: bind }, stdio: ['ignore', 'pipe', 'pipe'] });
+	], { env: { ...hostEnv, STREAM_BIND: bind }, stdio: ['ignore', 'pipe', 'pipe'] });
 	let diagnostics = '', output = '';
 	child.stderr!.on('data', (chunk) => {
 		diagnostics = (diagnostics + String(chunk)).slice(-65536);

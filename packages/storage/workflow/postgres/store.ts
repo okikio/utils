@@ -7,7 +7,7 @@ import { type Source } from './connection.ts';
 import type { DeliveryType, FanoutType } from './fanout.ts';
 import type { KeyPolicyType, ScopePolicyType } from './limits.ts';
 import type { AuditType, CancelFilterType, CancelResultType } from './controls.ts';
-import type { DefinitionType, ReferenceType } from '@okikio/workflow';
+import type { Client, DefinitionType, InputType, PolicyType, ReferenceType, SubmitType } from '@okikio/workflow';
 
 /**
  * A provider may still own these compute units. The worker may already be gone.
@@ -92,6 +92,50 @@ export interface PruneResult {
 	readonly families: number;
 	/** Another eligible family or a partly pruned family remains; concurrent maintenance can change this hint. */
 	readonly more: boolean;
+}
+
+/**
+ * Name one operation before any SQL runs. Include the operation and version in key.
+ * Keep input stable on retry and include every value that affects the write.
+ */
+export interface JobRequest<Input> extends SubmitType {
+	/** Durable request data, independent of the job input derived from the saved row. */
+	readonly input: Input;
+}
+
+/** Borrow the transaction for this callback only. Await all work before returning. */
+export interface JobTransaction<T, Input> {
+	/** Native Postgres.js transaction or the SQL executor on another adapter. */
+	readonly tx: T;
+	/** Snapshot of the request data used to recognize retries. */
+	readonly input: Input;
+	/** Queue one job using the request scope, key and scheduling options. */
+	submit<D extends DefinitionType>(definition: D, input: InputType<D>): Promise<ReferenceType>;
+}
+
+/** Use in(tx) to join a caller-owned transaction, or transaction to let this client own it. */
+export interface Jobs<T> extends Client {
+	/**
+	 * Save application SQL, one job and the callback's durable result together.
+	 * A matching retry returns the stored result until the run is pruned. Changed input
+	 * or policy raises admission_conflict. The same error prevents a new application
+	 * write from attaching to a previously submitted job without a saved answer.
+	 * Use different keys for different operations.
+	 * Keep the callback short. PostgreSQL limits a lock wait to two seconds, a statement
+	 * to five seconds and the transaction to ten seconds after checkout.
+	 * Let failures escape. Failed submissions also abort when caught in the callback.
+	 * On an uncertain commit, retry the identical request. Never perform remote writes here.
+	 */
+	transaction<Input, Result>(
+		request: JobRequest<Input>,
+		work: (context: JobTransaction<T, Input>) => Promise<Result>,
+	): Promise<Result>;
+}
+
+/** A store returned by open, with a client factory bound to the same database. */
+export interface JobStore<T = Transaction> extends Store<T> {
+	/** Create one reusable client for jobs with the same retry and storage limits. */
+	jobs(policy: PolicyType): Jobs<T>;
 }
 
 /**

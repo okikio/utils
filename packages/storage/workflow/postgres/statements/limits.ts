@@ -16,7 +16,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import { constraints, jobs, scopes } from '../schema/mod.ts';
 import { clock, withinPaths } from './shared.ts';
 import type { Temporal } from '@okikio/duration/temporal';
@@ -33,13 +33,13 @@ const bands = [1, 2, 3, 4, 5] as const;
 
 /** How far the next start allowed by a rate is ahead of now, in milliseconds; 0 when the rate is idle. */
 function wait<O extends string>(tat: sql.Expr<Temporal.Instant | null, O>) {
-	const next = sql.fn.greatest(sql.coalesce(tat, now), now);
-	return sql.subtract(sql.fn.epochMilliseconds(next), sql.fn.epochMilliseconds(now)) as sql.Expr<number, never>;
+	const next = fn.greatest(sql.coalesce(tat, now), now);
+	return sql.subtract(fn.epochMilliseconds(next), fn.epochMilliseconds(now)) as sql.Expr<number, never>;
 }
 
 /** The record of one start: the rate's theoretical arrival time moves `emission` ms past `max(tat, now)`. */
 function spent<O extends string>(tat: sql.Expr<Temporal.Instant | null, O>, emission: number) {
-	return sql.later(sql.fn.greatest(sql.coalesce(tat, now), now), emission) as sql.Expr<Temporal.Instant, never>;
+	return sql.later(fn.greatest(sql.coalesce(tat, now), now), emission) as sql.Expr<Temporal.Instant, never>;
 }
 
 /** Read policies and current waits for selected paths or a bounded namespace sample. A full sample may omit pauses. */
@@ -68,7 +68,7 @@ export function lockScope(namespace: string, path: string) {
 export function scopeActive(namespace: string, scope: string) {
 	// A namespace limit counts all live claims regardless of band or leaf.
 	if (scope === '') {
-		return sql.select({ count: sql.fn.count() }).from(jobs).where(
+		return sql.select({ count: fn.count() }).from(jobs).where(
 			j.namespace.eq(namespace),
 			j.state.eq('claimed'),
 			j.expires.gt(clock),
@@ -76,9 +76,9 @@ export function scopeActive(namespace: string, scope: string) {
 	}
 	const under = bands.flatMap((band) => [
 		j.leaf.eq(`band:${band}/${scope}`),
-		sql.fn.startsWith(j.leaf, `band:${band}/${scope}/`),
+		fn.startsWith(j.leaf, `band:${band}/${scope}/`),
 	]);
-	return sql.select({ count: sql.fn.count() }).from(jobs).where(
+	return sql.select({ count: fn.count() }).from(jobs).where(
 		j.namespace.eq(namespace),
 		j.state.eq('claimed'),
 		j.expires.gt(clock),
@@ -113,7 +113,7 @@ export function lockKey(namespace: string, key: string) {
 
 /** Live claimed jobs that name constraint `key`. */
 export function keyActive(namespace: string, key: string) {
-	return sql.select({ count: sql.fn.count() }).from(jobs).where(
+	return sql.select({ count: fn.count() }).from(jobs).where(
 		j.namespace.eq(namespace),
 		j.state.eq('claimed'),
 		j.expires.gt(clock),

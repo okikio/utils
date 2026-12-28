@@ -12,6 +12,7 @@ import postgresjs from 'postgres';
 import type { Sql } from 'postgres';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { Parent, Policy, ReceiptSchema } from '../../fixtures/nested/contract.ts';
 import { scratch } from '../fixtures/evidence.ts';
 import * as images from '../../fixtures/images.ts';
@@ -122,7 +123,7 @@ for (const kind of ['thread', 'process'] as const) {
 		expect(b!.finished).toBe(1);
 		if (kind === 'thread') expect(a!.thread).toBeGreaterThan(0);
 		else expect(a!.thread).toBe(0);
-		const location = workflow.placement.on({ id: `${kind}:right`, generation: 1 });
+		const location = placement.on({ id: `${kind}:right`, generation: 1 });
 		const ref = await client.trigger(Parent, 'slow', { scope: 'container', key: 'restart', location });
 		await until(async () => {
 			const rows = await database`select state from utils_workflow.jobs where namespace=${namespace} order by path`;

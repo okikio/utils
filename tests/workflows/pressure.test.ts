@@ -1,4 +1,5 @@
 /** Bounded load and real process replacement, plus a locked-prefix queue regression. @module */
+import { env as hostEnv, execPath } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before, describe, it } from 'node:test';
@@ -35,10 +36,10 @@ async function until(read: () => Promise<boolean> | boolean, description: string
 }
 /** Each replacement is a fresh OS process with its own store and provider lifetimes. */
 async function start(namespace: string): Promise<ChildProcess> {
-	const child = spawn(process.execPath, ['tests/workflows/scenarios/pressure.ts'], {
+	const child = spawn(execPath, ['tests/workflows/scenarios/pressure.ts'], {
 		cwd: root,
 		stdio: ['ignore', 'pipe', 'pipe'],
-		env: { ...process.env, DATABASE_URL: databaseUrl, EXECUTION_NAMESPACE: namespace },
+		env: { ...hostEnv, DATABASE_URL: databaseUrl, EXECUTION_NAMESPACE: namespace },
 	});
 	children.add(child);
 	let ready = false, output = '', diagnostic = '';
@@ -80,7 +81,7 @@ async function kill(child: ChildProcess): Promise<void> {
 
 describe('durable queue pressure', () => {
 	before(async () => {
-		const supplied = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+		const supplied = hostEnv.UTILS_WORKFLOW_TEST_DATABASE_URL;
 		if (supplied !== undefined) databaseUrl = supplied;
 		else {
 			container = await new PostgreSqlContainer(
@@ -107,9 +108,9 @@ describe('durable queue pressure', () => {
 		}
 		const host = await store.register('prefix', [identity(Work)], Engine.id, { activations: 1, activities: 1 }, 60_000);
 		const locked = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
-		const lock = sql.begin(async (tx) => {
-			await tx`select id from utils_workflow.runs where namespace=${namespace} and id in ${
-				tx(refs.slice(0, 32).map((ref) => ref.id))
+		const lock = sql.begin(async (transaction) => {
+			await transaction`select id from utils_workflow.runs where namespace=${namespace} and id in ${
+				transaction(refs.slice(0, 32).map((ref) => ref.id))
 			} for update`;
 			locked.resolve();
 			await release.promise;

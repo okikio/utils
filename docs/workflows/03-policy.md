@@ -18,7 +18,10 @@ Construct a client with a borrowed store and an explicit policy:
 
 ```ts
 const client = workflow.client({ store, policy: ImportPolicy });
-const ref = await client.submit(Parse, input, { scope: input.scope, key: 'import:123' });
+const ref = await client.submit(Parse, input, {
+  scope: input.scope,
+  key: 'import:123',
+});
 const status = await client.get(Parse, ref);
 const result = await client.wait(Parse, ref, { signal });
 ```

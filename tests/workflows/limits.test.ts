@@ -3,6 +3,7 @@
  * racing hosts, a child scope never exceeds its parent, and settled or recovered work frees its place at once,
  * because active counts are read from the jobs table.
  */
+import { databaseUrl } from './fixtures/database.ts';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import postgresjs from 'postgres';
@@ -12,8 +13,7 @@ import { encode, identity } from '@okikio/workflow/execution';
 import { Policy, Work } from './scenarios/execution.ts';
 import { Engine } from './scenarios/events.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('Limit checks require an explicit disposable PostgreSQL database.');
+const url = databaseUrl();
 const sql = postgresjs(url, { max: 40, onnotice() {} });
 before(async () => {
 	await postgres.migrate({ database: sql });

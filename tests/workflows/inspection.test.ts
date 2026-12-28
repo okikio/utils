@@ -1,4 +1,5 @@
 /** Test operator reads against committed PostgreSQL state, including restart and retained-history gaps. */
+import { env } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before, describe, it } from 'node:test';
@@ -76,7 +77,7 @@ function setup() {
 
 describe('read-only durable execution inspection', () => {
 	before(async () => {
-		const supplied = process.env.UTILS_INSPECTION_TEST_DATABASE_URL;
+		const supplied = env.UTILS_INSPECTION_TEST_DATABASE_URL;
 		if (supplied !== undefined) databaseUrl = supplied;
 		else {
 			container = await new PostgreSqlContainer(
@@ -364,8 +365,8 @@ describe('read-only durable execution inspection', () => {
 		const ref = await client.trigger(Flow, {}, { scope: 'tenant-a', key: 'commit-order' });
 		const original = await operations.history(ref);
 		const ready = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
-		const pending = sql.begin(async (tx) => {
-			await tx`update utils_workflow.runs set paused=true,control_revision=control_revision+1 where namespace=${namespace} and id=${ref.id}`;
+		const pending = sql.begin(async (transaction) => {
+			await transaction`update utils_workflow.runs set paused=true,control_revision=control_revision+1 where namespace=${namespace} and id=${ref.id}`;
 			ready.resolve();
 			await release.promise;
 		});
@@ -382,8 +383,8 @@ describe('read-only durable execution inspection', () => {
 		const committed = await operations.history(ref, { after: original.next! });
 		expect(committed.items.map((item) => item.sequence)).toEqual(['2']);
 		expect(committed.items[0]!.control).toEqual({ paused: true, revision: 1 });
-		await expect(sql.begin(async (tx) => {
-			await tx`update utils_workflow.runs set paused=false,control_revision=control_revision+1 where namespace=${namespace} and id=${ref.id}`;
+		await expect(sql.begin(async (transaction) => {
+			await transaction`update utils_workflow.runs set paused=false,control_revision=control_revision+1 where namespace=${namespace} and id=${ref.id}`;
 			throw new Error('Rollback fixture.');
 		})).rejects.toThrow('Rollback fixture.');
 		expect((await operations.history(ref, { after: committed.next! })).items).toEqual([]);

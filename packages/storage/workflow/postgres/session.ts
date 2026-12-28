@@ -21,19 +21,18 @@ import type {
 	OutcomeType,
 	ReferenceType,
 } from '@okikio/workflow';
-import type { Database } from '@okikio/sql/postgres';
 import { type Source } from './connection.ts';
 import { cleanups, history, jobs, runs, shared } from './statements/mod.ts';
 import * as controls from './controls.ts';
 import { type FairnessOptionsType, type Receipt, type ReceiptType, type WriteOptions } from './store.ts';
 import {
-	begin,
 	exec,
 	type GuardType,
 	one,
 	RunSchema,
 	type RunType,
 	terminal,
+	transact,
 	transactions,
 	type Tx,
 } from './queries.ts';
@@ -100,12 +99,12 @@ class StoreSession {
 	 * They start after connection admission and require a responsive server. The
 	 * application owns pool queue limits and transport failure detection.
 	 */
-	transaction<Value>(callback: (tx: Tx) => Promise<Value>): Promise<Value> {
+	transaction<Value>(callback: (transaction: Tx) => Promise<Value>, mode: 'join' | 'submit' = 'join'): Promise<Value> {
 		this.assert();
-		return begin(this.database as Database, async (tx: Tx) => {
+		return transact(this.database, mode, async (transaction) => {
 			// Locks and transactions are bounded even if a caller waits inside its callback.
-			await exec(tx, shared.limits());
-			return await callback(tx);
+			await exec(transaction, shared.limits());
+			return await callback(transaction);
 		});
 	}
 	/** Accept only a live transaction opened by begin() on this exact borrowed pool. */
@@ -149,30 +148,32 @@ class StoreSession {
 	 * Take one candidate under its run lock: claim the job, start its attempt and hold its session borrow. Returns
 	 * `undefined` when another claim holds the run, the run cannot work now, or the job's session has no free borrow.
 	 */
-	async takeOne(tx: Tx, host: HostType, candidate: CandidateType): Promise<JobType | undefined> {
-		const locked = await one(tx, runs.run(this.namespace, candidate.run).for({ skipLocked: true }));
+	async takeOne(transaction: Tx, host: HostType, candidate: CandidateType): Promise<JobType | undefined> {
+		const locked = await one(transaction, runs.run(this.namespace, candidate.run).for({ skipLocked: true }));
 		if (!locked) return;
 		const run = RunSchema.parse(locked);
-		const job = await one(tx, jobs.due(this.namespace, candidate.id));
+		const job = await one(transaction, jobs.due(this.namespace, candidate.id));
 		if (
 			!job || !['waiting', 'ready', 'advancing', 'settling'].includes(run.state) ||
 			(run.control.paused && !job.finalizer)
 		) return;
 		const location = job.location == null ? undefined : placement.StoredSelectionSchema.parse(job.location);
 		// A session that is busy now passes this job over; its run lock is dropped at commit.
-		const borrow = location?.session === undefined ? undefined : await lockBorrow(this.scope, tx, location.session);
+		const borrow = location?.session === undefined
+			? undefined
+			: await lockBorrow(this.scope, transaction, location.session);
 		if (location?.session !== undefined && borrow === undefined) return;
 		const originPath = job.path.startsWith('cleanup:') ? job.path.slice(8) : job.path;
 		// Direct activity submissions have no scheduling instruction. Their admission belongs to the run.
 		const origin = run.kind === 'activity' && job.path === 'root'
 			? undefined
-			: await one(tx, history.instruction(this.namespace, run.id, originPath));
+			: await one(transaction, history.instruction(this.namespace, run.id, originPath));
 		const admission = origin?.fingerprint ?? locked.fingerprint;
 		const rules = job.rules as AttemptType;
 		const generation = job.generation + 1;
 		const sequence = job.sequence + 1;
 		await exec(
-			tx,
+			transaction,
 			jobs.claim(this.namespace, job.id, {
 				generation,
 				sequence,
@@ -182,9 +183,9 @@ class StoreSession {
 				deadline: rules.deadlineMs,
 			}),
 		);
-		await exec(tx, jobs.start(this.namespace, job.id, generation, sequence));
+		await exec(transaction, jobs.start(this.namespace, job.id, generation, sequence));
 		const claim = this.claim(run, job.id, generation, sequence, host);
-		if (borrow !== undefined) await holdBorrow(this.scope, tx, location!.session!, borrow, claim);
+		if (borrow !== undefined) await holdBorrow(this.scope, transaction, location!.session!, borrow, claim);
 		return {
 			claim,
 			ref: referenceOf(this.scope, run),
@@ -205,18 +206,18 @@ class StoreSession {
 	 * A permitted write may finish while holding them even if its lease time passes before commit.
 	 * A later write with the old permission is rejected. Keep application row locks after this check.
 	 */
-	async guard(tx: Tx, claim: Claim | undefined, activation = false): Promise<GuardType> {
+	async guard(transaction: Tx, claim: Claim | undefined, activation = false): Promise<GuardType> {
 		// Object identity proves that this view issued the claim; copied fields do not grant permission.
 		if (!claim || !this.claims.has(claim)) throw new ExecutionError('claim_binding');
-		await lockHost(this.scope, tx, { id: claim.hostId, generation: claim.hostGeneration });
-		const run = await readRun(this.scope, tx, claim.runId, true);
+		await lockHost(this.scope, transaction, { id: claim.hostId, generation: claim.hostGeneration });
+		const run = await readRun(this.scope, transaction, claim.runId, true);
 		if (run.epoch !== claim.epoch || terminal.includes(run.state) || run.state === 'blocked') {
 			throw new ExecutionError('stale_claim');
 		}
 		// A workflow activation owns the run itself. An activity attempt owns a separate job row.
 		if (activation) {
 			const valid = await one(
-				tx,
+				transaction,
 				runs.activation(this.namespace, run.id, {
 					generation: claim.generation,
 					host: claim.hostId,
@@ -227,7 +228,7 @@ class StoreSession {
 			return { run, job: undefined };
 		}
 		const job = await one(
-			tx,
+			transaction,
 			jobs.guard(this.namespace, {
 				job: claim.jobId,
 				run: run.id,
@@ -246,16 +247,16 @@ class StoreSession {
 	async control(ref: ReferenceType, input: ControlOptionsType, paused: boolean): Promise<ControlType> {
 		this.reference(ref);
 		const options = ControlOptionsSchema.parse(input);
-		return await this.transaction(async (tx) => {
-			const run = await readRun(this.scope, tx, ref.id, true);
+		return await this.transaction(async (transaction) => {
+			const run = await readRun(this.scope, transaction, ref.id, true);
 			this.matches(run, ref);
 			if (run.control.revision !== options.revision) throw new ExecutionError('control_conflict');
 			if (run.outcome !== null || terminal.includes(run.state)) throw new ExecutionError('control_closed');
 			if (run.control.paused === paused) return run.control;
 			const revision = run.control.revision + 1;
-			await exec(tx, runs.control(this.namespace, run.id, paused, revision));
+			await exec(transaction, runs.control(this.namespace, run.id, paused, revision));
 			await exec(
-				tx,
+				transaction,
 				cleanups.decide({
 					namespace: this.namespace,
 					id: crypto.randomUUID(),
@@ -287,8 +288,8 @@ class StoreSession {
 		operator?: { readonly actor: string; readonly batch: string },
 	): Promise<'requested' | 'too_late'> {
 		this.reference(ref);
-		return await this.transaction(async (tx) => {
-			const run = await readRun(this.scope, tx, ref.id, true);
+		return await this.transaction(async (transaction) => {
+			const run = await readRun(this.scope, transaction, ref.id, true);
 			this.matches(run, ref);
 			if (
 				run.state === 'settling' || terminal.includes(run.state) || run.outcome !== null || run.continuation !== null
@@ -296,7 +297,7 @@ class StoreSession {
 			const outcome: OutcomeType = { type: 'cancelled', reason: reason.slice(0, 2048) };
 			if (operator) {
 				await exec(
-					tx,
+					transaction,
 					cleanups.decide({
 						namespace: this.namespace,
 						id: crypto.randomUUID(),
@@ -308,9 +309,9 @@ class StoreSession {
 					}),
 				);
 			}
-			await exec(tx, jobs.cancelAttempts(this.namespace, run.id, outcome));
-			await exec(tx, jobs.cancel(this.namespace, run.id, outcome));
-			await exitRun(this.scope, tx, run, outcome);
+			await exec(transaction, jobs.cancelAttempts(this.namespace, run.id, outcome));
+			await exec(transaction, jobs.cancel(this.namespace, run.id, outcome));
+			await exitRun(this.scope, transaction, run, outcome);
 			return 'requested';
 		});
 	}
@@ -324,10 +325,10 @@ class StoreSession {
 	async write<Input, Value>(
 		claim: Claim | undefined,
 		options: WriteOptions<Input, Value>,
-		callback: (tx: Tx, receipt: Receipt<Value>) => Promise<ReceiptType<Value>>,
+		callback: (transaction: Tx, receipt: Receipt<Value>) => Promise<ReceiptType<Value>>,
 	): Promise<ReceiptType<Value>> {
-		return await this.transaction(async (tx) => {
-			const { run } = await this.guard(tx, claim);
+		return await this.transaction(async (transaction) => {
+			const { run } = await this.guard(transaction, claim);
 			const write = { ...options, input: decode(encode(options.input, run.policy.limits.inputBytes)) };
 			// Track issued objects, not matching shapes: a caller cannot fabricate proof of a saved write.
 			const receipts = new WeakSet<ReceiptType<Value>>();
@@ -354,7 +355,7 @@ class StoreSession {
 			const receipt: Receipt<Value> = Object.freeze({
 				get: () =>
 					admit(async () => {
-						const prior = await readReceipt(this.scope, tx, claim!, write);
+						const prior = await readReceipt(this.scope, transaction, claim!, write);
 						if (prior !== undefined) {
 							this.instrument.notice('postgres.workflow.receipt.reused', { job_id: claim?.jobId });
 							receipts.add(prior);
@@ -365,13 +366,13 @@ class StoreSession {
 					admit(async () => {
 						const wire = await codec.write(write.result, input);
 						const encoded = encode(wire, run.policy.limits.resultBytes);
-						const previous = await readReceipt(this.scope, tx, claim!, write, encoded);
+						const previous = await readReceipt(this.scope, transaction, claim!, write, encoded);
 						if (previous !== undefined) {
 							receipts.add(previous);
 							return previous;
 						}
 						await exec(
-							tx,
+							transaction,
 							cleanups.save({
 								namespace: this.namespace,
 								job: claim!.jobId,
@@ -388,7 +389,7 @@ class StoreSession {
 			});
 			let result: ReceiptType<Value>;
 			try {
-				result = await callback(tx, receipt);
+				result = await callback(transaction, receipt);
 			} finally {
 				// Close admission before waiting, so retained receipt methods cannot extend the transaction.
 				active = false;

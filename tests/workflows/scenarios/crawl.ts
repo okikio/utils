@@ -1,4 +1,5 @@
 /** Crash after a committed page but before the activity returns a result to the workflow. @module */
+import process from 'node:process';
 import { run } from '../../../examples/crawl-saved/main.ts';
 
 if (import.meta.main) {

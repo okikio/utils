@@ -104,49 +104,60 @@ import { openWebsite } from './website.ts';
 
 /** Sign in on one page, then read the account on another page through the same retained browser context. */
 export async function readProfile(): Promise<string> {
-	await using website = await openWebsite();
-	await using application = new AsyncDisposableStack();
-	const browser = application.adopt(await chromium.launch(), (value) => value.close());
+  await using website = await openWebsite();
+  await using application = new AsyncDisposableStack();
+  const browser = application.adopt(
+    await chromium.launch(),
+    (value) => value.close(),
+  );
 
-	// A browser context is an isolated cookie jar. Its definition names the value later actions borrow.
-	const Profile = resource.define<BrowserContext>()({
-		id: 'browser.profile',
-		description: 'Retain one browser login.',
-	});
-	const ProfileLive = resource.implement(Profile, {
-		async create({ ctx }) {
-			// Adopt immediately: a later acquisition failure must still close this new browser context.
-			return ctx.adopt(await browser.newContext(), (value) => value.close());
-		},
-	});
-	// This scope retains browser contexts between actions. Local defaults own renewal, bounds and cleanup.
-	await using profiles = await session.open(ProfileLive);
-	const reference = await profiles.create();
+  // A browser context is an isolated cookie jar. Its definition names the value
+  // later actions borrow.
+  const Profile = resource.define<BrowserContext>({
+    id: 'browser.profile',
+    description: 'Retain one browser login.',
+  });
+  const ProfileLive = resource.handler(Profile, async ({ ctx }) => {
+    // Register cleanup immediately in case another step fails.
+    return ctx.adopt(await browser.newContext(), (value) => value.close());
+  });
 
-	await profiles.use(reference, async (profile, action) => {
-		const page = await profile.newPage();
-		action.defer(() => page.close());
-		// A new context starts signed out. Launching Chromium alone does not establish a login.
-		const before = await page.goto(`${website.url}/account`);
-		if (before?.status() !== 401) throw new Error('A fresh profile should start signed out.');
-		await page.goto(`${website.url}/login`);
-		await page.getByRole('button', { name: 'Sign in as Ada' }).click();
-		await page.waitForURL(`${website.url}/account`);
-		// The website's response set a cookie. Closing this page leaves it in the context.
-	});
+  // This scope retains browser contexts between actions. Local defaults own
+  // renewal, bounds and cleanup.
+  await using profiles = await session.open(ProfileLive);
+  const reference = await profiles.create();
 
-	const account = await profiles.use(reference, async (profile, action) => {
-		const page = await profile.newPage();
-		action.defer(() => page.close());
-		const response = await page.goto(`${website.url}/account`);
-		if (response?.status() !== 200) throw new Error('The second action did not retain the login.');
-		// Read what the page displays, rather than reading a cookie directly.
-		return await page.getByRole('heading').innerText();
-	});
+  await profiles.use(reference, async (profile, action) => {
+    const page = await profile.newPage();
+    action.defer(() => page.close());
+    // A new context starts signed out. Launching Chromium alone does not
+    // establish a login.
+    const before = await page.goto(`${website.url}/account`);
+    if (before?.status() !== 401) {
+      throw new Error('A fresh profile should start signed out.');
+    }
+    await page.goto(`${website.url}/login`);
+    await page.getByRole('button', { name: 'Sign in as Ada' }).click();
+    await page.waitForURL(`${website.url}/account`);
+    // The website's response set a cookie. Closing this page leaves it in the
+    // context.
+  });
 
-	// Close joins both resource and temporary-page cleanup. The reference cannot reopen this login.
-	await profiles.close(reference);
-	return account;
+  const account = await profiles.use(reference, async (profile, action) => {
+    const page = await profile.newPage();
+    action.defer(() => page.close());
+    const response = await page.goto(`${website.url}/account`);
+    if (response?.status() !== 200) {
+      throw new Error('The second action did not retain the login.');
+    }
+    // Read what the page displays, rather than reading a cookie directly.
+    return await page.getByRole('heading').innerText();
+  });
+
+  // Close joins both resource and temporary-page cleanup. The reference cannot
+  // reopen this login.
+  await profiles.close(reference);
+  return account;
 }
 
 if (import.meta.main) console.log(await readProfile());
@@ -156,8 +167,8 @@ Read the calls in the order of their purpose:
 
 | Call | Why this step exists |
 | --- | --- |
-| `resource.define<BrowserContext>()(...)` | Name the kind of live value later code may borrow. It opens nothing. |
-| `resource.implement(Profile, ...)` | Supply the actual browser constructor. `ctx.adopt()` registers its close operation immediately. |
+| `resource.define<BrowserContext>(...)` | Name the kind of live value later code may borrow. It opens nothing. |
+| `resource.handler(Profile, ...)` | Supply the actual browser constructor. `ctx.adopt()` registers its close operation immediately. |
 | `session.open(ProfileLive)` | Own the retained instances and their cleanup. Local defaults supply the lifetime, lease bookkeeping and bounds. |
 | `profiles.create()` | Open one fresh browser context and return its reference. Another create opens a separate login. |
 | `profiles.use(reference, action)` | Lend that exact browser context for one action, with exclusive use by default. |
@@ -194,10 +205,11 @@ These are local starting budgets, not a deployment performance guarantee. Overri
 network or resource costs require it. For example:
 
 ```ts
-// The application has measured that each browser login is expensive, so admit only four.
+// The application has measured that each browser login is expensive, so admit
+// only four.
 await using profiles = await session.open(ProfileLive, {
-	maximum: 4,
-	policy: { idleMs: 120000 },
+  maximum: 4,
+  policy: { idleMs: 120000 },
 });
 ```
 
@@ -240,13 +252,17 @@ thread numbers. A random incarnation also rejects references from a replaced ses
 In a creation activity, capture the provider's physical host in the reference itself:
 
 ```ts
-// ctx.physicalHost comes from the trusted provider, not from untrusted activity input.
-const reference = await profiles.create({ signal: ctx.signal, host: ctx.physicalHost });
+// ctx.physicalHost comes from the trusted provider, not from untrusted activity
+// input.
+const reference = await profiles.create({
+  signal: ctx.signal,
+  host: ctx.physicalHost,
+});
 ```
 
-Later workflow calls use `workflow.placement.session(reference)`. The helper selects the exact physical host when the
+Import `{ placement }` from `@okikio/workflow` and call `placement.session(reference)`. The helper selects the exact physical host when the
 reference contains one; callers no longer pair separate saved session and host values. Pass the session policy's
-limit as `borrows`, as in `workflow.placement.session({ ...reference, borrows: policy.maximumBorrows })`, to make
+limit as `borrows`, as in `placement.session({ ...reference, borrows: policy.maximumBorrows })`, to make
 the PostgreSQL store claim at most that many jobs of the session at one time. The other jobs wait in the queue for a
 free borrow, instead of reaching the owner and failing with `busy`. The receiving activity calls
 its local `profiles.use(reference, action, { signal: ctx.signal })`. Callbacks run there; they are not serialized or

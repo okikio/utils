@@ -1,12 +1,15 @@
 /** The workflow store on an `@okikio/sql` database instead of a Postgres.js pool: here, node-postgres. @module */
+import { databaseUrl } from './fixtures/database.ts';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before, describe, it } from 'node:test';
 import type { TestContext } from 'node:test';
 import { expect } from '@std/expect';
 import pg from 'pg';
+import { Observable } from '@okikio/observables';
+import { proxy } from './fixtures/commit.ts';
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import { database } from '@okikio/sql/postgres/pg';
 import * as schema from '@okikio/schema';
 import * as storage from '@okikio/storage/workflow/postgres';
@@ -16,8 +19,7 @@ import { identity } from '@okikio/workflow/execution';
 import { Engine } from './scenarios/events.ts';
 import { Policy, Work } from './scenarios/execution.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('Workflow database checks require a disposable PostgreSQL database.');
+const url = databaseUrl();
 const pool = new pg.Pool({ connectionString: url, max: 6 });
 const db = database(pool);
 const space = sql.schema('utils_workflow_database_test');
@@ -68,33 +70,183 @@ describe('workflow store on an @okikio/sql database', { concurrency: false, time
 
 	it('commits domain SQL and its receipt together, and rolls both back', async (test) => {
 		const { namespace, store, job, options } = await fixture(test);
-		await expect(store.transaction(job.claim, options, async (tx, receipt) => {
-			await sql.execute(tx, sql.insert(notes, { id: `${namespace}:gone`, value: 'provisional' }));
+		await expect(store.transaction(job.claim, options, async (transaction, receipt) => {
+			await sql.execute(transaction, sql.insert(notes, { id: `${namespace}:gone`, value: 'provisional' }));
 			await receipt.save('first');
 			throw new Error('undo');
 		})).rejects.toThrow('undo');
-		const saved = await store.transaction(job.claim, options, async (tx, receipt) => {
-			await sql.execute(tx, sql.insert(notes, { id: `${namespace}:kept`, value: 'kept' }));
+		const saved = await store.transaction(job.claim, options, async (transaction, receipt) => {
+			await sql.execute(transaction, sql.insert(notes, { id: `${namespace}:kept`, value: 'kept' }));
 			return await receipt.save('second');
 		});
 		expect(saved.value).toBe('second');
 		const ids = await sql.rows(
 			db,
-			sql.select({ id: notes.c.id }).from(notes).where(sql.fn.startsWith(notes.c.id, `${namespace}:`)),
+			sql.select({ id: notes.c.id }).from(notes).where(fn.startsWith(notes.c.id, `${namespace}:`)),
 		);
 		expect(ids).toEqual([{ id: `${namespace}:kept` }]);
 		expect(await store.getReceipt(job.claim, options)).toEqual({ value: 'second' });
 	});
 
+	it('replays one committed answer across concurrent calls, retries and reopened clients', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = storage.open({ database: db, namespace });
+		const jobs = store.jobs(policy);
+		const key = crypto.randomUUID();
+		const request = { scope: 'database', key, input: { value: 2 } };
+		let writes = 0;
+		const save = ({ transaction }: typeof jobs) =>
+			transaction(request, async ({ tx, input, submit }) => {
+				const id = crypto.randomUUID();
+				writes++;
+				await sql.execute(tx, sql.insert(notes, { id, value: key }));
+				const job = await submit(Work, input);
+				return { id, job };
+			});
+		const pending = save(jobs);
+		const answers = Observable.from(pending);
+		const [first, second] = await Promise.all([pending, save(jobs)]);
+		const observed = [];
+		for await (const answer of answers) observed.push(answer);
+		expect(observed).toEqual([first]);
+		expect(second).toEqual(first);
+		await using reopened = storage.open({ database: db, namespace });
+		expect(await save(reopened.jobs(policy))).toEqual(first);
+		expect((await jobs.get(Work, first.job)).ref.id).toBe(first.job.id);
+		await expect(jobs.transaction({ ...request, input: { value: 3 } }, async () => {
+			throw new Error('conflicting input must never enter the callback');
+		})).rejects.toMatchObject({ code: 'admission_conflict' });
+		expect(writes).toBe(1);
+		expect(await sql.rows(db, sql.select({ id: notes.c.id }).from(notes).where(notes.c.value.eq(key))))
+			.toEqual([{ id: first.id }]);
+	});
+
+	it('does not attach a new record to a job that was submitted without a transaction result', async () => {
+		await using store = storage.open({ database: db, namespace: crypto.randomUUID() });
+		const jobs = store.jobs(policy);
+		const request = { scope: 'database', key: crypto.randomUUID(), input: { value: 3 } };
+		const original = await jobs.submit(Work, request.input, request);
+		await expect(jobs.transaction(request, async ({ tx, input, submit }) => {
+			await sql.execute(tx, sql.insert(notes, { id: request.key, value: request.key }));
+			return await submit(Work, input);
+		})).rejects.toMatchObject({ code: 'admission_conflict' });
+		expect(await sql.rows(db, sql.select({ id: notes.c.id }).from(notes).where(notes.c.id.eq(request.key))))
+			.toEqual([]);
+		expect(await jobs.submit(Work, request.input, request)).toEqual(original);
+	});
+
+	it('rolls back a failed await and a caught submission failure, then permits a new attempt', async () => {
+		await using store = storage.open({ database: db, namespace: crypto.randomUUID() });
+		const jobs = store.jobs(policy);
+		const key = crypto.randomUUID();
+		const request = { scope: 'database', key, input: { value: 1 } };
+		const row = sql.insert(notes, { id: key, value: key });
+		const failed = jobs.transaction(request, async ({ tx, submit, input }) => {
+			await sql.execute(tx, row);
+			await submit(Work, input);
+			throw new Error('cannot save');
+		});
+		await expect(Observable.from(failed).forEach(() => {})).rejects.toThrow('cannot save');
+		await expect(jobs.transaction(request, async ({ tx, submit }) => {
+			await sql.execute(tx, row);
+			await submit(Work, { value: Number.NaN }).catch(() => undefined);
+		})).rejects.toThrow();
+		await expect(jobs.transaction(request, async ({ tx }) => {
+			await sql.execute(tx, row);
+		})).rejects.toMatchObject({ code: 'submission_required' });
+		await expect(jobs.transaction(request, async ({ tx, submit, input }) => {
+			await sql.execute(tx, row);
+			await submit(Work, input);
+			await submit(Work, input).catch(() => undefined);
+		})).rejects.toMatchObject({ code: 'duplicate_submission' });
+		await expect(jobs.transaction(request, async ({ tx, input, submit }) => {
+			await sql.execute(tx, row);
+			await submit(Work, input);
+			return () => input;
+		})).rejects.toThrow();
+		const ref = await jobs.transaction(request, async ({ tx, submit }) => {
+			await sql.execute(tx, row);
+			return await submit(Work, { value: 2 });
+		});
+		expect((await jobs.get(Work, ref)).ref.id).toBe(ref.id);
+	});
+	it('recovers the saved business row after PostgreSQL commits but the reply is lost', async (test) => {
+		const upstream = new URL(url);
+		if (!['127.0.0.1', 'localhost'].includes(upstream.hostname) || upstream.searchParams.has('sslmode')) {
+			return test.skip('The COMMIT fixture only forwards a local plaintext test connection.');
+		}
+		await using fault = await proxy(upstream.hostname, Number(upstream.port || 5432));
+		upstream.hostname = '127.0.0.1';
+		upstream.port = new URL(fault.url).port;
+		const client = new pg.Pool({ connectionString: upstream.href, max: 1, ssl: false });
+		test.after(() => client.end());
+		const namespace = crypto.randomUUID();
+		await using first = storage.open({ database: database(client), namespace });
+		await using retry = storage.open({ database: db, namespace });
+		const key = crypto.randomUUID();
+		const request = { scope: 'database', key, input: { value: 7 } };
+		const save = (jobs: ReturnType<typeof first.jobs>) =>
+			jobs.transaction(request, async ({ tx, input, submit }) => {
+				const id = crypto.randomUUID();
+				await sql.execute(tx, sql.insert(notes, { id, value: key }));
+				return { id, job: await submit(Work, input) };
+			});
+		fault.arm('after');
+		await expect(save(first.jobs(policy))).rejects.toThrow();
+		expect(fault.events.at(-1)?.mode).toBe('after');
+		const recovered = await save(retry.jobs(policy));
+		expect(await sql.rows(db, sql.select({ id: notes.c.id }).from(notes).where(notes.c.value.eq(key))))
+			.toEqual([{ id: recovered.id }]);
+	});
+
+	it('rejects late submissions and the removed callback form before it can drop a write', async () => {
+		await using store = storage.open({ database: db, namespace: crypto.randomUUID() });
+		const jobs = store.jobs(policy);
+		const request = { scope: 'database', key: crypto.randomUUID(), input: { value: 1 } };
+		let later: (() => Promise<unknown>) | undefined;
+		await jobs.transaction(request, async ({ input, submit }) => {
+			later = () => submit(Work, input);
+			return await submit(Work, input);
+		});
+		await expect(later!()).rejects.toMatchObject({ code: 'transaction_closed' });
+		// @ts-expect-error JavaScript callers must migrate their fourth argument too.
+		await expect(jobs.submit(Work, request.input, request, async () => {})).rejects.toThrow('jobs.transaction');
+	});
+
+	it('rolls back the record and releases the job key when the caller fails after submission', async (test) => {
+		const { client } = await fixture(test);
+		const key = crypto.randomUUID();
+		const options = { scope: 'database', key };
+		await expect(storage.begin(db, async (transaction) => {
+			await sql.execute(transaction, sql.insert(notes, { id: key, value: 'provisional' }));
+			await client.in(transaction).submit(Work, { value: 1 }, options);
+			throw new Error('cancel save');
+		})).rejects.toThrow('cancel save');
+
+		// A surviving job would reject the changed input. A surviving record would appear in the final query.
+		const ref = await storage.begin(db, async (transaction) => {
+			await sql.execute(transaction, sql.insert(notes, { id: key, value: 'saved' }));
+			return await client.in(transaction).submit(Work, { value: 2 }, options);
+		});
+		expect((await client.get(Work, ref)).ref.id).toBe(ref.id);
+		const rows = await sql.rows(
+			db,
+			sql.select({ value: notes.c.value }).from(notes).where(fn.startsWith(notes.c.id, key)),
+		);
+		expect(rows).toEqual([{ value: 'saved' }]);
+	});
+
 	it('admits work in the caller transaction opened with begin', async (test) => {
 		const { store, client } = await fixture(test);
 		const key = crypto.randomUUID();
-		const ref = await storage.begin(db, async (tx) => {
-			await sql.execute(tx, sql.insert(notes, { id: key, value: 'with job' }));
-			return await client.in(tx).submit(Work, { value: 1 }, { scope: 'database', key });
+		const ref = await storage.begin(db, async (transaction) => {
+			await sql.execute(transaction, sql.insert(notes, { id: key, value: 'with job' }));
+			return await client.in(transaction).submit(Work, { value: 1 }, { scope: 'database', key });
 		});
 		expect((await client.get(Work, ref)).ref.id).toBe(ref.id);
-		await expect(db.begin((tx) => client.in(tx).submit(Work, { value: 2 }, { scope: 'database', key: 'x' })))
+		await expect(
+			db.begin((transaction) => client.in(transaction).submit(Work, { value: 2 }, { scope: 'database', key: 'x' })),
+		)
 			.rejects.toMatchObject({ code: 'transaction_binding' });
 		const inspected = await storage.inspector({ database: db, namespace: store.namespace }).inspect(ref);
 		expect(inspected.run.ref.id).toBe(ref.id);

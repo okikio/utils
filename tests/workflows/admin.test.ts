@@ -2,9 +2,11 @@
  * Admin routes mounted in a Hono app: each route checks its permission first, takes its input from the query or the
  * body, names the actor from the application, and maps known errors to status codes.
  */
+import { databaseUrl } from './fixtures/database.ts';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import { Hono } from 'hono';
+import { mount } from 'hono/mount';
 import postgresjs from 'postgres';
 import * as postgres from '@okikio/storage/workflow/postgres';
 import * as admin from '@okikio/storage/workflow/postgres/admin';
@@ -12,8 +14,7 @@ import * as workflow from '@okikio/workflow';
 import { encode, identity } from '@okikio/workflow/execution';
 import { Policy, Work } from './scenarios/execution.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
-if (!url) throw new Error('Admin route checks require an explicit disposable PostgreSQL database.');
+const url = databaseUrl();
 const sql = postgresjs(url, { max: 10, onnotice() {} });
 before(async () => {
 	await postgres.migrate({ database: sql });
@@ -28,15 +29,15 @@ const policy = workflow.PolicySchema.parse({ ...Policy, limits: { ...Policy.limi
 function app(store: postgres.Store) {
 	const inspector = postgres.inspector({ database: sql, namespace: store.namespace });
 	const server = new Hono();
-	server.mount(
-		'/admin',
-		admin.handler(admin.routes({ inspector, store }), {
+	server.all(
+		'/admin/*',
+		mount(admin.handler(admin.routes({ inspector, store }), {
 			authorize: (request, permission) => {
 				const role = request.headers.get('role');
 				return role === 'operator' || (role === 'viewer' && permission === 'workflow.read');
 			},
 			actor: (request) => request.headers.get('user') ?? 'unknown',
-		}),
+		})),
 	);
 	return (path: string, init: RequestInit & { role?: string } = {}) =>
 		server.fetch(

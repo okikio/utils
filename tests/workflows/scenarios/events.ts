@@ -1,4 +1,5 @@
 /** A real worker entry for progress and external-event recovery tests. */
+import { env } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import * as schemaCore from '@okikio/schema';
@@ -97,8 +98,8 @@ export const Policy = workflow.PolicySchema.parse({
 });
 
 if (import.meta.main) {
-	const sql = postgresjs(process.env.DATABASE_URL!, { max: 8, onnotice() {} });
-	await using store = postgres.open({ database: sql, namespace: process.env.EVENT_NAMESPACE! });
+	const sql = postgresjs(env.DATABASE_URL!, { max: 8, onnotice() {} });
+	await using store = postgres.open({ database: sql, namespace: env.EVENT_NAMESPACE! });
 	await using ctx = context.create({ id: 'event-host' });
 	await using resources = resource.create(resource.implementations(), { ctx, host: {} });
 	await using worker = await workflow.serve({

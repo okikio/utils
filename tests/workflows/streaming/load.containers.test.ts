@@ -1,4 +1,5 @@
 /** Test finite streaming pressure and an independent nginx hop on real TCP sockets. @module */
+import { version as hostVersion } from 'node:process';
 import '@okikio/dispose/polyfill';
 import { describe, it } from 'node:test';
 import { get } from 'node:http';
@@ -101,7 +102,7 @@ describe('stream delivery checks', { timeout: 120000, concurrency: false }, () =
 			expect(final.refused).toBe(1);
 			// A wide finite-run leak guard, not a production capacity or GC-stability claim.
 			expect(final.peakRss - baseline.memory.rss).toBeLessThan(256 * 1024 * 1024);
-			await receipt.save('measurements.json', { runtime: process.version, baseline, measurements, final });
+			await receipt.save('measurements.json', { runtime: hostVersion, baseline, measurements, final });
 		} finally {
 			await receipt.save('last-state.json', await state());
 		}

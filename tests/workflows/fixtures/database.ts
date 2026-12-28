@@ -1,6 +1,7 @@
 /** Owned application tables inside a borrowed PostgreSQL database. @module */
 import '@okikio/dispose/polyfill';
 import postgres from 'postgres';
+import { env } from 'node:process';
 
 /**
  * Each suite owns one schema. Its URL carries the search path into fresh processes,
@@ -30,4 +31,11 @@ export async function ownSchema(url: string, max: number) {
 		database,
 		[Symbol.asyncDispose]: () => owned.disposeAsync(),
 	};
+}
+
+/** Fail before opening a pool if the disposable test database is missing. */
+export function databaseUrl(): string {
+	const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+	if (!url) throw new Error('Set UTILS_WORKFLOW_TEST_DATABASE_URL to a disposable PostgreSQL database.');
+	return url;
 }

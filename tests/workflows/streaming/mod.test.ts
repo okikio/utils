@@ -1,4 +1,5 @@
 /** Real TCP/SSE replay after host death, backed by a commit-ordered PostgreSQL feed. @module */
+import { env as hostEnv } from 'node:process';
 import '@okikio/dispose/polyfill';
 import { after, before, describe, it } from 'node:test';
 import { spawn } from 'node:child_process';
@@ -8,7 +9,7 @@ import { expect } from '@std/expect';
 import * as events from '@okikio/http/events';
 import { ownSchema } from '../fixtures/database.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = hostEnv.UTILS_WORKFLOW_TEST_DATABASE_URL;
 const limits = { maximumBytes: 16384, maximumChunkBytes: 8192, maximumEventBytes: 512, maximumEvents: 32 };
 type Fixture = Awaited<ReturnType<typeof ownSchema>>;
 let fixture: Fixture;
@@ -26,10 +27,10 @@ async function until(read: () => Promise<boolean>, condition: string): Promise<v
 
 /** A restarted host gets only the database URL and feed identity, never an in-memory cursor. */
 async function start(): Promise<{ child: ChildProcess; origin: string }> {
-	const child = spawn(process.env.DENO_BIN ?? 'deno', ['run', '-A', 'tests/workflows/scenarios/streaming/mod.ts'], {
+	const child = spawn(hostEnv.DENO_BIN ?? 'deno', ['run', '-A', 'tests/workflows/scenarios/streaming/mod.ts'], {
 		cwd: new URL('../../../', import.meta.url),
 		stdio: ['ignore', 'pipe', 'pipe'],
-		env: { ...process.env, DATABASE_URL: fixture.url, STREAM_FEED: feed },
+		env: { ...hostEnv, DATABASE_URL: fixture.url, STREAM_FEED: feed },
 	});
 	children.add(child);
 	let output = '', diagnostics = '';

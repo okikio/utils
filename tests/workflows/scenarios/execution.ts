@@ -1,4 +1,5 @@
 /** Identical programs for a local service and a replaceable background worker. */
+import { env } from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import * as schemaCore from '@okikio/schema';
@@ -188,16 +189,16 @@ export const Policy = workflow.PolicySchema.parse({
 });
 
 if (import.meta.main) {
-	const sql = postgresjs(process.env.DATABASE_URL!, {
+	const sql = postgresjs(env.DATABASE_URL!, {
 		max: 8,
-		debug: process.env.TRACE_QUERIES ? (_connection, query) => console.log(JSON.stringify({ query })) : undefined,
-		connection: { application_name: process.env.EXECUTION_NAMESPACE! },
+		debug: env.TRACE_QUERIES ? (_connection, query) => console.log(JSON.stringify({ query })) : undefined,
+		connection: { application_name: env.EXECUTION_NAMESPACE! },
 		onnotice() {},
 	});
 	await using store = postgres.open({
 		database: sql,
-		namespace: process.env.EXECUTION_NAMESPACE!,
-		notifications: process.env.NOTIFICATIONS !== 'false',
+		namespace: env.EXECUTION_NAMESPACE!,
+		notifications: env.NOTIFICATIONS !== 'false',
 	});
 	await using ctx = context.create({ id: 'execution-host' });
 	await using resources = resource.create(resource.implementations(), { ctx, host: {} });
@@ -206,11 +207,11 @@ if (import.meta.main) {
 		resources,
 		engine: Engine,
 		policies: [Policy],
-		workflows: [process.env.SHORT_BRANCH === 'true' ? ShortLive : ProgramLive],
+		workflows: [env.SHORT_BRANCH === 'true' ? ShortLive : ProgramLive],
 		activities: [WorkLive],
 		hostId: 'execution-host',
 		shutdown: new AbortController().signal,
-		pollIntervalMs: Number(process.env.POLL_INTERVAL ?? 60_000),
+		pollIntervalMs: Number(env.POLL_INTERVAL ?? 60_000),
 		capacity: { activations: 2, activities: 2, finalizers: 1, control: 1 },
 	});
 	console.log(JSON.stringify({ ready: true }));

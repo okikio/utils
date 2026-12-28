@@ -11,7 +11,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import { hosts, jobs, runs } from '../schema/mod.ts';
 import { clock } from './shared.ts';
 import type { Temporal } from '@okikio/duration/temporal';
@@ -53,7 +53,7 @@ export function job(namespace: string, run: string, id: string) {
  */
 export function servers(namespace: string, definition: unknown, policyHash: string) {
 	const active = sql.aggregate(
-		sql.select({ count: sql.fn.count() }).from(jobs).where(
+		sql.select({ count: fn.count() }).from(jobs).where(
 			j.namespace.eq(h.namespace),
 			j.host.eq(h.id),
 			j.host_generation.eq(h.generation),
@@ -80,7 +80,7 @@ export function ahead(
 		readonly available: Temporal.Instant;
 	},
 ) {
-	return sql.select({ count: sql.fn.count() }).from(jobs).where(
+	return sql.select({ count: fn.count() }).from(jobs).where(
 		j.namespace.eq(namespace),
 		j.leaf.eq(target.leaf),
 		j.state.eq('ready'),

@@ -5,7 +5,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json } from '@okikio/sql/postgres';
+import { fn, json } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { attempts, hosts, instructions, jobs, progress, runEvents, runs, type runStates } from '../schema/mod.ts';
 
@@ -14,7 +14,7 @@ type StateType = (typeof runStates)[number];
 
 const r = runs.c;
 const j = jobs.c;
-const now = sql.fn.transactionTimestamp();
+const now = fn.transactionTimestamp();
 
 /** Instruction types that wait: timers, named events and child runs. */
 const waits = ['sleep', 'sleep-until', 'wait-event', 'child-workflow'];
@@ -54,7 +54,7 @@ export type RunRow = sql.RowOfShape<typeof projection>;
 
 /** The snapshot's statement limit and time; every age is measured from this time. */
 export const timeout: sql.Statement<{ value: string }> = sql.select({
-	value: sql.fn.setLocal('statement_timeout', '5s'),
+	value: fn.setLocal('statement_timeout', '5s'),
 });
 /** Read the database clock for the inspection timestamp. */
 export const observed: sql.Statement<{ at: Temporal.Instant }> = sql.select({ at: now });
@@ -103,13 +103,13 @@ export function totals(namespace: string, run: string) {
 	const e = runEvents.as('e');
 	const counted = <Q extends sql.Subquery<{ count: number }>>(query: Q) => sql.aggregate(query);
 	const ofJobs = (...more: sql.Expr<boolean, typeof jobs.key>[]) =>
-		counted(sql.select({ count: sql.fn.count() }).from(jobs).where(j.namespace.eq(namespace), j.run.eq(run), ...more));
+		counted(sql.select({ count: fn.count() }).from(jobs).where(j.namespace.eq(namespace), j.run.eq(run), ...more));
 	return sql.select({
 		jobs: ofJobs(),
 		ready: ofJobs(j.state.eq('ready')),
 		claimed: ofJobs(j.state.eq('claimed')),
 		waiting: counted(
-			sql.select({ count: sql.fn.count() }).from(instructions).where(
+			sql.select({ count: fn.count() }).from(instructions).where(
 				i.namespace.eq(namespace),
 				i.run.eq(run),
 				i.type.in(waits),
@@ -117,19 +117,19 @@ export function totals(namespace: string, run: string) {
 			),
 		),
 		attempts: counted(
-			sql.select({ count: sql.fn.count() }).from(attempts).join(
+			sql.select({ count: fn.count() }).from(attempts).join(
 				jobs,
 				sql.and(j.namespace.eq(a.namespace), j.id.eq(a.job)),
 			).where(j.namespace.eq(namespace), j.run.eq(run)),
 		),
 		progress: counted(
-			sql.select({ count: sql.fn.count() }).from(progress).where(p.namespace.eq(namespace), p.run.eq(run)),
+			sql.select({ count: fn.count() }).from(progress).where(p.namespace.eq(namespace), p.run.eq(run)),
 		),
 		history_events: counted(
-			sql.select({ count: sql.fn.count() }).from(e).where(e.c.namespace.eq(namespace), e.c.run.eq(run)),
+			sql.select({ count: fn.count() }).from(e).where(e.c.namespace.eq(namespace), e.c.run.eq(run)),
 		),
 		history_bytes: counted(
-			sql.select({ count: sql.coalesce(sql.fn.sum(sql.fn.size(e)), 0) }).from(e).where(
+			sql.select({ count: sql.coalesce(fn.sum(fn.size(e)), 0) }).from(e).where(
 				e.c.namespace.eq(namespace),
 				e.c.run.eq(run),
 			),
@@ -218,10 +218,10 @@ export function historyRange(namespace: string, run: string) {
 			.orderBy(e.c.sequence).limit(1),
 	);
 	return sql.select({
-		first: sql.fn.min(e.c.sequence),
-		last: sql.fn.max(e.c.sequence),
-		count: sql.fn.count(),
-		bytes: sql.coalesce(sql.fn.sum(sql.fn.size(e)), 0),
+		first: fn.min(e.c.sequence),
+		last: fn.max(e.c.sequence),
+		count: fn.count(),
+		bytes: sql.coalesce(fn.sum(fn.size(e)), 0),
 		kind: first,
 	}).from(e).where(e.c.namespace.eq(namespace), e.c.run.eq(run));
 }
@@ -267,13 +267,13 @@ export function queuePage(
 
 /** Run counts of a scope in the given states. */
 export function queueTotals(namespace: string, scope: string, states: readonly StateType[]) {
-	return sql.select({ runs: sql.fn.count(), paused: sql.fn.count(r.paused), oldest: sql.fn.min(r.created) }).from(runs)
+	return sql.select({ runs: fn.count(), paused: fn.count(r.paused), oldest: fn.min(r.created) }).from(runs)
 		.where(r.namespace.eq(namespace), r.scope.eq(scope), r.state.in(states));
 }
 
 /** Due ready jobs of a scope's runs in the given states. */
 export function queueDue(namespace: string, scope: string, states: readonly StateType[]) {
-	return sql.select({ jobs: sql.fn.count(), oldest: sql.fn.min(j.available) }).from(jobs).join(
+	return sql.select({ jobs: fn.count(), oldest: fn.min(j.available) }).from(jobs).join(
 		runs,
 		sql.and(r.namespace.eq(j.namespace), r.id.eq(j.run)),
 	).where(
@@ -293,7 +293,7 @@ export function hostPage(namespace: string, after: string | null, limit: number)
 			? [r, r.state.eq('advancing'), r.expires]
 			: [j, j.state.eq('claimed'), j.expires];
 		return sql.aggregate(
-			sql.select({ count: sql.fn.count() }).from(table === 'runs' ? runs : jobs).where(
+			sql.select({ count: fn.count() }).from(table === 'runs' ? runs : jobs).where(
 				owner.namespace.eq(h.namespace),
 				owner.host.eq(h.id),
 				owner.host_generation.eq(h.generation),

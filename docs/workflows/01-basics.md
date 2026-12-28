@@ -105,8 +105,8 @@ submit the activity directly:
 
 ```ts
 const ref = await client.submit(Parse, input, {
-	scope: input.scope,
-	key: `source:${input.source}`,
+  scope: input.scope,
+  key: `source:${input.source}`,
 });
 ```
 
@@ -141,23 +141,57 @@ work.
 
 ## Separate the client from the worker
 
+Use `const jobs = store.jobs(policy)` on a PostgreSQL workflow store.
+`await jobs.submit(Job, input, options)` queues a job alone. To save a row
+and queue work using its ID, give the store a stable key before it starts.
+
+```ts
+const request = { scope: accountId, key: `upload:${uploadId}`, input };
+const result = await jobs.transaction(
+  request,
+  async ({ tx, submit, input }) => {
+    const receipt = await receipts.save(tx, input);
+    const job = await submit(ReadReceipt, { receiptId: receipt.id });
+    return { receiptId: receipt.id, job };
+  },
+);
+```
+
+Handle failure outside `jobs.transaction`. The store rolls back rejected work.
+After a lost reply, retry with the same scope, operation key and input. While the
+run is retained the store returns its saved result without repeating the write.
+Keep a different key for each operation and version. If a plain submission
+already used this job key, the transaction rejects with `admission_conflict`.
+Use `jobs.in(tx).submit(Job, input, options)` only inside an existing
+`postgres.begin` callback on the same pool.
+
+When starting `workflow.serve`, pass just the handlers this worker runs.
+Omit `workflows` for activities alone. Omit `resources` when no local handler
+needs a client. A missing declared resource stops startup. By default the
+worker has one slot each for activities, workflow steps, finalizers and control.
+Set `capacity` to change the limits.
+
+### When the request already owns a transaction
+
+The following form gives the application control over additional writes.
+It uses the same job client and the same keys.
+
 The application opens its SQL pool. Deployment setup explicitly runs `postgres.migrate({ database: sql })`. Opening a
 store borrows that pool. It does not migrate or start a worker.
 
 ```ts
-import * as workflow from '@okikio/workflow';
 import * as postgres from '@okikio/storage/workflow/postgres';
 
 await using store = postgres.open({ database: sql, namespace: 'imports' });
-const client = workflow.client({ store, policy: ImportPolicy });
+const client = store.jobs(ImportPolicy);
 
 const ref = await postgres.begin(sql, async (tx) => {
-	await tx`insert into sources(scope,id,revision,digest,body)
+  await tx`insert into sources(scope,id,revision,digest,body)
     values (${input.scope},${input.source},${input.revision},${input.digest},${body})`;
-	return await client.in(tx).submit(Parse, input, {
-		scope: input.scope,
-		key: `source:${input.source}`,
-	});
+  return await client.in(tx).submit(Parse, input, {
+    scope: input.scope,
+    key: `source:${input.source}`,
+  });
 });
 ```
 
@@ -166,7 +200,8 @@ This fragment uses the application's `sql`, input, source body, and imported `Im
 job acceptance commit together. If either operation fails, PostgreSQL rolls both back.
 
 `postgres.begin()` passes the real Postgres.js transaction to the callback. It also records which pool owns that
-transaction and when its callback ends. This lets `client.in(tx)` reject a foreign or finished transaction. A raw
+transaction and when its callback ends. The adapter rejects a foreign or finished transaction on submission.
+`client.in(null)` and `client.in(undefined)` fail immediately with `transaction_required`. A raw
 `sql.begin()` transaction has not been registered by this bridge and is rejected. The returned reference is provisional
 until the outer transaction commits.
 
@@ -234,15 +269,17 @@ requests a saved step and receives its recorded result. The workflow body itself
 HTTP.
 
 ```ts
-const ResolutionLive = workflow.implement(Resolution, function* (ctx) {
-	let after = 0;
-	for (let batch = 0; batch <= 1000; batch++) {
-		const result = yield* activity.request(Resolve, { ...ctx.input, after }, { key: `batch:${batch}` });
-		if (result.status === 'superseded' || result.complete) return result;
-		if (result.after <= after) throw new Error('Resolution made no progress');
-		after = result.after;
-	}
-	throw new Error('Source exceeds the declared row bound');
+const ResolutionLive = workflow.handler(Resolution, function* (ctx) {
+  let after = 0;
+  for (let batch = 0; batch <= 1000; batch++) {
+    const result = yield* activity.request(Resolve, { ...ctx.input, after }, {
+      key: `batch:${batch}`,
+    });
+    if (result.status === 'superseded' || result.complete) return result;
+    if (result.after <= after) throw new Error('Resolution made no progress');
+    after = result.after;
+  }
+  throw new Error('Source exceeds the declared row bound');
 });
 ```
 
@@ -274,14 +311,14 @@ this same database.
 
 ```ts
 const saved = await store.transaction(ctx.claim, {
-	key: 'batch-v1',
-	input: ctx.input,
-	result: BatchResultSchema,
+  key: 'batch-v1',
+  input: ctx.input,
+  result: BatchResultSchema,
 }, async (tx, receipt) => {
-	const previous = await receipt.get();
-	if (previous !== undefined) return previous;
-	const result = await writeBatch(tx, ctx.input);
-	return await receipt.save(result);
+  const previous = await receipt.get();
+  if (previous !== undefined) return previous;
+  const result = await writeBatch(tx, ctx.input);
+  return await receipt.save(result);
 });
 return saved.value;
 ```

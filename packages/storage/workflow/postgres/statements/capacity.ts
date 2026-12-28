@@ -13,7 +13,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { json, types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import { capacity, hosts, jobs } from '../schema/mod.ts';
 import { clock } from './shared.ts';
 
@@ -120,7 +120,7 @@ export function confirm(
 
 /** How many units are free, locked or not. A claim that locked none while some are free knows another claim holds them. */
 export function available(namespace: string, owner: string, dimension: string) {
-	return sql.select({ count: sql.fn.count() }).from(capacity).where(...free(namespace, owner, dimension));
+	return sql.select({ count: fn.count() }).from(capacity).where(...free(namespace, owner, dimension));
 }
 
 /** Hold one locked unit for a claimed job. */
@@ -172,7 +172,7 @@ export function grow(namespace: string, owner: string, dimension: string, from: 
 
 /** How many units of an owner exist below `under`. A session that has fewer than its limit gets the rest first. */
 export function present(namespace: string, owner: string, dimension: string, under: number) {
-	return sql.select({ count: sql.fn.count() }).from(capacity).where(
+	return sql.select({ count: fn.count() }).from(capacity).where(
 		c.namespace.eq(namespace),
 		c.owner.eq(owner),
 		c.dimension.eq(dimension),
@@ -191,9 +191,9 @@ export function room<X extends sql.Expr<unknown, string>>(location: X): sql.Expr
 	const id = json.text(target, 'id');
 	const borrows = json.text(target, 'borrows').cast(types.integer);
 	const busy = sql.aggregate(
-		sql.select({ count: sql.fn.count() }).from(capacity).where(
+		sql.select({ count: fn.count() }).from(capacity).where(
 			c.namespace.eq(j.namespace),
-			c.owner.eq(sql.fn.concat('session:', id)),
+			c.owner.eq(fn.concat('session:', id)),
 			c.dimension.eq(borrow),
 			c.unit.lt(borrows),
 			c.job.isNotNull(),
@@ -211,9 +211,9 @@ export function summary(namespace: string, after: { owner: string; dimension: st
 	return sql.select({
 		owner: c.owner,
 		dimension: c.dimension,
-		units: sql.fn.count(),
-		held: sql.fn.count(sql.or(c.allocation.isNotNull(), sql.and(c.job.isNotNull(), held()))),
-		oldest: sql.fn.min(c.since),
+		units: fn.count(),
+		held: fn.count(sql.or(c.allocation.isNotNull(), sql.and(c.job.isNotNull(), held()))),
+		oldest: fn.min(c.since),
 	}).from(capacity).where(
 		c.namespace.eq(namespace),
 		...(after === null ? [] : [sql.row(c.owner, c.dimension).gt([after.owner, after.dimension])]),

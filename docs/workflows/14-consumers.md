@@ -74,7 +74,8 @@ result. It also lets ordinary generator functions compose without introducing a 
 
 ```ts
 const result = yield * ctx.trigger(Write, { source, batch: 1, label: 'rows' });
-const published = yield * ctx.trigger(Knowledge, { source, batch: result.value, label: 'publication' });
+const published = yield *
+  ctx.trigger(Knowledge, { source, batch: result.value, label: 'publication' });
 ```
 
 The workflow declares these activity and child definitions. This declaration identifies the operations its program may
@@ -83,7 +84,10 @@ request. It does not list allowed database connections or pass open resources ac
 Outside a workflow, the client saves work and returns its reference:
 
 ```ts
-const ref = await client.trigger(Import, input, { scope: workspaceId, key: requestId });
+const ref = await client.trigger(Import, input, {
+  scope: workspaceId,
+  key: requestId,
+});
 ```
 
 The application authorizes `workspaceId`. `requestId` identifies a repeated request at the service boundary. Repeating
@@ -106,7 +110,7 @@ A local scheduler needs an explicit recipient. It can use a durable client:
 
 ```ts
 await using scheduler = workflow.scheduler({
-	effect: client.effects({ scope: workspaceId }),
+  effect: client.effects({ scope: workspaceId }),
 });
 ```
 
@@ -140,12 +144,12 @@ arguments, so its input cannot be confused with event options.
 ## Report progress without making it the result
 
 ```ts
-await effect.emit(ctx, task.ProgressEffect, {
-	completed: 200,
-	total: 1000,
-	unit: 'rows',
-	message: 'Saved batch',
-	data: { phase: 'write' },
+await ctx.emit(task.ProgressEffect, {
+  completed: 200,
+  total: 1000,
+  unit: 'rows',
+  message: 'Saved batch',
+  data: { phase: 'write' },
 });
 ```
 
@@ -172,8 +176,10 @@ lifetime matters. Choose HTTP polling, SSE, WebSocket, or another UI transport i
 ## Register cleanup before it is needed
 
 ```ts
-yield * workflow.defer(ctx.trigger(Clean, { ...input, batch: 0, label: 'outer' }));
-yield * workflow.defer(ctx.trigger(Clean, { ...input, batch: 0, label: 'inner' }));
+yield *
+  workflow.defer(ctx.trigger(Clean, { ...input, batch: 0, label: 'outer' }));
+yield *
+  workflow.defer(ctx.trigger(Clean, { ...input, batch: 0, label: 'inner' }));
 ```
 
 `defer()` registers work. It does not run that work now. Local execution closes its operation scope and joins cleanup.

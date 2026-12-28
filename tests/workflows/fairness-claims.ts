@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as postgres from '@okikio/storage/workflow/postgres';
-import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import * as fair from '@okikio/scheduler/fair';
 import { encode, identity } from '@okikio/workflow/execution';
 import { Tree } from '../../packages/storage/workflow/postgres/pick.ts';
@@ -106,7 +106,7 @@ export function registerCases() {
 			const namespace = crypto.randomUUID();
 			await using store = open(namespace);
 			// Every job of acme/blocked borrows one session with one borrow, which the first claim holds.
-			const session = workflow.placement.session({ id: 's1', owner: { id: 'owner', generation: 1 }, borrows: 1 });
+			const session = placement.session({ id: 's1', owner: { id: 'owner', generation: 1 }, borrows: 1 });
 			await admit(store, 'acme/blocked', 30, 'blocked', session);
 			await admit(store, 'zed', 30);
 			const host = await register(store, 'h', 256, { id: 'owner', generation: 1 });

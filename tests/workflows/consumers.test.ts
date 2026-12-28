@@ -1,4 +1,5 @@
 /** Real durable consumers using existing process and thread utilities. @module */
+import process from 'node:process';
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { after, before, describe, it } from 'node:test';
@@ -170,7 +171,7 @@ describe('the import and research applications consumer recovery', () => {
 			capacity: [{ owner: 'compute:site', held: 0, free: 1 }],
 		});
 	});
-	it('restarts a the import application import at saved batches, accepts background work, and runs cleanup in reverse order', async () => {
+	it('restarts the import at saved batches, accepts background work, and runs cleanup in reverse order', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace });
 		const client = workflow.client({ store, policy: Policy });

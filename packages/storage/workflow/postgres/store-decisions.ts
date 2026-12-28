@@ -24,12 +24,12 @@ import type { StoreSession } from './session.ts';
  * but does not grant more total time to finish the attempt.
  */
 async function runRenew(session: StoreSession, claim: Claim): Promise<void> {
-	await session.transaction(async (tx) => {
-		const { run } = await session.guard(tx, claim, claim.jobId === claim.runId);
+	await session.transaction(async (transaction) => {
+		const { run } = await session.guard(transaction, claim, claim.jobId === claim.runId);
 		if (claim.jobId === claim.runId) {
-			await exec(tx, runs.extend(session.namespace, run.id, run.policy.claims.leaseMs));
+			await exec(transaction, runs.extend(session.namespace, run.id, run.policy.claims.leaseMs));
 		} else {
-			await exec(tx, jobs.extend(session.namespace, claim.jobId, run.policy.claims.leaseMs));
+			await exec(transaction, jobs.extend(session.namespace, claim.jobId, run.policy.claims.leaseMs));
 		}
 	});
 }
@@ -45,27 +45,29 @@ async function runInstruction(
 	intent: IntentType,
 	options = { park: true },
 ): Promise<OutcomeType | undefined> {
-	return await session.transaction(async (tx) => {
-		const { run } = await session.guard(tx, activation.claim, true);
-		return await saveInstruction(session.scope, tx, run, intent, options);
+	return await session.transaction(async (transaction) => {
+		const { run } = await session.guard(transaction, activation.claim, true);
+		return await saveInstruction(session.scope, transaction, run, intent, options);
 	});
 }
 
 /** No completion can fall between the final check and the saved waiting state. */
 async function runPark(session: StoreSession, activation: ActivationType, pending: readonly string[]): Promise<void> {
-	await session.transaction(async (tx) => {
-		const { run } = await session.guard(tx, activation.claim, true);
+	await session.transaction(async (transaction) => {
+		const { run } = await session.guard(transaction, activation.claim, true);
 		if (pending.length === 0) throw new ExecutionError('empty_wait');
 		const scopes = pending.filter((path) => path.startsWith('@cleanup:')).map((path) => path.slice(9));
 		const ordinary = pending.filter((path) => !path.startsWith('@cleanup:'));
-		const completed = ordinary.length ? await rows(tx, history.outcomes(session.namespace, run.id, ordinary)) : [];
+		const completed = ordinary.length
+			? await rows(transaction, history.outcomes(session.namespace, run.id, ordinary))
+			: [];
 		if (completed.length !== new Set(ordinary).size) throw new ExecutionError('replay_conflict');
 		let cleanupReady = false;
 		for (const scope of scopes) {
-			if (!await one(tx, cleanups.unfinished(session.namespace, run.id, scope))) cleanupReady = true;
+			if (!await one(transaction, cleanups.unfinished(session.namespace, run.id, scope))) cleanupReady = true;
 		}
 		const woken = cleanupReady || completed.some((step) => step.outcome !== null);
-		await exec(tx, runs.rest(session.namespace, run.id, woken ? 'ready' : 'waiting'));
+		await exec(transaction, runs.rest(session.namespace, run.id, woken ? 'ready' : 'waiting'));
 	});
 }
 
@@ -76,9 +78,9 @@ async function runVerify(
 	parent: string,
 	instructions: number,
 ): Promise<void> {
-	await session.transaction(async (tx) => {
-		const { run } = await session.guard(tx, activation.claim, true);
-		const nested = (await one(tx, history.count(session.namespace, run.id, parent)))!.count;
+	await session.transaction(async (transaction) => {
+		const { run } = await session.guard(transaction, activation.claim, true);
+		const nested = (await one(transaction, history.count(session.namespace, run.id, parent)))!.count;
 		if (nested !== instructions) throw new ExecutionError('replay_conflict');
 	});
 }
@@ -90,9 +92,9 @@ async function runChoose(
 	path: string,
 	key: string,
 ): Promise<string> {
-	return await session.transaction(async (tx) => {
-		const { run } = await session.guard(tx, activation.claim, true);
-		const entry = await one(tx, history.race(session.namespace, run.id, path));
+	return await session.transaction(async (transaction) => {
+		const { run } = await session.guard(transaction, activation.claim, true);
+		const entry = await one(transaction, history.race(session.namespace, run.id, path));
 		if (!entry || !Array.isArray(entry.branches) || !entry.branches.includes(key)) {
 			throw new ExecutionError('race_binding');
 		}
@@ -105,15 +107,17 @@ async function runChoose(
 		for (const loser of entry.branches as string[]) {
 			if (loser === key) continue;
 			const prefix = `${path}/${encodeURIComponent(loser)}/`;
-			await exec(tx, jobs.revokeAttempts(session.namespace, run.id, { prefix }));
-			await exec(tx, jobs.revoke(session.namespace, run.id, { prefix }, outcome));
-			const abandoned = await rows(tx, history.abandoned(session.namespace, run.id, prefix));
+			await exec(transaction, jobs.revokeAttempts(session.namespace, run.id, { prefix }));
+			await exec(transaction, jobs.revoke(session.namespace, run.id, { prefix }, outcome));
+			const abandoned = await rows(transaction, history.abandoned(session.namespace, run.id, prefix));
 			for (const step of abandoned) {
-				if (!await recordOutcome(session.scope, tx, run, step.path, outcome)) throw new ExecutionError('history_limit');
+				if (!await recordOutcome(session.scope, transaction, run, step.path, outcome)) {
+					throw new ExecutionError('history_limit');
+				}
 			}
 		}
 		if (
-			!await recordOutcome(session.scope, tx, run, path, {
+			!await recordOutcome(session.scope, transaction, run, path, {
 				type: 'success',
 				value: encode(key, run.policy.limits.resultBytes),
 			})
@@ -131,10 +135,10 @@ async function runContinue(
 	request: ContinuationType,
 	instructions: number,
 ): Promise<void> {
-	await session.transaction(async (tx) => {
-		const { run } = await session.guard(tx, activation.claim, true);
-		await continuation.request(on(tx), { namespace: session.namespace, run, request, instructions });
-		await settleRun(session.scope, tx, await readRun(session.scope, tx, run.id));
+	await session.transaction(async (transaction) => {
+		const { run } = await session.guard(transaction, activation.claim, true);
+		await continuation.request(on(transaction), { namespace: session.namespace, run, request, instructions });
+		await settleRun(session.scope, transaction, await readRun(session.scope, transaction, run.id));
 	});
 }
 
@@ -145,27 +149,27 @@ async function runFinish(
 	outcome: OutcomeType,
 	instructions: number,
 ): Promise<void> {
-	await session.transaction(async (tx) => {
-		const { run } = await session.guard(tx, activation.claim, true);
-		const roots = (await one(tx, history.count(session.namespace, run.id, null)))!.count;
+	await session.transaction(async (transaction) => {
+		const { run } = await session.guard(transaction, activation.claim, true);
+		const roots = (await one(transaction, history.count(session.namespace, run.id, null)))!.count;
 		if (roots !== instructions) throw new ExecutionError('replay_conflict');
-		await exitRun(session.scope, tx, run, OutcomeSchema.parse(outcome));
+		await exitRun(session.scope, transaction, run, OutcomeSchema.parse(outcome));
 	});
 }
 
 /** Close a branch without closing the run. Registrations are durable before this method can start them. */
 async function runCleanupScope(session: StoreSession, activation: ActivationType, parent: string): Promise<boolean> {
-	return await session.transaction(async (tx) => {
-		const { run } = await session.guard(tx, activation.claim, true);
-		return await startCleanup(session.scope, tx, run, parent);
+	return await session.transaction(async (transaction) => {
+		const { run } = await session.guard(transaction, activation.claim, true);
+		return await startCleanup(session.scope, transaction, run, parent);
 	});
 }
 
 /** Persist a blocking reason only while this activation still holds the live claim. */
 async function runBlock(session: StoreSession, activation: ActivationType, reason: string): Promise<void> {
-	await session.transaction(async (tx) => {
-		await session.guard(tx, activation.claim, true);
-		await exec(tx, runs.block(session.namespace, activation.ref.id, reason, true));
+	await session.transaction(async (transaction) => {
+		await session.guard(transaction, activation.claim, true);
+		await exec(transaction, runs.block(session.namespace, activation.ref.id, reason, true));
 	});
 }
 
@@ -176,12 +180,12 @@ async function runComplete(
 	outcome: OutcomeType,
 	disposition: 'transient' | 'permanent' | 'unknown',
 ): Promise<void> {
-	await session.transaction(async (tx) => {
-		const { run, job: current } = await session.guard(tx, job.claim);
-		await applyOutcome(session.scope, tx, run, current!, OutcomeSchema.parse(outcome), disposition);
+	await session.transaction(async (transaction) => {
+		const { run, job: current } = await session.guard(transaction, job.claim);
+		await applyOutcome(session.scope, transaction, run, current!, OutcomeSchema.parse(outcome), disposition);
 		// Correct the job's fairness charge toward the time it really held its units. This is the last write, so the
 		// busy node rows of a band or a large tenant stay locked only until the commit that follows.
-		await settle(tx, session.namespace, current!, session.expected);
+		await settle(transaction, session.namespace, current!, session.expected);
 	});
 }
 
@@ -198,35 +202,35 @@ async function runRecover(session: StoreSession, limit: number): Promise<void> {
 	// Recheck each candidate while holding its run and job locks.
 	const expired = await rows(session.database, jobs.lostClaims(session.namespace, limit));
 	for (const candidate of expired) {
-		await session.transaction(async (tx) => {
-			const run = await readRun(session.scope, tx, candidate.run, true);
-			const job = await one(tx, jobs.lostClaim(session.namespace, candidate.id));
+		await session.transaction(async (transaction) => {
+			const run = await readRun(session.scope, transaction, candidate.run, true);
+			const job = await one(transaction, jobs.lostClaim(session.namespace, candidate.id));
 			if (!job || !['ready', 'waiting', 'advancing', 'settling'].includes(run.state)) return;
 			const rules = job.rules as AttemptType;
-			await applyOutcome(session.scope, tx, run, job, {
+			await applyOutcome(session.scope, transaction, run, job, {
 				type: 'fault',
 				code: 'abandoned',
 				message: 'Attempt lost its execution authority.',
 			}, rules.recovery === 'retry' ? 'transient' : 'unknown');
-			await exec(tx, jobs.abandon(session.namespace, job.id, job.generation));
-			await refund(tx, session.namespace, job.id);
+			await exec(transaction, jobs.abandon(session.namespace, job.id, job.generation));
+			await refund(transaction, session.namespace, job.id);
 		});
 	}
-	await session.transaction(async (tx) => {
-		for (const run of await rows(tx, maintenance.expired(session.namespace, limit))) {
-			await exec(tx, runs.rest(session.namespace, run.id, 'ready'));
+	await session.transaction(async (transaction) => {
+		for (const run of await rows(transaction, maintenance.expired(session.namespace, limit))) {
+			await exec(transaction, runs.rest(session.namespace, run.id, 'ready'));
 		}
 	});
 	const waits = await rows(session.database, history.wakeable(session.namespace, limit));
 	for (const wait of waits) {
-		await session.transaction(async (tx) => {
-			const run = await readRun(session.scope, tx, wait.run, true);
+		await session.transaction(async (transaction) => {
+			const run = await readRun(session.scope, transaction, wait.run, true);
 			if (!['waiting', 'ready', 'advancing'].includes(run.state)) return;
-			const entry = await one(tx, history.pending(session.namespace, run.id, wait.path));
+			const entry = await one(transaction, history.pending(session.namespace, run.id, wait.path));
 			if (!entry) return;
 			let outcome: OutcomeType;
 			if (entry.child) {
-				const child = await readRun(session.scope, tx, entry.child);
+				const child = await readRun(session.scope, transaction, entry.child);
 				if (!terminal.includes(child.state) || !child.outcome) return;
 				outcome = child.outcome;
 			} else {outcome = {
@@ -236,28 +240,30 @@ async function runRecover(session: StoreSession, limit: number): Promise<void> {
 						run.policy.limits.resultBytes,
 					),
 				};}
-			if (!await recordOutcome(session.scope, tx, run, entry.path, outcome)) return;
-			await exec(tx, runs.wake(session.namespace, run.id));
+			if (!await recordOutcome(session.scope, transaction, run, entry.path, outcome)) return;
+			await exec(transaction, runs.wake(session.namespace, run.id));
 		});
 	}
 	// Child cleanup has its own run. Observe it without holding child and parent locks together.
 	const finished = await rows(session.database, cleanups.finished(session.namespace, limit));
 	for (const cleanup of finished) {
-		await session.transaction(async (tx) => {
-			const run = await readRun(session.scope, tx, cleanup.run, true);
+		await session.transaction(async (transaction) => {
+			const run = await readRun(session.scope, transaction, cleanup.run, true);
 			if (!['ready', 'waiting', 'advancing', 'settling'].includes(run.state)) return;
-			if ((await one(tx, cleanups.state(session.namespace, run.id, cleanup.path)))?.state !== 'running') return;
-			const child = await readRun(session.scope, tx, cleanup.child!);
+			if ((await one(transaction, cleanups.state(session.namespace, run.id, cleanup.path)))?.state !== 'running') {
+				return;
+			}
+			const child = await readRun(session.scope, transaction, cleanup.child!);
 			if (child.state === 'blocked') {
 				// The child owns its repair budget. Leave the parent waiting, with a diagnostic reason.
 				if (run.reason !== 'cleanup_child_blocked') {
-					await exec(tx, runs.note(session.namespace, run.id, 'cleanup_child_blocked'));
+					await exec(transaction, runs.note(session.namespace, run.id, 'cleanup_child_blocked'));
 				}
 				return;
 			}
 			// A child can be repaired between discovery and this read; wait for its new terminal result.
 			if (!terminal.includes(child.state) || child.outcome === null) return;
-			await finishCleanup(session.scope, tx, run, cleanup.path, cleanup.scope, child.outcome!);
+			await finishCleanup(session.scope, transaction, run, cleanup.path, cleanup.scope, child.outcome!);
 		});
 	}
 	const children = await rows(session.database, maintenance.orphans(session.namespace, limit));

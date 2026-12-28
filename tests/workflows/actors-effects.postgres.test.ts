@@ -1,4 +1,5 @@
 /** Check the transaction across actor and outbox storage and the separate relay's crash boundary. */
+import { env } from 'node:process';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +21,7 @@ import * as delivery from '@okikio/storage/outbox/effect';
 import { Note, NotedCounter, prepare, receiver } from './scenarios/actors/effects.ts';
 import { Engine, Policy } from './scenarios/events.ts';
 
-const url = process.env.UTILS_TEST_DATABASE_URL;
+const url = env.UTILS_TEST_DATABASE_URL;
 if (!url) throw new Error('Actor effects require a disposable PostgreSQL database.');
 const database = postgresjs(url, { onnotice() {} });
 before(async () => {
