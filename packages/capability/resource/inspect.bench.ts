@@ -6,7 +6,9 @@ import * as resource from './mod.ts';
 import * as context from '@okikio/context';
 await using owner = context.create({ id: 'resource-inspect', clock: new context.TestClock() });
 await using reportOwners = new AsyncDisposableStack();
-for (const count of [10, 100, 1000]) {
+
+const counts = [10, 100, 1000];
+const fixtures = new Map(counts.map((count) => {
 	const implementations = resource.implementations(...Array.from({ length: count }, (_, index) => {
 		const Definition = resource.define<number>()({
 			id: `bench.resource.${index}`,
@@ -19,18 +21,21 @@ for (const count of [10, 100, 1000]) {
 		});
 	}));
 	const collection = reportOwners.use(resource.create(implementations, { ctx: owner, host: {} }));
-	group(`resource inspection ${count} definitions`, () => {
-		bench(
-			'bounded 20-entry lifetime report',
-			() => do_not_optimize(resource.inspect(collection, { maximumResources: 20 })),
-		);
-		bench(
-			'static full graph document, different information',
-			() =>
-				do_not_optimize(
-					resource.document(implementations.implementations.map((entry) => entry.definition), implementations),
-				),
-		);
-	});
-}
+	return [count, { collection, implementations }] as const;
+}));
+
+group('resource inspection', () => {
+	bench('bounded 20-entry lifetime report, $count definitions', function* (state) {
+		const { collection } = fixtures.get(state.get('count'))!;
+		yield () => do_not_optimize(resource.inspect(collection, { maximumResources: 20 }));
+	}).args('count', counts);
+	bench('static full graph document, different information, $count definitions', function* (state) {
+		const { implementations } = fixtures.get(state.get('count'))!;
+		yield () =>
+			do_not_optimize(
+				resource.document(implementations.implementations.map((entry) => entry.definition), implementations),
+			);
+	}).args('count', counts);
+});
+
 await run();
