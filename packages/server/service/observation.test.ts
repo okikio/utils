@@ -4,6 +4,7 @@ import * as endpoint from '@okikio/server/endpoint';
 import * as response from '@okikio/http/response';
 import * as resource from '@okikio/capability/resource';
 import * as service from './mod.ts';
+import { observer } from './mod.ts';
 import { Message, MessageSchema } from './fixtures/runtime.ts';
 
 describe('service private failures and lifecycle observation', () => {
@@ -14,7 +15,7 @@ describe('service private failures and lifecycle observation', () => {
 			json: MessageSchema,
 			responses: [Message],
 		});
-		const Failures = service.observer.define({
+		const Failures = observer.define({
 			id: 'runtime.private-reader.failures',
 			description: 'Observe internal body-reader faults.',
 			events: ['failed'],
@@ -37,7 +38,7 @@ describe('service private failures and lifecycle observation', () => {
 			})),
 			{
 				host: {},
-				observers: [service.observer.handler(Failures, (event) => {
+				observers: [observer.handler(Failures, (event) => {
 					failures.push(event);
 				})],
 			},
@@ -119,7 +120,7 @@ describe('service private failures and lifecycle observation', () => {
 
 	it('emits exact request lifecycle events and requires observer handlers by identity', async () => {
 		const Read = endpoint.get({ id: 'runtime.observed', path: '/observed', responses: [Message] });
-		const Diagnostics = service.observer.define({
+		const Diagnostics = observer.define({
 			id: 'runtime.request-diagnostics',
 			description: 'Observe request lifecycle.',
 		});
@@ -139,7 +140,7 @@ describe('service private failures and lifecycle observation', () => {
 			host: Object.freeze({}),
 			requestId: () => 'request_observed_1',
 			traceId: () => '11111111111111111111111111111111',
-			observers: [service.observer.handler(Diagnostics, (event) => {
+			observers: [observer.handler(Diagnostics, (event) => {
 				events.push(event);
 				if (event.kind === 'completed') complete();
 			})],
@@ -167,7 +168,7 @@ describe('service private failures and lifecycle observation', () => {
 
 	it('converts request setup failures to the safe internal problem and reports them observationally', async () => {
 		const Ping = endpoint.get({ id: 'runtime.setup-failure', path: '/ping', responses: [Message] });
-		const Diagnostics = service.observer.define({
+		const Diagnostics = observer.define({
 			id: 'runtime.setup-diagnostics',
 			description: 'Observe setup failures.',
 			events: ['failed'],
@@ -189,7 +190,7 @@ describe('service private failures and lifecycle observation', () => {
 				requestId() {
 					throw new Error('request id failed');
 				},
-				observers: [service.observer.handler(Diagnostics, (event) => {
+				observers: [observer.handler(Diagnostics, (event) => {
 					observed.push(event);
 				})],
 			},
@@ -210,7 +211,7 @@ describe('service private failures and lifecycle observation', () => {
 
 	it('preserves established request correlation when later setup fails', async () => {
 		const Ping = endpoint.get({ id: 'runtime.trace-failure', path: '/ping', responses: [Message] });
-		const Diagnostics = service.observer.define({
+		const Diagnostics = observer.define({
 			id: 'runtime.trace-diagnostics',
 			description: 'Observe trace setup failures.',
 			events: ['failed'],
@@ -233,7 +234,7 @@ describe('service private failures and lifecycle observation', () => {
 				traceId() {
 					throw new Error('trace id failed');
 				},
-				observers: [service.observer.handler(Diagnostics, (event) => {
+				observers: [observer.handler(Diagnostics, (event) => {
 					observed.push(event);
 				})],
 			},

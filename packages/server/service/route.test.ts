@@ -2,6 +2,7 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { expect } from '@std/expect';
 import { describe, it } from 'node:test';
 import * as endpoint from '@okikio/server/endpoint';
+import { operation } from '@okikio/server/endpoint';
 
 import { define } from './definition.ts';
 import { route, routePath, routes } from './route.ts';
@@ -25,8 +26,8 @@ const Collection = endpoint.define({
 	id: 'test.collection',
 	path: '/',
 	operations: [
-		endpoint.operation.get({ id: 'test.collection.list' }),
-		endpoint.operation.post({ id: 'test.collection.create' }),
+		operation.get({ id: 'test.collection.list' }),
+		operation.post({ id: 'test.collection.create' }),
 	],
 });
 

@@ -3,7 +3,7 @@ import * as resource from '@okikio/capability/resource';
 
 import type { ServiceDefinition, ServiceImplementation, ServiceImplementationInput } from './types.ts';
 
-/** Bind an exact service definition to its HTTP endpoint, middleware, and resource implementations. */
+/** Bind endpoint handlers, middleware and resources for a custom host. For endpoints alone use service.open. */
 export function implement<
 	Definition extends ServiceDefinition,
 	Host extends object = import('../endpoint/mod.ts').EmptyEndpointHost,

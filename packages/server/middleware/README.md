@@ -55,57 +55,99 @@ import * as middleware from '@okikio/server/middleware';
 import * as schema from '@okikio/schema';
 
 // Name the checked request value that later middleware may read.
-const Actor = middleware.context<{ name: string }>()({ id: 'actor', description: 'Verified actor for one request.' });
+const Actor = middleware.context<{ name: string }>()({
+  id: 'actor',
+  description: 'Verified actor for one request.',
+});
 const Unauthorized = problem.define({
-	id: 'auth.required',
-	type: 'https://problems.example.invalid/auth',
-	status: 401,
-	title: 'Authentication required',
-	description: 'No accepted demo credential.',
+  id: 'auth.required',
+  type: 'https://problems.example.invalid/auth',
+  status: 401,
+  title: 'Authentication required',
+  description: 'No accepted demo credential.',
 });
-// Describe which checked value authentication provides. Its implementation must supply that value before Read runs.
+// Describe which checked value authentication provides. Its implementation must
+// supply that value before Read runs.
 const Authentication = middleware.define({
-	id: 'authenticate',
-	description: 'Check the demo credential.',
-	provides: [Actor],
-	problems: [Unauthorized],
+  id: 'authenticate',
+  description: 'Check the demo credential.',
+  provides: [Actor],
+  problems: [Unauthorized],
 });
-const Read = middleware.define({ id: 'read-actor', description: 'Use the checked actor.', requires: [Actor] });
+const Read = middleware.define({
+  id: 'read-actor',
+  description: 'Use the checked actor.',
+  requires: [Actor],
+});
 const Greeting = response.ok(schema.object({ message: schema.string() }), {
-	id: 'greeting',
-	description: 'Greeting result.',
+  id: 'greeting',
+  description: 'Greeting result.',
 });
-const Greet = endpoint.get({ id: 'greet', path: '/greeting', responses: [Greeting] });
+const Greet = endpoint.get({
+  id: 'greet',
+  path: '/greeting',
+  responses: [Greeting],
+});
 
 // Collect the declared routes before attaching their behavior.
-const Api = service.define({ id: 'greetings', path: '/', endpoints: [Greet], middleware: [Authentication, Read] });
+const Api = service.define({
+  id: 'greetings',
+  path: '/',
+  endpoints: [Greet],
+  middleware: [Authentication, Read],
+});
 
-// Bind handlers to the exact definitions above. Matching text IDs alone are insufficient.
-const implementation = service.implement(Api, {
-	endpoints: [endpoint.handler(Greet, () => response.create(Greeting, { message: 'Hello!' }))],
-	middleware: [
-		middleware.handler(Authentication, async ({ request, values }, next) => {
-			if (request.headers.get('authorization') !== 'Bearer demo-token') return problem.create(Unauthorized);
-			values.set(Actor, { name: 'Sam' });
-			// next() enters the remaining middleware and handler; awaiting it joins their return path.
-			return await next();
-		}),
-		middleware.handler(Read, async ({ values }, next) => {
-			console.log('Actor', values.get(Actor).name);
-			// next() enters the remaining middleware and handler; awaiting it joins their return path.
-			return await next();
-		}),
-	],
+// Bind handlers to the exact definitions above. Matching text IDs alone are
+// insufficient.
+const implementation = service.handler(Api, {
+  endpoints: [
+    endpoint.handler(
+      Greet,
+      () => response.create(Greeting, { message: 'Hello!' }),
+    ),
+  ],
+  middleware: [
+    middleware.handler(Authentication, async ({ request, values }, next) => {
+      if (request.headers.get('authorization') !== 'Bearer demo-token') {
+        return problem.create(Unauthorized);
+      }
+      values.set(Actor, { name: 'Sam' });
+      // next() enters the remaining middleware and handler; awaiting it joins
+      // their return path.
+      return await next();
+    }),
+    middleware.handler(Read, async ({ values }, next) => {
+      console.log('Actor', values.get(Actor).name);
+      // next() enters the remaining middleware and handler; awaiting it joins
+      // their return path.
+      return await next();
+    }),
+  ],
 });
 
 // Compilation checks the bindings; the live runtime owns request resources.
-await using runtime = service.create(service.compile(implementation), { host: {} });
-for (const headers of [new Headers({ authorization: 'Bearer demo-token' }), new Headers()]) {
-	// Exercise a matched request and consume its body.
-	const outgoing = await runtime.fetch(new Request('http://localhost/greeting', { headers }));
-	console.log(outgoing.status, (await outgoing.json()).title ?? 'Greeting returned');
+await using runtime = service.create(service.compile(implementation), {
+  host: {},
+});
+for (
+  const headers of [
+    new Headers({ authorization: 'Bearer demo-token' }),
+    new Headers(),
+  ]
+) {
+  // Exercise a matched request and consume its body.
+  const outgoing = await runtime.fetch(
+    new Request('http://localhost/greeting', { headers }),
+  );
+  console.log(
+    outgoing.status,
+    (await outgoing.json()).title ?? 'Greeting returned',
+  );
 }
-console.log(middleware.validate([Read]).valid, middleware.validate([Authentication, Read]).valid);
+console.log(
+  middleware.validate([Read]).valid,
+  middleware.validate([Authentication, Read]).valid,
+);
 ```
 
 Expected output:

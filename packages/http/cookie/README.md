@@ -33,21 +33,26 @@ Save the following module as `example.ts` and run `mise exec -- deno run example
 import * as cookie from '@okikio/http/cookie';
 import * as schema from '@okikio/schema';
 const Theme = cookie.define({
-	id: 'display.theme',
-	name: 'theme',
-	description: 'Preferred display theme.',
-	value: schema.oneOf(['light', 'dark']),
-	attributes: { path: '/', sameSite: 'lax' },
+  id: 'display.theme',
+  name: 'theme',
+  description: 'Preferred display theme.',
+  value: schema.oneOf(['light', 'dark']),
+  attributes: { path: '/', sameSite: 'lax' },
 });
-const incoming = new Request('https://service.invalid/settings', { headers: { cookie: 'theme=light' } });
+const incoming = new Request('https://service.invalid/settings', {
+  headers: { cookie: 'theme=light' },
+});
 console.log(await cookie.get(incoming, Theme));
 const output = new Headers();
-// Keep each Set-Cookie value separate; setting the theme must preserve the existing notice cookie.
+// Keep each Set-Cookie value separate; setting the theme must preserve the
+// existing notice cookie.
 output.append('Set-Cookie', 'notice=seen; Path=/');
 cookie.set(output, Theme, 'dark');
 const outgoing = new Response('Preference saved', { headers: output });
 console.log(outgoing.headers.getSetCookie().length);
-console.log((await cookie.safeGet(new Headers({ cookie: 'theme=blue' }), Theme)).success);
+console.log(
+  (await cookie.safeGet(new Headers({ cookie: 'theme=blue' }), Theme)).success,
+);
 ```
 
 Expected output:
@@ -73,19 +78,22 @@ update your browser; a listener must deliver the Response to an actual browser r
 import * as cookie from '@okikio/http/cookie';
 import * as schema from '@okikio/schema';
 const Theme = cookie.define({
-	id: 'display.theme',
-	name: 'theme',
-	description: 'Display theme.',
-	value: schema.oneOf(['light', 'dark']),
-	attributes: { path: '/', sameSite: 'lax' },
+  id: 'display.theme',
+  name: 'theme',
+  description: 'Display theme.',
+  value: schema.oneOf(['light', 'dark']),
+  attributes: { path: '/', sameSite: 'lax' },
 });
 function saveTheme(): Response {
-	const headers = new Headers();
-	cookie.set(headers, Theme, 'dark');
-	return new Response('Theme saved', { headers });
+  const headers = new Headers();
+  cookie.set(headers, Theme, 'dark');
+  return new Response('Theme saved', { headers });
 }
 const response = saveTheme();
-console.log(await response.text(), response.headers.getSetCookie()[0]?.startsWith('theme=dark'));
+console.log(
+  await response.text(),
+  response.headers.getSetCookie()[0]?.startsWith('theme=dark'),
+);
 ```
 
 ```text output
@@ -104,11 +112,11 @@ The incoming Request remains unchanged. This variation clears the same theme pre
 import * as cookie from '@okikio/http/cookie';
 import * as schema from '@okikio/schema';
 const Theme = cookie.define({
-	id: 'display.theme',
-	name: 'theme',
-	description: 'Preferred display theme.',
-	value: schema.oneOf(['light', 'dark']),
-	attributes: { path: '/', sameSite: 'lax' },
+  id: 'display.theme',
+  name: 'theme',
+  description: 'Preferred display theme.',
+  value: schema.oneOf(['light', 'dark']),
+  attributes: { path: '/', sameSite: 'lax' },
 });
 const headers = new Headers();
 cookie.remove(headers, Theme);

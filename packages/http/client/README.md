@@ -13,15 +13,16 @@ JSON decoder finishes, and the decoder enforces the 64 KiB limit.
 import * as client from '@okikio/http/client';
 
 const upstream = client.create({
-	origin: 'https://api.example.invalid',
-	fetch: () => Promise.resolve(Response.json({ status: 'ready' })),
-	timeoutMs: 15_000,
-	maximumResponseBytes: 64 * 1024,
+  origin: 'https://api.example.invalid',
+  fetch: () => Promise.resolve(Response.json({ status: 'ready' })),
+  timeoutMs: 15_000,
+  maximumResponseBytes: 64 * 1024,
 });
 const caller = new AbortController();
 const status = await upstream.request(
-	{ method: 'GET', path: '/status', signal: caller.signal },
-	(response, scoped) => client.json(response, upstream.maximumResponseBytes, scoped),
+  { method: 'GET', path: '/status', signal: caller.signal },
+  (response, scoped) =>
+    client.json(response, upstream.maximumResponseBytes, scoped),
 );
 console.log(JSON.stringify(status));
 ```

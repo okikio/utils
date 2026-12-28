@@ -40,6 +40,10 @@ caller’s cancellation and a deadline active through decoding or streaming and 
 
 ## Keep every search filter in a native handler
 
+Pass the incoming Request directly to `parseQuery`. For stored query text, pass its search
+string. Set `bareQueryParameters` before converting to URLSearchParams if you need to distinguish
+`?flag` from `?flag=`.
+
 From the Utils checkout, review `mise.toml`, then run `mise trust`, `mise install` and `mise run prepare`.
 Save this complete program as `http-search.ts` and run `mise exec -- deno run http-search.ts`.
 It calls an ordinary function with a Request; it opens no port.
@@ -49,21 +53,24 @@ import { parseQuery } from '@okikio/http/request';
 
 /** Preserve repeated tag values before the application chooses how to apply them. */
 function search(incoming: Request): Response {
-	const query = parseQuery(new URL(incoming.url).search);
-	// A missing tag, one tag, and repeated tags have distinct parser shapes. Normalize them for this endpoint.
-	const rawTags = query.tag;
-	let tags: readonly string[];
-	if (rawTags === undefined) {
-		tags = [];
-	} else if (typeof rawTags === 'string') {
-		tags = [rawTags];
-	} else {
-		tags = rawTags;
-	}
-	return Response.json({ filters: tags });
+  const query = parseQuery(incoming);
+  // A missing tag, one tag, and repeated tags have distinct parser shapes.
+  // Normalize them for this endpoint.
+  const rawTags = query.tag;
+  let tags: readonly string[];
+  if (rawTags === undefined) {
+    tags = [];
+  } else if (typeof rawTags === 'string') {
+    tags = [rawTags];
+  } else {
+    tags = rawTags;
+  }
+  return Response.json({ filters: tags });
 }
 
-const outgoing = search(new Request('https://service.invalid/search?tag=art&tag=music'));
+const outgoing = search(
+  new Request('https://service.invalid/search?tag=art&tag=music'),
+);
 console.log(await outgoing.text());
 ```
 
@@ -90,11 +97,11 @@ import { forward } from '@okikio/http/headers';
 
 // Connection names the field that belongs only to this network hop.
 const headers = forward(
-	new Headers({
-		Connection: 'X-Internal',
-		'X-Internal': 'secret',
-		Accept: 'application/json',
-	}),
+  new Headers({
+    Connection: 'X-Internal',
+    'X-Internal': 'secret',
+    Accept: 'application/json',
+  }),
 );
 console.log(headers.has('x-internal'), headers.get('accept'));
 ```
@@ -111,7 +118,7 @@ be applied; removing hop-by-hop fields alone is not a complete credential policy
 
 | Call                                  | Input                                                     | Output and work performed                                                                         |
 | ------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `request.parseQuery(search)`          | Raw URL query text                                        | A readonly record whose values are strings or arrays of strings; repeated values keep their order |
+| `request.parseQuery(input)`          | Request, URL, raw search or URLSearchParams              | A readonly record whose values are strings or arrays of strings; repeated values keep their order |
 | `request.readBody(incoming, options)` | Native `Request`, optional byte limits                    | `Promise<Uint8Array>`; consumes the body under a byte budget                                      |
 | `forward(headers)`                    | Native `Headers`                                          | New sanitized headers; removes hop-by-hop fields, including names listed in `Connection`          |
 | `response.create(Definition, body)`   | Reusable response description and one body                | Logical `[body, status, headers]` result associated with that exact definition                    |
@@ -215,15 +222,22 @@ wire messages. Save `greeting-events.ts` and run `mise exec -- deno run greeting
 ```ts runnable=greeting-events.ts
 import { readable } from '@okikio/streams';
 import * as events from '@okikio/http/events';
-const limits = { maximumBytes: 1024, maximumChunkBytes: 1024, maximumEventBytes: 256, maximumEvents: 2 };
+const limits = {
+  maximumBytes: 1024,
+  maximumChunkBytes: 1024,
+  maximumEventBytes: 256,
+  maximumEvents: 2,
+};
 const encoded = events.write(
-	readable([
-		{ id: '1', event: 'greeting', data: 'Hello, Sam!' },
-		{ id: '2', event: 'greeting', data: 'Hello, Jo!' },
-	]),
-	limits,
+  readable([
+    { id: '1', event: 'greeting', data: 'Hello, Sam!' },
+    { id: '2', event: 'greeting', data: 'Hello, Jo!' },
+  ]),
+  limits,
 );
-for await (const message of events.read(readable(encoded), limits)) console.log(message.id, message.data);
+for await (const message of events.read(readable(encoded), limits)) {
+  console.log(message.id, message.data);
+}
 ```
 
 ```text output
@@ -259,12 +273,19 @@ NDJSON is one JSON value per line. This version streams the same greeting data a
 ```ts runnable=greeting-lines.ts
 import { readable } from '@okikio/streams';
 import { jsonl, jsonlCompletion } from '@okikio/http/response';
-const response = jsonl(readable([{ message: 'Hello, Sam!' }, { message: 'Hello, Jo!' }]), {
-	maximumBytes: 1024,
-	maximumRecordBytes: 128,
-	maximumItems: 2,
-	projection: { maximumDepth: 3, maximumNodes: 10, maximumStringCodeUnits: 80 },
-});
+const response = jsonl(
+  readable([{ message: 'Hello, Sam!' }, { message: 'Hello, Jo!' }]),
+  {
+    maximumBytes: 1024,
+    maximumRecordBytes: 128,
+    maximumItems: 2,
+    projection: {
+      maximumDepth: 3,
+      maximumNodes: 10,
+      maximumStringCodeUnits: 80,
+    },
+  },
+);
 console.log((await response.text()).trim());
 const delivered = await jsonlCompletion(response);
 console.log(delivered.outcome, (await delivered.cleanup).status);
@@ -322,20 +343,26 @@ import { preconditions } from '@okikio/http/response/http';
 
 /** The example assumes access is already allowed and this is the current representation. */
 function readAsset(request: Request): Response {
-	const etag = '"revision-42"';
-	const plan = preconditions(request, {
-		exists: true,
-		etag,
-		lastModified: 'Sun, 06 Nov 1994 08:49:37 GMT',
-		now: Date.now(),
-	});
-	if (plan.kind === 'not-modified' || plan.kind === 'failed' || plan.kind === 'invalid') {
-		return new Response(null, { status: plan.status, headers: { etag } });
-	}
-	// plan.range permits range evaluation; byteRange() separately decides satisfiability for real file routes.
-	return new Response('Asset revision 42', { headers: { etag } });
+  const etag = '"revision-42"';
+  const plan = preconditions(request, {
+    exists: true,
+    etag,
+    lastModified: 'Sun, 06 Nov 1994 08:49:37 GMT',
+    now: Date.now(),
+  });
+  if (
+    plan.kind === 'not-modified' || plan.kind === 'failed' ||
+    plan.kind === 'invalid'
+  ) {
+    return new Response(null, { status: plan.status, headers: { etag } });
+  }
+  // plan.range permits range evaluation; byteRange() separately decides
+  // satisfiability for real file routes.
+  return new Response('Asset revision 42', { headers: { etag } });
 }
-const request = new Request('https://service.invalid/assets/1', { headers: { 'if-none-match': '"revision-42"' } });
+const request = new Request('https://service.invalid/assets/1', {
+  headers: { 'if-none-match': '"revision-42"' },
+});
 console.log(readAsset(request).status);
 ```
 
@@ -360,7 +387,11 @@ not wait or retry a request. This example receives three seconds of advice and a
 
 ```ts runnable=retry-advice.ts
 import { planRetryAfter } from '@okikio/http/retry';
-const plan = planRetryAfter('3', { now: 0, maximumDelay: 2000, maximumCodeUnits: 100 });
+const plan = planRetryAfter('3', {
+  now: 0,
+  maximumDelay: 2000,
+  maximumCodeUnits: 100,
+});
 if (plan.kind === 'delay') console.log(plan.milliseconds, plan.capped);
 ```
 

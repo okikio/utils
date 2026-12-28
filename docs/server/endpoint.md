@@ -23,35 +23,40 @@ import * as service from '@okikio/server/service';
 import * as schema from '@okikio/schema';
 
 const Greeting = response.ok(schema.object({ message: schema.string() }), {
-	id: 'greeting.ok',
-	description: 'Personal greeting.',
+  id: 'greeting.ok',
+  description: 'Personal greeting.',
 });
 const Greet = endpoint.get({
-	id: 'greeting.read',
-	path: '/greeting',
-	query: schema.object({ name: schema.string({ minLength: 1 }) }),
-	responses: [Greeting],
+  id: 'greeting.read',
+  path: '/greeting',
+  query: schema.object({ name: schema.string({ minLength: 1 }) }),
+  responses: [Greeting],
 });
 
 // Collect the declared routes before attaching their behavior.
-const Api = service.define({ id: 'greeting-api', path: '/api', endpoints: [Greet] });
-
-// Bind handlers to the exact definitions above. Matching text IDs alone are insufficient.
-const implementation = service.implement(Api, {
-	endpoints: [
-		endpoint.handler(Greet, ({ input }) => response.create(Greeting, { message: `Hello, ${input.query.name}!` })),
-	],
+const Api = service.define({
+  id: 'greeting-api',
+  path: '/api',
+  endpoints: [Greet],
 });
 
-// Compilation checks the bindings; the live runtime owns request resources.
-await using runtime = service.create(service.compile(implementation), { host: {} });
+const greet = endpoint.handler(
+  Greet,
+  ({ input }) =>
+    response.create(Greeting, { message: `Hello, ${input.query.name}!` }),
+);
+await using runtime = service.open(Api, greet);
 
 // Exercise a matched request and consume its body.
-const outgoing = await runtime.fetch(new Request('https://service.invalid/api/greeting?name=Sam'));
+const outgoing = await runtime.fetch(
+  new Request('https://service.invalid/api/greeting?name=Sam'),
+);
 console.log(outgoing.status, await outgoing.text());
 
 // Missing required input rejects before the business callback runs.
-const invalid = await runtime.fetch(new Request('https://service.invalid/api/greeting'));
+const invalid = await runtime.fetch(
+  new Request('https://service.invalid/api/greeting'),
+);
 console.log(invalid.status);
 // We only inspect the status, so release the otherwise unread problem body.
 await invalid.body?.cancel();
@@ -74,8 +79,8 @@ await invalid.body?.cancel();
 | Handler argument         | `{ request, input, host, resources, ctx }` plus declared request values              | Supplied by the service for one invocation            |
 
 For example, adding `json: schema.object({ title: schema.string() })` to an endpoint causes its handler to receive
-`input.json.title` as a string after validation. Adding `query: schema.object({ limit: schema.coerce.number() })`
-exposes a number at `input.query.limit`, although the URL started with text. The schema's output type flows into the
+`input.json.title` as a string after validation. Adding `query: schema.object({ limit: coerce.number() })`
+with `coerce` imported from `@okikio/schema` exposes a number at `input.query.limit`, although the URL started with text. The schema's output type flows into the
 callback; you do not cast unvalidated JSON into an application type yourself.
 
 Under the hood, method helpers build an operation and wrap it in an endpoint definition. They snapshot contribution
@@ -104,24 +109,28 @@ that clients send.
 The first program uses `endpoint.get` because the path has one operation. If the same greeting path later accepts POST JSON too, path-independent operations share an `endpoint.define`. This is a definition excerpt using the same `endpoint`, `schema`, `response` imports and `Greeting` response above; it is not another independently runnable service.
 
 ```ts
-const ReadGreeting = endpoint.operation.get({
-	id: 'greeting.read',
-	query: schema.object({ name: schema.string({ minLength: 1 }) }),
-	responses: [Greeting],
+import { operation } from '@okikio/server/endpoint';
+
+const ReadGreeting = operation.get({
+  id: 'greeting.read',
+  query: schema.object({ name: schema.string({ minLength: 1 }) }),
+  responses: [Greeting],
 });
-const WriteGreeting = endpoint.operation.post({
-	id: 'greeting.write',
-	json: schema.object({ name: schema.string({ minLength: 1 }) }),
-	responses: [Greeting],
+const WriteGreeting = operation.post({
+  id: 'greeting.write',
+  json: schema.object({ name: schema.string({ minLength: 1 }) }),
+  responses: [Greeting],
 });
 const GreetingPath = endpoint.define({
-	id: 'greeting.path',
-	path: '/greeting',
-	operations: [ReadGreeting, WriteGreeting],
+  id: 'greeting.path',
+  path: '/greeting',
+  operations: [ReadGreeting, WriteGreeting],
 });
 const GreetingHandlers = endpoint.handler(GreetingPath, {
-	get: ({ input }) => response.create(Greeting, { message: `Hello, ${input.query.name}!` }),
-	post: ({ input }) => response.create(Greeting, { message: `Hello, ${input.json.name}!` }),
+  get: ({ input }) =>
+    response.create(Greeting, { message: `Hello, ${input.query.name}!` }),
+  post: ({ input }) =>
+    response.create(Greeting, { message: `Hello, ${input.json.name}!` }),
 });
 ```
 
@@ -137,8 +146,8 @@ through `schema["~standard"].jsonSchema`. Request documentation calls `input()`;
 
 ```ts
 const document = await endpoint.openapi([Greet], {
-	title: 'Example API',
-	version: '1.0.0',
+  title: 'Example API',
+  version: '1.0.0',
 });
 ```
 
@@ -158,21 +167,24 @@ import * as endpoint from '@okikio/server/endpoint';
 import * as response from '@okikio/http/response';
 
 const Search = query.define({
-	fields: { name: query.field(schema.string({ minLength: 2 })) },
-	filters: { name: [query.eq] },
-	pagination: query.offset(),
+  fields: { name: query.field(schema.string({ minLength: 2 })) },
+  filters: { name: [query.eq] },
+  pagination: query.offset(),
 });
 const Result = response.ok(schema.object({ count: schema.number() }), {
-	id: 'search-result',
-	description: 'Search result count.',
+  id: 'search-result',
+  description: 'Search result count.',
 });
 const Route = endpoint.get({
-	id: 'search',
-	path: '/search',
-	query: endpoint.input(Search, { jsonSchema: Search.wireSchema() }),
-	responses: [Result],
+  id: 'search',
+  path: '/search',
+  query: endpoint.input(Search, { jsonSchema: Search.wireSchema() }),
+  responses: [Result],
 });
-const document = await endpoint.openapi([Route], { title: 'Search', version: '1' });
+const document = await endpoint.openapi([Route], {
+  title: 'Search',
+  version: '1',
+});
 console.log(Object.keys(document.paths).join(','));
 ```
 
@@ -213,15 +225,15 @@ For the greeting, an optional `GreetingSent` effect could announce that a greeti
 import * as effect from '@okikio/capability/effect';
 
 const GreetingSent = effect.define({
-	id: 'greeting.sent',
-	value: schema.object({ name: schema.string() }),
+  id: 'greeting.sent',
+  value: schema.object({ name: schema.string() }),
 });
 const TrackedGreet = endpoint.get({
-	id: 'greeting.tracked',
-	path: '/greeting',
-	query: schema.object({ name: schema.string({ minLength: 1 }) }),
-	effects: [GreetingSent],
-	responses: [Greeting],
+  id: 'greeting.tracked',
+  path: '/greeting',
+  query: schema.object({ name: schema.string({ minLength: 1 }) }),
+  effects: [GreetingSent],
+  responses: [Greeting],
 });
 ```
 

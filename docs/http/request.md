@@ -15,21 +15,21 @@ The reader does the byte and syntax work; the ordinary `if` decides whether this
 import { parseJson } from '@okikio/http/request';
 
 async function save(incoming: Request): Promise<Response> {
-	const input = await parseJson(incoming, { maximumBodyBytes: 1024 });
-	// JSON syntax can succeed without producing a record or a usable title.
-	if (typeof input !== 'object' || input === null) {
-		return Response.json({ error: 'A title is required.' }, { status: 400 });
-	}
-	if (!('title' in input) || typeof input.title !== 'string') {
-		return Response.json({ error: 'A title is required.' }, { status: 400 });
-	}
-	return Response.json({ title: input.title.trim() });
+  const input = await parseJson(incoming, { maximumBodyBytes: 1024 });
+  // JSON syntax can succeed without producing a record or a usable title.
+  if (typeof input !== 'object' || input === null) {
+    return Response.json({ error: 'A title is required.' }, { status: 400 });
+  }
+  if (!('title' in input) || typeof input.title !== 'string') {
+    return Response.json({ error: 'A title is required.' }, { status: 400 });
+  }
+  return Response.json({ title: input.title.trim() });
 }
 
 const incoming = new Request('https://service.invalid/notes', {
-	method: 'POST',
-	headers: { 'content-type': 'application/json' },
-	body: '{"title":"  First note  "}',
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: '{"title":"  First note  "}',
 });
 const outgoing = await save(incoming);
 console.log(await outgoing.text());
@@ -84,34 +84,39 @@ bytes against a one-byte budget, then throws during cancellation. The read retai
 separate cleanup receipt exposes the producer failure. Neither path returns a partial accepted body.
 
 ```ts runnable=bounded-upload.ts
-import { bodyCleanup, readBody, RequestTransportError } from '@okikio/http/request';
+import {
+  bodyCleanup,
+  readBody,
+  RequestTransportError,
+} from '@okikio/http/request';
 
 const source = new ReadableStream<Uint8Array>({
-	start(controller) {
-		controller.enqueue(new Uint8Array([1, 2]));
-	},
-	cancel() {
-		throw new Error('The upload producer could not finish teardown.');
-	},
+  start(controller) {
+    controller.enqueue(new Uint8Array([1, 2]));
+  },
+  cancel() {
+    throw new Error('The upload producer could not finish teardown.');
+  },
 });
 const incoming = new Request(
-	'https://service.invalid/import',
-	{
-		method: 'POST',
-		body: source,
-		duplex: 'half',
-	} as RequestInit & { duplex: 'half' },
+  'https://service.invalid/import',
+  {
+    method: 'POST',
+    body: source,
+    duplex: 'half',
+  } as RequestInit & { duplex: 'half' },
 );
 
 try {
-	await readBody(incoming, { maximumBodyBytes: 1 });
-	throw new Error('The oversized upload should not be accepted.');
+  await readBody(incoming, { maximumBodyBytes: 1 });
+  throw new Error('The oversized upload should not be accepted.');
 } catch (error) {
-	if (!(error instanceof RequestTransportError)) throw error;
-	console.log(error.issues[0]!.code);
+  if (!(error instanceof RequestTransportError)) throw error;
+  console.log(error.issues[0]!.code);
 }
 
-// Read rejection released the lock. Join and inspect the separately owned source cancellation.
+// Read rejection released the lock. Join and inspect the separately owned
+// source cancellation.
 const cleanup = await bodyCleanup(incoming);
 console.log(incoming.body!.locked, cleanup.status);
 ```

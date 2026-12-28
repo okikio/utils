@@ -38,8 +38,12 @@ import * as request from '@okikio/http/request';
 const query = request.parseQuery('?tag=a&tag=b');
 console.log(JSON.stringify(query));
 
-const incoming = new Request('https://service.invalid/import', { method: 'POST', body: 'abc' });
-// The three-byte limit accepts this exact body; larger input must fail before application parsing.
+const incoming = new Request('https://service.invalid/import', {
+  method: 'POST',
+  body: 'abc',
+});
+// The three-byte limit accepts this exact body; larger input must fail before
+// application parsing.
 const bytes = await request.readBody(incoming, { maximumBodyBytes: 3 });
 
 // Decoding bytes produces text; application field validation is a later step.
@@ -82,20 +86,23 @@ const incoming = new Request('http://localhost/search');
 const key = Symbol('search-index');
 let opened = 0;
 try {
-	const load = () => {
-		opened += 1;
-		return {
-			find: () => ['photo-1'],
-			[Symbol.dispose]() {
-				console.log('Closed index.');
-			},
-		};
-	};
-	const [first, second] = await Promise.all([memoize(incoming, key, load), memoize(incoming, key, load)]);
-	console.log('opened', opened, 'same', first === second);
-	console.log(first.find().join(','));
+  const load = () => {
+    opened += 1;
+    return {
+      find: () => ['photo-1'],
+      [Symbol.dispose]() {
+        console.log('Closed index.');
+      },
+    };
+  };
+  const [first, second] = await Promise.all([
+    memoize(incoming, key, load),
+    memoize(incoming, key, load),
+  ]);
+  console.log('opened', opened, 'same', first === second);
+  console.log(first.find().join(','));
 } finally {
-	await disposeMemo(incoming);
+  await disposeMemo(incoming);
 }
 ```
 

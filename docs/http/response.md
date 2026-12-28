@@ -18,15 +18,18 @@ import * as schema from '@okikio/schema';
 
 // Many calls can share this definition; each call supplies its own body.
 const Saved = response.ok(schema.object({ id: schema.string() }), {
-	id: 'asset.saved',
-	description: 'Saved asset.',
+  id: 'asset.saved',
+  description: 'Saved asset.',
 });
 const occurrence = response.create(Saved, { id: 'asset-1' });
 const value = await response.materialize(occurrence);
 console.log(value.status);
 
 // Encode the checked JSON value as the native response the caller consumes.
-const outgoing = Response.json(value.body, { status: value.status, headers: response.toHeaders(value.headers) });
+const outgoing = Response.json(value.body, {
+  status: value.status,
+  headers: response.toHeaders(value.headers),
+});
 console.log(await outgoing.text());
 ```
 
@@ -105,11 +108,11 @@ Inside a handler, `WidgetPage` is your declared paginated response, `items` is t
 
 ```typescript
 return response.create(WidgetPage, {
-	kind: 'cursor',
-	items,
-	limit: 50,
-	hasMore: true,
-	nextCursor,
+  kind: 'cursor',
+  items,
+  limit: 50,
+  hasMore: true,
+  nextCursor,
 });
 ```
 
@@ -128,8 +131,8 @@ import * as response from '@okikio/http/response';
 
 const upstream = await fetch(url, { signal });
 if (!upstream.ok) {
-	await response.discard(upstream);
-	throw new Error(`Upstream returned ${upstream.status}.`);
+  await response.discard(upstream);
+  throw new Error(`Upstream returned ${upstream.status}.`);
 }
 ```
 
@@ -169,7 +172,7 @@ response.redirectStatus.is(305); // true: recognized historical status
 response.redirectStatus.is(306); // true: recognized reserved status
 
 response.redirect(308, {
-	description: 'Resource moved permanently.',
+  description: 'Resource moved permanently.',
 }); // supported
 ```
 
@@ -199,10 +202,10 @@ open a file. Save as `asset-download.ts` and run `mise exec -- deno run asset-do
 ```ts runnable=asset-download.ts
 import { attachmentDisposition } from '@okikio/http/response';
 const outgoing = new Response('id\nasset-1\n', {
-	headers: {
-		'content-type': 'text/csv',
-		'content-disposition': attachmentDisposition('reports/assets.csv'),
-	},
+  headers: {
+    'content-type': 'text/csv',
+    'content-disposition': attachmentDisposition('reports/assets.csv'),
+  },
 });
 console.log(outgoing.headers.get('content-disposition'));
 console.log((await outgoing.text()).trim());

@@ -33,18 +33,22 @@ import { toHeaders } from '@okikio/http/response';
 
 // Declare one reusable missing-asset rule.
 const Missing = problem.define({
-	id: 'asset.missing',
-	type: problem.url('https://problems.invalid/v1', 'asset-missing'),
-	status: 404,
-	title: 'Asset missing',
-	description: 'The asset could not be found.',
+  id: 'asset.missing',
+  type: problem.url('https://problems.invalid/v1', 'asset-missing'),
+  status: 404,
+  title: 'Asset missing',
+  description: 'The asset could not be found.',
 });
 
-// Build the declared problem body and use its HTTP status when creating the actual Response.
-const [body, status, headers] = problem.create(Missing, { detail: 'No asset has that ID.' });
+// Build the declared problem body and use its HTTP status when creating the
+// actual Response.
+const [body, status, headers] = problem.create(Missing, {
+  detail: 'No asset has that ID.',
+});
 console.log(status, body.type);
 
-// Preserve generated and application headers, including the default no-store policy.
+// Preserve generated and application headers, including the default no-store
+// policy.
 const outgoing = Response.json(body, { status, headers: toHeaders(headers) });
 console.log(outgoing.headers.get('cache-control'));
 console.log(await outgoing.text());

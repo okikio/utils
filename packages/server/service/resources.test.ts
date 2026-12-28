@@ -6,6 +6,7 @@ import * as response from '@okikio/http/response';
 import * as resource from '@okikio/capability/resource';
 import * as permissions from '@okikio/authz/permission';
 import * as service from './mod.ts';
+import { observer } from './mod.ts';
 import { Message } from './fixtures/runtime.ts';
 
 /** Create fresh exact definitions so tests can distinguish resource identity from diagnostic IDs. */
@@ -27,7 +28,7 @@ function authorityRuntime(checker: permissions.PermissionChecker, message = 'bor
 		resources: [Store],
 	});
 	const Read = endpoint.get({ id: 'runtime.envelope.read', path: '/read', resources: [Store], responses: [Message] });
-	const Failures = service.observer.define({
+	const Failures = observer.define({
 		id: 'runtime.envelope.failures',
 		description: 'Expose fixture faults to the test runner.',
 		events: ['failed'],
@@ -67,7 +68,7 @@ function authorityRuntime(checker: permissions.PermissionChecker, message = 'bor
 		{
 			host: {},
 			requestId: (request) => request.headers.get('x-actor')!,
-			observers: [service.observer.handler(Failures, (event) => {
+			observers: [observer.handler(Failures, (event) => {
 				if (event.error !== undefined) failures.push(event.error);
 			})],
 			adapters: { requirements: { interpreters: { permission: permissions.interpreter(checker) }, unknown: 'reject' } },

@@ -11,6 +11,17 @@ import * as service from './mod.ts';
 import { Message, MessageSchema, schema } from './fixtures/runtime.ts';
 
 describe('service request admission', () => {
+	it('opens a service from endpoint handlers and checks for missing bindings', async () => {
+		const Hello = endpoint.get({ id: 'hello', path: '/hello', responses: [Message] });
+		const Api = service.define({ id: 'hello.api', path: '/', endpoints: [Hello] });
+		const hello = endpoint.handler(Hello, () => response.create(Message, { message: 'Hello' }));
+		expect(() => service.open(Api)).toThrow(service.ServiceCompilationError);
+		await using runtime = service.open(Api, hello);
+		const result = await runtime.fetch(new Request('https://example.test/hello'));
+		expect(await result.json()).toEqual({ message: 'Hello' });
+		expect(service.handler).toBe(service.implement);
+	});
+
 	it('rejects oversized bodies before validation while preserving allowed raw request bytes', async () => {
 		const RawRequest = schema<Request>((value) => {
 			if (!(value instanceof Request)) throw new TypeError('Expected the raw Request.');

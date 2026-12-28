@@ -34,37 +34,50 @@ import { parseJson, RequestTransportError } from '@okikio/http/request';
 
 const notes: string[] = [];
 const app = http.create({
-	routes: [http.route('POST', '/notes', async (request) => {
-		// Bound transport parsing before checking the application's title field.
-		const value = await parseJson(request, { maximumBodyBytes: 1024 });
-		if (value === null || typeof value !== 'object' || !('title' in value) || typeof value.title !== 'string') {
-			return Response.json({ error: 'Supply a text title.' }, { status: 400 });
-		}
-		const title = value.title.trim();
-		if (title === '') return Response.json({ error: 'Supply a nonblank title.' }, { status: 400 });
-		notes.push(title);
-		return Response.json({ title });
-	})],
-	middleware: [http.catchErrors(), async (request, next) => {
-		try {
-			return await next(request);
-		} catch (error) {
-			// Map known request-format failures here. Unexpected exceptions reach the outer catchErrors middleware.
-			if (!(error instanceof RequestTransportError)) throw error;
-			const code = error.issues[0]?.code;
-			return Response.json({ error: 'Request format rejected.' }, {
-				status: code === 'body-too-large' ? 413 : code === 'unsupported-content-type' ? 415 : 400,
-			});
-		}
-	}],
+  routes: [http.route('POST', '/notes', async (request) => {
+    // Bound transport parsing before checking the application's title field.
+    const value = await parseJson(request, { maximumBodyBytes: 1024 });
+    if (
+      value === null || typeof value !== 'object' || !('title' in value) ||
+      typeof value.title !== 'string'
+    ) {
+      return Response.json({ error: 'Supply a text title.' }, { status: 400 });
+    }
+    const title = value.title.trim();
+    if (title === '') {
+      return Response.json({ error: 'Supply a nonblank title.' }, {
+        status: 400,
+      });
+    }
+    notes.push(title);
+    return Response.json({ title });
+  })],
+  middleware: [http.catchErrors(), async (request, next) => {
+    try {
+      return await next(request);
+    } catch (error) {
+      // Map known request-format failures here. Unexpected exceptions reach the
+      // outer catchErrors middleware.
+      if (!(error instanceof RequestTransportError)) throw error;
+      const code = error.issues[0]?.code;
+      return Response.json({ error: 'Request format rejected.' }, {
+        status: code === 'body-too-large'
+          ? 413
+          : code === 'unsupported-content-type'
+          ? 415
+          : 400,
+      });
+    }
+  }],
 });
-// Call the Fetch application directly. A deployment host can mount the same app on a real listener.
+// Call the Fetch application directly. A deployment host can mount the same app
+// on a real listener.
 const outgoing = await app.fetch(
-	new Request('http://localhost/notes', {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ title: 'First note' }),
-	}),
+  new Request('http://localhost/notes', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'First note' }),
+  }),
 );
 console.log(outgoing.status, await outgoing.text());
 ```
@@ -86,6 +99,10 @@ The [HTTP README](./http/README.md) shows a real listener and curl. For streamin
 
 ## Declare the same operation once callers need a shared contract
 
+One route can return a Response directly. For declared endpoints, call `service.open(Api, save)`
+with the endpoint handlers. When the host supplies resources or middleware, use
+`service.handler`, `service.compile` and `service.create`.
+
 The manual handler repeats checks at its call site. An endpoint describes accepted JSON and allowed answers as data.
 A handler supplies the saving code. A service links the exact descriptions to those handlers before receiving traffic:
 
@@ -105,35 +122,38 @@ import * as response from '@okikio/http/response';
 import * as service from '@okikio/server/service';
 import * as schema from '@okikio/schema';
 
-// Public definitions describe the accepted wire contract without opening resources.
+// Public definitions describe the accepted wire contract without opening
+// resources.
 export const Saved = response.ok(schema.object({ title: schema.string() }), {
-	id: 'note.saved',
-	description: 'Saved note title.',
+  id: 'note.saved',
+  description: 'Saved note title.',
 });
 export const Save = endpoint.post({
-	id: 'note.save',
-	path: '/notes',
-	json: schema.object({ title: schema.string({ minLength: 1, pattern: /\S/u }) }),
-	responses: [Saved],
+  id: 'note.save',
+  path: '/notes',
+  json: schema.object({
+    title: schema.string({ minLength: 1, pattern: /\S/u }),
+  }),
+  responses: [Saved],
 });
-export const Api = service.define({ id: 'notes', path: '/api', endpoints: [Save] });
+export const Api = service.define({
+  id: 'notes',
+  path: '/api',
+  endpoints: [Save],
+});
 
 /**
  * Open an independent in-memory notes service. Each call starts with an empty note list.
  * The caller owns the returned runtime and must dispose it after response bodies finish.
  */
 export function createNotes() {
-	const notes: string[] = [];
-	const implementation = service.implement(Api, {
-		endpoints: [endpoint.handler(Save, ({ input }) => {
-			const title = input.json.title.trim();
-			notes.push(title);
-			return response.create(Saved, { title });
-		})],
-	});
-
-	// The returned runtime owns its live service lifetime; definitions remain reusable.
-	return service.create(service.compile(implementation), { host: {} });
+  const notes: string[] = [];
+  const save = endpoint.handler(Save, ({ input }) => {
+    const title = input.json.title.trim();
+    notes.push(title);
+    return response.create(Saved, { title });
+  });
+  return service.open(Api, save);
 }
 ```
 
@@ -147,14 +167,14 @@ Save `checked-notes.ts` beside it:
 import { createNotes } from './notes-contract.ts';
 await using runtime = createNotes();
 for (const title of ['First note', 42]) {
-	const result = await runtime.fetch(
-		new Request('http://localhost/api/notes', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ title }),
-		}),
-	);
-	console.log(result.status, (await result.json()).title);
+  const result = await runtime.fetch(
+    new Request('http://localhost/api/notes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title }),
+    }),
+  );
+  console.log(result.status, (await result.json()).title);
 }
 ```
 
@@ -185,13 +205,15 @@ import * as client from '@okikio/server/client';
 
 await using runtime = createNotes();
 const notes = client.create(Save, {
-	baseUrl: 'http://localhost/api',
-	fetch: async (input, init) => await runtime.fetch(new Request(input, init)),
-	maximumDeclarations: 10,
-	maximumRequestBytes: 4096,
-	maximumResponseBytes: 4096,
+  baseUrl: 'http://localhost/api',
+  fetch: async (input, init) => await runtime.fetch(new Request(input, init)),
+  maximumDeclarations: 10,
+  maximumRequestBytes: 4096,
+  maximumResponseBytes: 4096,
 });
-const result = await notes.invoke(Save.operations[0], { json: { title: 'Second note' } });
+const result = await notes.invoke(Save.operations[0], {
+  json: { title: 'Second note' },
+});
 if (result.kind === 'success') console.log(result.value.title);
 ```
 

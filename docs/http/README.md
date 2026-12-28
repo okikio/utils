@@ -19,11 +19,11 @@ console.log(JSON.stringify(request.parseQuery('?tag=one&tag=two')));
 
 // Connection names the field that belongs only to this network hop.
 const headers = forward(
-	new Headers({
-		Connection: 'X-Internal',
-		'X-Internal': 'secret',
-		Accept: 'application/json',
-	}),
+  new Headers({
+    Connection: 'X-Internal',
+    'X-Internal': 'secret',
+    Accept: 'application/json',
+  }),
 );
 console.log(headers.has('x-internal'), headers.get('accept'));
 ```
@@ -66,60 +66,81 @@ import * as response from '@okikio/http/response';
 import * as schema from '@okikio/schema';
 
 const Theme = cookie.define({
-	id: 'display.theme',
-	name: 'theme',
-	description: 'Preferred display theme.',
-	value: schema.oneOf(['light', 'dark']),
-	attributes: { path: '/', sameSite: 'lax' },
+  id: 'display.theme',
+  name: 'theme',
+  description: 'Preferred display theme.',
+  value: schema.oneOf(['light', 'dark']),
+  attributes: { path: '/', sameSite: 'lax' },
 });
 const SearchResult = response.ok(
-	schema.object({ tags: schema.array(schema.string()), theme: schema.oneOf(['light', 'dark']) }),
-	{
-		id: 'search.result',
-		description: 'Selected search filters and display theme.',
-	},
+  schema.object({
+    tags: schema.array(schema.string()),
+    theme: schema.oneOf(['light', 'dark']),
+  }),
+  {
+    id: 'search.result',
+    description: 'Selected search filters and display theme.',
+  },
 );
 
 const UnsupportedTheme = problem.define({
-	id: 'display.theme.unsupported',
-	type: problem.url('https://problems.invalid/v1', 'unsupported-theme'),
-	status: 400,
-	title: 'Unsupported display theme',
-	description: 'Choose light or dark.',
+  id: 'display.theme.unsupported',
+  type: problem.url('https://problems.invalid/v1', 'unsupported-theme'),
+  status: 400,
+  title: 'Unsupported display theme',
+  description: 'Choose light or dark.',
 });
 
 /** Preserve repeated tag values before the application chooses how to apply them. */
 async function search(incoming: Request): Promise<Response> {
-	const query = request.parseQuery(new URL(incoming.url).search);
-	// A missing tag, one tag, and repeated tags have distinct parser shapes. Normalize them for this endpoint.
-	const rawTags = query.tag;
-	let tags: readonly string[];
-	if (rawTags === undefined) {
-		tags = [];
-	} else if (typeof rawTags === 'string') {
-		tags = [rawTags];
-	} else {
-		tags = rawTags;
-	}
-	const theme = await cookie.safeGet(incoming, Theme);
-	if (!theme.success) {
-		const [body, status] = problem.create(UnsupportedTheme, { detail: 'Choose light or dark.' });
-		return Response.json(body, { status, headers: { 'content-type': 'application/problem+json' } });
-	}
+  const query = request.parseQuery(incoming);
+  // A missing tag, one tag, and repeated tags have distinct parser shapes.
+  // Normalize them for this endpoint.
+  const rawTags = query.tag;
+  let tags: readonly string[];
+  if (rawTags === undefined) {
+    tags = [];
+  } else if (typeof rawTags === 'string') {
+    tags = [rawTags];
+  } else {
+    tags = rawTags;
+  }
+  const theme = await cookie.safeGet(incoming, Theme);
+  if (!theme.success) {
+    const [body, status] = problem.create(UnsupportedTheme, {
+      detail: 'Choose light or dark.',
+    });
+    return Response.json(body, {
+      status,
+      headers: { 'content-type': 'application/problem+json' },
+    });
+  }
 
-	// Associate this answer with its reusable definition, then validate and prepare it.
-	const occurrence = response.create(SearchResult, { tags: [...tags], theme: theme.value ?? 'light' });
-	const value = await response.materialize(occurrence);
-	return Response.json(value.body, { status: value.status, headers: response.toHeaders(value.headers) });
+  // Associate this answer with its reusable definition, then validate and
+  // prepare it.
+  const occurrence = response.create(SearchResult, {
+    tags: [...tags],
+    theme: theme.value ?? 'light',
+  });
+  const value = await response.materialize(occurrence);
+  return Response.json(value.body, {
+    status: value.status,
+    headers: response.toHeaders(value.headers),
+  });
 }
 
-const incoming = new Request('https://service.invalid/search?tag=film&tag=music', {
-	headers: { cookie: 'theme=dark' },
-});
+const incoming = new Request(
+  'https://service.invalid/search?tag=film&tag=music',
+  {
+    headers: { cookie: 'theme=dark' },
+  },
+);
 const outgoing = await search(incoming);
 console.log(outgoing.status, await outgoing.text());
 const rejected = await search(
-	new Request('https://service.invalid/search?tag=film', { headers: { cookie: 'theme=neon' } }),
+  new Request('https://service.invalid/search?tag=film', {
+    headers: { cookie: 'theme=neon' },
+  }),
 );
 console.log(rejected.status, (await rejected.json()).title);
 ```

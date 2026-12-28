@@ -20,11 +20,12 @@ import * as http from '@okikio/server/http';
 
 // Construct a Fetch application; no listener starts here.
 const app = http.create({
-	routes: [http.route('GET', '/health', () => Response.json({ ok: true }))],
-	middleware: [http.securityHeaders()],
+  routes: [http.route('GET', '/health', () => Response.json({ ok: true }))],
+  middleware: [http.securityHeaders()],
 });
 
-// Exercise routing and middleware without opening a listener; a deployment host supplies the network.
+// Exercise routing and middleware without opening a listener; a deployment host
+// supplies the network.
 const response = await app.fetch(new Request('https://service.invalid/health'));
 console.log(response.status, (await response.json()).ok);
 console.log(response.headers.get('x-content-type-options'));
@@ -90,28 +91,30 @@ import * as response from '@okikio/http/response';
 import * as schema from '@okikio/schema';
 
 const Healthy = response.ok(schema.object({ ok: schema.boolean() }), {
-	id: 'health.ok',
-	description: 'Service health.',
+  id: 'health.ok',
+  description: 'Service health.',
 });
 const Health = endpoint.get({
-	id: 'health.read',
-	path: '/health',
-	responses: [Healthy],
+  id: 'health.read',
+  path: '/health',
+  responses: [Healthy],
 });
 
 // Collect the declared routes before attaching their behavior.
 const Api = service.define({ id: 'api', path: '/', endpoints: [Health] });
 
-// Bind handlers to the exact definitions above. Matching text IDs alone are insufficient.
-const implementation = service.implement(Api, {
-	endpoints: [endpoint.handler(Health, () => response.create(Healthy, { ok: true }))],
-});
-
-// Compilation checks the bindings; the live runtime owns request resources.
-await using runtime = service.create(service.compile(implementation), { host: {} });
+// Bind handlers to the exact definitions above. Matching text IDs alone are
+// insufficient.
+const health = endpoint.handler(
+  Health,
+  () => response.create(Healthy, { ok: true }),
+);
+await using runtime = service.open(Api, health);
 
 // Exercise a matched request and consume its body.
-const outgoing = await runtime.fetch(new Request('https://service.invalid/health'));
+const outgoing = await runtime.fetch(
+  new Request('https://service.invalid/health'),
+);
 console.log(outgoing.status, await outgoing.text());
 ```
 

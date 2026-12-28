@@ -25,117 +25,156 @@ Save `greeting-input.ts`:
 
 ```ts support=greeting-input.ts
 import * as http from '@okikio/server/http';
-import { parseForm, parseJson, RequestTransportError } from '@okikio/http/request';
+import {
+  parseForm,
+  parseJson,
+  RequestTransportError,
+} from '@okikio/http/request';
 import * as webhook from '@okikio/http/webhook';
+import * as standard from '@okikio/http/webhook/standard';
 
 /** Own the local greeting routes, bounded replay fixture and readiness state. */
 export function createGreetings() {
-	const now = new Date(1000_000);
-	// Reproducible fixture only. Deployment supplies a private, rotated secret and real clock.
-	const signer = webhook.standard.create({
-		secret: 'whsec_' + btoa(String.fromCharCode(...new Uint8Array(32).fill(1))),
-	});
-	const claims = new Map<string, number>();
-	const verifier = webhook.protect(signer, {
-		namespace: 'greetings:v1',
-		maximumIdentityBytes: 256,
-		maximumAgeSeconds: 300,
-		maximumFutureSeconds: 0,
-		store: {
-			claim(identity, expiresAt) {
-				// Prune expired claims, then test-and-insert without an await between them.
-				for (const [key, expires] of claims) {
-					if (expires <= now.getTime()) {
-						claims.delete(key);
-					}
-				}
-				if (claims.has(identity)) {
-					return false;
-				}
-				if (claims.size >= 32) {
-					throw new Error('Replay store capacity exhausted.');
-				}
-				claims.set(identity, expiresAt);
-				return true;
-			},
-		},
-	});
-	let ready = false;
-	const phases: string[] = [];
-	const limits = { maximumBodyBytes: 4096 };
+  const now = new Date(1000_000);
+  // Reproducible fixture only. Deployment supplies a private, rotated secret
+  // and real clock.
+  const signer = standard.create({
+    secret: 'whsec_' + btoa(String.fromCharCode(...new Uint8Array(32).fill(1))),
+  });
+  const claims = new Map<string, number>();
+  const verifier = webhook.protect(signer, {
+    namespace: 'greetings:v1',
+    maximumIdentityBytes: 256,
+    maximumAgeSeconds: 300,
+    maximumFutureSeconds: 0,
+    store: {
+      claim(identity, expiresAt) {
+        // Prune expired claims, then test-and-insert without an await between
+        // them.
+        for (const [key, expires] of claims) {
+          if (expires <= now.getTime()) {
+            claims.delete(key);
+          }
+        }
+        if (claims.has(identity)) {
+          return false;
+        }
+        if (claims.size >= 32) {
+          throw new Error('Replay store capacity exhausted.');
+        }
+        claims.set(identity, expiresAt);
+        return true;
+      },
+    },
+  });
+  let ready = false;
+  const phases: string[] = [];
+  const limits = { maximumBodyBytes: 4096 };
 
-	/** Validate application meaning after transport parsing, before producing greetings. */
-	function answer(names: unknown): Response {
-		const values = Array.isArray(names) ? names : [names];
-		if (
-			values.length < 1 || values.length > 3 ||
-			values.some((value) => typeof value !== 'string' || value.trim().length < 1 || value.length > 80)
-		) {
-			return Response.json({ error: 'Supply one to three text names of 1–80 characters.' }, { status: 400 });
-		}
-		return Response.json({ messages: values.map((name) => `Hello, ${String(name).trim()}!`) });
-	}
-	const app = http.create({
-		routes: [
-			http.route('POST', '/greeting', async (request) => {
-				// Bound bytes before JSON decoding; answer() owns the separate field rules.
-				const value = await parseJson(request, limits);
-				return answer(value !== null && typeof value === 'object' && 'name' in value ? value.name : undefined);
-			}),
-			http.route('POST', '/greeting/form', async (request) => {
-				const fields = await parseForm(request, limits);
-				return answer(fields.name);
-			}),
-			http.route('POST', '/greeting/webhook', async (request) => {
-				// Authenticate original bytes and atomically admit the identity before application parsing.
-				const verified = await webhook.verifyRequest(request, verifier, { now, maximumBodyBytes: 4096 });
-				if (!verified.ok) {
-					// Map each admission failure to an HTTP response before doing greeting work.
-					let status = 401;
-					if (verified.code === 'body-too-large') {
-						status = 413;
-					} else if (verified.code === 'duplicate') {
-						status = 409;
-					} else if (verified.code === 'invalid-content-length') {
-						status = 400;
-					}
-					return Response.json({ error: verified.code }, { status });
-				}
-				// Bound bytes before JSON decoding; answer() owns the separate field rules.
-				const value = await parseJson(request, limits);
-				return answer(value !== null && typeof value === 'object' && 'name' in value ? value.name : undefined);
-			}),
-			http.route('GET', '/health', http.health({ service: 'greetings' })),
-			http.route('GET', '/ready', http.ready(() => ({ ready, checks: { recipientStore: ready } }))),
-		],
-		middleware: [
-			http.access((event) => {
-				phases.push(event.kind);
-			}),
-			http.timing(),
-			http.catchErrors(),
-			async (request, next) => {
-				try {
-					return await next(request);
-				} catch (error) {
-					if (!(error instanceof RequestTransportError)) {
-						throw error;
-					}
-					const code = error.issues[0]?.code;
-					const status = code === 'body-too-large' ? 413 : code === 'unsupported-content-type' ? 415 : 400;
-					return Response.json({ error: 'Request format rejected.' }, { status });
-				}
-			},
-		],
-	});
-	return {
-		app,
-		signer,
-		phases,
-		setReady(value: boolean) {
-			ready = value;
-		},
-	};
+  /** Validate application meaning after transport parsing, before producing greetings. */
+  function answer(names: unknown): Response {
+    const values = Array.isArray(names) ? names : [names];
+    if (
+      values.length < 1 || values.length > 3 ||
+      values.some((value) =>
+        typeof value !== 'string' || value.trim().length < 1 ||
+        value.length > 80
+      )
+    ) {
+      return Response.json({
+        error: 'Supply one to three text names of 1–80 characters.',
+      }, { status: 400 });
+    }
+    return Response.json({
+      messages: values.map((name) => `Hello, ${String(name).trim()}!`),
+    });
+  }
+  const app = http.create({
+    routes: [
+      http.route('POST', '/greeting', async (request) => {
+        // Bound bytes before JSON decoding; answer() owns the separate field
+        // rules.
+        const value = await parseJson(request, limits);
+        return answer(
+          value !== null && typeof value === 'object' && 'name' in value
+            ? value.name
+            : undefined,
+        );
+      }),
+      http.route('POST', '/greeting/form', async (request) => {
+        const fields = await parseForm(request, limits);
+        return answer(fields.name);
+      }),
+      http.route('POST', '/greeting/webhook', async (request) => {
+        // Authenticate original bytes and atomically admit the identity before
+        // application parsing.
+        const verified = await webhook.verifyRequest(request, verifier, {
+          now,
+          maximumBodyBytes: 4096,
+        });
+        if (!verified.ok) {
+          // Map each admission failure to an HTTP response before doing
+          // greeting work.
+          let status = 401;
+          if (verified.code === 'body-too-large') {
+            status = 413;
+          } else if (verified.code === 'duplicate') {
+            status = 409;
+          } else if (verified.code === 'invalid-content-length') {
+            status = 400;
+          }
+          return Response.json({ error: verified.code }, { status });
+        }
+        // Bound bytes before JSON decoding; answer() owns the separate field
+        // rules.
+        const value = await parseJson(request, limits);
+        return answer(
+          value !== null && typeof value === 'object' && 'name' in value
+            ? value.name
+            : undefined,
+        );
+      }),
+      http.route('GET', '/health', http.health({ service: 'greetings' })),
+      http.route(
+        'GET',
+        '/ready',
+        http.ready(() => ({ ready, checks: { recipientStore: ready } })),
+      ),
+    ],
+    middleware: [
+      http.access((event) => {
+        phases.push(event.kind);
+      }),
+      http.timing(),
+      http.catchErrors(),
+      async (request, next) => {
+        try {
+          return await next(request);
+        } catch (error) {
+          if (!(error instanceof RequestTransportError)) {
+            throw error;
+          }
+          const code = error.issues[0]?.code;
+          const status = code === 'body-too-large'
+            ? 413
+            : code === 'unsupported-content-type'
+            ? 415
+            : 400;
+          return Response.json({ error: 'Request format rejected.' }, {
+            status,
+          });
+        }
+      },
+    ],
+  });
+  return {
+    app,
+    signer,
+    phases,
+    setReady(value: boolean) {
+      ready = value;
+    },
+  };
 }
 ```
 
@@ -170,13 +209,19 @@ Request: a consumed body is not an input you can send again.
 import { createGreetings } from './greeting-input.ts';
 const { app, signer, phases, setReady } = createGreetings();
 async function send(path: string, body: BodyInit, headers?: HeadersInit) {
-	const response = await app.fetch(new Request('http://localhost' + path, { method: 'POST', body, headers }));
-	console.log(response.status, await response.text());
+  const response = await app.fetch(
+    new Request('http://localhost' + path, { method: 'POST', body, headers }),
+  );
+  console.log(response.status, await response.text());
 }
-await send('/greeting', JSON.stringify({ name: 'Sam' }), { 'content-type': 'application/json' });
+await send('/greeting', JSON.stringify({ name: 'Sam' }), {
+  'content-type': 'application/json',
+});
 await send('/greeting', '{', { 'content-type': 'application/json' });
 await send('/greeting', 'name=Sam', { 'content-type': 'text/plain' });
-await send('/greeting', 'x'.repeat(4097), { 'content-type': 'application/json' });
+await send('/greeting', 'x'.repeat(4097), {
+  'content-type': 'application/json',
+});
 const form = new FormData();
 form.append('name', 'Sam');
 form.append('name', 'Jo');
@@ -185,13 +230,25 @@ const file = new FormData();
 file.append('name', new File(['Sam'], 'name.txt'));
 await send('/greeting/form', file);
 const body = JSON.stringify({ name: 'Sam' });
-const headers = { ...await signer.sign({ id: 'event-1', timestamp: 1000, body }), 'content-type': 'application/json' };
+const headers = {
+  ...await signer.sign({ id: 'event-1', timestamp: 1000, body }),
+  'content-type': 'application/json',
+};
 await send('/greeting/webhook', body, headers);
 await send('/greeting/webhook', body, headers);
 await send('/greeting/webhook', JSON.stringify({ name: 'Eve' }), headers);
-await send('/greeting/webhook', body, { ...headers, 'content-length': 'invalid' });
-console.log('live', (await app.fetch(new Request('http://localhost/health'))).status);
-console.log('ready', (await app.fetch(new Request('http://localhost/ready'))).status);
+await send('/greeting/webhook', body, {
+  ...headers,
+  'content-length': 'invalid',
+});
+console.log(
+  'live',
+  (await app.fetch(new Request('http://localhost/health'))).status,
+);
+console.log(
+  'ready',
+  (await app.fetch(new Request('http://localhost/ready'))).status,
+);
 setReady(true);
 const ready = await app.fetch(new Request('http://localhost/ready'));
 console.log('ready', ready.status, ready.headers.has('server-timing'));

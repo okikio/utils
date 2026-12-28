@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as response from '../mod.ts';
+import { status } from '../mod.ts';
 import { BytesSchema, ItemSchema } from './suite-fixture.ts';
 
 /** Register the suite headers cases in the parent suite. */
@@ -15,15 +16,15 @@ export function registerCases() {
 
 	describe('HTTP status contracts', () => {
 		it('provides portable Standard Schema status subsets without Zod coupling', async () => {
-			expect(response.status.success.is(200)).toBe(true);
-			expect(response.status.success.is(404)).toBe(false);
+			expect(status.success.is(200)).toBe(true);
+			expect(status.success.is(404)).toBe(false);
 			expect(response.isProblemStatus(429)).toBe(true);
 			expect(response.isContentlessStatus(304)).toBe(true);
 			expect(response.informationalStatus.is(104)).toBe(true);
 			expect(response.isContentlessStatus(200)).toBe(false);
-			expect(await response.status.problem['~standard'].validate(503)).toEqual({ value: 503 });
-			expect('issues' in await response.status.problem['~standard'].validate(200)).toBe(true);
-			expect(response.status.problem['~standard'].jsonSchema.output({ target: 'draft-2020-12' })).toMatchObject({
+			expect(await status.problem['~standard'].validate(503)).toEqual({ value: 503 });
+			expect('issues' in await status.problem['~standard'].validate(200)).toBe(true);
+			expect(status.problem['~standard'].jsonSchema.output({ target: 'draft-2020-12' })).toMatchObject({
 				type: 'integer',
 			});
 		});
