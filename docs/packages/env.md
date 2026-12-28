@@ -36,16 +36,21 @@ root and run `mise exec -- deno run service-port.ts`.
 ```ts runnable=service-port.ts
 import * as env from '@okikio/env';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 
 // Define validation once. Parsing reads only the explicit source supplied below.
 const Service = env.define({
-	PORT: env.variable(
-		schema.defaults(schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 }), () => 8787),
-		{ description: 'TCP port used by the service.' },
-	),
+  PORT: env.variable(
+    schema.defaults(
+      coerce.number({ integer: true, minimum: 1, maximum: 65535 }),
+      () => 8787,
+    ),
+    { description: 'TCP port used by the service.' },
+  ),
 });
 
-// The source contains text; the schema converts and checks it before application use.
+// The source contains text; the schema converts and checks it before
+// application use.
 const values = Service.parseSync(env.record({ PORT: '4321' }));
 console.log('Listen on port', values.PORT);
 ```
@@ -74,15 +79,23 @@ Save this complete variation as `configuration-template.ts` and run `mise exec -
 ```ts runnable=configuration-template.ts
 import * as env from '@okikio/env';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 
 const ServiceEnvironment = env.define({
-	PORT: env.variable(
-		schema.defaults(schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 }), () => 8787),
-		{ title: 'HTTP port', description: 'Port used by the service listener.', example: '8787' },
-	),
-	DATABASE_URL: env.secret(schema.string({ minLength: 1 }), {
-		description: 'PostgreSQL connection string.',
-	}),
+  PORT: env.variable(
+    schema.defaults(
+      coerce.number({ integer: true, minimum: 1, maximum: 65535 }),
+      () => 8787,
+    ),
+    {
+      title: 'HTTP port',
+      description: 'Port used by the service listener.',
+      example: '8787',
+    },
+  ),
+  DATABASE_URL: env.secret(schema.string({ minLength: 1 }), {
+    description: 'PostgreSQL connection string.',
+  }),
 });
 
 console.log(env.example(ServiceEnvironment));
@@ -144,10 +157,14 @@ Save this complete variation as `startup-rejection.ts` and run `mise exec -- den
 ```ts runnable=startup-rejection.ts
 import * as env from '@okikio/env';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 const ServiceEnvironment = env.define({
-	PORT: env.variable(schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 }), {
-		description: 'Service listener port.',
-	}),
+  PORT: env.variable(
+    coerce.number({ integer: true, minimum: 1, maximum: 65535 }),
+    {
+      description: 'Service listener port.',
+    },
+  ),
 });
 
 const deployment = env.record({ PORT: '8787' });
@@ -158,10 +175,10 @@ const selected = env.merge(deployment, testOverride);
 // Validation happens after source selection and before a listener could open.
 console.log(ServiceEnvironment.parseSync(selected).PORT);
 try {
-	ServiceEnvironment.parseSync(env.record({ PORT: '70000' }));
+  ServiceEnvironment.parseSync(env.record({ PORT: '70000' }));
 } catch (error) {
-	if (!(error instanceof env.EnvironmentError)) throw error;
-	console.log('Correct PORT before opening the listener');
+  if (!(error instanceof env.EnvironmentError)) throw error;
+  console.log('Correct PORT before opening the listener');
 }
 ```
 
@@ -188,11 +205,13 @@ import * as env from '@okikio/env/zod';
 import { z } from 'zod';
 
 const ServiceEnvironment = env.define({
-	LOG_LEVEL: z.enum(['debug', 'info', 'warning', 'error']).default('info').meta({
-		title: 'Log level',
-		description: 'Minimum diagnostic severity emitted by the service.',
-		examples: ['info'],
-	}),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warning', 'error']).default('info').meta(
+    {
+      title: 'Log level',
+      description: 'Minimum diagnostic severity emitted by the service.',
+      examples: ['info'],
+    },
+  ),
 });
 console.log(ServiceEnvironment.parseSync({}).LOG_LEVEL); // info
 ```
@@ -204,9 +223,9 @@ import * as env from '@okikio/env/zod';
 import { z } from 'zod';
 
 const ServiceEnvironment = env.define({
-	API_TOKEN: env.secret(
-		z.string().min(1).describe('Token used to call the provider API.'),
-	),
+  API_TOKEN: env.secret(
+    z.string().min(1).describe('Token used to call the provider API.'),
+  ),
 });
 console.log(env.example(ServiceEnvironment)); // API_TOKEN=<secret>, with its description
 ```
@@ -218,10 +237,10 @@ import * as env from '@okikio/env/valibot';
 import * as v from 'valibot';
 
 const PortSchema = v.pipe(
-	v.string(),
-	v.title('HTTP port'),
-	v.description('Port used by the service listener.'),
-	v.examples(['8787']),
+  v.string(),
+  v.title('HTTP port'),
+  v.description('Port used by the service listener.'),
+  v.examples(['8787']),
 );
 
 const ServiceEnvironment = env.define({ PORT: PortSchema });
@@ -241,13 +260,14 @@ Save this complete variation as `standard-schema.ts` and run `mise exec -- deno 
 ```ts runnable=standard-schema.ts
 import * as env from '@okikio/env';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 
-const PortSchema = schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 });
+const PortSchema = coerce.number({ integer: true, minimum: 1, maximum: 65535 });
 const ServiceEnvironment = env.define({
-	PORT: env.variable(PortSchema, {
-		description: 'Port used by the service listener.',
-		example: '8787',
-	}),
+  PORT: env.variable(PortSchema, {
+    description: 'Port used by the service listener.',
+    example: '8787',
+  }),
 });
 console.log(ServiceEnvironment.parseSync({ PORT: '8787' }).PORT);
 ```
@@ -302,8 +322,10 @@ Not every value needs an environment definition. A deployment adapter may need o
 import * as env from '@okikio/env';
 
 const values = env.select(
-	env.merge({ RELEASE_ID: 'stable', REGION: 'us-east' }, { RELEASE_ID: 'preview' }),
-	['RELEASE_ID', 'REGION'],
+  env.merge({ RELEASE_ID: 'stable', REGION: 'us-east' }, {
+    RELEASE_ID: 'preview',
+  }),
+  ['RELEASE_ID', 'REGION'],
 );
 console.log(JSON.stringify(values)); // {"RELEASE_ID":"preview","REGION":"us-east"}
 ```
@@ -321,7 +343,7 @@ import * as env from '@okikio/env';
 import * as schema from '@okikio/schema';
 
 const DatabaseUrl = env.secret(schema.string({ minLength: 1 }), {
-	description: 'PostgreSQL connection string.',
+  description: 'PostgreSQL connection string.',
 });
 
 const DatabaseEnvironment = env.define({ DATABASE_URL: DatabaseUrl });

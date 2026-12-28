@@ -27,15 +27,19 @@ From the experimental workspace checkout, run `mise trust`, `mise install`, and 
 import * as schema from '@okikio/schema';
 
 const ProfileSchema = schema.object({
-	name: schema.string({ minLength: 1 }),
-	age: schema.number({ integer: true, minimum: 0 }),
+  name: schema.string({ minLength: 1 }),
+  age: schema.number({ integer: true, minimum: 0 }),
 });
-// parse() returns checked data or throws, which suits a path that cannot proceed with invalid input.
+// parse() returns checked data or throws, which suits a path that cannot
+// proceed with invalid input.
 const profile = await schema.parse(ProfileSchema, { name: 'Ada', age: 36 });
 console.log(profile.name, profile.age);
-// validate() instead returns issues, so a form can ask the user to correct the input.
+// validate() instead returns issues, so a form can ask the user to correct the
+// input.
 const rejected = await schema.validate(ProfileSchema, { name: 'Ada', age: -1 });
-console.log(rejected.issues === undefined ? 'accepted' : 'Correct the age before saving');
+console.log(
+  rejected.issues === undefined ? 'accepted' : 'Correct the age before saving',
+);
 ```
 
 ```text output
@@ -65,9 +69,9 @@ For coding agents, see the [validate data at a boundary skill](./skills/validate
 
 ```ts
 const ProfileSchema = schema.object({
-	id: schema.string({ minLength: 1 }),
-	age: schema.optional(schema.number({ integer: true, minimum: 0 })),
-	roles: schema.array(schema.oneOf(['reader', 'writer'])),
+  id: schema.string({ minLength: 1 }),
+  age: schema.optional(schema.number({ integer: true, minimum: 0 })),
+  roles: schema.array(schema.oneOf(['reader', 'writer'])),
 });
 type ProfileType = schema.Output<typeof ProfileSchema>;
 ```
@@ -110,6 +114,9 @@ a combining mark counts twice. These limits do not count graphemes or UTF-8 byte
 flags, owns its own RegExp, and resets its matching position on every read.
 
 ## Conversion has two directions
+
+Use `schema.parse` for a value already in its application representation. Use `codec.read` and
+`codec.write` at a boundary where storage and application types differ.
 
 Validation does not imply an inverse. Use `@okikio/schema/codec` when an application value needs a wire representation:
 
@@ -235,11 +242,18 @@ import { Ajv } from 'ajv';
 import * as schema from '@okikio/schema';
 
 const Settings = schema.object({
-	retries: schema.defaults(schema.number({ integer: true, minimum: 0 }), () => 3),
+  retries: schema.defaults(
+    schema.number({ integer: true, minimum: 0 }),
+    () => 3,
+  ),
 }, { unknownKeys: 'strip' });
 const ajv = new Ajv({ strict: true });
-const input = ajv.compile(schema.jsonSchema(Settings, 'input', { target: 'draft-07' }));
-const output = ajv.compile(schema.jsonSchema(Settings, 'output', { target: 'draft-07' }));
+const input = ajv.compile(
+  schema.jsonSchema(Settings, 'input', { target: 'draft-07' }),
+);
+const output = ajv.compile(
+  schema.jsonSchema(Settings, 'output', { target: 'draft-07' }),
+);
 const received = { future: true };
 const parsed = Settings.parse(received);
 console.log(input(received), output(received), output(parsed), parsed.retries);
@@ -263,22 +277,26 @@ import * as schema from '@okikio/schema';
 
 const ajv = new Ajv2020({ strict: true, allErrors: true });
 const check = ajv.compile<{ count: number }>({
-	$schema: 'https://json-schema.org/draft/2020-12/schema',
-	type: 'object',
-	properties: { count: { type: 'integer', minimum: 0 } },
-	required: ['count'],
-	additionalProperties: false,
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  type: 'object',
+  properties: { count: { type: 'integer', minimum: 0 } },
+  required: ['count'],
+  additionalProperties: false,
 });
 const Count = schema.define((value) => {
-	if (check(value)) return value;
-	throw new schema.SchemaValidationError((check.errors ?? []).map((error) => ({
-		message: error.message ?? 'Invalid count.',
-		path: error.instancePath === '' ? [] : error.instancePath.slice(1).split('/')
-			.map((key) => key.replaceAll('~1', '/').replaceAll('~0', '~')),
-	})));
+  if (check(value)) return value;
+  throw new schema.SchemaValidationError((check.errors ?? []).map((error) => ({
+    message: error.message ?? 'Invalid count.',
+    path: error.instancePath === ''
+      ? []
+      : error.instancePath.slice(1).split('/')
+        .map((key) => key.replaceAll('~1', '/').replaceAll('~0', '~')),
+  })));
 });
 console.log((await schema.parse(Count, { count: 2 })).count);
-console.log((await schema.validate(Count, { count: -1 })).issues?.[0]?.path?.join('.'));
+console.log(
+  (await schema.validate(Count, { count: -1 })).issues?.[0]?.path?.join('.'),
+);
 ```
 
 ```text output
@@ -310,19 +328,23 @@ import * as schema from '@okikio/schema';
 
 const ajv = new Ajv2020({ strict: true });
 ajv.addFormat('available-name', {
-	async: true,
-	validate: async (value: string) => value === 'free',
+  async: true,
+  validate: async (value: string) => value === 'free',
 });
-const check = ajv.compile<string>({ $async: true, type: 'string', format: 'available-name' });
+const check = ajv.compile<string>({
+  $async: true,
+  type: 'string',
+  format: 'available-name',
+});
 const AvailableName = schema.defineAsync(async (value) => {
-	try {
-		return await check(value);
-	} catch (error) {
-		if (!(error instanceof ValidationError)) throw error;
-		throw new schema.SchemaValidationError(error.errors.map((issue) => ({
-			message: issue.message ?? 'Name is unavailable.',
-		})));
-	}
+  try {
+    return await check(value);
+  } catch (error) {
+    if (!(error instanceof ValidationError)) throw error;
+    throw new schema.SchemaValidationError(error.errors.map((issue) => ({
+      message: issue.message ?? 'Name is unavailable.',
+    })));
+  }
 });
 console.log(await schema.parse(AvailableName, 'free'));
 ```
@@ -350,19 +372,26 @@ import Type from 'typebox';
 import { Compile } from 'typebox/compile';
 import * as schema from '@okikio/schema';
 
-const document = Type.Object({ count: Type.Integer({ minimum: 0 }) }, { additionalProperties: false });
+const document = Type.Object({ count: Type.Integer({ minimum: 0 }) }, {
+  additionalProperties: false,
+});
 const check = Compile(document);
 const Count = schema.define((value) => {
-	if (check.Check(value)) return value;
-	throw new schema.SchemaValidationError(
-		check.Errors(value).map((error) => ({
-			message: error.message,
-			path: error.instancePath === '' ? [] : error.instancePath.slice(1).split('/')
-				.map((key) => key.replaceAll('~1', '/').replaceAll('~0', '~')),
-		})),
-	);
+  if (check.Check(value)) return value;
+  throw new schema.SchemaValidationError(
+    check.Errors(value).map((error) => ({
+      message: error.message,
+      path: error.instancePath === ''
+        ? []
+        : error.instancePath.slice(1).split('/')
+          .map((key) => key.replaceAll('~1', '/').replaceAll('~0', '~')),
+    })),
+  );
 });
-console.log((await schema.parse(Count, { count: 2 })).count, schema.is(document));
+console.log(
+  (await schema.parse(Count, { count: 2 })).count,
+  schema.is(document),
+);
 ```
 
 ```text output
@@ -386,12 +415,14 @@ import * as schema from '@okikio/schema';
 
 const check = TypeCompiler.Compile(Type.Tuple([Type.Number(), Type.Number()]));
 const Point = schema.define((value) => {
-	if (check.Check(value)) return value;
-	throw new schema.SchemaValidationError([...check.Errors(value)].map((error) => ({
-		message: error.message,
-		path: error.path === '' ? [] : error.path.slice(1).split('/')
-			.map((key) => key.replaceAll('~1', '/').replaceAll('~0', '~')),
-	})));
+  if (check.Check(value)) return value;
+  throw new schema.SchemaValidationError(
+    [...check.Errors(value)].map((error) => ({
+      message: error.message,
+      path: error.path === '' ? [] : error.path.slice(1).split('/')
+        .map((key) => key.replaceAll('~1', '/').replaceAll('~0', '~')),
+    })),
+  );
 });
 console.log((await schema.parse(Point, [1, 2])).join(','));
 ```
@@ -495,25 +526,32 @@ import { InstantSchema } from '@okikio/schema/time';
 
 // Each branch contains a number and zero or more branches of the same shape.
 interface Branch {
-	value: number;
-	children: Branch[];
+  value: number;
+  children: Branch[];
 }
 
 const TreeSchema: schema.Reader<Branch, Branch> = schema.lazy<Branch>(
-	() => schema.object({ value: schema.number(), children: schema.array(TreeSchema) }),
-	{ maximumDepth: 16, maximumNodes: 100 },
+  () =>
+    schema.object({
+      value: schema.number(),
+      children: schema.array(TreeSchema),
+    }),
+  { maximumDepth: 16, maximumNodes: 100 },
 );
 
 const tree = {
-	value: 1,
-	children: [
-		{ value: 2, children: [] },
-	],
+  value: 1,
+  children: [
+    { value: 2, children: [] },
+  ],
 };
 console.log(TreeSchema.parse(tree).children[0]!.value);
 
 // Exact timestamps are a separate conversion, unrelated to the tree's recursion.
-const instant = await codec.decode(InstantSchema, '1969-12-31T23:59:59.999999999Z');
+const instant = await codec.decode(
+  InstantSchema,
+  '1969-12-31T23:59:59.999999999Z',
+);
 console.log(await codec.encode(InstantSchema, instant));
 console.log(schema.inspect(TreeSchema).output.supported);
 ```

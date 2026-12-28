@@ -37,18 +37,19 @@ const status = document.querySelector<HTMLElement>('#selected')!;
 let index = 0;
 /** Move within the three report choices; repeated keys must not leave that range. */
 function select(amount: number): void {
-	index = Math.max(0, Math.min(2, index + amount));
-	status.textContent = `Report ${index + 1}`;
+  index = Math.max(0, Math.min(2, index + amount));
+  status.textContent = `Report ${index + 1}`;
 }
 
 // Each offset moves relative to the current choice: +1 next, -1 previous.
 const stop = keys.listen(panel, [
-	{ key: 'j', run: () => select(1) },
-	{ key: 'k', run: () => select(-1) },
+  { key: 'j', run: () => select(1) },
+  { key: 'k', run: () => select(-1) },
 ]);
 panel.focus();
 
-// Teardown removes these listeners; a component should also stop when it unmounts.
+// Teardown removes these listeners; a component should also stop when it
+// unmounts.
 window.addEventListener('pagehide', () => stop(), { once: true });
 ```
 
@@ -95,7 +96,7 @@ Save the next complete TypeScript block as
 ```ts runnable=report-selection.ts
 let index = 0;
 const select = (amount: number) => {
-	index = Math.max(0, Math.min(2, index + amount));
+  index = Math.max(0, Math.min(2, index + amount));
 };
 select(1);
 console.log(`Report ${index + 1}`);

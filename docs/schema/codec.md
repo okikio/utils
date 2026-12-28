@@ -43,21 +43,28 @@ repository root and run `mise exec -- deno run stored-user.ts`. The inputs are i
 file or a server.
 
 ```ts runnable=stored-user.ts
-import { array, decode, encode, nullable, object, optional } from '@okikio/schema/codec';
+import {
+  array,
+  decode,
+  encode,
+  nullable,
+  object,
+  optional,
+} from '@okikio/schema/codec';
 import { DateSchema as InstantCodec } from '@okikio/schema/time';
 
 // Declare how each saved field becomes an application value.
 const UserCodec = object({
-	createdAt: InstantCodec,
-	deletedAt: optional(nullable(InstantCodec)),
-	visits: array(InstantCodec),
+  createdAt: InstantCodec,
+  deletedAt: optional(nullable(InstantCodec)),
+  visits: array(InstantCodec),
 });
 
 // Decode before application code calls Date methods.
 const user = await decode(UserCodec, {
-	createdAt: '2026-01-01T00:00:00.000Z',
-	deletedAt: null,
-	visits: ['2026-01-02T00:00:00.000Z'],
+  createdAt: '2026-01-01T00:00:00.000Z',
+  deletedAt: null,
+  visits: ['2026-01-02T00:00:00.000Z'],
 });
 
 console.log(user.createdAt.getUTCFullYear(), user.deletedAt);
@@ -88,14 +95,14 @@ import { DateSchema } from '@okikio/schema/time';
 
 // The same field contract is used when reopening the saved record.
 const UserCodec = codec.object({
-	createdAt: DateSchema,
-	deletedAt: codec.optional(codec.nullable(DateSchema)),
-	visits: codec.array(DateSchema),
+  createdAt: DateSchema,
+  deletedAt: codec.optional(codec.nullable(DateSchema)),
+  visits: codec.array(DateSchema),
 });
 const user = await codec.decode(UserCodec, {
-	createdAt: '2026-01-01T00:00:00.000Z',
-	deletedAt: null,
-	visits: ['2026-01-02T00:00:00.000Z'],
+  createdAt: '2026-01-01T00:00:00.000Z',
+  deletedAt: null,
+  visits: ['2026-01-02T00:00:00.000Z'],
 });
 
 const saved = await codec.encode(UserCodec, user);
@@ -107,10 +114,10 @@ console.log(reopened.visits[0]?.getUTCDate());
 
 // Invalid saved data names the field that needs correction.
 try {
-	await codec.decode(UserCodec, { ...saved, visits: ['yesterday'] });
+  await codec.decode(UserCodec, { ...saved, visits: ['yesterday'] });
 } catch (error) {
-	if (!(error instanceof schema.SchemaValidationError)) throw error;
-	console.log(JSON.stringify(error.issues[0]?.path));
+  if (!(error instanceof schema.SchemaValidationError)) throw error;
+  console.log(JSON.stringify(error.issues[0]?.path));
 }
 ```
 

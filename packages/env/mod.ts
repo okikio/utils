@@ -11,13 +11,13 @@
  * @example
  * ```ts
  * import * as env from '@okikio/env';
- * import * as schema from '@okikio/schema';
+ * import { coerce } from '@okikio/schema';
  * const Service = env.define({
- * 	PORT: env.variable(schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 }), {
+ * 	PORT: env.variable(coerce.number({ integer: true, minimum: 1, maximum: 65535 }), {
  * 		description: 'TCP port used by the service.',
  * 	}),
  * });
- * const values = Service.parseSync(env.record({ PORT: '4321' }));
+ * const values = Service.parseSync({ PORT: '4321' });
  * console.log(values.PORT + 1);
  * ```
  *

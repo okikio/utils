@@ -7,9 +7,17 @@
  *
  * @example Create request parameters from a checked search
  * ```ts
+ * import * as query from '@okikio/query';
  * import { parse, encode } from '@okikio/query/url';
+ * import * as schema from '@okikio/schema';
+ * const Search = query.define({
+ *   fields: { name: query.field(schema.string()) },
+ *   filters: { name: [query.eq] },
+ *   pagination: query.offset(),
+ * });
  * const value = await parse(Search, new URL('https://example.test/people?filter[name]=Ada'));
  * const parameters = encode(Search, value);
+ * console.log(parameters.toString());
  * ```
  *
  * @module

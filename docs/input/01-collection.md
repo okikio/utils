@@ -43,31 +43,47 @@ const label = document.querySelector<HTMLInputElement>('#label')!;
 const preview = document.querySelector<HTMLElement>('#preview')!;
 const screen = new AbortController();
 const stopText = text.listen(label, ({ value }) => {
-	preview.textContent = `Ready to import ${value}`;
+  preview.textContent = `Ready to import ${value}`;
 });
-// Read a bounded selection, then check ownership again after the asynchronous file read.
+// Read a bounded selection, then check ownership again after the asynchronous
+// file read.
 const stopForm = forms.listen(form, async ({ entries }) => {
-	const values = forms.object(entries, { multiple: ['tags'] });
-	const report = entries.find(([name]) => name === 'report')?.[1];
-	if (!(report instanceof File) || report.size === 0) throw new Error('Choose a nonempty CSV file.');
-	const selected = files.from([report], { accept: ['.csv'], maxCount: 1, maxBytes: 64 * 1024 });
-	const contents = await selected[0]!.text();
-	// The screen may have closed during File.text(). Do not publish a preview into its retired view.
-	if (screen.signal.aborted) return;
-	const parsed = csv.parse(contents, { headerRow: 1, maximumCharacters: 64 * 1024, maximumRows: 100 });
-	preview.textContent = `${String(values.label)}: ${parsed.rows.length} contacts; tags ${JSON.stringify(values.tags)}`;
+  const values = forms.object(entries, { multiple: ['tags'] });
+  const report = entries.find(([name]) => name === 'report')?.[1];
+  if (!(report instanceof File) || report.size === 0) {
+    throw new Error('Choose a nonempty CSV file.');
+  }
+  const selected = files.from([report], {
+    accept: ['.csv'],
+    maxCount: 1,
+    maxBytes: 64 * 1024,
+  });
+  const contents = await selected[0]!.text();
+  // The screen may have closed during File.text(). Do not publish a preview
+  // into its retired view.
+  if (screen.signal.aborted) return;
+  const parsed = csv.parse(contents, {
+    headerRow: 1,
+    maximumCharacters: 64 * 1024,
+    maximumRows: 100,
+  });
+  preview.textContent = `${
+    String(values.label)
+  }: ${parsed.rows.length} contacts; tags ${JSON.stringify(values.tags)}`;
 }, {
-	preventDefault: true,
-	maxEntries: 16,
-	signal: screen.signal,
-	onError: (error) => {
-		preview.textContent = error instanceof Error ? error.message : 'Import failed';
-	},
+  preventDefault: true,
+  maxEntries: 16,
+  signal: screen.signal,
+  onError: (error) => {
+    preview.textContent = error instanceof Error
+      ? error.message
+      : 'Import failed';
+  },
 });
 function close(): void {
-	screen.abort();
-	stopForm();
-	stopText();
+  screen.abort();
+  stopForm();
+  stopText();
 }
 window.addEventListener('pagehide', close, { once: true });
 ```
@@ -98,12 +114,15 @@ actual lifetime.
 ```ts support=text-search.ts
 import * as text from '@okikio/input/text';
 
-export function mountSearch(field: HTMLInputElement, show: (value: string) => void): () => void {
-	const stop = text.listen(field, ({ value, inputType }) => {
-		show(value);
-		if (inputType === 'insertFromPaste') field.dataset.lastEdit = 'paste';
-	});
-	return () => stop();
+export function mountSearch(
+  field: HTMLInputElement,
+  show: (value: string) => void,
+): () => void {
+  const stop = text.listen(field, ({ value, inputType }) => {
+    show(value);
+    if (inputType === 'insertFromPaste') field.dataset.lastEdit = 'paste';
+  });
+  return () => stop();
 }
 ```
 
@@ -141,20 +160,27 @@ When listening to a real form, opt into preventing native submission if JavaScri
 import * as forms from '@okikio/input/forms';
 
 export function mountForm(
-	form: HTMLFormElement,
-	save: (entries: readonly forms.Entry<string | File>[], signal: AbortSignal) => Promise<void>,
-	report: (error: unknown) => void,
+  form: HTMLFormElement,
+  save: (
+    entries: readonly forms.Entry<string | File>[],
+    signal: AbortSignal,
+  ) => Promise<void>,
+  report: (error: unknown) => void,
 ): () => void {
-	const screen = new AbortController();
-	const stop = forms.listen(form, ({ entries }) => save(entries, screen.signal), {
-		signal: screen.signal,
-		preventDefault: true,
-		onError: report,
-	});
-	return () => {
-		screen.abort();
-		stop();
-	};
+  const screen = new AbortController();
+  const stop = forms.listen(
+    form,
+    ({ entries }) => save(entries, screen.signal),
+    {
+      signal: screen.signal,
+      preventDefault: true,
+      onError: report,
+    },
+  );
+  return () => {
+    screen.abort();
+    stop();
+  };
 }
 ```
 
@@ -176,7 +202,11 @@ drop, leave, abort or disposal. Non-file drags remain unclaimed. Drag store timi
 import * as files from '@okikio/input/files';
 
 const report = new File(['name\nAda\n'], 'report.csv', { type: 'text/csv' });
-const selected = files.from([report], { accept: ['.csv'], maxCount: 2, maxBytes: 1024 });
+const selected = files.from([report], {
+  accept: ['.csv'],
+  maxCount: 2,
+  maxBytes: 1024,
+});
 console.log(selected[0] === report);
 console.log(await selected[0]!.text());
 ```
@@ -203,8 +233,15 @@ result retains File content methods without a cast or a global declaration for t
 ```ts support=file-picker.ts
 import * as files from '@okikio/input/files';
 
-export async function selectReports(signal: AbortSignal): Promise<readonly File[]> {
-	return await files.pick(window, { multiple: true, accept: ['.csv'], maxCount: 4, signal });
+export async function selectReports(
+  signal: AbortSignal,
+): Promise<readonly File[]> {
+  return await files.pick(window, {
+    multiple: true,
+    accept: ['.csv'],
+    maxCount: 4,
+    signal,
+  });
 }
 ```
 
@@ -266,30 +303,35 @@ const button = document.querySelector<HTMLButtonElement>('#insert')!;
 const status = document.querySelector<HTMLElement>('#status')!;
 let composing = false;
 const start = () => {
-	composing = true;
+  composing = true;
 };
 const end = () => {
-	composing = false;
+  composing = false;
 };
 function insert(): void {
-	try {
-		const result = text.edit(note, { start: note.selectionStart, end: note.selectionEnd }, 'Grace', {
-			composing,
-			selection: 'select',
-			maximumLength: 100,
-		});
-		status.textContent = `${result.status}: ${note.value}`;
-	} catch (error) {
-		status.textContent = error instanceof Error ? error.message : 'Edit failed';
-	}
+  try {
+    const result = text.edit(
+      note,
+      { start: note.selectionStart, end: note.selectionEnd },
+      'Grace',
+      {
+        composing,
+        selection: 'select',
+        maximumLength: 100,
+      },
+    );
+    status.textContent = `${result.status}: ${note.value}`;
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : 'Edit failed';
+  }
 }
 note.addEventListener('compositionstart', start);
 note.addEventListener('compositionend', end);
 button.addEventListener('click', insert);
 function close(): void {
-	note.removeEventListener('compositionstart', start);
-	note.removeEventListener('compositionend', end);
-	button.removeEventListener('click', insert);
+  note.removeEventListener('compositionstart', start);
+  note.removeEventListener('compositionend', end);
+  button.removeEventListener('click', insert);
 }
 window.addEventListener('pagehide', close, { once: true });
 ```
@@ -316,13 +358,19 @@ It supplies a local item, not a browser permission or user-activation claim.
 import * as clipboard from '@okikio/input/clipboard';
 let reads = 0;
 const item = {
-	types: ['text/html', 'text/plain'],
-	async getType(type: string) {
-		reads++;
-		return new Blob([type === 'text/plain' ? 'Ada,ada@example.com' : '<b>Ada</b>'], { type });
-	},
+  types: ['text/html', 'text/plain'],
+  async getType(type: string) {
+    reads++;
+    return new Blob([
+      type === 'text/plain' ? 'Ada,ada@example.com' : '<b>Ada</b>',
+    ], { type });
+  },
 };
-const selected = clipboard.select([item], { preferredTypes: ['text/plain'], maximumItems: 1, maximumTypes: 2 });
+const selected = clipboard.select([item], {
+  preferredTypes: ['text/plain'],
+  maximumItems: 1,
+  maximumTypes: 2,
+});
 console.log(selected[0]?.type, reads);
 const choice = selected[0]!;
 console.log(await (await choice.item.getType(choice.type)).text(), reads);
@@ -362,37 +410,38 @@ as `contact-directory.ts` and run `mise exec -- deno run contact-directory.ts`.
 ```ts runnable=contact-directory.ts
 import * as files from '@okikio/input/files';
 interface Entry {
-	name: string;
-	kind: 'directory' | 'file';
-	children?: Entry[];
+  name: string;
+  kind: 'directory' | 'file';
+  children?: Entry[];
 }
 // The directory contains one file; this is the whole supplied tree.
 const root: Entry = {
-	name: 'contacts',
-	kind: 'directory',
-	children: [
-		{ name: 'customers.csv', kind: 'file' },
-	],
+  name: 'contacts',
+  kind: 'directory',
+  children: [
+    { name: 'customers.csv', kind: 'file' },
+  ],
 };
 
 let metadataReads = 0;
 for await (
-	const found of files.walk([root], {
-		// Enumerate entries inside a directory; do not read their file contents here.
-		children: (entry) => entry.children ?? [],
-		// Supply file metadata. This fixture constructs a File without reading its body.
-		file: async (entry) => {
-			metadataReads++;
-			return new File(['Name,Email\nAda,ada@example.com\n'], entry.name);
-		},
-	}, {
-		maximumDepth: 1,
-		maximumEntries: 2,
-		maximumFiles: 1,
-		maximumBytes: 1024,
-	})
+  const found of files.walk([root], {
+    // Enumerate entries inside a directory; do not read their file contents here.
+    children: (entry) => entry.children ?? [],
+    // Supply file metadata. This fixture constructs a File without reading its
+    // body.
+    file: async (entry) => {
+      metadataReads++;
+      return new File(['Name,Email\nAda,ada@example.com\n'], entry.name);
+    },
+  }, {
+    maximumDepth: 1,
+    maximumEntries: 2,
+    maximumFiles: 1,
+    maximumBytes: 1024,
+  })
 ) {
-	console.log(found.path, found.file.name);
+  console.log(found.path, found.file.name);
 }
 console.log('Metadata reads:', metadataReads);
 ```

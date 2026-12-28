@@ -31,10 +31,13 @@ Save the next complete TypeScript block as
 ```ts runnable
 import * as record from '@okikio/collection/record';
 const options = { host: 'localhost', port: 4321 } as const;
-// Check that this is inert record data before enumerating it; accessors and class instances are separate contracts.
+// Check that this is inert record data before enumerating it; accessors and
+// class instances are separate contracts.
 record.assert(options, 'server options');
 console.log(record.keys(options).join(','));
-console.log(record.entries(options).map(([key, value]) => `${key}=${value}`).join(' '));
+console.log(
+  record.entries(options).map(([key, value]) => `${key}=${value}`).join(' '),
+);
 ```
 
 Expected output:

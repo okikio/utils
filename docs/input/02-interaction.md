@@ -18,10 +18,10 @@ Save the next complete TypeScript block as
 import * as commands from '@okikio/input/commands';
 
 const Move = commands.define({
-	id: 'move',
-	label: 'Move selection',
-	enabled: (offset: number) => offset !== 0,
-	invoke: (offset: number) => `Moved ${offset}`,
+  id: 'move',
+  label: 'Move selection',
+  enabled: (offset: number) => offset !== 0,
+  invoke: (offset: number) => `Moved ${offset}`,
 });
 console.log(commands.enabled(Move, 0));
 console.log(commands.run(Move, 1));
@@ -85,20 +85,28 @@ import * as gestures from '@okikio/input/gestures';
 import { ms } from '@okikio/duration';
 
 /** Borrow a mounted SVG surface; its screen must call the returned stop function on unmount. */
-export function mountCanvas(surface: SVGSVGElement, draw: (scale: number, rotation: number) => void): () => void {
-	const stop = gestures.transform(surface, ({ phase, scale, rotation }) => {
-		// Start establishes the geometry; moves update it. End/cancel must not draw a new frame.
-		if (phase === 'start' || phase === 'move') {
-			draw(scale, rotation);
-		}
-	}, { capture: true });
+export function mountCanvas(
+  surface: SVGSVGElement,
+  draw: (scale: number, rotation: number) => void,
+): () => void {
+  const stop = gestures.transform(surface, ({ phase, scale, rotation }) => {
+    // Start establishes the geometry; moves update it. End/cancel must not draw
+    // a new frame.
+    if (phase === 'start' || phase === 'move') {
+      draw(scale, rotation);
+    }
+  }, { capture: true });
 
-	// Remove this recognizer's listeners and active gesture when the canvas leaves the screen.
-	return () => stop();
+  // Remove this recognizer's listeners and active gesture when the canvas
+  // leaves the screen.
+  return () => stop();
 }
 
-export function mountHold(surface: HTMLElement, showMenu: () => void): () => void {
-	return gestures.press(surface, showMenu, { duration: ms(450) });
+export function mountHold(
+  surface: HTMLElement,
+  showMenu: () => void,
+): () => void {
+  return gestures.press(surface, showMenu, { duration: ms(450) });
 }
 ```
 
@@ -122,11 +130,13 @@ device. Raise those explicit limits if an intended device requires it.
 ```ts support=gamepad-controller.ts
 import * as gamepad from '@okikio/input/gamepad';
 
-export function mountController(show: (horizontal: number) => void): () => void {
-	const stop = gamepad.watch(navigator, window, (devices) => {
-		show(devices[0]?.axes[0] ?? 0);
-	});
-	return () => stop();
+export function mountController(
+  show: (horizontal: number) => void,
+): () => void {
+  const stop = gamepad.watch(navigator, window, (devices) => {
+    show(devices[0]?.axes[0] ?? 0);
+  });
+  return () => stop();
 }
 ```
 

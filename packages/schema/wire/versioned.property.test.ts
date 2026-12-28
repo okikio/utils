@@ -1,6 +1,6 @@
 import { expect } from '@std/expect';
 import { describe, it } from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import * as schema from '@okikio/schema';
 import * as wire from './mod.ts';
 import { Job } from './fixtures/job.ts';

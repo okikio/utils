@@ -27,6 +27,9 @@ a request that callback already started.
 
 ## Read a form without losing repeated values
 
+Pass the FormData through unchanged. Declare repeated fields with `multiple`. Converting entries
+to an object first discards earlier values for the same name.
+
 Form controls produce strings and files. Choose conversions explicitly with `@okikio/schema`. This example runs with
 standard FormData in Deno, Node, Bun or a browser. It retains both tags, converts the age, and deliberately selects only
 the fields in the application's schema.
@@ -37,11 +40,12 @@ For the JSR installation, also run `deno add jsr:@okikio/schema`.
 ```ts runnable=input-form.ts
 import { forms } from '@okikio/input';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 
 const ProfileSchema = schema.object({
-	name: schema.string({ minLength: 1 }),
-	age: schema.coerce.number({ integer: true, minimum: 0 }),
-	tags: schema.array(schema.string()),
+  name: schema.string({ minLength: 1 }),
+  age: coerce.number({ integer: true, minimum: 0 }),
+  tags: schema.array(schema.string()),
 }, { unknownKeys: 'strip' });
 // Browser form fields arrive as text. Repeated tags remain separate entries.
 const values = new FormData();
@@ -50,10 +54,19 @@ values.append('age', '37');
 values.append('tags', 'writer');
 values.append('tags', 'engineer');
 
-// Declare the repeated field explicitly; validation converts age and checks the resulting object.
-const checked = await forms.validate(ProfileSchema, values, { multiple: ['tags'] });
-if (checked.issues) throw new Error(checked.issues.map(({ message }) => message).join('; '));
-console.log(`${checked.value.name}: ${checked.value.age}; ${checked.value.tags.join(', ')}`);
+// Declare the repeated field explicitly; validation converts age and checks the
+// resulting object.
+const checked = await forms.validate(ProfileSchema, values, {
+  multiple: ['tags'],
+});
+if (checked.issues) {
+  throw new Error(checked.issues.map(({ message }) => message).join('; '));
+}
+console.log(
+  `${checked.value.name}: ${checked.value.age}; ${
+    checked.value.tags.join(', ')
+  }`,
+);
 ```
 
 ```text output
@@ -105,15 +118,19 @@ import * as keys from '@okikio/input/keys';
  * select(1) means next row, select(-1) previous row, and select(0) the first row.
  * The report owns row bounds and selection. Its screen owns the returned listener teardown.
  */
-export function mountNavigation(scope: Window, select: (offset: number) => void): () => void {
-	const stop = keys.listen(scope, [
-		{ key: 'j', run: () => select(1) },
-		{ key: 'k', run: () => select(-1) },
-		{ key: 'g g', run: () => select(0) },
-	]);
+export function mountNavigation(
+  scope: Window,
+  select: (offset: number) => void,
+): () => void {
+  const stop = keys.listen(scope, [
+    { key: 'j', run: () => select(1) },
+    { key: 'k', run: () => select(-1) },
+    { key: 'g g', run: () => select(0) },
+  ]);
 
-	// Call on screen removal, after the user has had a chance to use these bindings.
-	return () => stop();
+  // Call on screen removal, after the user has had a chance to use these
+  // bindings.
+  return () => stop();
 }
 ```
 
@@ -169,10 +186,10 @@ This local program exercises the same invocation that a UI binding would call.
 import { define, enabled, run } from '@okikio/input/commands';
 
 const Rename = define({
-	id: 'document.rename',
-	label: 'Rename document',
-	enabled: (title: string) => title.trim().length > 0,
-	invoke: (title: string) => title.trim(),
+  id: 'document.rename',
+  label: 'Rename document',
+  enabled: (title: string) => title.trim().length > 0,
+  invoke: (title: string) => title.trim(),
 });
 console.log(enabled(Rename, '   '));
 console.log(run(Rename, '  Draft  '));
@@ -255,30 +272,43 @@ import * as keys from '@okikio/input/keys';
 import * as codec from '@okikio/schema/codec';
 
 const filename = process.argv[2];
-if (filename === undefined) throw new Error('Choose a settings filename, for example shortcuts.json.');
+if (filename === undefined) {
+  throw new Error('Choose a settings filename, for example shortcuts.json.');
+}
 const contract = keys.remapping(['document.save'], {
-	maximumCommands: 1,
-	maximumBindings: 4,
-	maximumTextCodeUnits: 128,
-	maximumComparisons: 6,
+  maximumCommands: 1,
+  maximumBindings: 4,
+  maximumTextCodeUnits: 128,
+  maximumComparisons: 6,
 });
 let previous: unknown;
 try {
-	previous = JSON.parse(await readFile(filename, 'utf8'));
+  previous = JSON.parse(await readFile(filename, 'utf8'));
 } catch (error) {
-	// Only an absent file starts with defaults. Invalid JSON and access failures must remain visible.
-	if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error;
-	previous = { version: 1, bindings: [] };
+  // Only an absent file starts with defaults. Invalid JSON and access failures
+  // must remain visible.
+  if (
+    !(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT'
+  ) throw error;
+  previous = { version: 1, bindings: [] };
 }
-// Reject invalid existing settings before overwriting them. The new binding is this application's explicit edit.
+// Reject invalid existing settings before overwriting them. The new binding is
+// this application's explicit edit.
 const loaded = await codec.read(contract, previous);
 const edited = await codec.read(contract, {
-	...loaded,
-	bindings: [{ command: 'document.save', sequence: [{ key: 's', mod: true }] }],
+  ...loaded,
+  bindings: [{ command: 'document.save', sequence: [{ key: 's', mod: true }] }],
 });
-await writeFile(filename, JSON.stringify(await codec.write(contract, edited), null, 2) + '\n');
-// Reopen from storage: this is a new parse, not another reference to the in-memory edited object.
-const restored = await codec.read(contract, JSON.parse(await readFile(filename, 'utf8')));
+await writeFile(
+  filename,
+  JSON.stringify(await codec.write(contract, edited), null, 2) + '\n',
+);
+// Reopen from storage: this is a new parse, not another reference to the
+// in-memory edited object.
+const restored = await codec.read(
+  contract,
+  JSON.parse(await readFile(filename, 'utf8')),
+);
 console.log(restored.bindings[0]?.command);
 ```
 
@@ -360,13 +390,28 @@ teach the transform; it does not poll or test a physical gamepad.
 
 ```ts runnable=controller-action.ts
 import * as gamepad from '@okikio/input/gamepad';
-const raw = { id: 'local-controller', index: 0, mapping: '', axes: [0.6], buttons: [] };
-const calibrated = gamepad.calibrate(raw, [{ minimum: -1, center: 0, maximum: 1, deadzone: 0.2 }], {
-	maximumControls: 1,
+const raw = {
+  id: 'local-controller',
+  index: 0,
+  mapping: '',
+  axes: [0.6],
+  buttons: [],
+};
+const calibrated = gamepad.calibrate(raw, [{
+  minimum: -1,
+  center: 0,
+  maximum: 1,
+  deadzone: 0.2,
+}], {
+  maximumControls: 1,
 });
-const actions = gamepad.map(calibrated, [{ name: 'pan', kind: 'axis', index: 0 }], {
-	maximumBindings: 1,
-	missing: 'reject',
+const actions = gamepad.map(calibrated, [{
+  name: 'pan',
+  kind: 'axis',
+  index: 0,
+}], {
+  maximumBindings: 1,
+  missing: 'reject',
 });
 console.log(actions.pan?.toFixed(2));
 ```

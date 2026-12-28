@@ -29,7 +29,8 @@ import * as catalog from '@okikio/collection/catalog';
 const Read = Object.freeze({ id: 'asset.read', kind: 'permission' });
 const Write = Object.freeze({ id: 'asset.write', kind: 'permission' });
 const Assets = catalog.create('assets', { Read, Write });
-// Selection narrows the available set while preserving each definition's object identity.
+// Selection narrows the available set while preserving each definition's object
+// identity.
 const ReadOnly = catalog.select(Assets, ['Read']);
 console.log(catalog.get(ReadOnly, 'asset.read') === Read);
 console.log(catalog.has(ReadOnly, Write));

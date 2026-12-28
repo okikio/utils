@@ -48,7 +48,8 @@ import * as state from '@okikio/context/state';
 import * as web from '@okikio/storage/state/web';
 import * as schema from '@okikio/schema';
 
-// Borrow the mounted controls; this module owns only the listeners, stored cell and feedback handles.
+// Borrow the mounted controls; this module owns only the listeners, stored cell
+// and feedback handles.
 const button = document.querySelector<HTMLButtonElement>('#save')!;
 const region = document.querySelector<HTMLElement>('#status')!;
 const input = document.querySelector<HTMLInputElement>('#draft')!;
@@ -58,85 +59,104 @@ const screen = new AbortController();
 const status = announcer(region, { signal: screen.signal });
 /** This screen owns one active cue; its native elements and live region remain borrowed. */
 const player = create({ status, visual: button });
-// This demonstration has one writing tab. A multi-tab application needs the locked adapter mode.
-// Reopening the same storage key restores the draft, subject to browser storage retention.
+// This demonstration has one writing tab. A multi-tab application needs the
+// locked adapter mode.
+// Reopening the same storage key restores the draft, subject to browser storage
+// retention.
 let draft: Awaited<ReturnType<typeof openDraft>>;
 /** Load saved text before enabling Save; storage access or invalid saved data can fail. */
 async function openDraft() {
-	return await state.open({
-		store: web.open({ storage: localStorage, key: 'feedback.draft', mode: 'single-writer' }),
-		contract: 'feedback.draft.v1',
-		value: schema.string(),
-		initial: () => input.value,
-	});
+  return await state.open({
+    store: web.open({
+      storage: localStorage,
+      key: 'feedback.draft',
+      mode: 'single-writer',
+    }),
+    contract: 'feedback.draft.v1',
+    value: schema.string(),
+    initial: () => input.value,
+  });
 }
 
-// Finish startup before admitting any click. A failed load leaves Save unavailable.
+// Finish startup before admitting any click. A failed load leaves Save
+// unavailable.
 try {
-	draft = await openDraft();
-	input.value = draft.reader.get();
-	button.disabled = false;
+  draft = await openDraft();
+  input.value = draft.reader.get();
+  button.disabled = false;
 } catch (error) {
-	button.disabled = true;
-	// Loading failed before click ownership began. Release the feedback owners too.
-	try {
-		await player.disposeAsync();
-	} catch (cleanupError) {
-		console.error(cleanupError);
-	} finally {
-		screen.abort();
-		status.dispose();
-		// Disposal restores the region, so leave the application-owned error afterward.
-		region.textContent = 'The local draft could not be opened. Save is unavailable.';
-	}
-	throw error;
+  button.disabled = true;
+  // Loading failed before click ownership began. Release the feedback owners too.
+  try {
+    await player.disposeAsync();
+  } catch (cleanupError) {
+    console.error(cleanupError);
+  } finally {
+    screen.abort();
+    status.dispose();
+    // Disposal restores the region, so leave the application-owned error
+    // afterward.
+    region.textContent =
+      'The local draft could not be opened. Save is unavailable.';
+  }
+  throw error;
 }
 
 /** The same finite cue can be reused by a click, keyboard shortcut or command. */
-const saved = define({ message: 'Changes saved locally', brightness: { amount: 1.12, duration: 180 } });
+const saved = define({
+  message: 'Changes saved locally',
+  brightness: { amount: 1.12, duration: 180 },
+});
 
 /** Retain in-flight feedback only until it settles, so teardown can join cleanup. */
 const pending = new Set<Promise<void>>();
 
 /** Announce accepted business work and join the optional visual cue separately. */
 async function save(): Promise<void> {
-	try {
-		// Await the storage acknowledgement before announcing success or starting the cue.
-		await draft.set(input.value);
-	} catch (error) {
-		status.announce('Changes could not be saved. Keep this page open and try again.');
-		console.error(error);
-		return;
-	}
-	const [cue] = await Promise.allSettled([player.play(saved, { signal: screen.signal })]);
-	if (cue.status === 'rejected' && !screen.signal.aborted) console.error(cue.reason);
+  try {
+    // Await the storage acknowledgement before announcing success or starting
+    // the cue.
+    await draft.set(input.value);
+  } catch (error) {
+    status.announce(
+      'Changes could not be saved. Keep this page open and try again.',
+    );
+    console.error(error);
+    return;
+  }
+  const [cue] = await Promise.allSettled([
+    player.play(saved, { signal: screen.signal }),
+  ]);
+  if (cue.status === 'rejected' && !screen.signal.aborted) {
+    console.error(cue.reason);
+  }
 }
 
 /** The DOM listener cannot await a Promise, so retain it for the screen's teardown. */
 function onClick(): void {
-	const work = save().catch(console.error);
-	pending.add(work);
-	void work.finally(() => pending.delete(work));
+  const work = save().catch(console.error);
+  pending.add(work);
+  void work.finally(() => pending.delete(work));
 }
 button.addEventListener('click', onClick);
 
 /** Stop new clicks, cancel existing cues, then restore the announcer-owned region. */
 async function close(): Promise<void> {
-	button.removeEventListener('click', onClick);
-	screen.abort();
-	await Promise.allSettled(pending);
-	try {
-		await player.disposeAsync();
-	} finally {
-		try {
-			await draft[Symbol.asyncDispose]();
-		} finally {
-			status.dispose();
-		}
-	}
+  button.removeEventListener('click', onClick);
+  screen.abort();
+  await Promise.allSettled(pending);
+  try {
+    await player.disposeAsync();
+  } finally {
+    try {
+      await draft[Symbol.asyncDispose]();
+    } finally {
+      status.dispose();
+    }
+  }
 }
 window.addEventListener('pagehide', () => {
-	void close();
+  void close();
 }, { once: true });
 ```
 
@@ -203,20 +223,20 @@ import { announcer } from '@okikio/input/feedback';
 
 const attributes = new Map<string, string>();
 const region = {
-	textContent: 'Ready',
-	getAttribute: (name: string) => attributes.get(name) ?? null,
-	setAttribute: (name: string, value: string) => {
-		attributes.set(name, value);
-	},
-	removeAttribute: (name: string) => {
-		attributes.delete(name);
-	},
+  textContent: 'Ready',
+  getAttribute: (name: string) => attributes.get(name) ?? null,
+  setAttribute: (name: string, value: string) => {
+    attributes.set(name, value);
+  },
+  removeAttribute: (name: string) => {
+    attributes.delete(name);
+  },
 };
 
 {
-	using status = announcer(region);
-	status.announce('Saved 3 changes');
-	console.log(region.textContent, attributes.get('aria-live'));
+  using status = announcer(region);
+  status.announce('Saved 3 changes');
+  console.log(region.textContent, attributes.get('aria-live'));
 }
 console.log(region.textContent, attributes.size);
 ```
@@ -302,23 +322,28 @@ import { feedback } from '@okikio/input';
 import { ms } from '@okikio/duration';
 
 export function savedFeedback(
-	button: HTMLButtonElement,
-	region: HTMLElement,
-	audio: AudioContext,
-	signal: AbortSignal,
+  button: HTMLButtonElement,
+  region: HTMLElement,
+  audio: AudioContext,
+  signal: AbortSignal,
 ) {
-	const status = feedback.announcer(region, { signal });
-	return {
-		async saved() {
-			status.announce('Changes saved');
-			return await Promise.allSettled([
-				feedback.vibrate(navigator, ms(20), { signal }),
-				feedback.brightness(button, 1.12, { duration: ms(180), signal }),
-				feedback.tone(audio, { frequency: 660, duration: ms(80), gain: 0.08, signal }),
-			]);
-		},
-		dispose: () => status.dispose(),
-	};
+  const status = feedback.announcer(region, { signal });
+  return {
+    async saved() {
+      status.announce('Changes saved');
+      return await Promise.allSettled([
+        feedback.vibrate(navigator, ms(20), { signal }),
+        feedback.brightness(button, 1.12, { duration: ms(180), signal }),
+        feedback.tone(audio, {
+          frequency: 660,
+          duration: ms(80),
+          gain: 0.08,
+          signal,
+        }),
+      ]);
+    },
+    dispose: () => status.dispose(),
+  };
 }
 ```
 
@@ -353,10 +378,12 @@ import { ms } from '@okikio/duration';
 await using operation = context.create({ id: 'save-settings' });
 context.cancel(operation, 'screen closed');
 const [outcome] = await Promise.allSettled([
-	feedback.vibrate(undefined, ms(20), { signal: operation.signal }),
+  feedback.vibrate(undefined, ms(20), { signal: operation.signal }),
 ]);
 console.log(outcome.status);
-console.log(outcome.status === 'rejected' && outcome.reason === operation.signal.reason);
+console.log(
+  outcome.status === 'rejected' && outcome.reason === operation.signal.reason,
+);
 ```
 
 ```text output

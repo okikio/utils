@@ -18,7 +18,8 @@ import { diff, equal, patch } from '@okikio/collection/record/change';
 const before = { items: ['draft', 'review'], obsolete: true };
 const after = { items: ['published'] };
 const changes = diff(before, after);
-// Apply the changes to a new value; the final length check shows that the original remains unchanged.
+// Apply the changes to a new value; the final length check shows that the
+// original remains unchanged.
 const updated = patch(before, changes);
 console.log(JSON.stringify(updated));
 console.log(equal(updated, after));

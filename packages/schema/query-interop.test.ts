@@ -9,11 +9,12 @@ import * as response from '@okikio/http/response';
 import * as hono from '@okikio/hono';
 import { Hono } from 'hono';
 import * as schema from './mod.ts';
+import { coerce } from './mod.ts';
 
 const Search = query.define({
 	fields: {
 		id: query.field(schema.string()),
-		score: query.field(schema.coerce.number({ minimum: 0, maximum: 100 }), {
+		score: query.field(coerce.number({ minimum: 0, maximum: 100 }), {
 			sortable: true,
 			jsonSchema: { anyOf: [{ type: 'string' }, { type: 'number', minimum: 0, maximum: 100 }] },
 		}),

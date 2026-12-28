@@ -16,7 +16,8 @@ copy still contains only `draft`.
 import { copy } from '@okikio/collection/record/json';
 
 const input = { labels: ['draft'] };
-// Copy within explicit traversal bounds so later mutations of input cannot change this owned value.
+// Copy within explicit traversal bounds so later mutations of input cannot
+// change this owned value.
 const owned = copy(input, { maximumNodes: 100, maximumStringCodeUnits: 1000 });
 input.labels.push('changed');
 console.log(JSON.stringify(owned));

@@ -51,37 +51,37 @@ import * as schema from '@okikio/schema';
 
 // This is the public search vocabulary, not the database table definition.
 const Search = query.define({
-	fields: {
-		name: query.field(schema.string()),
-	},
-	filters: { name: [query.eq] },
-	pagination: query.offset({ defaultLimit: 2, maximumLimit: 10 }),
+  fields: {
+    name: query.field(schema.string()),
+  },
+  filters: { name: [query.eq] },
+  pagination: query.offset({ defaultLimit: 2, maximumLimit: 10 }),
 });
 
 // Treat URL parameters as untrusted input. parse() checks the field, operator,
 // operand and page limit, then returns data that this provider understands.
 const checked = await Search.parse(
-	new URL('https://example.test/people?filter[name]=Ada&limit=2'),
+  new URL('https://example.test/people?filter[name]=Ada&limit=2'),
 );
 
 if (checked.pagination.kind !== 'offset') {
-	throw new Error('This provider supports offset pages.');
+  throw new Error('This provider supports offset pages.');
 }
 
 // conjunction() reads a list of conditions that must ALL match.
 // This definition permits AND groups only; never flatten OR or NOT into AND.
 const conditions = query.conjunction(checked.filter);
 if (conditions === undefined) {
-	throw new Error('This provider needs an AND-only filter.');
+  throw new Error('This provider needs an AND-only filter.');
 }
 
 // Parsing does not retrieve people. These array operations are the provider.
 const people = [
-	{ name: 'Ada' },
-	{ name: 'Lin' },
+  { name: 'Ada' },
+  { name: 'Lin' },
 ];
 const matches = people.filter((person) => {
-	return conditions.every((condition) => person.name === condition.value);
+  return conditions.every((condition) => person.name === condition.value);
 });
 const { offset, limit } = checked.pagination;
 const rows = matches.slice(offset, offset + limit);
@@ -90,10 +90,12 @@ console.log(JSON.stringify(rows));
 
 // A disallowed field is rejected before it reaches the provider.
 try {
-	await Search.parse(new URL('https://example.test/people?filter[password]=secret'));
+  await Search.parse(
+    new URL('https://example.test/people?filter[password]=secret'),
+  );
 } catch (error) {
-	if (!(error instanceof query.QueryValidationError)) throw error;
-	console.log('Unknown filter rejected before searching');
+  if (!(error instanceof query.QueryValidationError)) throw error;
+  console.log('Unknown filter rejected before searching');
 }
 ```
 
@@ -245,21 +247,22 @@ type AccountFact = 'editor' | 'administrator' | 'suspended';
 
 /** Recognize this example's leaf values; group nodes are objects, not these strings. */
 function isAccountFact(value: unknown): value is AccountFact {
-	return value === 'editor' || value === 'administrator' || value === 'suspended';
+  return value === 'editor' || value === 'administrator' ||
+    value === 'suspended';
 }
 
 // Describe the policy without evaluating a particular account yet.
 const rule = and(
-	or('editor', 'administrator'),
-	not('suspended'),
+  or('editor', 'administrator'),
+  not('suspended'),
 );
 
 // This account is an editor and is not suspended.
 const accountFacts = new Set<AccountFact>(['editor']);
 const canPublish = evaluate(
-	rule,
-	isAccountFact,
-	(fact) => accountFacts.has(fact),
+  rule,
+  isAccountFact,
+  (fact) => accountFacts.has(fact),
 );
 
 console.log(canPublish);
@@ -300,10 +303,13 @@ import { evaluate } from '@okikio/query/expression';
 import * as schema from '@okikio/schema';
 
 const People = query.define({
-	fields: { name: query.field(schema.string()), active: query.field(schema.boolean()) },
-	filters: { name: [query.eq], active: [query.eq] },
-	expressions: ['all', 'any'],
-	pagination: query.offset(),
+  fields: {
+    name: query.field(schema.string()),
+    active: query.field(schema.boolean()),
+  },
+  filters: { name: [query.eq], active: [query.eq] },
+  expressions: ['all', 'any'],
+  pagination: query.offset(),
 });
 
 const ada = People.condition('name', 'eq', 'Ada');
@@ -316,21 +322,28 @@ const allowInactiveAda = query.or(ada, query.and(lin, active));
 
 type Condition = query.QueryFilter<typeof People.fields>;
 /** Recognize a checked field condition rather than a Boolean group. */
-function isCondition(entry: query.QueryExpression<Condition>): entry is Condition {
-	return 'field' in entry;
+function isCondition(
+  entry: query.QueryExpression<Condition>,
+): entry is Condition {
+  return 'field' in entry;
 }
 
 const person = { name: 'Ada', active: false };
 for (const filter of [requireActivity, allowInactiveAda]) {
-	const checked = await People.create({ filter });
-	const sharedLink = People.encode(checked);
-	const reopened = await People.parse(sharedLink);
+  const checked = await People.create({ filter });
+  const sharedLink = People.encode(checked);
+  const reopened = await People.parse(sharedLink);
 
-	// This request always includes a rule. Refuse to run an unfiltered search if it is absent.
-	if (reopened.filter === undefined) throw new Error('Missing filter.');
-	console.log(evaluate(reopened.filter, isCondition, (condition) =>
-		person[condition.field] === condition.value
-	));
+  // This request always includes a rule. Refuse to run an unfiltered search if
+  // it is absent.
+  if (reopened.filter === undefined) throw new Error('Missing filter.');
+  console.log(
+    evaluate(
+      reopened.filter,
+      isCondition,
+      (condition) => person[condition.field] === condition.value,
+    ),
+  );
 }
 ```
 
@@ -360,13 +373,20 @@ Read each row as one saved choice. NAND means “not both”; it is different fr
 The next complete program selects email only, then evaluates four questions against that same selection:
 
 ```ts runnable=notification-choice.ts
-import { evaluate, inspect, nand, none, xnor, xor } from '@okikio/query/expression';
+import {
+  evaluate,
+  inspect,
+  nand,
+  none,
+  xnor,
+  xor,
+} from '@okikio/query/expression';
 
 type Channel = 'email' | 'sms';
 
 /** Recognize a channel name; Boolean groups remain separate objects. */
 function isChannel(value: unknown): value is Channel {
-	return value === 'email' || value === 'sms';
+  return value === 'email' || value === 'sms';
 }
 
 // The same saved choices give every leaf comparison a stable answer.
@@ -376,10 +396,22 @@ const neither = none('email', 'sms');
 const notBoth = nand('email', 'sms');
 const sameAnswer = xnor('email', 'sms');
 
-console.log('Exactly one:', evaluate(exactlyOne, isChannel, (channel) => selected.has(channel)));
-console.log('Neither:', evaluate(neither, isChannel, (channel) => selected.has(channel)));
-console.log('Not both:', evaluate(notBoth, isChannel, (channel) => selected.has(channel)));
-console.log('Same answer:', evaluate(sameAnswer, isChannel, (channel) => selected.has(channel)));
+console.log(
+  'Exactly one:',
+  evaluate(exactlyOne, isChannel, (channel) => selected.has(channel)),
+);
+console.log(
+  'Neither:',
+  evaluate(neither, isChannel, (channel) => selected.has(channel)),
+);
+console.log(
+  'Not both:',
+  evaluate(notBoth, isChannel, (channel) => selected.has(channel)),
+);
+console.log(
+  'Same answer:',
+  evaluate(sameAnswer, isChannel, (channel) => selected.has(channel)),
+);
 
 // XOR expands into existing groups; inspection counts occurrences in that tree.
 console.log('Leaf occurrences:', inspect(exactlyOne, isChannel).leafCount);
@@ -426,9 +458,12 @@ import * as page from '@okikio/query/pagination';
 const policy = page.offset({ defaultLimit: 20, maximumLimit: 100 });
 
 // page=2 and per_page=20 mean skip 20 records, then return up to 20.
-const current = page.parse(policy, new URLSearchParams('page=2&per_page=20&view=compact'));
+const current = page.parse(
+  policy,
+  new URLSearchParams('page=2&per_page=20&view=compact'),
+);
 if (current.kind !== 'offset') {
-	throw new Error('Expected an offset page.');
+  throw new Error('Expected an offset page.');
 }
 console.log(current.offset, current.limit);
 
@@ -460,12 +495,15 @@ import { min } from '@okikio/duration';
 import * as page from '@okikio/query/pagination';
 
 const policy = page.cursor({
-	defaultLimit: 25,
-	maximumLimit: 100,
-	ttl: min(15),
-	parameters: { cursor: 'after', limit: 'count' },
+  defaultLimit: 25,
+  maximumLimit: 100,
+  ttl: min(15),
+  parameters: { cursor: 'after', limit: 'count' },
 });
-const value = page.parse(policy, new URLSearchParams('after=opaque%2Ftoken&count=5'));
+const value = page.parse(
+  policy,
+  new URLSearchParams('after=opaque%2Ftoken&count=5'),
+);
 console.log(value.kind, value.limit);
 console.log(page.encode(policy, value).get('after'));
 ```
@@ -492,25 +530,26 @@ import * as query from '@okikio/query';
 import * as schema from '@okikio/schema';
 import * as parameters from '@okikio/query/url';
 
-// Expose only the supported fields and operators; a client cannot name arbitrary data fields.
+// Expose only the supported fields and operators; a client cannot name
+// arbitrary data fields.
 const Search = query.define({
-	fields: {
-		name: query.field(schema.string()),
-		score: query.field(schema.number()),
-	},
-	filters: { name: [query.eq, query.in], score: [query.gte, query.between] },
-	expressions: ['all', 'any', 'not'],
-	pagination: query.offset({ defaultLimit: 20 }),
+  fields: {
+    name: query.field(schema.string()),
+    score: query.field(schema.number()),
+  },
+  filters: { name: [query.eq, query.in], score: [query.gte, query.between] },
+  expressions: ['all', 'any', 'not'],
+  pagination: query.offset({ defaultLimit: 20 }),
 });
 
 // Build and validate the request using the same definition as URL callers.
 const value = await Search.create({
-	filter: query.or(
-		Search.condition('name', 'in', ['a,b', '', '雪']),
-		Search.condition('score', 'gte', 90),
-	),
-	fields: ['name'],
-	pagination: { kind: 'page', page: 2, limit: 5 },
+  filter: query.or(
+    Search.condition('name', 'in', ['a,b', '', '雪']),
+    Search.condition('score', 'gte', 90),
+  ),
+  fields: ['name'],
+  pagination: { kind: 'page', page: 2, limit: 5 },
 });
 
 // Turn checked data into a shareable link, then read the same request back.
@@ -518,7 +557,9 @@ const url = new URL('https://example.test/people');
 url.search = parameters.encode(Search, value).toString();
 const restored = await parameters.parse(Search, url);
 console.log(Search.stringify(restored) === Search.stringify(value));
-console.log(restored.pagination.kind === 'offset' ? restored.pagination.offset : 0);
+console.log(
+  restored.pagination.kind === 'offset' ? restored.pagination.offset : 0,
+);
 ```
 
 ```text output
@@ -549,24 +590,32 @@ import * as schema from '@okikio/schema';
 import * as codec from '@okikio/schema/codec';
 
 const Score = codec.define({
-	decode: schema.transform(schema.string(), Number),
-	encode: schema.transform(schema.number(), String),
+  decode: schema.transform(schema.string(), Number),
+  encode: schema.transform(schema.number(), String),
 });
 
-// Expose only the supported fields and operators; a client cannot name arbitrary data fields.
+// Expose only the supported fields and operators; a client cannot name
+// arbitrary data fields.
 const Search = query.define({
-	fields: { score: query.field(Score, { outputJsonSchema: { type: 'number' } }) },
-	filters: { score: [query.gte] },
-	pagination: query.offset(),
+  fields: {
+    score: query.field(Score, { outputJsonSchema: { type: 'number' } }),
+  },
+  filters: { score: [query.gte] },
+  pagination: query.offset(),
 });
 
 // Build and validate the request using the same definition as URL callers.
-const value = await Search.create({ filter: Search.condition('score', 'gte', '12') });
+const value = await Search.create({
+  filter: Search.condition('score', 'gte', '12'),
+});
 // This request has one score condition. Inspect its transformed number;
 // this is an encoding demonstration, not an implementation of a search provider.
 const scoreCondition = query.conjunction(value.filter)?.[0];
 console.log(scoreCondition?.value);
-console.log(Search.stringify(await Search.parse(Search.encode(value))) === Search.stringify(value));
+console.log(
+  Search.stringify(await Search.parse(Search.encode(value))) ===
+    Search.stringify(value),
+);
 ```
 
 ```text output
@@ -603,74 +652,77 @@ import { evaluate } from '@okikio/query/expression';
 import * as schema from '@okikio/schema';
 
 const Search = query.define({
-	fields: {
-		name: query.field(schema.string()),
-		score: query.field(schema.number()),
-	},
-	filters: { name: [query.eq], score: [query.gte] },
-	expressions: ['all', 'any', 'not'],
-	pagination: query.offset(),
+  fields: {
+    name: query.field(schema.string()),
+    score: query.field(schema.number()),
+  },
+  filters: { name: [query.eq], score: [query.gte] },
+  expressions: ['all', 'any', 'not'],
+  pagination: query.offset(),
 });
 
 // The array provider below promises these features, and no sorting or cursors.
 const compatibility = Search.validateAdapter({
-	operators: ['eq', 'gte'],
-	expressions: ['all', 'any', 'not'],
-	pagination: ['offset'],
-	fieldSelection: ['simple'],
-	maximumSorts: 0,
+  operators: ['eq', 'gte'],
+  expressions: ['all', 'any', 'not'],
+  pagination: ['offset'],
+  fieldSelection: ['simple'],
+  maximumSorts: 0,
 });
 if (!compatibility.valid) {
-	throw new Error('This definition needs a different adapter.');
+  throw new Error('This definition needs a different adapter.');
 }
 
 // Request people named Ada OR people with a score of at least 90.
 const checked = await Search.create({
-	filter: query.or(
-		Search.condition('name', 'eq', 'Ada'),
-		Search.condition('score', 'gte', 90),
-	),
-	fields: ['name'],
-	pagination: { kind: 'offset', limit: 2 },
+  filter: query.or(
+    Search.condition('name', 'eq', 'Ada'),
+    Search.condition('score', 'gte', 90),
+  ),
+  fields: ['name'],
+  pagination: { kind: 'offset', limit: 2 },
 });
 
 const people = [
-	{ name: 'Ada', score: 40 },
-	{ name: 'Lin', score: 95 },
-	{ name: 'Bea', score: 10 },
+  { name: 'Ada', score: 40 },
+  { name: 'Lin', score: 95 },
+  { name: 'Bea', score: 10 },
 ];
 type Condition = query.QueryFilter<typeof Search.fields>;
 
 /** Recognize a validated field condition rather than an all/any/not group. */
-function isCondition(entry: query.QueryExpression<Condition>): entry is Condition {
-	return 'field' in entry;
+function isCondition(
+  entry: query.QueryExpression<Condition>,
+): entry is Condition {
+  return 'field' in entry;
 }
 
 // Evaluate the whole rule once for each person. true means keep that person.
 const matches = people.filter((person) => {
-	if (checked.filter === undefined) return true;
+  if (checked.filter === undefined) return true;
 
-	return evaluate(checked.filter, isCondition, (condition) => {
-		// These comparisons give field conditions their meaning for this data source.
-		if (condition.field === 'name' && condition.operator === 'eq') {
-			return person.name === condition.value;
-		}
-		if (condition.field === 'score' && condition.operator === 'gte') {
-			return person.score >= condition.value;
-		}
-		throw new Error('Unsupported field/operator pair.');
-	});
+  return evaluate(checked.filter, isCondition, (condition) => {
+    // These comparisons give field conditions their meaning for this data source.
+    if (condition.field === 'name' && condition.operator === 'eq') {
+      return person.name === condition.value;
+    }
+    if (condition.field === 'score' && condition.operator === 'gte') {
+      return person.score >= condition.value;
+    }
+    throw new Error('Unsupported field/operator pair.');
+  });
 });
 
 if (checked.pagination.kind !== 'offset' || checked.fields.kind !== 'simple') {
-	throw new Error('Unsupported page or field selection.');
+  throw new Error('Unsupported page or field selection.');
 }
 
-// Filtering chooses people; pagination chooses a window; projection chooses properties.
+// Filtering chooses people; pagination chooses a window; projection chooses
+// properties.
 const { offset, limit } = checked.pagination;
 const selected = checked.fields.fields;
 const rows = matches.slice(offset, offset + limit).map((person) =>
-	Object.fromEntries(selected.map((field) => [field, person[field]]))
+  Object.fromEntries(selected.map((field) => [field, person[field]]))
 );
 console.log(JSON.stringify(rows));
 ```
@@ -694,17 +746,20 @@ Mark sortable fields explicitly and declare a stable tiebreaker when cursor pagi
 import * as query from '@okikio/query';
 import * as schema from '@okikio/schema';
 
-// Expose only the supported fields and operators; a client cannot name arbitrary data fields.
+// Expose only the supported fields and operators; a client cannot name
+// arbitrary data fields.
 const Search = query.define({
-	fields: {
-		id: query.field(schema.string(), { sortable: true }),
-		score: query.field(schema.number(), { sortable: true }),
-	},
-	filters: { score: [query.gte] },
-	order: [query.asc('id', { tiebreaker: true })],
-	pagination: query.cursor({ defaultLimit: 25 }),
+  fields: {
+    id: query.field(schema.string(), { sortable: true }),
+    score: query.field(schema.number(), { sortable: true }),
+  },
+  filters: { score: [query.gte] },
+  order: [query.asc('id', { tiebreaker: true })],
+  pagination: query.cursor({ defaultLimit: 25 }),
 });
-const value = await Search.parse(new URLSearchParams('sort=score:desc&limit=5'));
+const value = await Search.parse(
+  new URLSearchParams('sort=score:desc&limit=5'),
+);
 console.log(value.order.map((sort) => sort.field).join(','));
 console.log(value.pagination.limit);
 ```

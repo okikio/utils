@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 import * as query from './mod.ts';
 
 describe('Standard JSON Schema query directions', () => {
@@ -9,7 +10,7 @@ describe('Standard JSON Schema query directions', () => {
 		const definition = query.define({
 			fields: {
 				id: query.field(schema.string(), { sortable: true }),
-				score: query.field(schema.coerce.number(), { sortable: true, jsonSchema: { type: ['string', 'number'] } }),
+				score: query.field(coerce.number(), { sortable: true, jsonSchema: { type: ['string', 'number'] } }),
 			},
 			filters: { score: [query.gte] },
 			expressions: ['all', 'any', 'not'],
