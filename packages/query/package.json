@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/query",
 	"version": "0.2.0",
-	"description": "Define which fields callers can filter, sort, select, and page by. Validate URL queries and programmatic input with the same contract before passing the result to a data source.",
+	"description": "Validate filters, sorting, and pagination before querying your data.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

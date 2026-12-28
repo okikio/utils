@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/context",
 	"version": "0.1.4",
-	"description": "Carry cancellation, deadlines, and cleanup through related async work. When the caller runs out of time, the download, its body reader, and the resources it opened can stop together.",
+	"description": "Share cancellation, deadlines, and cleanup across related async operations.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

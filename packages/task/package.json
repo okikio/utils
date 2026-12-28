@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/task",
 	"version": "0.1.4",
-	"description": "Start a local operation you can pause, resume, cancel, and wait for through cleanup. Give a long-running import real controls instead of a promise and an optimistic Cancel button.",
+	"description": "Pause, resume, or cancel async work and wait for its cleanup.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

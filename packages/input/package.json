@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/input",
 	"version": "0.1.4",
-	"description": "Turn browser forms, shortcuts, and gestures into data your app can act on. Collect repeated fields and compose input cues without scattering event wiring across your UI.",
+	"description": "Read browser forms, keyboard shortcuts, and gestures as application input.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

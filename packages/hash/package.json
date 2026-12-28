@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/hash",
 	"version": "0.1.4",
-	"description": "Fingerprint files, authenticate messages, and derive stable identifiers with typed hash helpers. Use the same API across native, WebAssembly, and portable implementations.",
+	"description": "Hash data, authenticate messages, and derive stable IDs across runtimes.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

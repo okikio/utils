@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/scheduler",
 	"version": "0.1.4",
-	"description": "Decide which work gets capacity, when waiting callers get a turn, and which jobs stay queued. Bound downloads, share scarce resources fairly, and keep one busy caller from taking every slot.",
+	"description": "Limit concurrency, share capacity fairly, and queue jobs until they can run.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

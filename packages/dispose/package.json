@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/dispose",
 	"version": "0.1.1",
-	"description": "Collect cleanup actions and run them in reverse order, even when one fails. Close connections and clear temporary files after success or error without nesting a tower of finally blocks.",
+	"description": "Close resources in reverse order, even when a cleanup step fails.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

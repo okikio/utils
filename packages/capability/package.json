@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/capability",
 	"version": "0.2.0",
-	"description": "Give operations the resources, permission checks, and effect policies they need. Keep retries and cleanup close to the resource so business code can get back to saving the note.",
+	"description": "Declare the resources, permissions, and retry policies an operation needs.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

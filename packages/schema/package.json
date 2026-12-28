@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/schema",
 	"version": "0.1.4",
-	"description": "Validate data at API, form, and configuration boundaries. Compose checks, transform accepted values, and give callers a useful issue when the input needs fixing.",
+	"description": "Validate and transform incoming data before your application uses it.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"
