@@ -20,10 +20,14 @@ import * as context from '@okikio/context';
 import { sec } from '@okikio/duration';
 
 await using request = context.create({ id: 'profile' });
-// The child gets the shorter deadline; disposing it will not cancel the parent request.
+// The child gets the shorter deadline; disposing it will not cancel the parent
+// request.
 await using download = context.timeout(request, sec(2));
-// Passing the signal lets the I/O observe cancellation. Creating a context alone cannot stop fetch.
-const response = await fetch('data:text/plain,Ada', { signal: download.signal });
+// Passing the signal lets the I/O observe cancellation. Creating a context
+// alone cannot stop fetch.
+const response = await fetch('data:text/plain,Ada', {
+  signal: download.signal,
+});
 if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
 const name = await response.text();
 console.log(name);

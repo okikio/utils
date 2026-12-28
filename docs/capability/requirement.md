@@ -1,8 +1,8 @@
 # Requirement
 
 A requirement records a condition that must hold before work begins, such as an upload size rule or account feature.
-Recording the condition does not run it. An **interpreter** is an application callback that understands that kind of rule;
-`apply()` calls it and waits for success before the protected operation continues.
+Bind a handler to the rule and await `requirement.check` before you start the work.
+Use a family interpreter when one provider needs to evaluate several rules together.
 
 The upload example below declares the rule, supplies the evaluator and checks actual bytes. Replacing the evaluator is
 how another host can apply its own policy. A declaration with no effective evaluator is not an access control system.
@@ -10,47 +10,50 @@ how another host can apply its own policy. A declaration with no effective evalu
 Start with the [package example](../../packages/capability/requirement/README.md) for the smallest declaration and
 evaluator. The complete upload below shows where that check belongs in an application.
 
-## Admit a three-byte upload
+## Check a three-byte upload
 
 Try a three-byte input against a 1,024-byte limit. The application supplies the callback that performs the check.
 After the [checkout setup](../../README.md#run-a-complete-example-from-this-checkout), save this as `check-upload.ts`
 and run `mise exec -- deno run check-upload.ts`.
+
+Use `requirement.handler` for one rule. Its callback must return `true` to
+continue. A false result raises `RequirementDeniedError`. A thrown error
+still reaches the caller. A different rule, even in the same family, needs
+its own handler. Duplicate bindings fail during setup.
 
 ```ts runnable=check-upload.ts
 import * as context from '@okikio/context';
 import * as requirement from '@okikio/capability/requirement';
 
 // The rule and request data exist before runtime enforcement.
-const Size = Object.freeze({ kind: 'upload-rule', id: 'upload.maximum-bytes', maximum: 1024 });
-const NeedsSmallUpload = requirement.define({ family: 'upload', action: 'require', definition: Size });
+const Size = Object.freeze({
+  kind: 'upload-rule',
+  id: 'upload.maximum-bytes',
+  maximum: 1024,
+});
+const NeedsSmallUpload = requirement.define({
+  family: 'upload',
+  action: 'require',
+  definition: Size,
+});
 const bytes = new Uint8Array([1, 2, 3]);
 
-// Attach the interpreter to this operation without creating a second lifetime.
-await using owner = context.create({ id: 'upload' });
-const ctx = requirement.scope(owner, {
-	interpreters: {
-		upload: {
-			/** Check only the exact declared upload rule against this request's bytes. */
-			async apply(_ctx, entries) {
-				for (const entry of entries) {
-					// A matching ID is insufficient: interpret only the canonical rule object.
-					if (entry.definition !== Size) throw new Error('Unknown upload rule.');
-					if (bytes.byteLength > Size.maximum) throw new Error('The upload is too large.');
-				}
-			},
-		},
-	},
-});
+const withinLimit = requirement.handler(
+  NeedsSmallUpload,
+  (_ctx, rule) => bytes.byteLength <= rule.definition.maximum,
+);
+const requirements = requirement.handlers(withinLimit);
 
-// Applying the requirement invokes the interpreter. A declaration alone does not check the upload.
-await requirement.check(ctx, [NeedsSmallUpload]);
-console.log(`Upload admitted: ${bytes.byteLength} bytes`);
+await using owner = context.create({ id: 'upload' });
+const ctx = requirement.scope(owner, requirements);
+await ctx.check(NeedsSmallUpload);
+console.log(`Upload accepted: ${bytes.byteLength} bytes`);
 ```
 
 Expected output:
 
 ```text output
-Upload admitted: 3 bytes
+Upload accepted: 3 bytes
 ```
 
 The input is within the limit, so execution reaches the print statement. Try replacing the three-byte array with
@@ -59,15 +62,15 @@ The input is within the limit, so execution reaches the print statement. Try rep
 ## Trace declaration, binding and enforcement
 
 `Size` records the maximum number of bytes. `define` names that rule in the upload family. Neither checks a
-file. `scope` gives this operation the function that can check rules for that family. `apply` calls it.
+file. `scope` gives the operation a handler for this rule. `check` calls it.
 
 The example checks the byte array it already has. In a service, check the exact bytes you will read or use
 a length from a source you trust.
 
-Replace the three-byte input with `new Uint8Array(1025)`. `apply` rejects with `The upload is too large.` before
-the program prints success. Wait for `apply` to finish before writing any bytes.
+Replace the three-byte input with `new Uint8Array(1025)`. `check` rejects with `RequirementDeniedError` before
+the program prints success. Wait for `check` to finish before writing any bytes.
 
-Now omit the `upload` interpreter. The check rejects by default because it has no function to apply the rule.
+Now omit the handler. The check rejects by default because it has no function to apply the rule.
 A test can set `unknown: 'ignore'` to skip missing interpreters. That setting skips the check, so it cannot
 tell you that an upload is allowed.
 

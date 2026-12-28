@@ -4,7 +4,7 @@ import { expect } from '@std/expect';
 import * as context from '@okikio/context';
 import * as env from '@okikio/env';
 import * as schema from '@okikio/schema';
-import * as placement from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import * as resource from '../mod.ts';
 import * as session from './mod.ts';
 
@@ -63,7 +63,7 @@ describe('session resource composition', () => {
 		const host = { pool: 'pool-one', id: 'host-one' };
 		const reference = await values.create({ host });
 		const saved = session.ReferenceSchema.parse(JSON.parse(JSON.stringify(reference)));
-		expect(placement.placement.session(saved)).toEqual(placement.placement.host(saved.owner, host));
+		expect(placement.session(saved)).toEqual(placement.host(saved.owner, host));
 		await expect(values.use({ ...saved, host: { ...host, id: 'host-two' } }, (value) => value))
 			.rejects.toMatchObject({ code: 'lost' });
 		expect(await values.use(saved, (value) => value)).toBe(7);

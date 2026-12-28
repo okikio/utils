@@ -15,7 +15,6 @@ reported count, and confirmation that cleanup ran before the result became avail
 
 ```ts runnable=import-progress.ts
 import * as task from '@okikio/task';
-import * as effect from '@okikio/capability/effect';
 
 const names = [' Ada ', ' Grace '];
 const saved: string[] = [];
@@ -23,26 +22,31 @@ const saved: string[] = [];
 let cleaned = false;
 
 await using work = task.start(async (ctx) => {
-	ctx.defer(() => {
-		cleaned = true;
-	});
-	for (const name of names) {
-		// Give cancellation and cooperative pause a boundary before each write.
-		await ctx.checkpoint();
-		saved.push(name.trim());
-		// Report completed writes. A progress counter does not settle work.done.
-		await effect.emit(ctx, task.ProgressEffect, {
-			completed: saved.length,
-			total: names.length,
-			unit: 'contacts',
-			message: 'Saved contact',
-		});
-	}
-	return saved.join(', ');
+  ctx.defer(() => {
+    cleaned = true;
+  });
+  for (const name of names) {
+    // Give cancellation and cooperative pause a boundary before each write.
+    await ctx.checkpoint();
+    saved.push(name.trim());
+    // Report completed writes. A progress counter does not settle work.done.
+    await ctx.emit(task.ProgressEffect, {
+      completed: saved.length,
+      total: names.length,
+      unit: 'contacts',
+      message: 'Saved contact',
+    });
+  }
+  return saved.join(', ');
 });
 
 console.log('Result:', await work.done);
-console.log('Latest:', work.progress?.value.completed, '/', work.progress?.value.total);
+console.log(
+  'Latest:',
+  work.progress?.value.completed,
+  '/',
+  work.progress?.value.total,
+);
 console.log('Cleanup finished:', cleaned);
 ```
 
@@ -73,28 +77,32 @@ import * as schema from '@okikio/schema';
 
 // Define and validate the display data separately from starting the operation.
 const Rows = effect.define({
-	id: 'import.rows',
-	value: schema.define((value: unknown) => {
-		if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
-			throw new TypeError('Expected a nonnegative row count.');
-		}
-		return value;
-	}),
+  id: 'import.rows',
+  value: schema.define((value: unknown) => {
+    if (
+      typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0
+    ) {
+      throw new TypeError('Expected a nonnegative row count.');
+    }
+    return value;
+  }),
 });
 
-// Teaching gate: prevent emission until this example has installed its subscriber.
+// Teaching gate: prevent emission until this example has installed its
+// subscriber.
 const ready = Promise.withResolvers<void>();
 await using work = task.start(async (ctx) => {
-	await ready.promise;
-	await ctx.checkpoint();
-	// In an import, report this count after the corresponding write commits.
-	await effect.emit(ctx, Rows, 200, { key: 'rows:200' });
-	return 200;
+  await ready.promise;
+  await ctx.checkpoint();
+  // In an import, report this count after the corresponding write commits.
+  await ctx.emit(Rows, 200, { key: 'rows:200' });
+  return 200;
 }, { progress: Rows });
 
-// Subscribe before opening the gate; this listens for future reports, not the final answer.
+// Subscribe before opening the gate; this listens for future reports, not the
+// final answer.
 using subscription = work.updates.subscribe((report) => {
-	console.log('Rows:', report.value);
+  console.log('Rows:', report.value);
 });
 
 // Publish one report, then join the operation and its cleanup through done.

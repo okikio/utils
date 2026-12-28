@@ -215,6 +215,27 @@ export function timeout(parent: Context, duration: Temporal.DurationLike | strin
 	return deadline(parent, value);
 }
 
+// Keep the original operation across nested views. Ordinary methods still need
+// the source receiver for private fields and must never be rebound this way.
+const operations = new WeakMap<object, (view: never, ...args: never[]) => unknown>();
+
+/**
+ * Expose a function that takes a context as a bound method of a view.
+ * Each derived view passes itself, including its local overrides. Read the method
+ * from the view before calling it. A detached method retains that exact view.
+ * For example, expose progress.report with `{ report: context.method(progress.report) }`
+ * to let several steps call `ctx.report({ done, total })` on the same request.
+ */
+export function method<View extends Context, Args extends unknown[], Result>(
+	operation: (view: View, ...args: Args) => Result,
+): (...args: Args) => Result {
+	const unbound = (): never => {
+		throw new TypeError('Read the method from a context view before calling it.');
+	};
+	operations.set(unbound, (view, ...args) => Reflect.apply(operation, undefined, [view, ...args]));
+	return unbound;
+}
+
 /**
  * Create a typed view that adds runtime-local fields without creating a new lifetime.
  *
@@ -273,7 +294,13 @@ function delegateProperties(target: object, source: object): void {
 				const callable = value as (...args: never[]) => unknown;
 				let method = methods.get(callable);
 				if (method === undefined) {
-					method = callable.bind(source);
+					const operation = operations.get(callable);
+					if (operation) {
+						method = (...args: never[]) => Reflect.apply(operation, undefined, [target, ...args]);
+						operations.set(method, operation);
+					} else {
+						method = callable.bind(source);
+					}
 					methods.set(callable, method);
 				}
 				return method;

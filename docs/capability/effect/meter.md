@@ -36,24 +36,34 @@ import { MeterReadingSchema } from '@okikio/capability/effect/meter';
 import * as schema from '@okikio/schema';
 
 // Declare what is counted; the recipient decides how to retain it.
-const Bytes = meter.define({ id: 'download.bytes', unit: 'byte', aggregation: 'sum' });
+const Bytes = meter.define({
+  id: 'download.bytes',
+  unit: 'byte',
+  aggregation: 'sum',
+});
 
 await using owner = context.create({ id: 'download' });
 
-// In-memory acceptance lets us compare the received reading with the returned one.
+// In-memory acceptance lets us compare the received reading with the returned
+// one.
 const accepted: number[] = [];
 const ctx = effect.scope(owner, {
-	effects: [meter.effect(Bytes)],
-	emitter: {
-		/** Keep the accepted number in this demo's array. A restart loses it. */
-		async emit(_ctx, occurrence) {
-			accepted.push((await schema.parse(MeterReadingSchema, occurrence.value)).value);
-		},
-	},
+  effects: [meter.effect(Bytes)],
+  emitter: {
+    /** Keep the accepted number in this demo's array. A restart loses it. */
+    async emit(_ctx, occurrence) {
+      accepted.push(
+        (await schema.parse(MeterReadingSchema, occurrence.value)).value,
+      );
+    },
+  },
 });
 
-// Recording awaits the recipient, so an unavailable recipient cannot look like accepted usage.
-const occurrence = await meter.record(ctx, Bytes, 2048, { key: 'download:asset-1' });
+// Recording awaits the recipient, so an unavailable recipient cannot look like
+// accepted usage.
+const occurrence = await meter.record(ctx, Bytes, 2048, {
+  key: 'download:asset-1',
+});
 
 // Inspect the same reading on both sides of the handoff.
 console.log((await schema.parse(MeterReadingSchema, occurrence.value)).value);
@@ -84,10 +94,10 @@ Define a meter without performing I/O:
 import * as meter from '@okikio/capability/effect/meter';
 
 const DownloadBytes = meter.define({
-	id: 'download.bytes',
-	description: 'Bytes accepted from a source.',
-	unit: 'byte',
-	aggregation: 'sum',
+  id: 'download.bytes',
+  description: 'Bytes accepted from a source.',
+  unit: 'byte',
+  aggregation: 'sum',
 });
 ```
 
@@ -96,9 +106,9 @@ can declare it before runtime work starts:
 
 ```ts
 const Download = activity.define({
-	id: 'download',
-	// input, output, and other declarations omitted here
-	effects: [meter.effect(DownloadBytes)],
+  id: 'download',
+  // input, output, and other declarations omitted here
+  effects: [meter.effect(DownloadBytes)],
 });
 ```
 
@@ -108,11 +118,11 @@ const Download = activity.define({
 
 ```ts
 await meter.record(ctx, DownloadBytes, bytesRead, {
-	key: `download:${assetId}:bytes`,
-	attributes: {
-		format: 'mp4',
-		source: 'remote',
-	},
+  key: `download:${assetId}:bytes`,
+  attributes: {
+    format: 'mp4',
+    source: 'remote',
+  },
 });
 ```
 
@@ -135,21 +145,24 @@ import * as meter from '@okikio/capability/effect/meter';
 import { MeterReadingSchema } from '@okikio/capability/effect/meter';
 import * as schema from '@okikio/schema';
 
-
 // Declare what is counted; the recipient decides how to retain it.
-const Bytes = meter.define({ id: 'download.bytes', unit: 'byte', aggregation: 'sum' });
+const Bytes = meter.define({
+  id: 'download.bytes',
+  unit: 'byte',
+  aggregation: 'sum',
+});
 const accepted = new Map<string, number>();
 
 await using owner = context.create({ id: 'download' });
 const ctx = effect.scope(owner, {
-	effects: [meter.effect(Bytes)],
-	emitter: {
-		/** Retain the checked value by key; this Map is not a billing ledger. */
-		async emit(_ctx, occurrence) {
-			const reading = await schema.parse(MeterReadingSchema, occurrence.value);
-			accepted.set(occurrence.key, reading.value);
-		},
-	},
+  effects: [meter.effect(Bytes)],
+  emitter: {
+    /** Retain the checked value by key; this Map is not a billing ledger. */
+    async emit(_ctx, occurrence) {
+      const reading = await schema.parse(MeterReadingSchema, occurrence.value);
+      accepted.set(occurrence.key, reading.value);
+    },
+  },
 });
 await meter.record(ctx, Bytes, 2048, { key: 'asset-1:bytes' });
 await meter.record(ctx, Bytes, 2048, { key: 'asset-1:bytes' });
@@ -180,10 +193,17 @@ limit, and a price in credits needs exact decimal digits. Declare the value kind
 | `decimal` (needs `scale`) | decimal text, a bigint, or a safe integer | text, at most 38 digits and `scale` fraction digits | text |
 
 ```ts
-const CpuTime = meter.define({ id: 'cpu.time', unit: 'ns', aggregation: 'sum', value: 'integer' });
+const CpuTime = meter.define({
+  id: 'cpu.time',
+  unit: 'ns',
+  aggregation: 'sum',
+  value: 'integer',
+});
 const Credits = meter.define({ id: 'credits', value: 'decimal', scale: 4 });
 
-await meter.record(ctx, CpuTime, 18_446_744_073_709_551_615n, { key: 'job-1:cpu' });
+await meter.record(ctx, CpuTime, 18_446_744_073_709_551_615n, {
+  key: 'job-1:cpu',
+});
 await meter.record(ctx, Credits, '12.3456', { key: 'job-1:credits' });
 ```
 
@@ -199,13 +219,13 @@ each one a single name and type:
 
 ```ts
 const Requests = meter.define({
-	id: 'request.count',
-	value: 'integer',
-	attributes: {
-		region: { type: 'string', required: true },
-		zone: { type: 'string', deprecated: { since: '1.2.0', use: 'region' } },
-		operation: { type: 'string', cardinality: 'high' },
-	},
+  id: 'request.count',
+  value: 'integer',
+  attributes: {
+    region: { type: 'string', required: true },
+    zone: { type: 'string', deprecated: { since: '1.2.0', use: 'region' } },
+    operation: { type: 'string', cardinality: 'high' },
+  },
 });
 ```
 
@@ -253,8 +273,15 @@ gives no reading, because a missing value is not zero usage.
 import * as usage from '@okikio/runtime/usage';
 import * as standard from '@okikio/capability/effect/meter/standard';
 
-const { usage: used } = await usage.measure(ctx, { pid: 'self' }, () => resize(image));
-await standard.usage(ctx, used, { key: `resize:${image.id}`, attributes: { kind: 'resize' } });
+const { usage: used } = await usage.measure(
+  ctx,
+  { pid: 'self' },
+  () => resize(image),
+);
+await standard.usage(ctx, used, {
+  key: `resize:${image.id}`,
+  attributes: { kind: 'resize' },
+});
 ```
 
 ## Catalogs
@@ -264,11 +291,14 @@ as `@okikio/collection/catalog`. Call them without starting a service to accept 
 
 ```ts
 const Meters = meter.catalog('media', {
-	DownloadBytes,
-	Requests: meter.define({ id: 'request.count', unit: 'request' }),
+  DownloadBytes,
+  Requests: meter.define({ id: 'request.count', unit: 'request' }),
 });
 
-const NetworkMeters = meter.select(Meters, ['DownloadBytes', 'Requests'] as const);
+const NetworkMeters = meter.select(
+  Meters,
+  ['DownloadBytes', 'Requests'] as const,
+);
 const declared = meter.compose(NetworkMeters);
 console.log(declared.map((entry) => entry.id).join(','));
 ```

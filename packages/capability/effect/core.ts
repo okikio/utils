@@ -110,7 +110,7 @@ export async function create<Effect extends EffectDefinition>(
  *
  * The returned scope borrows the parent context, emitter, and effect
  * declarations. It creates no hidden registry and owns no cleanup. Omitted
- * options preserve an existing effect view; supplied options replace it.
+ * options preserve an existing effect view. Await view.emit to confirm acceptance.
  */
 export function scope<Base extends import('@okikio/context').Context>(
 	ctx: Base,
@@ -127,7 +127,33 @@ export function scope<Base extends import('@okikio/context').Context>(
 			effects,
 		} satisfies EffectRuntime,
 	);
-	return contextCore.view(ctx, { effects: runtime });
+	// TypeScript infers only the last overload through a higher-order function.
+	const deliver = contextCore.method(emit) as EffectContext['emit'];
+	return contextCore.view(ctx, { effects: runtime, emit: deliver });
+}
+
+/**
+ * Add local recipients to one caller's view. Keep existing deliveries with their
+ * original emitter, including outboxes. A duplicate would redirect an existing
+ * effect, so reject it before exposing the new view.
+ */
+export function add<Base extends Context>(ctx: Base, ...entries: readonly EffectHandler[]): EffectContext<Base> {
+	const previous = (ctx as Base & Partial<EffectContext>).effects;
+	if (!previous?.effects.length) return scope(ctx, handlers(...entries));
+	const table = handlerTable(entries);
+	for (const definition of previous.effects) {
+		if (table.has(definition)) throw new DuplicateEffectHandlerError(definition);
+	}
+	const emitter: EffectEmitter = Object.freeze({
+		async emit(caller: Context, occurrence: EffectOccurrence) {
+			contextCore.check(caller);
+			const local = table.get(occurrence.definition);
+			if (local) return await local.accept(caller, occurrence);
+			if (!previous.emitter) throw new MissingEffectEmitterError();
+			await previous.emitter.emit(caller, occurrence);
+		},
+	});
+	return scope(ctx, { effects: [...previous.effects, ...table.keys()], emitter });
 }
 
 /** Emit one already-created occurrence and wait until its exact owner accepts responsibility. */
@@ -284,7 +310,8 @@ function assertKey(value: string): void {
 	if (value.length > 512) throw new TypeError('Effect key must not exceed 512 characters.');
 }
 
-/** Bind one exact effect definition to its authoritative acceptance behavior. */
+/** Bind one effect to the callback that accepts it. Pass the result to effect.handlers for local
+ * delivery or to the outbox for queued delivery. The implement name remains available. */
 export function implement<Effect extends EffectDefinition>(
 	definition: Effect,
 	accept: EffectHandler<Effect>['accept'],
@@ -292,6 +319,15 @@ export function implement<Effect extends EffectDefinition>(
 	assertDefinition(definition);
 	if (typeof accept !== 'function') throw new TypeError('Effect handler must provide an acceptance function.');
 	return Object.freeze({ definition, accept });
+}
+
+/**
+ * Allow exactly the effects these callbacks accept. Reuse the options with effect.scope
+ * or pass them as effects to capability.scope. Delivery runs in the caller's process.
+ */
+export function handlers(...entries: readonly EffectHandler[]): EffectScopeOptions {
+	const recipient = emitter(...entries);
+	return Object.freeze({ effects: Object.freeze(entries.map((entry) => entry.definition)), emitter: recipient });
 }
 
 /**

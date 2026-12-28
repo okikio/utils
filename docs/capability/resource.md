@@ -29,28 +29,26 @@ import * as resource from '@okikio/capability/resource';
 
 // The caller knows this contract without choosing a database or opening a client.
 const Store = resource.define<{
-	save(id: string, text: string): void;
-	read(id: string): string | undefined;
-}>()({ id: 'store', description: 'Save and read notes.' });
+  save(id: string, text: string): void;
+  read(id: string): string | undefined;
+}>({ id: 'store', description: 'Save and read notes.' });
 
 // Only the application factory decides how the store is created and closed.
-const StoreLive = resource.implement(Store, {
-	/** Tie the demo store to the resource context so scope exit also releases its contents. */
-	create({ ctx }) {
-		const notes = new Map<string, string>();
-		ctx.defer(() => notes.clear());
-		return {
-			save(id: string, text: string): void {
-				notes.set(id, text);
-			},
-			read(id: string): string | undefined {
-				return notes.get(id);
-			},
-		};
-	},
+const StoreLive = resource.handler(Store, ({ ctx }) => {
+  const notes = new Map<string, string>();
+  ctx.defer(() => notes.clear());
+  return {
+    save(id: string, text: string): void {
+      notes.set(id, text);
+    },
+    read(id: string): string | undefined {
+      return notes.get(id);
+    },
+  };
 });
 
-// The collection supplies local cancellation and cleanup; its first get opens the store.
+// The collection supplies local cancellation and cleanup; its first get opens
+// the store.
 await using stores = await resource.open(StoreLive);
 
 // Borrowing does not transfer the collection's cleanup responsibility.
@@ -150,9 +148,9 @@ For a function that also needs effect delivery or policy interpretation, use Cap
 
 ```ts
 const scoped = capability.scope(ctx, {
-	resources: { collection, allowed: [Store] },
-	requirements: { interpreters },
-	effects: { effects: [Saved], emitter },
+  resources: { collection, allowed: [Store] },
+  requirements: { interpreters },
+  effects: { effects: [Saved], emitter },
 });
 const store = await scoped.get(Store);
 ```

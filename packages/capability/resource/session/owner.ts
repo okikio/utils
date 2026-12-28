@@ -120,7 +120,7 @@ export class Owner<Value, Input = undefined> implements AsyncDisposable {
 	/**
 	 * Acquire a fresh instance and return its portable reference. Pass input when the factory needs
 	 * per-instance settings. Inside a pooled Activity, pass ctx.physicalHost as host so later actions
-	 * can select the same thread or process through workflow.placement.session(reference).
+	 * can select the same thread or process with placement.session(reference). Import placement from @okikio/workflow.
 	 * The host is a routing address, not permission to use the resource. Failed construction revokes
 	 * its record and closes any resource whose cleanup has already transferred to this owner.
 	 */

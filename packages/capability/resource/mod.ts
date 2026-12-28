@@ -13,8 +13,11 @@
  * @example
  * ```ts
  * import * as resource from '@okikio/capability/resource';
- * const Store = resource.define<{ read(id: string): string }>()({ id: 'store', description: 'Read one stored value.' });
- * const StoreLive = resource.implement(Store, { create: () => ({ read: (id) => `value:${id}` }) });
+ * const Store = resource.define<{ read(id: string): string }>({
+ *   id: 'store',
+ *   description: 'Read one stored value.',
+ * });
+ * const StoreLive = resource.handler(Store, () => ({ read: (id: string) => `value:${id}` }));
  * await using stores = await resource.open(StoreLive);
  * const store = await stores.get(Store);
  * console.log(store.read('asset-1'));
@@ -64,8 +67,8 @@ const emptyDependencies = Object.freeze(Object.create(null)) as Readonly<Record<
 /**
  * Define a provider-neutral resource when only static metadata is needed.
  *
- * Use the curried overload, `resource.define<ResourceValue>()({...})`, when dependent
- * implementations need the concrete resource value type.
+ * Pass options directly to `resource.define<Value>(options)` for a typed resource.
+ * Use `resource.define<Value>()(options)` to also infer dependencies or a literal ID.
  */
 export function define<
 	const Dependencies extends ResourceDependencies = Readonly<Record<string, never>>,
@@ -149,7 +152,43 @@ export function compose<Entry extends ResourceDefinition>(
 	return catalogCore.compose(...inputs);
 }
 
-/** Bind one host-specific constructor to one exact resource definition. */
+/**
+ * Bind a lazy factory to the collection that owns its cleanup. The first get
+ * creates the value. Later callers still pass the definition's use checks.
+ */
+export function handler<Resource extends ResourceDefinition, Value extends ResourceValue<Resource>, Host = unknown>(
+	definition: Resource,
+	create: ResourceImplementationOptions<Resource, Value, Host>['create'],
+): ResourceImplementation<Resource, Value, Host> {
+	return implement(definition, { create });
+}
+
+/**
+ * Lend an existing value to a collection without transferring cleanup.
+ * Its original owner must keep it open until all borrowers have finished.
+ */
+export function borrow<Resource extends ResourceDefinition, Value extends ResourceValue<Resource>>(
+	definition: Resource,
+	value: Value,
+): ResourceImplementation<Resource, Value> {
+	return implement(definition, { ownership: 'borrowed', create: () => value });
+}
+
+/**
+ * Supply no clients to an adapter that takes a collection. No owner or pool is created.
+ * Every lookup fails with the same error as an unbound resource in a live collection.
+ */
+export function empty(): ResourceCollection {
+	return Object.freeze({
+		has: () => false,
+		async get(_ctx: import('@okikio/context').Context, definition: ResourceDefinition): Promise<never> {
+			throw new MissingImplementationError(definition);
+		},
+		async [Symbol.asyncDispose]() {},
+	});
+}
+
+/** Bind a constructor when it needs its own requirements or ownership setting. */
 export function implement<
 	Resource extends ResourceDefinition,
 	Value extends ResourceValue<Resource>,

@@ -32,25 +32,25 @@ import * as effect from '@okikio/capability/effect';
 import * as schema from '@okikio/schema';
 
 // Define the announcement before choosing who will accept it.
-const Saved = effect.define({ id: 'asset.saved', value: schema.object({ id: schema.string() }) });
+const Saved = effect.define({
+  id: 'asset.saved',
+  value: schema.object({ id: schema.string() }),
+});
 
 // This lifetime owns cancellation and cleanup, not downstream delivery.
 await using owner = context.create({ id: 'save' });
 
 // This recipient accepts into memory only; restart would lose these records.
 const accepted: string[] = [];
-const ctx = effect.scope(owner, {
-	effects: [Saved],
-	emitter: {
-		/** Accept the occurrence in this local demo; production persistence belongs to the receiver. */
-		async emit(_ctx, occurrence) {
-			accepted.push(occurrence.key);
-		},
-	},
+const remember = effect.handler(Saved, (_ctx, occurrence) => {
+  accepted.push(occurrence.key);
 });
+const effects = effect.handlers(remember);
+const ctx = effect.scope(owner, effects);
 
-// The stable key identifies this occurrence. An in-memory receiver alone cannot deduplicate across restarts.
-await effect.emit(ctx, Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
+// The stable key identifies this occurrence. An in-memory receiver alone cannot
+// deduplicate across restarts.
+await ctx.emit(Saved, { id: 'asset-1' }, { key: 'save:asset-1' });
 console.log(accepted.join(','));
 ```
 
@@ -64,7 +64,7 @@ save:asset-1
 
 `Saved` is import-safe metadata: it names `asset.saved` and its payload schema. The scope permits that exact definition. The occurrence is the checked `{ id: 'asset-1' }` plus the stable key `save:asset-1`. The emitter is the recipient: in this example it appends to the `accepted` array. Creating the scope does none of those business operations.
 
-To prepare the occurrence without sending it, replace the `emit` call with `const occurrence = await effect.create(Saved, { id: 'asset-1' }, { key: 'save:asset-1' })`. Creation validates the value but does not contact the recipient. Later, the application can call `effect.emit(ctx, occurrence)`. Keep the same logical key on a retry; an attempt number identifies a different thing.
+To prepare the occurrence without sending it, replace the `emit` call with `const occurrence = await effect.create(Saved, { id: 'asset-1' }, { key: 'save:asset-1' })`. Creation validates the value but does not contact the recipient. Later, the application can call `ctx.emit(occurrence)`. Keep the same logical key on a retry; an attempt number identifies a different thing.
 
 Make the recipient throw `new Error('Audit store unavailable')` before appending to see acceptance fail. Catch the `emit` Promise at the call site and report or reconcile that failure; do not print the success line. A previous asset write is still a previous write. Failure to announce cannot roll it back, and an uncertain durable acknowledgement must be reconciled before repeating external work.
 
@@ -83,7 +83,7 @@ Acceptance can mean different concrete things:
 
 Acceptance does not mean every asynchronous consequence has finished.
 
-A direct recipient can use `effect.emitter(effect.implement(Saved, async (_ctx, occurrence) => { accepted.push(occurrence.key); }))`. The handler receives the exact validated asset occurrence and must finish its required work before returning. A compiled service can bind that recipient through its effect adapter; consult [Server](../../../packages/server/README.md) only when the application actually needs a service host.
+A direct recipient can use `effect.emitter(effect.handler(Saved, async (_ctx, occurrence) => { accepted.push(occurrence.key); }))`. The handler receives the exact validated asset occurrence and must finish its required work before returning. A compiled service can bind that recipient through its effect adapter; consult [Server](../../../packages/server/README.md) only when the application actually needs a service host.
 
 A declaration permits an announcement, so a service can start without an effect owner. An actual `emit()` call requires
 that owner and fails with `MissingEffectEmitterError` when none is bound. If code tries to emit an effect that the
@@ -122,12 +122,12 @@ The following is a composition sketch: the application supplies a queue and `han
 
 ```typescript
 await using effects = effect.outbox({
-	queue,
-	handlers: [
-		effect.implement(Saved, handleSavedAsset),
-	],
-	maximumAttempts: 8,
-	retryDelay: { seconds: 1 },
+  queue,
+  handlers: [
+    effect.handler(Saved, handleSavedAsset),
+  ],
+  maximumAttempts: 8,
+  retryDelay: { seconds: 1 },
 });
 ```
 
@@ -141,8 +141,8 @@ do this from their compiled/static contracts.
 
 ```typescript
 const effectCtx = effect.scope(ctx, {
-	effects: [Saved],
-	emitter,
+  effects: [Saved],
+  emitter,
 });
 ```
 
@@ -215,7 +215,7 @@ accepted by a business owner:
 ```ts
 using reports = effect.observe({ emitter: recipient, onError: reportError });
 using subscription = reports.events.subscribe((occurrence) => {
-	show(occurrence.definition.id, occurrence.value);
+  show(occurrence.definition.id, occurrence.value);
 });
 // Bind reports as the declared effect emitter of a service or local activity.
 ```

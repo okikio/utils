@@ -24,15 +24,16 @@ import { ms } from '@okikio/duration';
 
 const temporary = new Error('Read temporarily unavailable.');
 let calls = 0;
-// Retry only the known temporary failure. This callback performs no external write that a retry could duplicate.
+// Retry only the known temporary failure. This callback performs no external
+// write that a retry could duplicate.
 const value = await attempt(() => {
-	calls++;
-	if (calls === 1) throw temporary;
-	return 'Report ready';
+  calls++;
+  if (calls === 1) throw temporary;
+  return 'Report ready';
 }, {
-	signal: new AbortController().signal,
-	policy: retry({ maximumAttempts: 2, initialDelay: ms(1), jitter: false }),
-	isRetryable: (error) => error === temporary,
+  signal: new AbortController().signal,
+  policy: retry({ maximumAttempts: 2, initialDelay: ms(1), jitter: false }),
+  isRetryable: (error) => error === temporary,
 });
 console.log(value);
 console.log(calls);
@@ -93,7 +94,12 @@ Save this complete variation as `inspect-delays.ts` and run `mise exec -- deno r
 import { retry, retryDelay, validate } from '@okikio/capability/resilience';
 import { sec } from '@okikio/duration';
 
-const policy = retry({ initialDelay: sec(1), maximumDelay: sec(5), multiplier: 2, jitter: false });
+const policy = retry({
+  initialDelay: sec(1),
+  maximumDelay: sec(5),
+  multiplier: 2,
+  jitter: false,
+});
 console.log(retryDelay(policy, 1).total('milliseconds'));
 console.log(retryDelay(policy, 4).total('milliseconds'));
 console.log(validate(policy, { safety: 'unsafe' }).valid);

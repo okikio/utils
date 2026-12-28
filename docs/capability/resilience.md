@@ -40,13 +40,13 @@ import { ms } from '@okikio/duration';
 const temporary = new Error('Read temporarily unavailable.');
 let calls = 0;
 const value = await attempt(() => {
-	calls++;
-	if (calls === 1) throw temporary;
-	return 'Report ready';
+  calls++;
+  if (calls === 1) throw temporary;
+  return 'Report ready';
 }, {
-	signal: new AbortController().signal,
-	policy: retry({ maximumAttempts: 2, initialDelay: ms(1), jitter: false }),
-	isRetryable: (error) => error === temporary,
+  signal: new AbortController().signal,
+  policy: retry({ maximumAttempts: 2, initialDelay: ms(1), jitter: false }),
+  isRetryable: (error) => error === temporary,
 });
 console.log(value);
 console.log(calls);

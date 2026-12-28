@@ -35,29 +35,44 @@ import { MeterReadingSchema } from '@okikio/capability/effect/meter';
 import * as schema from '@okikio/schema';
 
 // Declare what is counted; the recipient decides how to retain it.
-const Bytes = meter.define({ id: 'download.bytes', unit: 'byte', aggregation: 'sum' });
+const Bytes = meter.define({
+  id: 'download.bytes',
+  unit: 'byte',
+  aggregation: 'sum',
+});
 
 await using owner = context.create({ id: 'download' });
 
-// In-memory acceptance lets us compare the received reading with the returned one.
+// In-memory acceptance lets us compare the received reading with the returned
+// one.
 const accepted: number[] = [];
 const ctx = effect.scope(owner, {
-	effects: [meter.effect(Bytes)],
-	emitter: {
-		/** Accept the checked fact here; this array is not a billing ledger. */
-		async emit(_ctx, occurrence) {
-			accepted.push((await schema.parse(MeterReadingSchema, occurrence.value)).value);
-		},
-	},
+  effects: [meter.effect(Bytes)],
+  emitter: {
+    /** Accept the checked fact here; this array is not a billing ledger. */
+    async emit(_ctx, occurrence) {
+      accepted.push(
+        (await schema.parse(MeterReadingSchema, occurrence.value)).value,
+      );
+    },
+  },
 });
-// Read the complete local payload before measuring what this operation actually accepted.
-const response = await fetch('data:application/octet-stream,' + 'x'.repeat(2048), { signal: ctx.signal });
+// Read the complete local payload before measuring what this operation actually
+// accepted.
+const response = await fetch(
+  'data:application/octet-stream,' + 'x'.repeat(2048),
+  { signal: ctx.signal },
+);
 if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
 const bytes = new Uint8Array(await response.arrayBuffer());
-// The key identifies this reading. The receiver decides how it is retained and aggregated.
+// The key identifies this reading. The receiver decides how it is retained and
+// aggregated.
 
-// Recording awaits the recipient, so an unavailable recipient cannot look like accepted usage.
-const occurrence = await meter.record(ctx, Bytes, bytes.byteLength, { key: 'download:asset-1' });
+// Recording awaits the recipient, so an unavailable recipient cannot look like
+// accepted usage.
+const occurrence = await meter.record(ctx, Bytes, bytes.byteLength, {
+  key: 'download:asset-1',
+});
 
 // Inspect the same reading on both sides of the handoff.
 console.log((await schema.parse(MeterReadingSchema, occurrence.value)).value);
@@ -105,9 +120,18 @@ calendar fields. Meter records keep the supplied Context clock; validation does 
 
 ```ts runnable=timestamp-profile.ts
 import { MeterReadingSchema } from '@okikio/capability/effect/meter';
-const reading = MeterReadingSchema.parse({ value: 1, at: '2024-02-29T12:34:56.123456789123+05:30' });
+const reading = MeterReadingSchema.parse({
+  value: 1,
+  at: '2024-02-29T12:34:56.123456789123+05:30',
+});
 console.log(reading.at);
-console.log('issues' in MeterReadingSchema['~standard'].validate({ value: 1, at: '2026-02-31T12:00:00Z' }));
+console.log(
+  'issues' in
+    MeterReadingSchema['~standard'].validate({
+      value: 1,
+      at: '2026-02-31T12:00:00Z',
+    }),
+);
 ```
 
 ```text output

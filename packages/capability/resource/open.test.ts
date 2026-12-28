@@ -6,18 +6,42 @@ import * as resource from './mod.ts';
 import * as requirement from '../requirement/mod.ts';
 
 describe('owned resource opening', () => {
+	it('grants no access through the empty collection', async () => {
+		await using owner = context.create({ id: 'empty' });
+		await using clients = resource.empty();
+		const Store = resource.define<string>({ id: 'store', description: 'Saved text.' });
+		expect(clients.has(Store)).toBe(false);
+		await expect(clients.get(owner, Store)).rejects.toBeInstanceOf(resource.MissingImplementationError);
+	});
+	it('leaves a borrowed client open but closes an owned client once', async () => {
+		const Client = resource.define<Disposable>({ id: 'client', description: 'Text storage.' });
+		let closed = 0;
+		const live = {
+			[Symbol.dispose]() {
+				closed++;
+			},
+		};
+		{
+			await using view = await resource.open(resource.borrow(Client, live));
+			expect(await view.get(Client)).toBe(live);
+		}
+		expect(closed).toBe(0);
+		{
+			await using view = await resource.open(resource.handler(Client, () => live));
+			expect(await view.get(Client)).toBe(live);
+		}
+		expect(closed).toBe(1);
+	});
 	it('infers a bound value, shares lazy acquisition and joins disposal once', async () => {
 		let opened = 0;
 		let closed = 0;
-		const Notes = resource.define<Map<string, string>>()({ id: 'notes', description: 'Retain notes.' });
-		const binding = resource.implement(Notes, {
-			create({ ctx }) {
-				opened++;
-				ctx.defer(() => {
-					closed++;
-				});
-				return new Map<string, string>();
-			},
+		const Notes = resource.define<Map<string, string>>({ id: 'notes', description: 'Retain notes.' });
+		const binding = resource.handler(Notes, ({ ctx }) => {
+			opened++;
+			ctx.defer(() => {
+				closed++;
+			});
+			return new Map<string, string>();
 		});
 		const notes = await resource.open(binding);
 		expect(opened).toBe(0);

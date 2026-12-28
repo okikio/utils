@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as context from './mod.ts';
+import { events, state } from './mod.ts';
 import { days, ns } from '@okikio/duration';
 
 describe('context elapsed budgets and observations', () => {
@@ -65,8 +66,8 @@ describe('context elapsed budgets and observations', () => {
 	});
 
 	it('exposes the same state and event capabilities through the package facade', () => {
-		expect(context.createState).toBe(context.state.create);
-		expect(context.fromEvents).toBe(context.events.from);
+		expect(context.createState).toBe(state.create);
+		expect(context.fromEvents).toBe(events.from);
 		using progress = context.createState(0);
 		const values: number[] = [];
 		using _observed = progress.reader.subscribe(({ value }) => values.push(value));

@@ -50,6 +50,9 @@ own result. Progress is optional observation and never a prerequisite for starti
 
 ## Give an ordinary import a result and a pause button
 
+For a plain call, await the function. Add `task.start` when another caller needs pause or
+cancellation. Place the checkpoint before each write so a pause has a predictable boundary.
+
 An import screen needs a Pause button that stops admitting new records. An async function can still do the work. Here an
 array stands in for the destination: no database account is required. Pausing before admission leaves it empty; resuming
 saves the three normalized names. `await using` closes the handle when its block ends, including after an error.
@@ -64,14 +67,15 @@ import * as task from '@okikio/task';
 const names = [' Ada ', 'Grace ', ' Linus'];
 const saved: string[] = [];
 await using work = task.start(async (ctx) => {
-	for (const name of names) {
-		// Pause takes effect here, before the next record changes application state.
-		await ctx.checkpoint();
-		saved.push(name.trim());
-	}
-	return saved;
+  for (const name of names) {
+    // Pause takes effect here, before the next record changes application state.
+    await ctx.checkpoint();
+    saved.push(name.trim());
+  }
+  return saved;
 }, { id: 'contact-import' });
-// Wait until the operation reaches a checkpoint; a pause request cannot interrupt arbitrary code.
+// Wait until the operation reaches a checkpoint; a pause request cannot
+// interrupt arbitrary code.
 await work.pause();
 console.log('Saved while paused:', saved.length);
 work.resume();
@@ -105,7 +109,7 @@ signal itself. A Task does not save progress for a later process.
 
 ## Observe progress separately from the result
 
-Emit `task.ProgressEffect` through `effect.emit(ctx, task.ProgressEffect, report)` for standard progress. No key or
+Emit `task.ProgressEffect` through `ctx.emit(task.ProgressEffect, report)` for standard progress. No key or
 `progress` option is needed. Read `work.progress` or subscribe to `work.updates`; await `work.done` for the result. See
 the [progress guide](https://github.com/okikio/utils/blob/main/docs/task/progress.md).
 
@@ -161,21 +165,27 @@ This is the earlier name-trimming operation applied to two small lists, with a c
 import * as context from '@okikio/context';
 import * as groups from '@okikio/task/group';
 await using owner = context.create({ id: 'contact-groups' });
-await using group = groups.create({ ctx: owner, concurrency: 2, maximumWaiting: 2, mode: 'settled' });
+await using group = groups.create({
+  ctx: owner,
+  concurrency: 2,
+  maximumWaiting: 2,
+  mode: 'settled',
+});
 let cleaned = 0;
 async function start(names: string[]) {
-	return await group.start(async (ctx) => {
-		ctx.defer(() => {
-			cleaned++;
-		});
-		const saved: string[] = [];
-		for (const name of names) {
-			// Pause takes effect here, before the next record changes application state.
-			await ctx.checkpoint();
-			saved.push(name.trim());
-		}
-		return saved.join(', ');
-	});
+  return await group.start(async (ctx) => {
+    ctx.defer(() => {
+      cleaned++;
+    });
+    const saved: string[] = [];
+    for (const name of names) {
+      // Pause takes effect here, before the next record changes application
+      // state.
+      await ctx.checkpoint();
+      saved.push(name.trim());
+    }
+    return saved.join(', ');
+  });
 }
 const first = await start([' Ada ', ' Grace ']);
 const second = await start([' Linus ']);
@@ -213,7 +223,6 @@ three contacts an equal share. A deliberate gate holds both imports at an inspec
 
 ```ts runnable=contact-progress.ts
 import * as task from '@okikio/task';
-import * as effect from '@okikio/capability/effect';
 import * as state from '@okikio/context/state';
 import * as progress from '@okikio/task/progress';
 
@@ -226,49 +235,69 @@ const release = Promise.withResolvers<void>();
  * The gate belongs to this example; real imports report progress as their writes finish.
  */
 function start(names: string[], holdAfter: number) {
-	const ready = Promise.withResolvers<void>();
-	const work = task.start(async (ctx) => {
-		const saved: string[] = [];
-		await effect.emit(ctx, task.ProgressEffect, { completed: 0, total: names.length });
-		for (const name of names) {
-			if (saved.length === holdAfter) {
-				ready.resolve();
-				await release.promise;
-			}
-			await ctx.checkpoint();
-			saved.push(name.trim());
-			await effect.emit(ctx, task.ProgressEffect, { completed: saved.length, total: names.length });
-		}
-		return saved.join(', ');
-	});
-	return { work, ready: ready.promise };
+  const ready = Promise.withResolvers<void>();
+  const work = task.start(async (ctx) => {
+    const saved: string[] = [];
+    await ctx.emit(task.ProgressEffect, {
+      completed: 0,
+      total: names.length,
+    });
+    for (const name of names) {
+      if (saved.length === holdAfter) {
+        ready.resolve();
+        await release.promise;
+      }
+      await ctx.checkpoint();
+      saved.push(name.trim());
+      await ctx.emit(task.ProgressEffect, {
+        completed: saved.length,
+        total: names.length,
+      });
+    }
+    return saved.join(', ');
+  });
+  return { work, ready: ready.promise };
 }
 
-// Own both Tasks independently; neither display cells nor combined progress own their work.
+// Own both Tasks independently; neither display cells nor combined progress own
+// their work.
 const first = start([' Ada ', ' Grace '], 1);
 const second = start([' Linus '], 0);
 await using firstWork = first.work;
 await using secondWork = second.work;
 
-// These cells copy display snapshots. They do not copy cancellation or result authority.
-using firstCount = state.create<progress.ProgressType | undefined>(firstWork.progress?.value);
-using secondCount = state.create<progress.ProgressType | undefined>(secondWork.progress?.value);
+// These cells copy display snapshots. They do not copy cancellation or result
+// authority.
+using firstCount = state.create<progress.ProgressType | undefined>(
+  firstWork.progress?.value,
+);
+using secondCount = state.create<progress.ProgressType | undefined>(
+  secondWork.progress?.value,
+);
 
 // Initialize from the latest snapshot above, then keep each display cell current.
-using firstUpdates = firstWork.updates.subscribe(({ value }) => firstCount.set(value));
-using secondUpdates = secondWork.updates.subscribe(({ value }) => secondCount.set(value));
-using total = progress.combine([firstCount.reader, secondCount.reader], { weights: [2, 1], maximumChildren: 2 });
+using firstUpdates = firstWork.updates.subscribe(({ value }) =>
+  firstCount.set(value)
+);
+using secondUpdates = secondWork.updates.subscribe(({ value }) =>
+  secondCount.set(value)
+);
+using total = progress.combine([firstCount.reader, secondCount.reader], {
+  weights: [2, 1],
+  maximumChildren: 2,
+});
 
-// Both Tasks remain pending at their gates while the projection can already show progress.
+// Both Tasks remain pending at their gates while the projection can already
+// show progress.
 try {
-	await Promise.all([first.ready, second.ready]);
-	console.log('Saved share:', total.get().ratio?.toFixed(2));
-	release.resolve();
-	// Only done proves that work and Task-owned cleanup finished.
-	console.log(await firstWork.done, '/', await secondWork.done);
-	console.log('Saved share:', total.get().ratio?.toFixed(2));
+  await Promise.all([first.ready, second.ready]);
+  console.log('Saved share:', total.get().ratio?.toFixed(2));
+  release.resolve();
+  // Only done proves that work and Task-owned cleanup finished.
+  console.log(await firstWork.done, '/', await secondWork.done);
+  console.log('Saved share:', total.get().ratio?.toFixed(2));
 } finally {
-	release.resolve();
+  release.resolve();
 }
 ```
 

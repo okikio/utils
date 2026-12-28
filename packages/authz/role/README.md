@@ -20,22 +20,27 @@ import * as role from '@okikio/authz/role';
 import * as context from '@okikio/context';
 import * as schema from '@okikio/schema';
 
-// Canonical declarations describe candidate actions, not a member's current access.
+// Canonical declarations describe candidate actions, not a member's current
+// access.
 const TargetSchema = schema.object({ id: schema.string() });
 const Read = permission.define({ id: 'asset.read', target: TargetSchema });
 const Editor = role.define({ id: 'editor', permissions: [Read] });
 const Roles = role.catalog('gallery', { Editor });
 
-// This membership comes from the authenticated account, never from an untrusted URL.
+// This membership comes from the authenticated account, never from an untrusted
+// URL.
 const member = role.get(Roles, 'editor');
 if (member === undefined) throw new Error('Unknown account role.');
 
-// Role membership supplies candidate grants. The policy below also restricts the concrete target.
+// Role membership supplies candidate grants. The policy below also restricts
+// the concrete target.
 const checker = role.checker([member], {
-	maximumRoles: 1,
-	maximumGrants: 1,
-	maximumChecks: 10,
-	policy: (_ctx, request) => ({ allowed: TargetSchema.parse(request.target).id === 'photo-1' }),
+  maximumRoles: 1,
+  maximumGrants: 1,
+  maximumChecks: 10,
+  policy: (_ctx, request) => ({
+    allowed: TargetSchema.parse(request.target).id === 'photo-1',
+  }),
 });
 
 // Apply that actor-specific checker within one request lifetime.

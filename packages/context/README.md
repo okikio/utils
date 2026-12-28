@@ -30,6 +30,10 @@ For coding agents, see the [cancel work and release its resources skill](./skill
 
 ## Download with a budget
 
+Pass `request.signal` to `fetch` when the caller already sets the deadline. Use `context.timeout`
+for a tighter child deadline. Add request fields with `context.view` when the lifetime should
+stay the same.
+
 The child allows two elapsed seconds for both the request and the body read. The `data:` URL supplies real offline
 input. Context uses the owned local Temporal and disposal implementations when needed; importing it changes no globals.
 
@@ -41,10 +45,14 @@ import * as context from '@okikio/context';
 import { sec } from '@okikio/duration';
 
 await using request = context.create({ id: 'profile' });
-// The child gets the shorter deadline; disposing it will not cancel the parent request.
+// The child gets the shorter deadline; disposing it will not cancel the parent
+// request.
 await using download = context.timeout(request, sec(2));
-// Passing the signal lets the I/O observe cancellation. Creating a context alone cannot stop fetch.
-const response = await fetch('data:text/plain,Ada', { signal: download.signal });
+// Passing the signal lets the I/O observe cancellation. Creating a context
+// alone cannot stop fetch.
+const response = await fetch('data:text/plain,Ada', {
+  signal: download.signal,
+});
 if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
 const name = await response.text();
 console.log(name);
@@ -100,8 +108,8 @@ import * as context from '@okikio/context';
 using progress = context.createState({ completed: 0, total: 4 });
 const screen = new AbortController();
 using subscription = progress.reader.changes.subscribe({
-	next: ({ value }) => console.log(`${value.completed}/${value.total}`),
-	error: (error) => console.error(error),
+  next: ({ value }) => console.log(`${value.completed}/${value.total}`),
+  error: (error) => console.error(error),
 }, { signal: screen.signal });
 progress.set({ completed: 1, total: 4 });
 screen.abort();
@@ -121,6 +129,79 @@ Attach this reader with `view(owner, { progress: progress.reader })` when relate
 cell with its real owner. A local cell retains state in that owner alone. Choose `state.open` when a value must be saved
 and reopened through an explicit storage adapter. Queue claims and workflow history continue to use their own stores.
 
+## Report progress on a request
+
+When several steps report counts, attach the operation once. The reporter
+belongs to the request. A later view can add fields without opening another
+reporter or moving cleanup to the worker. Install `@okikio/telemetry` too.
+Save the example as `report-counts.ts` and run `mise exec -- deno run report-counts.ts`.
+
+```ts runnable=report-counts.ts
+import * as context from '@okikio/context';
+import * as instrument from '@okikio/telemetry/instrument';
+import * as progress from '@okikio/telemetry/progress';
+
+const counts = new Map<string, number>();
+const sink = progress.latest({
+  bytesPerRun: 4096,
+  async write(key, snapshot) {
+    counts.set(key.run, snapshot.done);
+  },
+});
+const trace = instrument.create({ reporter: sink });
+await using owner = context.create({ id: 'import', instrument: trace });
+const ctx = context.view(owner, {
+  report: context.method(progress.report),
+});
+
+ctx.report({ done: 3, total: 10 });
+await trace.flush();
+await sink.flush();
+console.log(counts.get('import'));
+```
+
+```text output
+3
+```
+
+An overloaded reporter can drop progress. Use the saved job result to decide
+whether the import completed. A detached method stays bound to the view it
+came from. Ordinary methods keep their original receiver, including private fields.
+
+## Reuse a method on a derived view
+
+For one request, call `progress.report(owner, { done: 3, total: 10 })` directly. Use `context.method`
+when the same function needs to read different settings on different views.
+For example, a link builder that closes over the original URL would keep sending
+preview links to the live site. Here each view supplies its own URL.
+
+Save as `links.ts` and run `mise exec -- deno run links.ts`.
+
+```ts runnable=links.ts
+import * as context from '@okikio/context';
+
+await using owner = context.create({ id: 'links' });
+const live = context.view(owner, {
+  base: 'https://example.org/',
+  link: context.method((
+    ctx: context.Context & { base: string },
+    path: string,
+  ) => new URL(path, ctx.base).href),
+});
+const preview = context.view(live, { base: 'https://preview.example.org/' });
+const { link } = preview;
+console.log(live.link('report'));
+console.log(link('report'));
+```
+
+```text output
+https://example.org/report
+https://preview.example.org/report
+```
+
+The two views share cancellation and cleanup. Reading `preview.link` binds
+`preview` as the first argument, even when another function calls `link` later.
+
 ## Save progress and reopen it
 
 A stored cell exposes the same reader, while `set`, `update`, and `reload` return Promises. Register it with the
@@ -131,27 +212,34 @@ Save this complete variation as `reopen-state.ts` and run `mise exec -- deno run
 
 ```ts runnable=reopen-state.ts
 import * as context from '@okikio/context';
+import * as state from '@okikio/context/state';
 import * as stores from '@okikio/storage/state';
 import * as schema from '@okikio/schema';
 
 const store = stores.memory();
-const value = schema.object({ completed: schema.number({ integer: true, minimum: 0 }) });
+const value = schema.object({
+  completed: schema.number({ integer: true, minimum: 0 }),
+});
 {
-	await using operation = context.create({ id: 'catalog' });
-	const progress = operation.use(
-		await context.state.open({
-			store,
-			contract: 'catalog.progress.v1',
-			value,
-			initial: () => ({ completed: 0 }),
-			signal: operation.signal,
-		}),
-	);
-	const display = context.view(operation, { progress: progress.reader });
-	await progress.update((current) => ({ completed: current.completed + 1 }));
-	console.log(display.progress.get().completed);
+  await using operation = context.create({ id: 'catalog' });
+  const progress = operation.use(
+    await state.open({
+      store,
+      contract: 'catalog.progress.v1',
+      value,
+      initial: () => ({ completed: 0 }),
+      signal: operation.signal,
+    }),
+  );
+  const display = context.view(operation, { progress: progress.reader });
+  await progress.update((current) => ({ completed: current.completed + 1 }));
+  console.log(display.progress.get().completed);
 }
-await using reopened = await context.state.open({ store, contract: 'catalog.progress.v1', value });
+await using reopened = await state.open({
+  store,
+  contract: 'catalog.progress.v1',
+  value,
+});
 console.log(reopened.reader.get().completed);
 ```
 
@@ -194,7 +282,9 @@ import * as context from '@okikio/context';
 const screen = new AbortController();
 const target = new EventTarget();
 const updates = context.fromEvents({ signal: screen.signal }, target, 'update');
-using subscription = updates.subscribe({ next: (event) => console.log(event.type) });
+using subscription = updates.subscribe({
+  next: (event) => console.log(event.type),
+});
 target.dispatchEvent(new Event('update'));
 screen.abort();
 target.dispatchEvent(new Event('update'));
@@ -250,8 +340,12 @@ import * as state from '@okikio/context/state';
 
 using progress = state.create({ completed: 0, total: 10 });
 
-// The display can read and subscribe to the percentage. Only the progress owner can write.
-using percent = state.select(progress.reader, ({ completed, total }) => completed / total);
+// The display can read and subscribe to the percentage. Only the progress owner
+// can write.
+using percent = state.select(
+  progress.reader,
+  ({ completed, total }) => completed / total,
+);
 using display = percent.subscribe(({ value }) => console.log(value));
 
 progress.set({ completed: 5, total: 10 });
@@ -291,33 +385,45 @@ import * as stores from '@okikio/storage/state';
 const store = stores.memory();
 
 // Write the old representation so the conversion starts from actual saved data.
-const LegacySchema = schema.object({ completed: schema.number({ integer: true, minimum: 0 }) });
+const LegacySchema = schema.object({
+  completed: schema.number({ integer: true, minimum: 0 }),
+});
 {
-	await using old = await state.open({
-		store,
-		contract: 'catalog.progress.v1',
-		value: LegacySchema,
-		initial: () => ({ completed: 1 }),
-	});
+  await using old = await state.open({
+    store,
+    contract: 'catalog.progress.v1',
+    value: LegacySchema,
+    initial: () => ({ completed: 1 }),
+  });
 }
 
-// Describe one direct conversion; the new total comes from this application's known import size.
+// Describe one direct conversion; the new total comes from this application's
+// known import size.
 const CurrentSchema = schema.object({
-	completed: schema.number({ integer: true, minimum: 0 }),
-	total: schema.number({ integer: true, minimum: 1 }),
+  completed: schema.number({ integer: true, minimum: 0 }),
+  total: schema.number({ integer: true, minimum: 1 }),
 });
-const convert = state.migration('catalog.progress.v1', LegacySchema, ({ completed }) => ({ completed, total: 4 }));
+const convert = state.migration(
+  'catalog.progress.v1',
+  LegacySchema,
+  ({ completed }) => ({ completed, total: 4 }),
+);
 
-// Opening validates and saves the converted representation before returning a reader.
+// Opening validates and saves the converted representation before returning a
+// reader.
 await using progress = await state.open({
-	store,
-	contract: 'catalog.progress.v2',
-	value: CurrentSchema,
-	migrations: [convert],
+  store,
+  contract: 'catalog.progress.v2',
+  value: CurrentSchema,
+  migrations: [convert],
 });
 
-// A projection copies the percentage for display; progress remains the only writer.
-using percent = state.select(progress.reader, ({ completed, total }) => completed / total);
+// A projection copies the percentage for display; progress remains the only
+// writer.
+using percent = state.select(
+  progress.reader,
+  ({ completed, total }) => completed / total,
+);
 console.log(percent.get());
 await progress.update((current) => ({ ...current, completed: 2 }));
 console.log(percent.get());

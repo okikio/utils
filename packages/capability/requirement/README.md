@@ -1,32 +1,11 @@
 # `@okikio/capability/requirement`
 
-One report may need account access, an enabled export feature, and a quota check. `@okikio/capability/requirement` lets
-the report declare those needs without embedding a particular billing or authorization SDK in its definition. The
-application supplies the code that evaluates each kind of rule when the work reaches it.
+An upload has a byte limit. An export needs an account feature. Give each rule a name with
+`requirement.define`, supply its decision with `requirement.handler` and wait for
+`requirement.check` before doing the work.
 
-A **family** groups rules with the same meaning, such as permission or entitlement. An **interpreter** is host-supplied
-code that evaluates a family. **Declaring** a requirement records a need; **applying** it invokes the interpreter.
-
-```text
-Definition: "needs export.csv"
-               |
-               v
-Active operation -> entitlement interpreter supplied by host
-                             |
-                   accept -> continue
-                   reject / missing interpreter -> operation fails
-```
-
-This shows a rule becoming active. Inspection can describe reachable rules before execution, but inspection does not
-perform admission. An interpreter's successful return must reflect its real policy; a callback that only logs cannot
-secure the operation.
-
-For example, a CSV export can declare “this account needs the export feature.” The host's interpreter is a callback
-that looks at the account and either returns normally or rejects. Only the later `apply()` call invokes it. Keeping the
-rule separate lets an HTTP request and a background job ask the same policy question without choosing a billing system.
-
-`await requirement.check(...)` means “do not start the protected work until the policy check completes.” A rejected
-Promise stops that path unless the application catches it and deliberately chooses another response.
+The definition can travel with a job. The account lookup or byte count belongs to the request
+that runs it. An HTTP endpoint and a worker can use the same definition with different checks.
 
 ## Check an application's upload rule
 
@@ -36,96 +15,84 @@ After the [checkout setup](../../../README.md#work-on-the-repository), run `mise
 Save the next complete TypeScript block as
 `example.ts` at that root, then run `mise exec -- deno run example.ts`.
 
+Use `requirement.handler` for one rule. Its callback must return `true` to
+continue. A false result raises `RequirementDeniedError`. A thrown error
+still reaches the caller. A different rule, even in the same family, needs
+its own handler. Duplicate bindings fail during setup.
+
+Use a family interpreter when a provider checks several rules in one request
+or attaches a view to the context.
+
 ```ts runnable
 import * as context from '@okikio/context';
 import * as requirement from '@okikio/capability/requirement';
 
 // The rule and request data exist before runtime enforcement.
-const Size = Object.freeze({ kind: 'upload-rule', id: 'upload.maximum-bytes', maximum: 1024 });
-const NeedsSmallUpload = requirement.define({ family: 'upload', action: 'require', definition: Size });
+const Size = Object.freeze({
+  kind: 'upload-rule',
+  id: 'upload.maximum-bytes',
+  maximum: 1024,
+});
+const NeedsSmallUpload = requirement.define({
+  family: 'upload',
+  action: 'require',
+  definition: Size,
+});
 const bytes = new Uint8Array([1, 2, 3]);
 
-// Attach the interpreter to this operation without creating a second lifetime.
-await using owner = context.create({ id: 'upload' });
-const ctx = requirement.scope(owner, {
-	interpreters: {
-		upload: {
-			/** Check only the exact declared upload rule against this request's bytes. */
-			async apply(_ctx, entries) {
-				for (const entry of entries) {
-					// A matching ID is insufficient: interpret only the canonical rule object.
-					if (entry.definition !== Size) throw new Error('Unknown upload rule.');
-					if (bytes.byteLength > Size.maximum) throw new Error('The upload is too large.');
-				}
-			},
-		},
-	},
-});
+const withinLimit = requirement.handler(
+  NeedsSmallUpload,
+  (_ctx, rule) => bytes.byteLength <= rule.definition.maximum,
+);
+const requirements = requirement.handlers(withinLimit);
 
-// Applying the requirement invokes the interpreter. A declaration alone does not check the upload.
-await requirement.check(ctx, [NeedsSmallUpload]);
-console.log(`Upload admitted: ${bytes.byteLength} bytes`);
+await using owner = context.create({ id: 'upload' });
+const ctx = requirement.scope(owner, requirements);
+await ctx.check(NeedsSmallUpload);
+console.log(`Upload accepted: ${bytes.byteLength} bytes`);
 ```
 
 Expected output:
 
 ```text output
-Upload admitted: 3 bytes
+Upload accepted: 3 bytes
 ```
 
-The example has an actual rule: the upload must contain at most 1,024 bytes. The three-byte fixture passes. Replace it
-with `new Uint8Array(1025)` and `apply()` rejects before the "admitted" line. The callback owns that size check; the
-utility owns routing and the default rejection when a family has no interpreter. No file is written or uploaded.
+The three-byte input passes. Try `new Uint8Array(1025)` to see the check reject before the
+success message. The example never writes a file.
 
-These are the small contracts being connected:
+## Check only the rules the operation needs
 
-```text
-RequirementDefinition
-  kind:       "requirement"
-  family:     "upload"               chooses the interpreter
-  action:     "require"              chooses this family's operation
-  definition: Size                   exact application-owned rule object
+Start with `const reader = requirement.add(owner, read)`. Add a check to a new
+view with `const editor = requirement.add(reader, write)`. The reader still
+cannot check Write. An existing family interpreter cannot be silently replaced.
 
-RequirementInterpreter
-  apply(ctx, requirements): Promise<void>
-  scope?(ctx, requirements): Context  optional attachment of runtime operations
-```
+Pass multiple handlers together to `requirement.handlers(read, write)`. Reuse the returned
+options with `requirement.scope(owner, requirements)` or `capability.scope(owner, { requirements })`.
+For a read, call `await ctx.check(Read)`. For an operation that needs both rules,
+call `await ctx.check([Read, Write])`. No decision carries over to the next call.
 
-`define()` records the rule; it does not execute the callback. `scope()` attaches callbacks to a borrowed Context view.
-A Context is the operation's identity, signal, clock, and cleanup lifetime, not a policy engine. `apply()` groups active
-requirements by family, calls the configured interpreter for each group, and returns `Promise<void>` when they all
-accept. An interpreter rejects by throwing. A static declaration or `bind()` call does not activate a check.
+Import the same declaration wherever you need it. A new target object with an identical ID
+does not inherit the original handler. If you get `UnsupportedRequirementError`, check the
+import and the handlers supplied for that request.
 
-This is deliberately a small protocol instead of a fixed set of billing and security APIs. Your application can add an
-upload rule without teaching the requirement package about file sizes. An entitlement interpreter can use a subscription
-database while a permission interpreter uses object grants. The [source contracts](./types.ts) includes the inspection
-shapes that describe those needs without running them.
+## Check a whole family in one call
 
-- **Require a product feature:** define the label through [Entitlement](../../authz/entitlement/README.md), keep its
-  requirement in a [Service](../../server/service/README.md) contract, and have the host evaluate the account's access
-  to that feature.
-- **Acquire a protected resource:** attach declared needs to [Resource](../resource/README.md). The requirement
-  mechanism routes active rules; [Permission](../../authz/README.md) supplies concrete target checks after the target is
-  known. The resource still owns creation and cleanup, not the policy interpreter.
+A family groups related rules, such as all the permissions needed for a report. When a provider
+can evaluate a whole family at once, give `requirement.scope` an `interpreters` object keyed by
+family. The provider's `apply(ctx, requirements)` receives one batch. It must throw to stop the
+operation. Returning `false` only denies access in a single rule's `handler` callback.
 
-## Apply only the rules active for this operation
-
-Attach requirements to definitions, inspect the reachable graph for deployment planning, and apply only the requirements
-active on the current execution path. Each semantic family owns its interpreter and failures. The example interpreter
-checks one local byte limit; replace that policy when the host has different rules. Missing interpreters reject by
-default. Scope views borrow their owner context.
-
-`@okikio/capability/requirement` is the open policy-family mechanism used by the service compiler. A requirement says
-that one exact domain rule can become active. The requirement package preserves identity, family, action, reachability,
-and runtime activation without implementing the policy engine itself.
+Use [Entitlement](../../authz/entitlement/README.md) for a product feature and
+[Permission](../../authz/README.md) to check access to a specific record. The
+[resource](../resource/README.md) still owns creation and cleanup.
 
 ## Preserve or replace an interpreter set
 
 `scope(ctx)` preserves an existing requirement view. `scope(ctx, { interpreters })` explicitly replaces its interpreter
 set, with unknown families rejecting unless the new options say otherwise. Capability's
 [`scope`](../README.md#save-a-note-with-explicit-dependencies) reuses that same rule when adding resource and effect
-capabilities. Neither scope construction nor static inspection activates a requirement. Only `apply` activates the
-requirements supplied to that call.
+capabilities. Neither scope construction nor static inspection activates a requirement. Call `requirement.check` when work reaches the protected step.
 
 ## Choose adjacent capabilities
 

@@ -29,7 +29,10 @@ import * as attribute from '@okikio/capability/attribute';
 import * as meter from '@okikio/capability/effect/meter';
 import * as schema from '@okikio/schema';
 
-const Browser = attribute.define({ id: 'browser', value: schema.oneOf(['http', 'chromium']) });
+const Browser = attribute.define({
+  id: 'browser',
+  value: schema.oneOf(['http', 'chromium']),
+});
 const Bytes = meter.define({
   id: 'download.bytes',
   unit: 'byte',

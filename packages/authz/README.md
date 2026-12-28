@@ -54,21 +54,15 @@ const Read = permission.define({ id: 'asset.read', target: TargetSchema });
 const grants = new Set(['photo-1']);
 
 await using owner = context.create({ id: 'asset-download' });
-const ctx = permission.scope(owner, {
-	permissions: [Read],
-	checker: {
-		maximumChecks: 10,
-		/** Apply this demo actor's grants to each concrete asset target. Authentication happens elsewhere. */
-		async check(_ctx, requests) {
-			return requests.map((entry) => ({ allowed: grants.has(TargetSchema.parse(entry.target).id) }));
-		},
-	},
-});
+const canRead = permission.handler(Read, (_ctx, photo) => grants.has(photo.id));
+const ctx = permission.scope(owner, canRead);
 
 /** Check the target before returning its contents; denial must not enter the read path. */
 async function download(id: string): Promise<Response> {
-	if (!await permission.check(ctx, Read, { id })) return new Response('Forbidden', { status: 403 });
-	return new Response(`Contents of ${id}`);
+  if (!await permission.check(ctx, Read, { id })) {
+    return new Response('Forbidden', { status: 403 });
+  }
+  return new Response(`Contents of ${id}`);
 }
 // Exercise both branches without starting a web server.
 const allowed = await download('photo-1');
@@ -94,10 +88,9 @@ The setup separates three questions that must not be confused:
 | `owner` | How long may this operation run? | Its Context carries cancellation and cleanup. Inside an existing request, use that request's Context instead of creating another owner. |
 | `ctx` | Which checker and actions apply to this operation? | `permission.scope()` adds an actor-specific policy view while borrowing `owner`. It does not create a second cleanup owner. |
 
-`maximumChecks: 10` accepts at most ten individual action/target questions in one logical call. It is not a limit of
-ten requests over the owner's lifetime. The two calls above each ask one question. Choose the bound to match the
-application's batch size and policy provider; it prevents an unexpectedly large expression from reaching the checker.
-The checker remains explicit because the library cannot infer who owns a picture or which actor is trusted.
+`permission.handler` accepts one question per call. It receives the validated target.
+Only `true` grants access. For a batch or a compound expression, supply a checker
+with an explicit `maximumChecks` as in the next example.
 
 ## Explain why a combined check denies
 
@@ -120,31 +113,32 @@ const grants = new Set(['photo-1']);
 
 await using owner = context.create({ id: 'asset-download' });
 const ctx = permission.scope(owner, {
-	permissions: [Read, Write],
-	checker: {
-		maximumChecks: 10,
-		/** Apply this demo actor's grants to each concrete asset target. Authentication happens elsewhere. */
-		async check(_ctx, requests) {
-			return requests.map((entry) => ({
-				allowed: entry.definition === Read && grants.has(TargetSchema.parse(entry.target).id),
-			}));
-		},
-	},
+  permissions: [Read, Write],
+  checker: {
+    maximumChecks: 10,
+    /** Apply this demo actor's grants to each concrete asset target. Authentication happens elsewhere. */
+    async check(_ctx, requests) {
+      return requests.map((entry) => ({
+        allowed: entry.definition === Read &&
+          grants.has(TargetSchema.parse(entry.target).id),
+      }));
+    },
+  },
 });
 
 // The operation needs both read and write access to this same picture.
 const expression = permission.all(
-	permission.on(Read, { id: 'photo-1' }),
-	permission.on(Write, { id: 'photo-1' }),
+  permission.on(Read, { id: 'photo-1' }),
+  permission.on(Write, { id: 'photo-1' }),
 );
 console.log(await permission.check(ctx, expression));
 
 // Inspect a bounded report; it is diagnostic evidence, not a grant.
 const report = await permission.explain(ctx, expression, {
-	maximumNodes: 3,
-	maximumDepth: 2,
-	details: false,
-	maximumDetailCodeUnits: 0,
+  maximumNodes: 3,
+  maximumDepth: 2,
+  details: false,
+  maximumDetailCodeUnits: 0,
 });
 console.log(report.outcome);
 ```

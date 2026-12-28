@@ -56,6 +56,7 @@ export {
 	ContextDeadlineExceededError,
 	create,
 	deadline,
+	method,
 	remaining,
 	timeout,
 	view,
