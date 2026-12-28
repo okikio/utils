@@ -57,50 +57,104 @@ function nativeChain(values: readonly [Fact, ...Fact[]], exclusive: 'xor' | 'xno
 	return result;
 }
 
-for (const width of [1, 8, 64]) {
+const widths = [1, 8, 64];
+const policies = new Map(widths.map((width) => {
 	const every = facts(width, 'and');
 	const some = facts(width, 'or');
 	const conjunction = and(...every);
 	const disjunction = or(...some);
-	group(`Boolean construction: ${width} borrowed facts; leaf allocation excluded`, () => {
-		bench('all: copy child list', () => do_not_optimize(all(...every)));
-		bench('and: exact all alias', () => do_not_optimize(and(...every)));
-		bench('any: copy child list', () => do_not_optimize(any(...some)));
-		bench('or: exact any alias', () => do_not_optimize(or(...some)));
-		bench('nor: NOT around OR', () => do_not_optimize(nor(...some)));
-		bench('nand: NOT around AND', () => do_not_optimize(nand(...every)));
-	});
+	return [width, { every, some, conjunction, disjunction }] as const;
+}));
 
-	group(`Boolean inspection only: ${width} facts; authored trees reused`, () => {
-		bench('AND shape, cycles and budgets', () => do_not_optimize(inspect(conjunction, isFact)));
-		bench('OR shape, cycles and budgets', () => do_not_optimize(inspect(disjunction, isFact)));
-	});
+group('Boolean construction, leaf allocation excluded', () => {
+	bench('all: copy child list, $width borrowed facts', function* (state) {
+		const { every } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(all(...every));
+	}).args('width', widths);
+	bench('and: exact all alias, $width borrowed facts', function* (state) {
+		const { every } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(and(...every));
+	}).args('width', widths);
+	bench('any: copy child list, $width borrowed facts', function* (state) {
+		const { some } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(any(...some));
+	}).args('width', widths);
+	bench('or: exact any alias, $width borrowed facts', function* (state) {
+		const { some } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(or(...some));
+	}).args('width', widths);
+	bench('nor: NOT around OR, $width borrowed facts', function* (state) {
+		const { some } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(nor(...some));
+	}).args('width', widths);
+	bench('nand: NOT around AND, $width borrowed facts', function* (state) {
+		const { every } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(nand(...every));
+	}).args('width', widths);
+});
 
-	group(`Boolean evaluation: ${width} comparisons; trees reused; preflight included`, () => {
-		bench('AND inspected evaluation', () => do_not_optimize(evaluate(conjunction, isFact, matches)));
-		bench('OR inspected evaluation', () => do_not_optimize(evaluate(disjunction, isFact, matches)));
-		bench('native every: no tree or structural preflight', () => do_not_optimize(every.every(matches)));
-		bench('native some: no tree or structural preflight', () => do_not_optimize(some.some(matches)));
-	});
-}
+group('Boolean inspection only, authored trees reused', () => {
+	bench('AND shape, cycles and budgets, $width facts', function* (state) {
+		const { conjunction } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(inspect(conjunction, isFact));
+	}).args('width', widths);
+	bench('OR shape, cycles and budgets, $width facts', function* (state) {
+		const { disjunction } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(inspect(disjunction, isFact));
+	}).args('width', widths);
+});
 
-for (const depth of [1, 3, 6]) {
+group('Boolean evaluation, trees reused with preflight', () => {
+	bench('AND inspected evaluation, $width comparisons', function* (state) {
+		const { conjunction } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(evaluate(conjunction, isFact, matches));
+	}).args('width', widths);
+	bench('OR inspected evaluation, $width comparisons', function* (state) {
+		const { disjunction } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(evaluate(disjunction, isFact, matches));
+	}).args('width', widths);
+	bench('native every: no tree or structural preflight, $width comparisons', function* (state) {
+		const { every } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(every.every(matches));
+	}).args('width', widths);
+	bench('native some: no tree or structural preflight, $width comparisons', function* (state) {
+		const { some } = policies.get(state.get('width'))!;
+		yield () => do_not_optimize(some.some(matches));
+	}).args('width', widths);
+});
+
+const chains = new Map([1, 3, 6].flatMap((depth) => {
 	const values = Array.from({ length: depth + 1 }, (_, id) => ({
 		kind: 'fact' as const,
 		id,
 		matched: id % 3 === 1,
 	})) as [Fact, ...Fact[]];
-	for (const exclusive of ['xor', 'xnor'] as const) {
+	const occurrences = 3 * 2 ** depth - 2;
+	return (['xor', 'xnor'] as const).map((exclusive) => {
 		const value = chain(values, exclusive);
-		const occurrences = 3 * 2 ** depth - 2;
+		const label = `${exclusive.toUpperCase()} depth ${depth}: ${values.length} facts, ${occurrences} expanded visits`;
+		return [label, { value, values, exclusive }] as const;
+	});
+}));
+const sizes = [...chains.keys()];
 
-		group(`${exclusive.toUpperCase()} depth ${depth}: ${values.length} facts, ${occurrences} expanded visits`, () => {
-			bench('construction only: borrowed facts', () => do_not_optimize(chain(values, exclusive)));
-			bench('inspection only: reused expanded tree', () => do_not_optimize(inspect(value, isFact)));
-			bench('evaluation and full structural preflight', () => do_not_optimize(evaluate(value, isFact, matches)));
-			bench('native fold: no tree or structural preflight', () => do_not_optimize(nativeChain(values, exclusive)));
-		});
-	}
-}
+group('left-nested Boolean expressions', () => {
+	bench('construction only: borrowed facts, $size', function* (state) {
+		const { values, exclusive } = chains.get(state.get('size'))!;
+		yield () => do_not_optimize(chain(values, exclusive));
+	}).args('size', sizes);
+	bench('inspection only: reused expanded tree, $size', function* (state) {
+		const { value } = chains.get(state.get('size'))!;
+		yield () => do_not_optimize(inspect(value, isFact));
+	}).args('size', sizes);
+	bench('evaluation and full structural preflight, $size', function* (state) {
+		const { value } = chains.get(state.get('size'))!;
+		yield () => do_not_optimize(evaluate(value, isFact, matches));
+	}).args('size', sizes);
+	bench('native fold: no tree or structural preflight, $size', function* (state) {
+		const { values, exclusive } = chains.get(state.get('size'))!;
+		yield () => do_not_optimize(nativeChain(values, exclusive));
+	}).args('size', sizes);
+});
 
 await run();

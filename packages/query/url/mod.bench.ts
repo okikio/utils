@@ -10,20 +10,28 @@ const Search = query.define({
 	order: [query.asc('id', { tiebreaker: true })],
 	pagination: query.offset(),
 });
-for (const count of [1, 32, 100]) {
+
+const counts = [1, 32, 100];
+const requests = new Map(counts.map((count) => {
 	const values = Array.from({ length: count }, (_, index) => `value,${index}:雪`);
 	const input = { filter: { name: { in: values } } };
-	group(`query ${count} repeated values containing comma and Unicode`, () => {
-		bench('validated query parse/URL/parse round trip', async () => {
+	return [count, { values, input }] as const;
+}));
+
+group('query values containing comma and Unicode', () => {
+	bench('validated query parse/URL/parse round trip, $count repeated values', function* (state) {
+		const { input } = requests.get(state.get('count'))!;
+		yield async () => {
 			const value = await Search.parse(input);
 			do_not_optimize(await Search.parse(Search.encode(value)));
-		});
-		bench(
-			'native URL encoding only: no query contract',
-			() => do_not_optimize(new URLSearchParams(values.map((value) => ['name', value])).toString()),
-		);
-	});
-}
+		};
+	}).args('count', counts);
+	bench('native URL encoding only: no query contract, $count repeated values', function* (state) {
+		const { values } = requests.get(state.get('count'))!;
+		yield () => do_not_optimize(new URLSearchParams(values.map((value) => ['name', value])).toString());
+	}).args('count', counts);
+});
+
 const ada = Search.condition('name', 'eq', 'Ada');
 const lin = Search.condition('name', 'eq', 'Lin');
 const selected = Search.condition('id', 'eq', '2');
