@@ -36,21 +36,22 @@ console.error(
 	}),
 );
 try {
-	for (
-		const workload of workloads.filter((value) => selection === undefined ? value.benchmark : value.id === selection)
-	) {
-		const candidates: { name: string; operation: ChallengerOperationType }[] = [];
+	const selected = workloads.filter((value) => selection === undefined ? value.benchmark : value.id === selection);
+	const operations = new Map<string, ChallengerOperationType>();
+	for (const workload of selected) {
 		for (const candidate of order) {
 			const operation = await workload.open(candidate);
 			owners.push(operation);
-			candidates.push({ name: challengerNames[candidate], operation });
+			operations.set(`${challengerNames[candidate]}: ${workload.id}`, operation);
 		}
-		group(workload.id, () => {
-			for (const { name, operation } of candidates) {
-				bench(`${name}: ${workload.id}`, async () => do_not_optimize(await operation.run())).gc('once');
-			}
-		});
 	}
+	// One ordered list retains the requested candidate rotation inside each workload.
+	group('compiled HTTP dispatch', () => {
+		bench('$case', function* (state) {
+			const operation = operations.get(state.get('case'))!;
+			yield async () => do_not_optimize(await operation.run());
+		}).args('case', [...operations.keys()]).gc('once');
+	});
 	await runChallengers();
 } catch (error) {
 	failed = true;

@@ -83,9 +83,12 @@ if (process.env.UTILS_VARIANT_TEST_FAILURE === '1') {
     samples: [1000, 2000], min: 1000, max: 2000, avg: 1500,
     p25: 1000, p50: 1000, p75: 1000, p99: 1000, p999: 1000,
   };
-  console.log(JSON.stringify({benchmarks: ['Utils', 'Hono', 'Elysia', 'Vixeny'].map(name => ({
-    alias: name + ': ' + workload, runs: [{stats}],
-  }))}));
+  const names = ['Utils', 'Hono', 'Elysia', 'Vixeny'];
+  const runs = names.map(name => ({name: name + ': ' + workload, stats}));
+  const benchmarks = index % 2 === 0
+    ? runs.map(run => ({alias: run.name, runs: [run]}))
+    : [{alias: '$case', runs}];
+  console.log(JSON.stringify({benchmarks}));
 }
 `;
 

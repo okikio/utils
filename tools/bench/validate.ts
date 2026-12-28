@@ -1,3 +1,22 @@
+/**
+ * Read the expanded name and mean of every HTTP comparison. An alias such as
+ * `$candidate: $workload` identifies the whole series. Only the run names identify
+ * the pairs. Keep duplicates so the comparison can reject a repeated measurement.
+ */
+export function measurements(report: unknown): { name: string; avg: number }[] {
+	validateMitata(report);
+	const rows = [];
+	for (const entry of record(report).benchmarks as unknown[]) {
+		for (const run of record(entry).runs as unknown[]) {
+			const { name, stats } = record(run);
+			const { avg } = record(stats);
+			if (typeof name !== 'string' || !name || !finite(avg)) throw new Error('Missing comparison name or mean.');
+			rows.push({ name, avg });
+		}
+	}
+	return rows;
+}
+
 /** Native Mitata reports are evidence only when every registered run has real samples. */
 export function validateMitata(value: unknown): void {
 	if (
