@@ -5,9 +5,9 @@ lockfile_version = 6
 [[skills.work-standard]]
 source = "git::https://github.com/okikio/skills.git"
 path = "standard"
-ref = "f87b6d8be913b4291ea90217739fd399cebd75bd"
-commit = "f87b6d8be913b4291ea90217739fd399cebd75bd"
-checksum = "blake3:7355d2811367061a87a269f640a3de73f689e3a3c702d31889a5c300c9163b1d"
+ref = "codex/lint-hover"
+commit = "ae4746e17e69295c6ffd28f8d560d6617f76597f"
+checksum = "blake3:779fe45ce191c16521d49c3c4381ca2c12a77b38016a2190ae0669b85ddb0375"
 
 [[tools.act]]
 version = "0.2.98"

@@ -13,6 +13,7 @@ before running `mise run check:lint`. To inspect each engine separately, run `de
 | `okikio/export-docs` | Explain each publicly exported local declaration in an attached TSDoc comment. |
 | `okikio/file-size` | Split a file above 500 lines by responsibility. |
 | `okikio/benchmark-only` | Move an assertion or a `--check` mode out of a `*.bench.*` file and into a test. |
+| `okikio/plain-bench` | Register each operation once. Use [Mitata arguments](../docs/benchmarks/01-running.md#vary-the-input-without-changing-the-operation) for sizes and paired inputs. |
 | `okikio/kept-result` | Give the result of a synchronous benchmark to `do_not_optimize`. |
 | `okikio/blind-equal` | Compare the text of a `Temporal` value. `toEqual` calls any two of them equal. |
 
@@ -34,9 +35,16 @@ explains each one.
 | `file-name`, `folder-prefix`, `typescript` | 31 | New names, and TypeScript for the files in this folder |
 | `std-expect` | 28 | Tests that still use `node:assert` |
 
-Both engines load the same package from a reviewed revision of
-[okikio/skills](https://github.com/okikio/skills/tree/main/standard/lint). To update it, name the new commit in
-`package.json` and in `mise.toml`, and refresh the pnpm lock.
+Both engines load `lint/engineering.mjs`. It keeps the rules already locked in `package.json` and adds
+only `plain-bench` from [Skills PR 29](https://github.com/okikio/skills/pull/29). The newer plugin also
+changes how existing rules check names and SQL. Adopt those changes separately, then remove the
+adapter and the old dependency together.
+
+`mise run prepare:lint` extracts `standard/lint` from the revision in `mise.lock` before
+`mise run check:lint`. This works without installing agent guidance. After the Skills stack lands,
+set `skills.work-standard.ref` to `main`, run `MISE_LOCKED=false mise lock --bump --minimum-release-age 0s`,
+review the lock diff and run `mise run check:lint`.
+
 Run `mise run check:lint` to test both engines at the 500-line boundary.
 Comment presence is mechanical. Review the explanation against the actual contract.
 

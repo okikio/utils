@@ -77,6 +77,31 @@ flowchart TD
 	H -->|Yes| I[Release fixtures and retain native samples]
 ```
 
+## Vary the input without changing the operation
+
+Register each measurement once. For example, to measure copying bytes, allocate the source before
+`yield` and make the copy inside the callback. This measures a copy and its allocation at both sizes.
+Moving `slice()` before `yield` would time the reuse of an existing result.
+
+```ts
+import { bench, do_not_optimize } from 'mitata';
+
+bench('copy $bytes bytes', function* (state) {
+  const source = new Uint8Array(state.get('bytes'));
+  yield () => do_not_optimize(source.slice());
+}).args('bytes', [1024, 1048576]);
+```
+
+- Call the file's existing `run()` after registration. Use loops inside the timed callback when the
+  workload itself is a batch. `plain-bench` flags registration inside loops or branches.
+- Multiple arguments generate every combination. Mitata 1.0.34 varies the first argument fastest.
+  For paired inputs, use a single case key or [separate size groups](../../bench/activity/providers.bench.ts).
+  The 1 MiB provider case runs one and eight calls. Only the smaller payload also runs 64 calls.
+- `concurrency` controls Mitata's own parallel samples. Use a name like `slots` for a worker's capacity.
+  Otherwise the benchmark changes how many batches arrive at the same time.
+- In JSON, `benchmark.alias` is the template. Read each `run.name`, `run.args` and `run.stats` together.
+  Check that the same cases still exist before comparing old and new timings.
+
 Use the [installed Mitata API](https://github.com/evanwashere/mitata#readme) deliberately:
 
 - Use `.args()` for named size or workload dimensions and `.range()` when its scale fits the question. A generator
@@ -100,7 +125,7 @@ scenarios include construction and shutdown. The [SQL outbox workload](../../ben
 fixed sixteen-message cycles; each cycle includes acknowledgement and pruning, while its
 connection pool and migration stay outside timing.
 
-A registered callback can run long after its registration loop ends. The
+A registered callback can run long after setup returns. The
 [Task workload](../../packages/task/mod.bench.ts) retains progress sources and projections in a module-owned
 `DisposableStack` until `await run()` completes. A loop-local `using` would close them before measurement starts. The
 [Context workload](../../packages/context/state/progress.bench.ts) uses the same ownership boundary for steady readers, while

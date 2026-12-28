@@ -46,6 +46,7 @@
 			".entire/settings.json",
 			// Upstream guidance keeps its upstream formatting.
 			".agents/skills/**",
+			".agents/work-standard/**",
 			// Mise verifies the exact bytes of its generated npm tool locks.
 			".mise/locks/**",
 			"pnpm-lock.yaml",
@@ -69,12 +70,13 @@
 		"indentWidth": 2
 	},
 	"lint": {
-		"plugins": ["./lint/deno.mjs", "./node_modules/@okikio/engineering-lint/plugin.js"],
+		"plugins": ["./lint/deno.mjs", "./lint/engineering.mjs"],
 		"exclude": [
 			".tmp/**",
 			"**/.example-*/**",
 			// Upstream owns these guidance examples; local agent programs remain subject to lint.
 			".agents/skills/**",
+			".agents/work-standard/**",
 			"!**/*.bench.ts"
 		],
 		"rules": {
