@@ -3,7 +3,9 @@ import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import { memory } from './mod.ts';
 import { SnapshotSchema } from '@okikio/context/state';
-for (const count of [1, 100, 10000]) {
+
+const counts = [1, 100, 10000];
+const fixtures = new Map(counts.map((count) => {
 	const payload = Array.from({ length: count }, (_, index) => index);
 	const initial = SnapshotSchema.parse({ format: 1, contract: 'bench.v1', version: 'one', value: payload });
 	const second = SnapshotSchema.parse({ ...initial, version: 'two' });
@@ -17,13 +19,22 @@ for (const count of [1, 100, 10000]) {
 		const loaded = await slot.load();
 		return loaded;
 	};
-	group(`snapshot ${count} values, create/replace/stale reject/read`, () => {
-		bench('atomic memory slot with validated detached envelopes', async () => do_not_optimize(await cycle()));
-		bench('structuredClone cost reference: no validation or version arbitration', () => {
+	return [count, { cycle, initial, second }] as const;
+}));
+
+group('snapshot: create/replace/stale reject/read', () => {
+	bench('atomic memory slot with validated detached envelopes, $count values', function* (state) {
+		const { cycle } = fixtures.get(state.get('count'))!;
+		yield async () => do_not_optimize(await cycle());
+	}).args('count', counts);
+	bench('structuredClone cost reference: no validation or version arbitration, $count values', function* (state) {
+		const { initial, second } = fixtures.get(state.get('count'))!;
+		yield () => {
 			do_not_optimize(structuredClone(initial));
 			do_not_optimize(structuredClone(second));
 			do_not_optimize(structuredClone(second));
-		});
-	});
-}
+		};
+	}).args('count', counts);
+});
+
 await run();
