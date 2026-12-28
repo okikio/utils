@@ -100,12 +100,20 @@ async function cancellation(): Promise<string> {
 	});
 	return result.type;
 }
-for (const count of [1, 8]) {
-	group(`duplex HTTP ${count} acknowledged original-authority calls`, () => {
-		bench('real loopback session and reverse replies', async () => do_not_optimize(await cycle(count, true)));
-		bench('direct provider control; no HTTP guarantees', async () => do_not_optimize(await cycle(count, false)));
-	});
-}
+
+const counts = [1, 8];
+
+group('duplex HTTP', () => {
+	bench('real loopback session and reverse replies, $count acknowledged original-authority calls', function* (state) {
+		const count = state.get('count');
+		yield async () => do_not_optimize(await cycle(count, true));
+	}).args('count', counts);
+	bench('direct provider control; no HTTP guarantees, $count acknowledged original-authority calls', function* (state) {
+		const count = state.get('count');
+		yield async () => do_not_optimize(await cycle(count, false));
+	}).args('count', counts);
+});
+
 group('duplex HTTP joined cancellation', () => {
 	bench(
 		'real reverse-call trigger, cancel POST and cleanup terminal',

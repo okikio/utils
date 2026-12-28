@@ -57,11 +57,12 @@ async function cycle(
 	for (const claim of claims) await store.complete(ctx, claim, { type: 'success', value: { kind: 'undefined' } });
 	return { claims: claims.length, stats: await store.stats() };
 }
-for (const hosts of [1, 32]) {
-	for (const depth of [1, 5]) {
-		group(`${hosts} hosts, ${depth} compute levels, eight fixed attempts`, () => {
-			bench('register + place + claim + settle + inspect', async () => do_not_optimize(await cycle(hosts, depth)));
-		});
-	}
-}
+
+group('eight fixed attempts', () => {
+	bench('register + place + claim + settle + inspect, $hosts hosts, $depth compute levels', function* (state) {
+		const hosts = state.get('hosts');
+		const depth = state.get('depth');
+		yield async () => do_not_optimize(await cycle(hosts, depth));
+	}).args({ depth: [1, 5], hosts: [1, 32] });
+});
 await run();

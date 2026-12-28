@@ -4,7 +4,9 @@ import { run } from '@okikio/tools/bench/package';
 import * as engine from '@okikio/activity/engine';
 const target = engine.define({ id: 'placement.target' });
 const activity = { id: 'placement.work', version: '1', placement: engine.require(target) };
-for (const count of [10, 100, 1000]) {
+
+const counts = [10, 100, 1000];
+const fixtures = new Map(counts.map((count) => {
 	const hosts = Array.from(
 		{ length: count },
 		(_, index) => ({
@@ -17,18 +19,24 @@ for (const count of [10, 100, 1000]) {
 		}),
 	);
 	const options = { maximumHosts: count, now: 0 };
-	group(`placement ${count} hosts`, () => {
-		bench('bounded report', () => do_not_optimize(engine.inspect(activity, hosts, options)));
-		bench(
-			'selection only same constraints',
-			() =>
-				do_not_optimize(
-					hosts.find((host) =>
-						host.active < host.capacity &&
-						host.activities.some((entry) => entry.id === activity.id && entry.version === activity.version)
-					),
+	return [count, { hosts, options }] as const;
+}));
+
+group('placement', () => {
+	bench('bounded report, $count hosts', function* (state) {
+		const { hosts, options } = fixtures.get(state.get('count'))!;
+		yield () => do_not_optimize(engine.inspect(activity, hosts, options));
+	}).args('count', counts);
+	bench('selection only same constraints, $count hosts', function* (state) {
+		const { hosts } = fixtures.get(state.get('count'))!;
+		yield () =>
+			do_not_optimize(
+				hosts.find((host) =>
+					host.active < host.capacity &&
+					host.activities.some((entry) => entry.id === activity.id && entry.version === activity.version)
 				),
-		);
-	});
-}
+			);
+	}).args('count', counts);
+});
+
 await run();
