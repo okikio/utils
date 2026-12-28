@@ -19,6 +19,9 @@ npm install @okikio/utils     # npm registry
 Import the package as `@okikio/utils` after installing it. Select an adapter that your runtime provides when an
 example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
+For agent-assisted integration, the [consumer skill](./skills/use-utils-packages/SKILL.md) routes package selection
+to a worked example per package. Each focused skill links to its own module and API guides.
+
 A **subpath import** names one part of a package, such as `@okikio/utils/result`. A **leaf package** is the
 corresponding focused package, such as `@okikio/result`. The umbrella provides a bridge to it rather than another
 implementation.
@@ -35,6 +38,9 @@ keep runtime ownership clear; representative built consumers are checked separat
 
 ## Preserve every selected search filter
 
+For `resource.define`, import `* as resource` from `@okikio/utils/capability/resource`. Add
+`scope` from `@okikio/utils/capability` when the operation also needs checks or effects.
+
 Read two values for the same search parameter through a focused umbrella import. The returned array preserves both
 choices, just as the independently installed HTTP package does.
 
@@ -43,9 +49,11 @@ After installing the package, save this example as `example.ts` and run `deno ru
 ```ts runnable
 import { parseQuery } from '@okikio/utils/http/request';
 
-const incoming = new Request('https://service.invalid/search?tag=film&tag=music');
+const incoming = new Request(
+  'https://service.invalid/search?tag=film&tag=music',
+);
 // The umbrella subpath preserves the focused parser's repeated-value behavior.
-const filters = parseQuery(new URL(incoming.url).search);
+const filters = parseQuery(incoming);
 const outgoing = Response.json(filters);
 console.log(await outgoing.text());
 ```

@@ -14,5 +14,7 @@ description: Read, validate, and export CSV with @okikio/format/csv. Use when im
 4. Test a quoted comma, an empty cell, and an invalid amount. Apply the package's spreadsheet cell policy when the
    exported text will be opened in a spreadsheet.
 
-Open the [worked example](references/example.md) before choosing a call site. Use public imports from the project's
+Open the [handle quoted csv records example](references/records.md) before choosing a call site. Use public imports from the project's
 installed version and run its type check and tests.
+
+Install with `npm install @okikio/format` or `deno add jsr:@okikio/format`. [Package guide](../use-utils-format/SKILL.md) · [Public imports](../use-utils-format/references/imports.md)

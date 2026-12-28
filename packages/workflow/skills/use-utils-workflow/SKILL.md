@@ -1,0 +1,73 @@
+---
+name: use-utils-workflow
+description: Resume interrupted jobs from recorded steps. Use when integrating or debugging @okikio/workflow in TypeScript.
+---
+
+# @okikio/workflow
+
+Define the workflow and activities separately. Yield requests from the generator, keep external writes in the activities and reopen the same history on retry. Durable history still needs idempotent destinations.
+
+Install with `npm install @okikio/workflow`
+or `deno add jsr:@okikio/workflow`.
+
+## Order the upload steps
+
+Use `activity.handler` for the write. Use `workflow.handler` to coordinate several steps when a
+retry needs to resume. Keep only step inputs and results in history.
+
+```ts
+import * as workflow from '@okikio/workflow';
+
+const upload = workflow.handler(UploadPhoto, function* (ctx) {
+  const id = yield* ctx.trigger(SaveTitle, ctx.input);
+  return yield* ctx.trigger(AddToAlbum, id);
+});
+```
+
+## Queue a job with a database write
+
+Use `const jobs = store.jobs(policy)` on a PostgreSQL workflow store.
+`await jobs.submit(Job, input, options)` queues a job alone. To save a row
+and queue work using its ID, give the store a stable key before it starts.
+
+```ts
+const request = { scope: accountId, key: `upload:${uploadId}`, input };
+const result = await jobs.transaction(
+  request,
+  async ({ tx, submit, input }) => {
+    const receipt = await receipts.save(tx, input);
+    const job = await submit(ReadReceipt, { receiptId: receipt.id });
+    return { receiptId: receipt.id, job };
+  },
+);
+```
+
+Handle failure outside `jobs.transaction`. The store rolls back rejected work.
+After a lost reply, retry with the same scope, operation key and input. While the
+run is retained the store returns its saved result without repeating the write.
+Keep a different key for each operation and version. If a plain submission
+already used this job key, the transaction rejects with `admission_conflict`.
+
+Use `await` for the upload. Show saved progress with `jobs.watch(result.job, { signal })`
+and read the worker outcome with `jobs.wait(ReadReceipt, result.job, { signal })`.
+Stopping the watch leaves the job running. Only wrap the transaction promise in
+`Observable.from(pending)` if a stream needs its single answer or error.
+Keep yields in the worker so a slow subscriber cannot hold a database lock.
+
+Use `jobs.in(tx).submit(Job, input, options)` only inside an existing
+`postgres.begin` callback on the same pool.
+[Client and worker setup](references/serving.md)
+
+When starting `workflow.serve`, pass just the handlers this worker runs.
+Omit `workflows` for activities alone. Omit `resources` when no local handler
+needs a client. A missing declared resource stops startup. By default the
+worker has one slot each for activities, workflow steps, finalizers and control.
+Set `capacity` to change the limits.
+
+## Run the example
+
+- [Replay an upload from its recorded steps](../replay-upload/SKILL.md)
+
+## Look up an API
+
+[Steps and event waits](references/steps.md) · [History and replay](references/recording.md) · [All imports](references/imports.md)

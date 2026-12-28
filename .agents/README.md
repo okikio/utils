@@ -33,7 +33,7 @@ Run these commands from the repository root. Mise owns the pinned tools and nati
 | Inspect test ownership and external prerequisites | `mise run test:list` |
 | Test one package on a selected runtime | `pnpm --filter ./packages/sql --fail-if-no-match run test:node` |
 | Check workspace types | `mise run check:types` |
-| Check one package's formatting or lint | `mise run check:format -- packages/sql` or `mise run check:lint -- packages/sql` |
+| Check one package's formatting or lint | `mise run lint:format -- packages/sql` or `mise run lint:code -- packages/sql` |
 | Check the complete repository | `mise run check` |
 | Build, pack and exercise installed consumers, including the browser artifact | `mise run test:packages` |
 | Inspect source publication without uploading | `mise run check:jsr` |
@@ -47,8 +47,8 @@ missing prerequisites separately; source, installed-artifact and browser checks 
 ## Use the pinned upstream guidance
 
 The upstream project owns the shared skills, guides, references, and handbook. Follow the
-[tooling guide](../tools/README.md) to link the pinned bundles under `skills/`. Each bundle carries
-its own supporting documents. This profile and the [root repository rules](../AGENTS.md) describe
+[tooling guide](../tools/README.md) to sync the pinned [work standard](work-standard/SKILL.md) and its supporting documents.
+This profile and the [root repository rules](../AGENTS.md) describe
 how to apply the shared guidance when contributing to Utils.
 
 ## Guidance for projects that use Utils

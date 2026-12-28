@@ -15,6 +15,7 @@
  * ```
  * @module
  */
+import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';

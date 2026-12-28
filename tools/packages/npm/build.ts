@@ -51,6 +51,22 @@ export async function member(workspace: SourceType, memberName: string | undefin
 			const document = relative(resolve(stage, 'src'), file).replaceAll('\\', '/');
 			if (document.endsWith('.md') && document !== 'README.md') documents.push(document);
 		}
+		// pnpm discovers skills in direct dependencies. Bundle the focused guides for
+		// callers who install only the umbrella, using each package's authored copy.
+		const bundledSkills: string[] = [];
+		if (name === 'utils') {
+			for (const owner of manifests.keys()) {
+				if (owner === name) continue;
+				const source = resolve(root, 'packages', owner, 'skills');
+				for (const entry of await readdir(source, { withFileTypes: true })) {
+					if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+					const skill = 'skills/' + entry.name;
+					if (bundledSkills.includes(skill)) throw new Error('Duplicate bundled skill ' + entry.name);
+					await cp(resolve(source, entry.name), resolve(stage, skill), { recursive: true });
+					bundledSkills.push(skill);
+				}
+			}
+		}
 		const exports: Record<string, unknown> = {};
 		const entries: Record<string, string> = {};
 		for (const [key, target] of Object.entries(source.exports)) {
@@ -68,7 +84,7 @@ export async function member(workspace: SourceType, memberName: string | undefin
 		const manifest: Manifest = {
 			...source,
 			exports: exports as Manifest['exports'],
-			files: ['dist', 'README.md', 'LICENSE', ...documents],
+			files: ['dist', 'README.md', 'LICENSE', ...documents, ...bundledSkills],
 		};
 		delete manifest.devDependencies;
 		// The staged package is the publication root, not another redirect to source staging.

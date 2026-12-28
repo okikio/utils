@@ -13,5 +13,7 @@ description: Set a deadline, stop waiting, or release resources with @okikio/con
 4. Test cancellation during a wait and during cleanup separately. Use a test clock to advance logical deadlines
    explicitly. Use the installed Context README for child ownership, snapshots, and host cancellation.
 
-Open the [worked example](references/example.md) before choosing a call site. Use public imports from the project's
+Open the [cancel work and release its resources example](references/cancellation.md) before choosing a call site. Use public imports from the project's
 installed version and run its type check and tests.
+
+Install with `npm install @okikio/context` or `deno add jsr:@okikio/context`. [Package guide](../use-utils-context/SKILL.md) · [Public imports](../use-utils-context/references/imports.md)

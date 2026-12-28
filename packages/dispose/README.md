@@ -32,6 +32,10 @@ does not do this. Use an asynchronous stack for cleanup that returns a Promise; 
 
 ## Run cleanup even after an operation fails
 
+Use `await using` directly for one async disposable. Register callbacks on a stack when a library
+only supplies `close` or `remove`. The last registered cleanup runs first, even on an early
+return.
+
 Direct imports give this lifetime its own stack without installing or replacing global constructors. This example also
 works when the host's stack globals are absent.
 
@@ -41,18 +45,19 @@ After installing the package, save this example as `example.ts` and run `deno ru
 import { AsyncDisposableStack } from '@okikio/dispose';
 const closed: string[] = [];
 try {
-	await using stack = new AsyncDisposableStack();
-	// Register each cleanup when its resource is acquired. Later cleanup runs first.
-	stack.defer(() => {
-		closed.push('connection');
-	});
-	stack.defer(() => {
-		closed.push('temporary file');
-	});
-	// Leaving this scope awaits both cleanups before the catch block runs.
-	throw new Error('Conversion failed');
+  await using stack = new AsyncDisposableStack();
+  // Register each cleanup when its resource is acquired. Later cleanup runs
+  // first.
+  stack.defer(() => {
+    closed.push('connection');
+  });
+  stack.defer(() => {
+    closed.push('temporary file');
+  });
+  // Leaving this scope awaits both cleanups before the catch block runs.
+  throw new Error('Conversion failed');
 } catch (error) {
-	console.log(error instanceof Error ? error.message : String(error));
+  console.log(error instanceof Error ? error.message : String(error));
 }
 console.log(closed.join(', '));
 ```
@@ -113,7 +118,7 @@ import { AsyncDisposableStack } from '@okikio/dispose';
 const released: string[] = [];
 await using preparing = new AsyncDisposableStack();
 preparing.defer(() => {
-	released.push('connection');
+  released.push('connection');
 });
 const running = preparing.move();
 await preparing.disposeAsync();
@@ -139,15 +144,15 @@ Save this complete variation as `failed-cleanup.ts` and run `mise exec -- deno r
 ```ts runnable=failed-cleanup.ts
 import { AsyncDisposableStack, SuppressedError } from '@okikio/dispose';
 try {
-	await using owned = new AsyncDisposableStack();
-	owned.defer(() => {
-		throw new Error('close failed');
-	});
-	throw new Error('import failed');
+  await using owned = new AsyncDisposableStack();
+  owned.defer(() => {
+    throw new Error('close failed');
+  });
+  throw new Error('import failed');
 } catch (error) {
-	if (!(error instanceof SuppressedError)) throw error;
-	console.log((error.error as Error).message);
-	console.log((error.suppressed as Error).message);
+  if (!(error instanceof SuppressedError)) throw error;
+  console.log((error.error as Error).message);
+  console.log((error.suppressed as Error).message);
 }
 ```
 
@@ -205,7 +210,7 @@ Save this complete variation as `example-4.ts` and run `mise exec -- deno run ex
 import { once } from '@okikio/dispose/once';
 let calls = 0;
 const owner = once(async () => {
-	calls++;
+  calls++;
 });
 const first = owner.close();
 console.log(first === owner.close());

@@ -21,8 +21,8 @@ import { base64url, unbase64url } from '@okikio/hash/encoding';
 const content = new TextEncoder().encode('hello');
 const digest = await sha256(content);
 const receipt = new TextEncoder().encode(JSON.stringify({
-	key: await id('upload', ['dataset-42', digest]),
-	digest,
+  key: await id('upload', ['dataset-42', digest]),
+  digest,
 }));
 const secret = bytes(32); // Demonstration only: peers need the same provisioned key.
 const tag = base64url(await sign('sha256', secret, receipt));
@@ -91,19 +91,21 @@ const encoder = new TextEncoder();
 const state = create('sha256');
 let fork: ReturnType<typeof create> | undefined;
 try {
-	// Hash the shared prefix once before separating the two possible suffixes.
-	state.update(encoder.encode('prefix:'));
-	// clone() copies the current state; future writes no longer affect the other branch.
-	fork = state.clone();
-	state.update(encoder.encode('left'));
-	// Each suffix extends only its own state, producing a different complete input.
-	fork.update(encoder.encode('right'));
-	console.log(hex(state.digest()) === await sha256('prefix:left'));
-	console.log(hex(fork.digest()) === await sha256('prefix:right'));
+  // Hash the shared prefix once before separating the two possible suffixes.
+  state.update(encoder.encode('prefix:'));
+  // clone() copies the current state; future writes no longer affect the other
+  // branch.
+  fork = state.clone();
+  state.update(encoder.encode('left'));
+  // Each suffix extends only its own state, producing a different complete input.
+  fork.update(encoder.encode('right'));
+  console.log(hex(state.digest()) === await sha256('prefix:left'));
+  console.log(hex(fork.digest()) === await sha256('prefix:right'));
 } finally {
-	// Release both states after success or failure; digesting does not reset them for reuse.
-	state.destroy();
-	fork?.destroy();
+  // Release both states after success or failure; digesting does not reset them
+  // for reuse.
+  state.destroy();
+  fork?.destroy();
 }
 ```
 
@@ -137,10 +139,10 @@ import { sha256 } from '@okikio/hash';
 import { hex } from '@okikio/hash/encoding';
 
 const source = new ReadableStream<Uint8Array>({
-	start(controller) {
-		controller.enqueue(new TextEncoder().encode('hello'));
-		controller.close();
-	},
+  start(controller) {
+    controller.enqueue(new TextEncoder().encode('hello'));
+    controller.close();
+  },
 });
 const result = await read('sha256', source, { maximumBytes: 5 });
 console.log(hex(result) === await sha256('hello'), source.locked);

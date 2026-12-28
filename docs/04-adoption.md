@@ -47,14 +47,22 @@ import { serialize } from '@okikio/format/csv/write';
 import { readBytes } from '@okikio/http/response';
 
 const bytes = await readBytes(response, 8 * 1024 * 1024, signal);
-const document = csv.parseBytes(bytes, { headerRow: 1, maximumBytes: 8 * 1024 * 1024 });
+const document = csv.parseBytes(bytes, {
+  headerRow: 1,
+  maximumBytes: 8 * 1024 * 1024,
+});
 const records = [
-	...document.preamble,
-	document.columns.map((column) => column.rawHeader),
-	...document.rows.map((row) => row.values),
+  ...document.preamble,
+  document.columns.map((column) => column.rawHeader),
+  ...document.rows.map((row) => row.values),
 ];
-for await (const chunk of serialize(records, document.dialect, { maximumBytes: 16 * 1024 * 1024, signal })) {
-	await writer.write(chunk);
+for await (
+  const chunk of serialize(records, document.dialect, {
+    maximumBytes: 16 * 1024 * 1024,
+    signal,
+  })
+) {
+  await writer.write(chunk);
 }
 ```
 
@@ -72,10 +80,10 @@ import { poll } from '@okikio/capability/resilience/poll';
 await using probes = health.open({ port: 8081, hostname: '127.0.0.1', signal });
 const report = probes.poller();
 await poll(() => queue.poll(signal), {
-	signal,
-	intervalMs: 1000,
-	isRetryable: (error) => error instanceof QueueUnavailable,
-	onPoll: report,
+  signal,
+  intervalMs: 1000,
+  isRetryable: (error) => error instanceof QueueUnavailable,
+  onPoll: report,
 });
 ```
 

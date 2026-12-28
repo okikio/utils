@@ -26,16 +26,21 @@ Save the next complete TypeScript block as
 `display-fallback.ts` at that root, then run `mise exec -- deno run display-fallback.ts`.
 
 ```ts runnable=display-fallback.ts
-import { fail, unwrapOr, unwrapOrElse, match, ok } from '@okikio/result';
+import { fail, match, ok, unwrapOr, unwrapOrElse } from '@okikio/result';
 import type { Result } from '@okikio/result';
 
 /** Return an expected validation failure as data so the caller can choose its own message or fallback. */
 function readName(text: string): Result<string, 'blank-name'> {
-	const name = text.trim();
-	return name.length === 0 ? fail('blank-name') : ok(name);
+  const name = text.trim();
+  return name.length === 0 ? fail('blank-name') : ok(name);
 }
 const answer = readName(' ');
-console.log(match(answer, { ok: (name) => `Hello, ${name}.`, failure: () => 'Please enter your name.' }));
+console.log(
+  match(answer, {
+    ok: (name) => `Hello, ${name}.`,
+    failure: () => 'Please enter your name.',
+  }),
+);
 console.log(unwrapOr(answer, 'Guest'));
 console.log(unwrapOrElse(answer, () => 'Visitor'));
 ```
@@ -63,17 +68,22 @@ A server can check its configured port before opening a listener. Save the examp
 ```ts runnable=validated-port.ts
 import * as result from '@okikio/result';
 import * as schema from '@okikio/schema';
+import { coerce } from '@okikio/schema';
 
-const PortSchema = schema.coerce.number({ integer: true, minimum: 1, maximum: 65535 });
-async function parsePort(input: unknown): Promise<result.Result<number, 'invalid-port'>> {
-	const checked = await schema.validate(PortSchema, input);
-	return checked.issues === undefined ? result.ok(checked.value) : result.fail('invalid-port');
+const PortSchema = coerce.number({ integer: true, minimum: 1, maximum: 65535 });
+async function parsePort(
+  input: unknown,
+): Promise<result.Result<number, 'invalid-port'>> {
+  const checked = await schema.validate(PortSchema, input);
+  return checked.issues === undefined
+    ? result.ok(checked.value)
+    : result.fail('invalid-port');
 }
 for (const input of ['8787', 'outside-range']) {
-	console.log(result.match(await parsePort(input), {
-		ok: (port) => `listen:${port}`,
-		failure: (reason) => `reject:${reason}`,
-	}));
+  console.log(result.match(await parsePort(input), {
+    ok: (port) => `listen:${port}`,
+    failure: (reason) => `reject:${reason}`,
+  }));
 }
 ```
 

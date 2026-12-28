@@ -24,6 +24,10 @@ milliseconds. Calendar months still need a date and time zone when you ask how m
 
 ## Start with a time setting
 
+Keep `sec(2.5)` intact for Utils calls that take durations. Call `elapsed` only at a boundary
+that expects milliseconds. A calendar month needs a reference date before it has a length in
+milliseconds.
+
 A service allows 2.5 seconds for a read. Keep that setting as a duration, then convert it to milliseconds for a timer consumer. `PT2.5S` is ISO duration text: a period of 2.5 seconds, not a timestamp.
 
 From the experimental checkout, run `mise trust`, `mise install`, and `mise run prepare`. Save this as `duration-setting.ts` and run `mise exec -- deno run duration-setting.ts`. Ordinary Duration imports need no global installer.
@@ -89,7 +93,7 @@ import { days, elapsed, months, total } from '@okikio/duration';
 
 console.log(elapsed(days(1), 'hours'));
 console.log(total(days(1), 'hours', {
-	relativeTo: '2026-03-08T00:00-05:00[America/New_York]',
+  relativeTo: '2026-03-08T00:00-05:00[America/New_York]',
 }));
 console.log(total(months(1), 'days', { relativeTo: '2026-02-01' }));
 ```
@@ -187,16 +191,16 @@ Save this complete variation as `example-3.ts` and run `mise exec -- deno run ex
 ```ts runnable
 import { minimum, sum } from '@okikio/duration/arithmetic';
 console.log(
-	sum(['PT0.000000001S', 'PT0.000000002S'], {
-		mode: 'elapsed',
-		maximumItems: 2,
-	}).toString(),
+  sum(['PT0.000000001S', 'PT0.000000002S'], {
+    mode: 'elapsed',
+    maximumItems: 2,
+  }).toString(),
 );
 console.log(
-	minimum('P1D', 'PT24H', {
-		mode: 'calendar',
-		relativeTo: '2026-03-08T00:00-05:00[America/New_York]',
-	}).toString(),
+  minimum('P1D', 'PT24H', {
+    mode: 'calendar',
+    relativeTo: '2026-03-08T00:00-05:00[America/New_York]',
+  }).toString(),
 );
 ```
 

@@ -34,6 +34,9 @@ object does not retry the lookup or display an error for the user.
 
 ## Look up a contact and show the answer
 
+Return `ok` or `fail` at the check. Read the result directly at the UI boundary. Use `map`
+between those points to change only the successful value.
+
 Start with an ordinary function and a `Map`. Return a result when “not found” is a normal answer, then use an ordinary
 `if` statement to choose the display. The package does not require callback chains.
 
@@ -46,14 +49,14 @@ import type { Result } from '@okikio/result';
 const contacts = new Map([['ada', 'Ada Lovelace']]);
 /** Treat a missing contact as an expected answer, leaving unexpected exceptions as exceptions. */
 function findContact(id: string): Result<string, 'not-found'> {
-	const name = contacts.get(id);
-	return name === undefined ? fail('not-found') : ok(name);
+  const name = contacts.get(id);
+  return name === undefined ? fail('not-found') : ok(name);
 }
 for (const id of ['ada', 'lin']) {
-	const answer = findContact(id);
-	// Checking the tag narrows the type, so each branch reads only its own payload.
-	if (answer.ok) console.log(`Hello, ${answer.value}.`);
-	else console.log(`Contact ${id}: ${answer.failure}.`);
+  const answer = findContact(id);
+  // Checking the tag narrows the type, so each branch reads only its own payload.
+  if (answer.ok) console.log(`Hello, ${answer.value}.`);
+  else console.log(`Contact ${id}: ${answer.failure}.`);
 }
 ```
 
@@ -99,12 +102,14 @@ import * as schema from '@okikio/schema';
 import * as result from '@okikio/result';
 const ContactSchema = schema.object({ name: schema.string({ minLength: 1 }) });
 async function checkContact(input: unknown) {
-	const checked = await schema.validate(ContactSchema, input);
-	return checked.issues === undefined ? result.ok(checked.value) : result.fail('Correct the contact name');
+  const checked = await schema.validate(ContactSchema, input);
+  return checked.issues === undefined
+    ? result.ok(checked.value)
+    : result.fail('Correct the contact name');
 }
 for (const input of [{ name: 'Ada' }, { name: '' }]) {
-	const checked = await checkContact(input);
-	console.log(checked.ok ? checked.value.name : checked.failure);
+  const checked = await checkContact(input);
+  console.log(checked.ok ? checked.value.name : checked.failure);
 }
 ```
 
@@ -157,9 +162,9 @@ Save this complete variation as `focused-example.ts` and run `mise exec -- deno 
 import * as failure from '@okikio/result/failure';
 import * as schema from '@okikio/schema';
 const Missing = failure.define({
-	id: 'asset.missing',
-	description: 'The requested asset does not exist.',
-	data: schema.object({ id: schema.string() }),
+  id: 'asset.missing',
+  description: 'The requested asset does not exist.',
+  data: schema.object({ id: schema.string() }),
 });
 const occurrence = await failure.create(Missing, { data: { id: 'asset-1' } });
 const wire = await failure.encode(occurrence);
