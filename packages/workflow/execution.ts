@@ -325,4 +325,5 @@ export {
 	type InvocationType,
 	type JobType,
 	type LocalActivity,
+	type SavedStep,
 } from './persistence.ts';

@@ -2,11 +2,13 @@
 import '@okikio/duration/polyfill';
 import '@okikio/dispose/polyfill';
 import { describe } from 'node:test';
+import { registerCases as replayCases } from './execution-replay.ts';
 import { lifecycle } from './execution-fixture.ts';
 import { registerCases as cancellationCases } from './execution-cancellation.ts';
 import { registerCases as pollingCases } from './execution-polling.ts';
 describe('consistent execution and saved wake-ups', () => {
 	lifecycle();
+	replayCases();
 	cancellationCases();
 	pollingCases();
 });

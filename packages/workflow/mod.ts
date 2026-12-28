@@ -332,6 +332,7 @@ export type {
 	OutcomeType,
 	PolicyType,
 	ReferenceType,
+	SavedStep,
 	SnapshotType,
 	ValueType,
 } from './execution.ts';

@@ -30,6 +30,7 @@ interface Steps {
 	step(command: WorkflowInstruction, path: string, parent?: string): Promise<WorkflowCompletionAny | undefined>;
 	choose(path: string, key: string): Promise<string>;
 	verify(parent: string, instructions: number): Promise<void>;
+	skip?(parent: string): void;
 	close?(parent: string): Promise<boolean>;
 }
 
@@ -136,7 +137,13 @@ export async function replay(
 				if (!winner) throw new ExecutionError('race_binding');
 				for (const loser of Object.keys(command.operations).filter((entry) => entry !== key)) {
 					const scope = `${path}/${encodeURIComponent(loser)}`;
-					if (steps.close && !await steps.close(scope)) return { done: false, pending: [`@cleanup:${scope}`] };
+					steps.skip?.(scope);
+					if (steps.close && !await steps.close(scope)) {
+						// The saved winner is deliberately unread until cleanup finishes. Recheck
+						// this race on the next activation instead of treating its prefix as removed.
+						steps.skip?.(path);
+						return { done: false, pending: [`@cleanup:${scope}`] };
+					}
 				}
 				const turn = await branch(winner, path, key);
 				return turn.done ? { done: true, value: { key, value: turn.value } } : turn;
@@ -161,6 +168,7 @@ export async function replay(
 			await steps.choose(path, first.key);
 			for (const loser of Object.keys(command.operations).filter((entry) => entry !== first.key)) {
 				const scope = `${path}/${encodeURIComponent(loser)}`;
+				steps.skip?.(scope);
 				if (steps.close && !await steps.close(scope)) return { done: false, pending: [`@cleanup:${scope}`] };
 			}
 			if (first.type === 'failure') throw first.error;

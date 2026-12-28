@@ -11,6 +11,7 @@ import * as context from '@okikio/context';
 import * as failures from '@okikio/result/failure';
 import { elapsed } from '@okikio/duration';
 import { temporal } from '@okikio/duration/temporal';
+import { Steps } from './replay/steps.ts';
 import { replay } from './replay/rebuild.ts';
 import { address, decode, encode, ExecutionError, fingerprint, identity } from './execution.ts';
 import type { ActivationType, ExecutionStore, IntentType, OutcomeType } from './execution.ts';
@@ -74,6 +75,10 @@ async function advanceWork(
 		});
 	}, activation.policy.claims.renewEveryMs);
 	try {
+		// A saved prefix costs one guarded read. The generator and input codecs run
+		// outside the lock. Stores without a snapshot retain their single-step contract.
+		let steps: Steps | undefined;
+		if (store.readSteps && store.publish) steps = new Steps(await store.readSteps(activation));
 		const result = await replay(iterator, {
 			/**
 			 * Save or reuse this instruction under the current activation claim. A missing completion leaves a
@@ -107,14 +112,25 @@ async function advanceWork(
 					...await plan(command, path, activation, implementation),
 					...(parent === undefined ? {} : { parent }),
 				};
+				const saved = steps?.visit(intent);
+				if (saved) return saved.outcome === null ? undefined : await completion(command, saved.outcome);
+				if (steps && (intent.type === 'activity' || (intent.type === 'child-workflow' && !intent.discard))) {
+					steps.stage(intent);
+					return;
+				}
 				const outcome = await store.instruction(activation, intent, { park: false });
 				return outcome === undefined ? undefined : await completion(command, outcome);
 			},
+			skip(parent) {
+				steps?.skip(parent);
+			},
 			async close(parent) {
+				if (steps && !steps.hasCleanup(parent)) return true;
 				return store.cleanupScope === undefined || await store.cleanupScope(activation, parent);
 			},
 			async verify(parent, instructions) {
-				await store.verify!(activation, parent, instructions);
+				if (steps) steps.verify(parent, instructions);
+				else await store.verify!(activation, parent, instructions);
 			},
 			async choose(path, key) {
 				if (!store.choose) throw new ExecutionError('unsupported_instruction');
@@ -122,6 +138,10 @@ async function advanceWork(
 			},
 		});
 		if (!result.done) {
+			if (steps && store.publish) {
+				await store.publish(activation, result.pending, steps.requests(result.pending));
+				return;
+			}
 			if (!store.park) throw new ExecutionError('unsupported_instruction');
 			await store.park(activation, result.pending);
 			return;
