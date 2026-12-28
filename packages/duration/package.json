@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/duration",
 	"version": "0.1.1",
-	"description": "Keep time settings readable and precise across timers, deadlines, and calendar-relative operations.",
+	"description": "Write retry delays and deadlines as Temporal durations with helpers like sec(2.5) and days(7). Convert to the exact unit your timer needs and keep calendar time explicit.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

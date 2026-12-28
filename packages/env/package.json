@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/env",
 	"version": "0.1.4",
-	"description": "Turn raw environment settings into configuration an application can trust before it starts.",
+	"description": "Turn environment strings into checked configuration before startup. Give ports real numbers, define defaults in one place, and mark secrets so configuration errors can explain themselves safely.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

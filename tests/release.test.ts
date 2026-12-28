@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { expect } from '@std/expect';
 import { independent } from '#tools/releases/independent.ts';
 import { candidates } from '#tools/releases/candidates.ts';
-import { jsrStatus, registryNotes } from '#tools/releases/github.ts';
+import { jsrStatus, npmStatus, registryNotes } from '#tools/releases/github.ts';
 import { jsrConfig, jsrMembers } from '#tools/releases/jsr.ts';
 import { checkLinks } from '#tools/releases/links.ts';
 import { prepareNotes } from '#tools/releases/first.ts';
@@ -25,11 +25,29 @@ describe('GitHub release registry table', () => {
 			),
 		]);
 		const notes = registryNotes(results);
+		expect(results.map(({ jsr }) => jsr)).toEqual(['published', 'missing', 'unknown', 'yanked']);
 		expect(notes).toContain('**npm:** 4 public workspace packages. **JSR:** 1 of 4 verified.');
 		expect(notes).toContain('[0.1.0](https://jsr.io/@okikio/duration@0.1.0)');
 		expect(notes).toContain('[0.1.0](https://www.npmjs.com/package/@okikio/workflow/v/0.1.0) | Pending');
 		expect(notes).toContain('[0.1.0](https://www.npmjs.com/package/@okikio/utils/v/0.1.0) | Could not verify');
 		expect(notes).toContain('[0.1.0](https://www.npmjs.com/package/@okikio/result/v/0.1.0) | Pending');
+	});
+
+	it('distinguishes a missing npm version from a metadata or archive failure', async () => {
+		const member = { name: '@okikio/utils', version: '0.2.0' };
+		await expect(npmStatus(member, async () => new Response(null, { status: 404 }))).resolves.toBe('missing');
+		await expect(npmStatus(member, async () => new Response(null, { status: 503 }))).resolves.toBe('unknown');
+		const archive = 'https://registry.npmjs.org/@okikio/utils/-/utils-0.2.0.tgz';
+		for (const [status, expected] of [[206, 'published'], [404, 'unknown']] as const) {
+			await expect(npmStatus(member, async (url, init) => {
+				if (url === archive) {
+					expect(init?.headers).toEqual({ Range: 'bytes=0-0' });
+					return new Response(null, { status });
+				}
+				expect(url).toBe('https://registry.npmjs.org/%40okikio%2Futils/0.2.0');
+				return Response.json(member);
+			})).resolves.toBe(expected);
+		}
 	});
 });
 

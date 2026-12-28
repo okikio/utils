@@ -18,7 +18,7 @@
  * @module
  */
 
-import * as record from '@okikio/collection/record';
+import * as record from '../record/mod.ts';
 import type {
 	Catalog,
 	CatalogDocument,

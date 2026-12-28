@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/telemetry",
 	"version": "0.1.4",
-	"description": "Help applications understand what happened during work through structured diagnostics, progress, traces, and metrics.",
+	"description": "Trace what happened before an operation failed. Correlate logs and progress, retain recent history, and send structured events, metrics, and traces to LogTape or OpenTelemetry.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

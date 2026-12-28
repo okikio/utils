@@ -1,6 +1,6 @@
 /** The request stages before the handler: middleware, adapters, patches and resilience. @module */
 import * as context from '@okikio/context';
-import type { MiddlewareDefinition, MiddlewareHandler } from '@okikio/server/middleware';
+import type { MiddlewareDefinition, MiddlewareHandler } from '../middleware/mod.ts';
 import * as problem from '@okikio/http/problem';
 import type { ResourceCollection } from '@okikio/capability/resource';
 import type {

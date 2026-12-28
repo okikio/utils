@@ -24,7 +24,7 @@
  * @module
  */
 export { compose, define, leafEndpoints, observer, policy, select } from './definition.ts';
-export { joinPath } from '@okikio/server/endpoint/path';
+export { joinPath } from '../endpoint/path.ts';
 export { implement } from './implementation.ts';
 export { authenticated, compile, compileDefinition, document, ServiceCompilationError, validate } from './compile.ts';
 export { create, ServiceRuntimeConfigurationError } from './runtime.ts';

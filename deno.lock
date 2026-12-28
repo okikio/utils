@@ -47,6 +47,16 @@
     "npm:@neondatabase/serverless@1.2.1": "1.2.1",
     "npm:@noble/hashes@^2.4.0": "2.4.0",
     "npm:@okikio/observables@^1.4.0": "1.4.0",
+    "npm:@opentelemetry/api@1.10.0": "1.10.0",
+    "npm:@opentelemetry/context-async-hooks@3.1.1": "3.1.1_@opentelemetry+api@1.10.0",
+    "npm:@opentelemetry/core@3.1.1": "3.1.1_@opentelemetry+api@1.10.0",
+    "npm:@opentelemetry/exporter-logs-otlp-http@0.301.2": "0.301.2_@opentelemetry+api@1.10.0",
+    "npm:@opentelemetry/exporter-metrics-otlp-http@0.301.2": "0.301.2_@opentelemetry+api@1.10.0",
+    "npm:@opentelemetry/exporter-trace-otlp-http@0.301.2": "0.301.2_@opentelemetry+api@1.10.0",
+    "npm:@opentelemetry/resources@3.1.1": "3.1.1_@opentelemetry+api@1.10.0",
+    "npm:@opentelemetry/sdk-logs@3.1.1": "3.1.1_@opentelemetry+api@1.10.0",
+    "npm:@opentelemetry/sdk-metrics@3.1.1": "3.1.1_@opentelemetry+api@1.10.0",
+    "npm:@opentelemetry/sdk-trace@3.1.1": "3.1.1_@opentelemetry+api@1.10.0",
     "npm:@prisma/adapter-neon@7.10.1": "7.10.1",
     "npm:@prisma/adapter-pg@7.10.1": "7.10.1",
     "npm:@prisma/client@7.10.1": "7.10.1_prisma@7.10.1_typescript@7.0.2_@types+node@26.6.6_@types+react@19.3.3_react@19.3.1_react-dom@19.3.1",
@@ -64,7 +74,7 @@
     "npm:binaryen@132.0.0": "132.0.0",
     "npm:css-tree@^3.2.1": "3.2.1",
     "npm:csv-parse@7.0.3": "7.0.3",
-    "npm:drizzle-orm@0.45.4": "0.45.4_@electric-sql+pglite@0.6.0_@neondatabase+serverless@1.2.1_@prisma+client@7.10.1_@types+pg@8.23.1_knex@3.3.0_kysely@0.29.9_pg@8.23.1_postgres@4.1.1_@types+node@26.6.6_@types+react@19.3.3_prisma@7.10.1_react@19.3.1_react-dom@19.3.1_typescript@7.0.2",
+    "npm:drizzle-orm@0.45.4": "0.45.4_@electric-sql+pglite@0.6.0_@neondatabase+serverless@1.2.1_@opentelemetry+api@1.10.0_@prisma+client@7.10.1_@types+pg@8.23.1_knex@3.3.0_kysely@0.29.9_pg@8.23.1_postgres@4.1.1",
     "npm:elysia@1.4.32": "1.4.32_@sinclair+typebox@0.34.52_exact-mirror@0.2.9_file-type@22.3.0_openapi-types@12.1.3_typescript@7.0.2",
     "npm:fast-check@4.11.0": "4.11.0",
     "npm:fast-check@^4.11.0": "4.11.0",
@@ -573,6 +583,103 @@
     },
     "@opentelemetry/api@1.10.0": {
       "integrity": "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="
+    },
+    "@opentelemetry/context-async-hooks@3.1.1_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-xOosgbes1+6bHPhVnYCd3EihFN8MpafEQwzmxeZ2zKXwWwV4F4780Pb097E326RZjCHTvUkwOYnXOALTfRfHVg==",
+      "dependencies": [
+        "@opentelemetry/api"
+      ]
+    },
+    "@opentelemetry/core@3.1.1_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-6wc9r0zrTsAVOd/5UrZBsrHhXWNfwisolgWxd8o3Eu1HKIz8cAxQjOdGrrJB406ceFiGV+ckTcLdXzB+y/QVTA==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/semantic-conventions"
+      ]
+    },
+    "@opentelemetry/exporter-logs-otlp-http@0.301.2_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-l3K1Fp2qaxAS8wKPyjVm7/QfnvJXZZfPuGXa+AYzNeoOk6qxcZwWZhLe9SYemWxDrtPTl3Mj82diLgVzbz54Hw==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/otlp-exporter-base",
+        "@opentelemetry/otlp-transformer",
+        "@opentelemetry/sdk-logs"
+      ]
+    },
+    "@opentelemetry/exporter-metrics-otlp-http@0.301.2_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-DfnOIyttIFfw+P699WIUyinro4nZUvyYUulIvi/jYmOqNiMmj7FDTbSb0pKQqBvQmN2eXekLhMB11fMqc1RSNw==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/core",
+        "@opentelemetry/otlp-exporter-base",
+        "@opentelemetry/otlp-transformer",
+        "@opentelemetry/sdk-metrics"
+      ]
+    },
+    "@opentelemetry/exporter-trace-otlp-http@0.301.2_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-mGyy0Jv/jgEnVdLME6SyxzPJgZml2vIZAJTF1/SKoM8baqDFsQSeFQ15vjo3qDxTOnbf04t2Y62oofsUy0ETDw==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/otlp-exporter-base",
+        "@opentelemetry/otlp-transformer",
+        "@opentelemetry/sdk-trace"
+      ]
+    },
+    "@opentelemetry/otlp-exporter-base@0.301.2_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-XlC8Mqeqk5vY9/jXU2No4tAPDO4g7d3QqgxznctJrM1wzF/xKUiBvQwlQguGL98nEBweq2NCkXMGj4QIGSpplg==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/core",
+        "@opentelemetry/otlp-transformer"
+      ]
+    },
+    "@opentelemetry/otlp-transformer@0.301.2_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-Ap4MhVvrta1YAXoLKLdX9KuEy8zfupMRaDmbOFm0afxPqe56dAo2cCe52TDN6t175E6i4hnrBMzDXpnDR843eg==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/core",
+        "@opentelemetry/resources",
+        "@opentelemetry/sdk-logs",
+        "@opentelemetry/sdk-metrics",
+        "@opentelemetry/sdk-trace"
+      ]
+    },
+    "@opentelemetry/resources@3.1.1_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-dSd0FI1rfl+WHeaZxCTCEvwv6vcmUqkOHHTGWMkmyHg+PyL/wLbCqgsGKgI0wOwT0KGy9IMPAvY85hT8IPwApA==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/core",
+        "@opentelemetry/semantic-conventions"
+      ]
+    },
+    "@opentelemetry/sdk-logs@3.1.1_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-Z2V826tjNXRaCP7EtaJGzNuk16o8rq8OWnYBS60tfCkGyUv3Eugrz3GIj7AiXb5MAyeeOR2PJ9EC8WjeGeAgbg==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/core",
+        "@opentelemetry/resources",
+        "@opentelemetry/semantic-conventions"
+      ]
+    },
+    "@opentelemetry/sdk-metrics@3.1.1_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-QBDkERTMERMxwtH7hHbE6esoo+5Tdb79MtF9lMh1EIFlij39prkSEWlfSD2flUGGv15b0GQ1X2jj/JqG9gQBTw==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/core",
+        "@opentelemetry/resources"
+      ]
+    },
+    "@opentelemetry/sdk-trace@3.1.1_@opentelemetry+api@1.10.0": {
+      "integrity": "sha512-DJZXZJu1H3kek9Kh9SqJ46yN3faiNiabnqkEtl9eVnBvs4KuK+ynmk9jOyB0NfWAXWGZlTivCf46uwiXyr2PGA==",
+      "dependencies": [
+        "@opentelemetry/api",
+        "@opentelemetry/core",
+        "@opentelemetry/resources",
+        "@opentelemetry/semantic-conventions"
+      ]
+    },
+    "@opentelemetry/semantic-conventions@1.45.0": {
+      "integrity": "sha512-aOP45mbcOKbQVvFWfQmgoOPT8R2iwbbbgl83k4CujGV9BrJhFr3qG55MFpwFs4YLabpuW3HhzUY9eQxPlDqaZw=="
     },
     "@oxc-parser/binding-android-arm-eabi@0.159.0": {
       "integrity": "sha512-9/yHxYVeyVzS3CEilO17axbtudUEmySuCL5x4nRz63nld21u4sdxXNhAOLeLCw/c8puAu9RmMb1+FWpq6jJYeQ==",
@@ -1967,11 +2074,12 @@
       "integrity": "sha512-7lAK2A0b3zZr3UC5aE69CPdCFR4RHW1o2Dr74TqFykxkUCBXSRJum/yPc7g8zRHJqWKomPLHwFLLoUnn8PXXRg==",
       "deprecated": true
     },
-    "drizzle-orm@0.45.4_@electric-sql+pglite@0.6.0_@neondatabase+serverless@1.2.1_@prisma+client@7.10.1_@types+pg@8.23.1_knex@3.3.0_kysely@0.29.9_pg@8.23.1_postgres@4.1.1_@types+node@26.6.6_@types+react@19.3.3_prisma@7.10.1_react@19.3.1_react-dom@19.3.1_typescript@7.0.2": {
+    "drizzle-orm@0.45.4_@electric-sql+pglite@0.6.0_@neondatabase+serverless@1.2.1_@opentelemetry+api@1.10.0_@prisma+client@7.10.1_@types+pg@8.23.1_knex@3.3.0_kysely@0.29.9_pg@8.23.1_postgres@4.1.1": {
       "integrity": "sha512-NiM1YZpJ2UxyeE67DpDDZ+Tsw4YLX3trSlkNT7Tm9eKoUNb1LvaAaQzXgYQsWs+AQ9TUmmwMmBOCXuqqxUWKKQ==",
       "dependencies": [
         "@electric-sql/pglite@0.6.0",
         "@neondatabase/serverless",
+        "@opentelemetry/api",
         "@prisma/client",
         "@types/pg",
         "knex",
@@ -1982,6 +2090,7 @@
       "optionalPeers": [
         "@electric-sql/pglite@0.6.0",
         "@neondatabase/serverless",
+        "@opentelemetry/api",
         "@prisma/client",
         "@types/pg",
         "knex",
@@ -3952,6 +4061,19 @@
         }
       },
       "packages/telemetry": {
+        "dependencies": [
+          "npm:@logtape/logtape@2.4.2",
+          "npm:@opentelemetry/api@1.10.0",
+          "npm:@opentelemetry/context-async-hooks@3.1.1",
+          "npm:@opentelemetry/core@3.1.1",
+          "npm:@opentelemetry/exporter-logs-otlp-http@0.301.2",
+          "npm:@opentelemetry/exporter-metrics-otlp-http@0.301.2",
+          "npm:@opentelemetry/exporter-trace-otlp-http@0.301.2",
+          "npm:@opentelemetry/resources@3.1.1",
+          "npm:@opentelemetry/sdk-logs@3.1.1",
+          "npm:@opentelemetry/sdk-metrics@3.1.1",
+          "npm:@opentelemetry/sdk-trace@3.1.1"
+        ],
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__expect@^1.0.20",

@@ -1,5 +1,5 @@
 /** Read a bounded request body and raw inputs, and shape streamed and paginated responses. @module */
-import * as endpoint from '@okikio/server/endpoint';
+import * as endpoint from '../endpoint/mod.ts';
 import * as query from '@okikio/query';
 import * as problem from '@okikio/http/problem';
 import * as response from '@okikio/http/response';

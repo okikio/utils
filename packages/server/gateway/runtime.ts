@@ -1,5 +1,5 @@
 import type { CatalogEntryIdentity } from '@okikio/collection/catalog';
-import { joinPath } from '@okikio/server/endpoint/path';
+import { joinPath } from '../endpoint/path.ts';
 import * as response from '@okikio/http/response';
 import * as problem from '@okikio/http/problem';
 import * as requestWire from '@okikio/http/request';

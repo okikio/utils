@@ -1,6 +1,6 @@
 import * as catalog from '@okikio/collection/catalog';
 import * as effect from '@okikio/capability/effect';
-import * as endpoint from '@okikio/server/endpoint/definition';
+import * as endpoint from '../endpoint/definition.ts';
 import * as resilience from '@okikio/capability/resilience';
 import type {
 	EndpointCompositionInput,
@@ -8,7 +8,7 @@ import type {
 	EndpointEntry,
 	EndpointGroup,
 	EndpointGroupSelection,
-} from '@okikio/server/endpoint/types';
+} from '../endpoint/types.ts';
 
 import type {
 	ServiceDefinition,

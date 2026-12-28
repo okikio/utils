@@ -4,7 +4,20 @@ A folder holds many documents to download. Limiting the downloads to two at a ti
 different resources before an upload starts, or leaving an invoice calculation for another caller to run later,
 requires a different kind of control. Choose based on what needs to wait:
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/scheduler    # Deno
+npx jsr add @okikio/scheduler     # JSR in an npm-compatible project
+npm install @okikio/scheduler     # npm registry
+```
+
+Import the package as `@okikio/scheduler` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 | Task | Import | What you control |
 | --- | --- | --- |
@@ -107,7 +120,7 @@ can permit another attempt.
 
 Memory queue defaults admit 10,000 active items, retain 10,000 terminal records for 24 hours, and allow 1,000 local
 waiting operations. Configure finite limits for your workload. Pruning ends the retained deduplication window; process
-loss ends all memory state. Use the [SQLite](../storage/queue/sqlite/README.md) or [PostgreSQL](../storage/queue/postgres.ts) queue for
+loss ends all memory state. Use the [SQLite](https://github.com/okikio/utils/blob/main/packages/storage/queue/sqlite/README.md) or [PostgreSQL](https://github.com/okikio/utils/blob/main/packages/storage/queue/postgres.ts) queue for
 persistent claims.
 Neither expiry nor cancellation reverses an external write. The [queue guide](./queue/README.md) shows a replaced
 invoice attempt rejecting an old result.
@@ -210,7 +223,7 @@ deno task --cwd=packages/scheduler bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Reserve now without bypassing older work

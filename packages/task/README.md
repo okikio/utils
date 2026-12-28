@@ -4,7 +4,20 @@ A user starts an import and then presses Pause or Cancel. A plain Promise repres
 standard control for those buttons or for knowing when cleanup has finished. `@okikio/task` gives one local operation a
 handle for pause, resume, cancellation, and an awaited result that includes its cleanup.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/task    # Deno
+npx jsr add @okikio/task     # JSR in an npm-compatible project
+npm install @okikio/task     # npm registry
+```
+
+Import the package as `@okikio/task` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A **checkpoint** is a place where the operation cooperates with pause and cancellation. A task is one live operation in
 the current process; it is not a saved job that can restart on another computer.
@@ -24,7 +37,7 @@ call.
 For shared terms such as `await` and `await using`, see
 [the short glossary](https://github.com/okikio/utils/blob/main/docs/02-learn.md#read-the-small-amount-of-code-you-need).
 
-For control, observation, and cancellation details, read the [Task guide](../../docs/task/README.md).
+For control, observation, and cancellation details, read the [Task guide](https://github.com/okikio/utils/blob/main/docs/task/README.md).
 
 For work accepted by a service and resumed after worker loss, use the
 [saved background-work path](https://github.com/okikio/utils/blob/main/docs/workflows/01-basics.md). A local Task
@@ -94,7 +107,7 @@ signal itself. A Task does not save progress for a later process.
 
 Emit `task.ProgressEffect` through `effect.emit(ctx, task.ProgressEffect, report)` for standard progress. No key or
 `progress` option is needed. Read `work.progress` or subscribe to `work.updates`; await `work.done` for the result. See
-the [progress guide](../../docs/task/progress.md).
+the [progress guide](https://github.com/okikio/utils/blob/main/docs/task/progress.md).
 
 ## Connect local controls to a visible operation
 
@@ -136,7 +149,7 @@ pnpm --filter ./packages/task --fail-if-no-match run bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Import two contact lists and join their cleanup

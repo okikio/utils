@@ -55,6 +55,19 @@ function specifiers(path: string, text: string, requireStatic = false): readonly
 }
 
 describe('workspace import ownership', () => {
+	it('gives every Telemetry adapter dependency a fully qualified JSR publish specifier', async () => {
+		const directory = new URL('packages/telemetry/', root);
+		const npm = JSON.parse(await readFile(new URL('package.json', directory), 'utf8')) as {
+			readonly optionalDependencies: Readonly<Record<string, string>>;
+		};
+		const deno = parse(await readFile(new URL('deno.jsonc', directory), 'utf8')) as {
+			readonly imports: Readonly<Record<string, string>>;
+		};
+		for (const [name, version] of Object.entries(npm.optionalDependencies)) {
+			expect(deno.imports[name], name).toBe(`npm:${name}@${version}`);
+		}
+	});
+
 	it('keeps tools private, discoverable and independent of ancestor dependency hoisting', async () => {
 		const npm = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
 		const deno = parse(await readFile(new URL('deno.jsonc', root), 'utf8')) as { workspace: string[] };
@@ -104,16 +117,21 @@ describe('workspace import ownership', () => {
 		}
 	});
 
-	it('keeps utility implementation imports inside their package or behind a named dependency', async () => {
+	it('keeps implementation imports relative within a package and uses names across packages', async () => {
 		const packages = fileURLToPath(new URL('packages/', root));
 		const problems: string[] = [];
 		for (const entry of await readdir(packages, { withFileTypes: true })) {
 			if (!entry.isDirectory()) continue;
 			const owner = resolve(packages, entry.name);
+			const { name } = JSON.parse(await readFile(resolve(owner, 'package.json'), 'utf8')) as { name: string };
 			for await (const path of modules(owner)) {
 				for (const specifier of specifiers(path, await readFile(path, 'utf8'))) {
 					if (/^#(?:tools|fixtures|bench)\//u.test(specifier)) {
 						problems.push(`${relative(packages, path)} imports root tooling ${specifier}`);
+					} else if (specifier === name || specifier.startsWith(`${name}/`)) {
+						problems.push(
+							`${relative(packages, path)} must import its own package through a relative path: ${specifier}`,
+						);
 					} else if (specifier.startsWith('.')) {
 						const target = fileURLToPath(new URL(specifier, pathToFileURL(path)));
 						const within = relative(owner, target);

@@ -5,8 +5,8 @@ import type {
 	ValuedCatalogEntry,
 } from '@okikio/collection/catalog';
 import type { Context, Owned, Resources } from '@okikio/context';
-import type { RequirementContext, RequirementRuntime } from '@okikio/capability/requirement';
-import type { RequirementDefinition, RequirementDocument, RequirementInput } from '@okikio/capability/requirement';
+import type { RequirementContext, RequirementRuntime } from '../requirement/mod.ts';
+import type { RequirementDefinition, RequirementDocument, RequirementInput } from '../requirement/mod.ts';
 import type {
 	EnvironmentFields,
 	EnvironmentRequirement,

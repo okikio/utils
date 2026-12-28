@@ -10,25 +10,31 @@ const PackageSchema = z.object({
 	githubRepository: z.object({ owner: z.string(), name: z.string() }).nullable(),
 });
 
-/** Read each package directly because the scope listing omits names with no published versions. */
+/** Read the package directly so registered names with zero published versions are visible. */
+export async function linkIssue(name: string, lookup = fetch): Promise<string | undefined> {
+	const path = name.slice('@okikio/'.length);
+	const response = await lookup(`https://api.jsr.io/scopes/okikio/packages/${encodeURIComponent(path)}`, {
+		signal: AbortSignal.timeout(15_000),
+	});
+	if (!response.ok) {
+		await response.body?.cancel();
+		if (response.status === 404) return 'is missing';
+		throw new Error(`JSR lookup for ${name} failed with HTTP ${response.status}.`);
+	}
+	const entry = PackageSchema.parse(await response.json());
+	if (`@${entry.scope}/${entry.name}` !== name) throw new Error(`JSR returned the wrong package for ${name}.`);
+	if (entry.isArchived) return 'is archived';
+	if (entry.githubRepository?.owner !== 'okikio' || entry.githubRepository.name !== 'utils') {
+		return 'needs a link to okikio/utils';
+	}
+}
+
+/** Require every package in the selected publish batch to have an active repository link. */
 export async function checkLinks(names: readonly string[], lookup = fetch): Promise<void> {
 	const issues: string[] = [];
 	for (const name of names) {
-		const path = name.slice('@okikio/'.length);
-		const response = await lookup(`https://api.jsr.io/scopes/okikio/packages/${encodeURIComponent(path)}`, {
-			signal: AbortSignal.timeout(15_000),
-		});
-		if (response.status === 404) {
-			issues.push(`${name} is missing`);
-			continue;
-		}
-		if (!response.ok) throw new Error(`JSR lookup for ${name} failed with HTTP ${response.status}.`);
-		const entry = PackageSchema.parse(await response.json());
-		if (`@${entry.scope}/${entry.name}` !== name) throw new Error(`JSR returned the wrong package for ${name}.`);
-		if (entry.isArchived) issues.push(`${name} is archived`);
-		else if (entry.githubRepository?.owner !== 'okikio' || entry.githubRepository.name !== 'utils') {
-			issues.push(`${name} needs a link to okikio/utils`);
-		}
+		const issue = await linkIssue(name, lookup);
+		if (issue) issues.push(`${name} ${issue}`);
 	}
 	if (issues.length) throw new Error(`Check https://jsr.io/@okikio before publishing.\n${issues.join('\n')}`);
 }

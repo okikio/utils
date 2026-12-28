@@ -1,4 +1,4 @@
-import * as requirement from '@okikio/capability/requirement';
+import * as requirement from '../requirement/mod.ts';
 import * as context from '@okikio/context';
 import { AsyncDisposableStack, asyncDispose, dispose, SuppressedError } from '@okikio/dispose';
 import * as env from '@okikio/env';
@@ -48,7 +48,7 @@ export class LiveCollection implements ResourceCollection {
 	/** Collection-owned cancellation lifetime, separate from individual borrowers. */
 	readonly #ctx: context.Owned;
 	/** Host requirement interpreters used only for implementation-acquisition requirements. */
-	readonly #requirementRuntime: import('@okikio/capability/requirement').RequirementRuntime;
+	readonly #requirementRuntime: import('../requirement/mod.ts').RequirementRuntime;
 	/** Reverse acquisition cleanup; dependencies outlive their consumers. */
 	readonly #resources = new AsyncDisposableStack();
 	/** Single-flight creation promises; failures are removed so explicit subsequent use may retry. */

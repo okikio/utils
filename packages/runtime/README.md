@@ -8,7 +8,20 @@ For example, a photo resize can run in a Node thread on a server or a browser Wo
 chooses where it runs and owns stopping it. Importing an adapter only makes its functions available; calling its launch
 operation is what starts another execution context.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/runtime    # Deno
+npx jsr add @okikio/runtime     # JSR in an npm-compatible project
+npm install @okikio/runtime     # npm registry
+```
+
+Import the package as `@okikio/runtime` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 | Host    | Entry points                                                                                                                       |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,10 +39,10 @@ use `node:worker_threads`. Browser and Bun worker adapters accept their host's W
 
 Adapters preserve the shared Worker protocol's input, output, progress and reverse-request types. Resource ownership
 remains explicit: cancellation joins cleanup and a host that cannot cooperate is retired before reuse. See the
-[Deno host guide](./deno/README.md) and [Worker guide](../worker/README.md) for lifetime semantics.
+[Deno host guide](./deno/README.md) and [Worker guide](https://github.com/okikio/utils/blob/main/packages/worker/README.md) for lifetime semantics.
 
 Choose the highest layer that solves your task. To send a checked message, start with
-[Worker's complete two-file example](../worker/thread/README.md). Add a Runtime adapter when your selected host needs
+[Worker's complete two-file example](https://github.com/okikio/utils/blob/main/packages/worker/thread/README.md). Add a Runtime adapter when your selected host needs
 one, such as Node's `worker_threads`. Use the permission, port, signal and health modules independently when an
 executable needs those host facilities. You do not need to assemble every Runtime subpath before using Worker.
 
@@ -38,10 +51,8 @@ executable needs those host facilities. You do not need to assemble every Runtim
 Prepare an echo protocol and a checked reply without opening a browser Worker. The response is an ordinary value; the
 empty transfer list shows that this reply transfers no separately owned buffers.
 
-These examples use the current experimental source checkout, not an assumed registry release. From the `utils`
-repository root, review `mise.toml`, run `mise trust`, then `mise install` and `mise run prepare`.
-Save the following module as `example.ts` and run `mise exec -- deno run example.ts`.
-[Checkout prerequisites](../../README.md#work-on-the-repository) explain installing Mise.
+After installing the package, save this example as `example.ts` and run `deno run example.ts`.
+For the JSR installation, also run `deno add jsr:@okikio/schema`.
 
 ```ts runnable
 import { protocol, reply } from '@okikio/runtime/browser/worker';
@@ -68,7 +79,7 @@ contract preparation and the explicit transfer envelope; it creates no fake host
 The echo example above deliberately stops before launch. To observe a real native boundary, follow the
 [Deno two-file child](./deno/README.md#launch-a-real-child-with-the-chosen-grants): the parent launches Deno, waits for
 exit, and prints a denied file read from the child. For a bidirectional protocol rather than a one-shot command, use the
-[complete Worker thread program](../worker/thread/README.md). It supplies both host and worker entry modules, sends a
+[complete Worker thread program](https://github.com/okikio/utils/blob/main/packages/worker/thread/README.md). It supplies both host and worker entry modules, sends a
 checked request, and joins disposal. Choose the adapter for the host you will actually deploy; a successful contract-only
 example does not test thread startup, browser transfer, subprocess capture, or host cancellation.
 
@@ -97,7 +108,7 @@ The provider owns termination; the adapter joins native exit and removes its bri
 thread environment, arguments and runtime limits. They do not define placement, resource leases or a per-request memory
 quota. A multi-thread provider remains one registered executor. Use its `hosts()` references and
 `placement.host(executor, hostReference)` when an activity must return to one particular thread in that pool.
-The [physical-host guide](../../docs/workflows/19-hosts.md) shows selection, retirement and recovery limits.
+The [physical-host guide](https://github.com/okikio/utils/blob/main/docs/workflows/19-hosts.md) shows selection, retirement and recovery limits.
 
 ## Select the host that supplies the capability
 
@@ -191,7 +202,7 @@ deno task --cwd=packages/runtime bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Select file publication and synchronization

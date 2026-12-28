@@ -1,13 +1,9 @@
 import type { ServiceObserverHandler } from '@okikio/telemetry/events';
 import type { CatalogEntryIdentity } from '@okikio/collection/catalog';
-import type {
-	EmptyEndpointHost,
-	EndpointRequestValues,
-	EndpointRuntimeInputValues,
-} from '@okikio/server/endpoint/types';
+import type { EmptyEndpointHost, EndpointRequestValues, EndpointRuntimeInputValues } from '../endpoint/types.ts';
 import type { Context } from '@okikio/context';
 import type { EffectContext, EffectEmitter } from '@okikio/capability/effect';
-import type { MiddlewareContextDefinition, MiddlewareContextValue } from '@okikio/server/middleware/types';
+import type { MiddlewareContextDefinition, MiddlewareContextValue } from '../middleware/types.ts';
 import type { ResiliencePolicy } from '@okikio/capability/resilience';
 import type { ProblemResult } from '@okikio/http/problem';
 import type { ResponseResult } from '@okikio/http/response';

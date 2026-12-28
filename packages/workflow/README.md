@@ -4,18 +4,29 @@ A photo upload saves a title and adds the photo to an album. If a caller repeats
 reply, it wants the original photo ID. Calling the two functions again can create a second title and album entry.
 A workflow names those steps so the runner can record their results and reuse them for the same run.
 
-For Deno, Node, and Bun execution, see
-[run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters
-keep their native runtime requirements.
+## Install
 
-This package separates the sequence from the code that performs each job. An [activity](../activity/README.md) describes
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/workflow    # Deno
+npx jsr add @okikio/workflow     # JSR in an npm-compatible project
+npm install @okikio/workflow     # npm registry
+```
+
+Import the package as `@okikio/workflow` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
+
+This package separates the sequence from the code that performs each job. An [activity](https://github.com/okikio/utils/blob/main/packages/activity/README.md) describes
 one job; the workflow requests those jobs in order. A scheduler consults recorded results and sends new work to an
 executor. An executor is the host that runs the supplied job implementation.
 
 The tutorial below keeps the photo and its recorded results in memory. Run it first if you want to see what replay
 does without setting up a server. If accepted work must survive a process restart, follow the
-[durable workflow guide](../../docs/workflows/01-basics.md). That path uses `client` and `serve` with the
-[PostgreSQL adapter](../storage/workflow/postgres/README.md) and supplies its own business storage and write receipts.
+[durable workflow guide](https://github.com/okikio/utils/blob/main/docs/workflows/01-basics.md). That path uses `client` and `serve` with the
+[PostgreSQL adapter](https://github.com/okikio/utils/blob/main/packages/storage/workflow/postgres/README.md) and supplies its own business storage and write receipts.
 
 ## Save a photo and reuse its completed steps
 
@@ -52,7 +63,7 @@ asset-1 asset-2
 The next example exposes the local pieces so you can see who runs work and who remembers answers. You do not need
 to reproduce this wiring for every application. For one checked call use `activity.runLocal()`. For pause and cancellation
 in one process use Task. For accepted work that must survive process loss, use the
-[complete stored workflow](../../docs/workflows/01-basics.md), which selects a persistent store and owns the worker loop.
+[complete stored workflow](https://github.com/okikio/utils/blob/main/docs/workflows/01-basics.md), which selects a persistent store and owns the worker loop.
 The memory history below demonstrates replay in one process; it cannot recover after that process exits.
 
 ## Record the same two writes
@@ -302,7 +313,7 @@ Scheduler and Storage own dispatch and saved state.
 Replay does not make arbitrary remote writes exactly-once. Preserve deterministic instruction order and define
 transactions, receipts, or receiver idempotency where writes can repeat.
 
-The [connected consumer guide](../../docs/workflows/14-consumers.md) shows `ctx.trigger()` for activities and children,
+The [connected consumer guide](https://github.com/okikio/utils/blob/main/docs/workflows/14-consumers.md) shows `ctx.trigger()` for activities and children,
 background acceptance through effects, event-only `wait()`, `sleep()`, standard progress, and durable `defer()` cleanup.
 It links the complete service, process, thread, policy, and recovery tests.
 
@@ -414,7 +425,7 @@ pnpm --filter ./packages/workflow --fail-if-no-match run bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 The package separates [declarations](./mod.test.ts), [deterministic composition](./composition.test.ts) and
@@ -435,8 +446,8 @@ recovery.
 `placement.host(executor, hostReference)` selects a particular thread or child process inside a registered provider. It
 survives saved-job and nested-workflow serialization, while the referenced native host remains live. Retirement or
 replacement makes the old reference lost; retries cannot choose a sibling. See
-[Physical hosts](../../docs/workflows/19-hosts.md) for the complete setup and
-[Resource sessions](../../docs/workflows/18-sessions.md) for resource ownership.
+[Physical hosts](https://github.com/okikio/utils/blob/main/docs/workflows/19-hosts.md) for the complete setup and
+[Resource sessions](https://github.com/okikio/utils/blob/main/docs/workflows/18-sessions.md) for resource ownership.
 
 ## Read further
 
@@ -448,5 +459,5 @@ See [event waits](https://github.com/okikio/utils/blob/main/docs/workflows/11-ev
 `client.send()`. See [saved progress](https://github.com/okikio/utils/blob/main/docs/workflows/12-progress.md) for
 progress effects and `client.watch()`.
 
-For bounded host sharing and inherited required locations, read [Placement](../../docs/workflows/17-placement.md). It
+For bounded host sharing and inherited required locations, read [Placement](https://github.com/okikio/utils/blob/main/docs/workflows/17-placement.md). It
 connects registration, ancestor capacity, durable claims, replacement fences, and cooperative host turns.

@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/pool",
 	"version": "0.1.4",
-	"description": "Reuse costly resources while keeping concurrent demand and ownership under control.",
+	"description": "Reuse expensive connections, pages, or other resources under a concurrency limit. Borrow a lease, return it when done, and let extra callers wait instead of opening connection number 501.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

@@ -9,7 +9,7 @@
  */
 import * as catalogCore from '@okikio/collection/catalog';
 import type { DefinitionInput as CatalogDefinitionInput } from '@okikio/collection/catalog';
-import * as permission from '@okikio/authz/permission';
+import * as permission from '../permission/mod.ts';
 import { check } from '@okikio/context';
 import type { Context } from '@okikio/context';
 import type { PermissionChecker, PermissionDecision, PermissionRequest } from '../permission/types.ts';
@@ -86,8 +86,8 @@ export function checker(roles: readonly RoleDefinition[], options: CheckerOption
 /** Define one immutable provider-neutral role. */
 export function define<
 	const Id extends string,
-	Permission extends import('@okikio/authz/permission').PermissionDefinition =
-		import('@okikio/authz/permission').PermissionDefinition,
+	Permission extends import('../permission/mod.ts').PermissionDefinition =
+		import('../permission/mod.ts').PermissionDefinition,
 >(input: RoleOptions<Id, Permission>): RoleDefinition<Id, Permission> {
 	assertIdentifier(input.id);
 	if (input.description !== undefined && input.description.trim().length === 0) {
@@ -178,7 +178,7 @@ export function ids(
 /** Return whether one exact canonical role grants one exact canonical permission. */
 export function grants(
 	definition: RoleDefinition,
-	requested: import('@okikio/authz/permission').PermissionDefinition,
+	requested: import('../permission/mod.ts').PermissionDefinition,
 ): boolean {
 	if (!is(definition) || !permission.is(requested)) return false;
 	return definition.permissions.includes(requested);

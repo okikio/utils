@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/server",
 	"version": "0.1.4",
-	"description": "Keep HTTP service contracts and request lifetimes portable across deployment hosts.",
+	"description": "Build Fetch services with checked request inputs, HTTP responses, and scoped cleanup. Share an endpoint contract across handlers and mount the same service on different hosts.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

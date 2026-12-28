@@ -25,7 +25,7 @@
 import * as recordCore from '@okikio/collection/record';
 import * as catalogCore from '@okikio/collection/catalog';
 import type { Catalog, CatalogSelection, DefinitionInput as CatalogDefinitionInput } from '@okikio/collection/catalog';
-import * as requirement from '@okikio/capability/requirement';
+import * as requirement from '../requirement/mod.ts';
 import type { EnvironmentRequirement } from '@okikio/env';
 import type {
 	ResourceCollection,

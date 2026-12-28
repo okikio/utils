@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/dispose",
 	"version": "0.1.1",
-	"description": "Give resource cleanup an explicit owner so work can unwind reliably after success or failure.",
+	"description": "Collect cleanup actions and run them in reverse order, even when one fails. Close connections and clear temporary files after success or error without nesting a tower of finally blocks.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

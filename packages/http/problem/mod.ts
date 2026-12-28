@@ -23,7 +23,7 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import * as catalog from '@okikio/collection/catalog';
 import * as record from '@okikio/collection/record';
 import type { Catalog, CatalogSelection, DefinitionInput } from '@okikio/collection/catalog';
-import { mergeHeaders } from '@okikio/http/response/headers';
+import { mergeHeaders } from '../response/headers.ts';
 
 import type {
 	CreateProblemOptions,

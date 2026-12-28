@@ -1,7 +1,7 @@
 /** Check runtime adapters and observers, and resolve the concrete resources that a service request may use. @module */
 import * as catalog from '@okikio/collection/catalog';
-import * as endpoint from '@okikio/server/endpoint';
-import type { MiddlewareDefinition, MiddlewareResourceResolver } from '@okikio/server/middleware';
+import * as endpoint from '../endpoint/mod.ts';
+import type { MiddlewareDefinition, MiddlewareResourceResolver } from '../middleware/mod.ts';
 import type { ResourceCollection, ResourceDefinition } from '@okikio/capability/resource';
 import type {
 	CompiledService,

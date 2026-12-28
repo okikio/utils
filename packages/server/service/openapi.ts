@@ -2,7 +2,7 @@ import { compileDefinition } from './compile.ts';
 import * as requirement from '@okikio/capability/requirement';
 import * as record from '@okikio/collection/record';
 import { freeze as freezeOpenApi } from '../openapi.ts';
-import * as endpoint from '@okikio/server/endpoint';
+import * as endpoint from '../endpoint/mod.ts';
 import type {
 	EndpointDefinition,
 	EndpointOperation,
@@ -10,7 +10,7 @@ import type {
 	OpenApiOptions,
 	OpenApiSecurityRequirement,
 	OpenApiSecurityScheme,
-} from '@okikio/server/endpoint';
+} from '../endpoint/mod.ts';
 
 import type { CompiledService, CompiledServiceDefinition, ServiceOperationContract } from './types.ts';
 

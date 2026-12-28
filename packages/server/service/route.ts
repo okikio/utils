@@ -1,5 +1,5 @@
-import { joinPath, pathParameters } from '@okikio/server/endpoint/path';
-import type { EndpointDefinition, EndpointEntry, EndpointGroup, EndpointMethod } from '@okikio/server/endpoint';
+import { joinPath, pathParameters } from '../endpoint/path.ts';
+import type { EndpointDefinition, EndpointEntry, EndpointGroup, EndpointMethod } from '../endpoint/mod.ts';
 
 import type { ServiceDefinition, ServiceRoute } from './types.ts';
 

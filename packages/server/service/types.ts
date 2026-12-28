@@ -11,10 +11,10 @@ import type {
 	EndpointInputSource,
 	EndpointMethod,
 	EndpointOperation,
-} from '@okikio/server/endpoint/types';
+} from '../endpoint/types.ts';
 import type { EnvironmentDefinition, EnvironmentManifest } from '@okikio/env';
 import type { EffectDefinition, EffectDefinitions } from '@okikio/capability/effect';
-import type { MiddlewareHandler, MiddlewareInput, MiddlewarePlan } from '@okikio/server/middleware/types';
+import type { MiddlewareHandler, MiddlewareInput, MiddlewarePlan } from '../middleware/types.ts';
 import type { ResilienceDocument, ResilienceInput, ResiliencePolicy } from '@okikio/capability/resilience';
 import type { ProblemDefinition } from '@okikio/http/problem';
 import type { ResponseDefinition } from '@okikio/http/response';

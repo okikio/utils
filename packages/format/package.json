@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/format",
 	"version": "0.1.4",
-	"description": "Work with structured text and web formats, including CSV, sitemaps, robots.txt, and CSS.",
+	"description": "Parse CSV, sitemaps, robots.txt, and CSS with tools built for those formats. Stream rows or URLs where the format allows and use structured values instead of splitting strings by hope.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

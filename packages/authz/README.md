@@ -5,7 +5,20 @@ the separate decision about whether to let that person read this picture. Use Pe
 to group actions such as reading and editing, or Entitlement to check whether an account's plan includes a feature.
 For example, a plan can include export without giving every member access to every picture.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/authz    # Deno
+npx jsr add @okikio/authz     # JSR in an npm-compatible project
+npm install @okikio/authz     # npm registry
+```
+
+Import the package as `@okikio/authz` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 An **actor** is the person or service making the request. A **target** is the particular object they want, such as
 `photo-1`. A **checker** is your application function that answers the concrete access question using trusted identity
@@ -189,5 +202,5 @@ deno task --cwd=packages/authz bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.

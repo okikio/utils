@@ -4,7 +4,20 @@ A download may contain millions of lines. Reading it all into one array before d
 `@okikio/streams` lets you consume pieces as they arrive, split byte chunks into complete lines, and group records into
 limited batches. You can start saving results before the whole input arrives.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/streams    # Deno
+npx jsr add @okikio/streams     # JSR in an npm-compatible project
+npm install @okikio/streams     # npm registry
+```
+
+Import the package as `@okikio/streams` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A **stream** delivers data incrementally. A **batch** is one bounded group. **Materializing** means collecting the
 entire result in memory. `collect()` accepts optional limits; omitting them leaves collection unbounded, so supply
@@ -48,10 +61,7 @@ join the separately exposed cleanup when your operation owns that obligation.
 Group three records into batches of at most two, then read two complete lines from a local response body. Collecting the
 tiny outputs makes their shapes visible; a large destination can consume each yielded value instead.
 
-These examples use the current experimental source checkout, not an assumed registry release. From the `utils`
-repository root, review `mise.toml`, run `mise trust`, then `mise install` and `mise run prepare`. Save the
-following module as `example.ts` and run `mise exec -- deno run example.ts`.
-[Checkout prerequisites](../../README.md#work-on-the-repository) explain installing Mise.
+After installing the package, save this example as `example.ts` and run `deno run example.ts`.
 
 ```ts runnable
 import * as streams from '@okikio/streams';
@@ -84,11 +94,11 @@ returns two text lines without their line-ending characters. Both sequences are 
 can be printed. Try a batch size of `1` to see three groups, or lower `maximumLineBytes` below the length of a line to
 see the byte limit reject that line rather than silently truncate it.
 
-- **Import a large CSV:** consume [CSV](../format/csv/README.md) rows incrementally, use batches for database writes,
-  and use a [Context](../context/README.md) cancellation signal throughout. The database adapter still owns commit
+- **Import a large CSV:** consume [CSV](https://github.com/okikio/utils/blob/main/packages/format/csv/README.md) rows incrementally, use batches for database writes,
+  and use a [Context](https://github.com/okikio/utils/blob/main/packages/context/README.md) cancellation signal throughout. The database adapter still owns commit
   behavior.
-- **Read records from a converter:** let [Process](../worker/process/README.md) own the child and use `lines()` for its
-  byte output. Add [Concurrency](../scheduler/concurrency/README.md) only where independent downstream work can safely
+- **Read records from a converter:** let [Process](https://github.com/okikio/utils/blob/main/packages/worker/process/README.md) own the child and use `lines()` for its
+  byte output. Add [Concurrency](https://github.com/okikio/utils/blob/main/packages/scheduler/concurrency/README.md) only where independent downstream work can safely
   overlap.
 
 ## Save lines in small groups using an ordinary loop
@@ -390,7 +400,7 @@ deno task --cwd=packages/streams bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Flush a partial live batch when its deadline arrives

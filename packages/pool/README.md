@@ -4,7 +4,20 @@ Opening a database connection or browser page can cost more than one operation t
 limited set of reusable values and lends one to each caller. When all values are busy, another caller waits instead of
 opening an unlimited number of resources.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/pool    # Deno
+npx jsr add @okikio/pool     # JSR in an npm-compatible project
+npm install @okikio/pool     # npm registry
+```
+
+Import the package as `@okikio/pool` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A **lease** is a temporary loan. The pool owns the underlying value; the caller owns the lease and returns it after use.
 For example, if a connection can only run one transaction at a time, the next caller waits until the current caller
@@ -244,11 +257,11 @@ Duration normalization uses the owned native-first Temporal binding. Pool age, a
 timestamps stay on the supplied Context clock, including a deterministic `TestClock` when the caller provides one.
 
 - **Check many pages with a few browser instances:** combine this pool with
-  [Concurrency](../scheduler/concurrency/README.md). The mapper limits admitted operations; each operation borrows a
+  [Concurrency](https://github.com/okikio/utils/blob/main/packages/scheduler/concurrency/README.md). The mapper limits admitted operations; each operation borrows a
   browser value from the pool and returns its lease.
-- **Reuse Worker threads for conversions:** create and close [Worker](../worker/thread/README.md) handles through pool
+- **Reuse Worker threads for conversions:** create and close [Worker](https://github.com/okikio/utils/blob/main/packages/worker/thread/README.md) handles through pool
   callbacks. The pool owns handle lifetimes, the Worker protocol validates requests, and a
-  [Context](../context/README.md) carries cancellation for each acquisition and request.
+  [Context](https://github.com/okikio/utils/blob/main/packages/context/README.md) carries cancellation for each acquisition and request.
 
 ## Define reuse, waiting, and shutdown policy
 
@@ -336,7 +349,7 @@ deno task --cwd=packages/pool bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Select or retire one value
@@ -348,7 +361,7 @@ The selected value must identify one pool slot; equal values in multiple slots a
 ambiguous and reject. `retire(value)` stops reuse, joins existing borrowers and
 closes the value before returning its capacity. Never await retirement from
 inside that value's lease. Native activity providers build portable host
-references on these operations; see [Physical hosts](../../docs/workflows/19-hosts.md).
+references on these operations; see [Physical hosts](https://github.com/okikio/utils/blob/main/docs/workflows/19-hosts.md).
 
 ## Read further
 

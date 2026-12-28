@@ -4,7 +4,20 @@ Your service reads its port from configuration. The value arrives as text, but t
 invalid value should be caught before the service starts. `env` keeps the allowed fields, defaults and secret labels in
 one definition, then parses the source you explicitly choose.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/env    # Deno
+npx jsr add @okikio/env     # JSR in an npm-compatible project
+npm install @okikio/env     # npm registry
+```
+
+Import the package as `@okikio/env` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 ![An environment rule converts port text to a checked value or reports a diagnostic](./diagram.png)
 
@@ -23,7 +36,8 @@ Parsing configuration does not start the configured service.
 Supply port text explicitly and parse it before service startup. The definition owns the conversion and allowed range;
 the application retains the choice of configuration source and when to open its listener.
 
-From a checkout of this experimental workspace, run `mise trust`, `mise install`, then `mise run prepare` at the repository root. Save the following program as `example.ts` and run `mise exec -- deno run example.ts`. These commands use the workspace export maps; they do not assume a published registry version.
+After installing the package, save this example as `example.ts` and run `deno run example.ts`.
+For the JSR installation, also run `deno add jsr:@okikio/schema`.
 
 ```ts runnable
 import * as env from '@okikio/env';
@@ -120,9 +134,9 @@ operator identify missing configuration without exposing a rejected credential.
 
 ## Check settings before starting a server or client
 
-- Parse the listener configuration before starting a [Server](../server/README.md). The executable chooses the source
+- Parse the listener configuration before starting a [Server](https://github.com/okikio/utils/blob/main/packages/server/README.md). The executable chooses the source
   and startup time; reusable packages can export definitions without reading ambient state.
-- Combine [Resource](../capability/resource/README.md) requirements with environment definitions when a database or API
+- Combine [Resource](https://github.com/okikio/utils/blob/main/packages/capability/resource/README.md) requirements with environment definitions when a database or API
   client needs credentials. Mark secret fields explicitly and let the provider own its live connection.
 
 ## Validate settings before starting clients
@@ -217,7 +231,7 @@ deno task --cwd=packages/env bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Read further

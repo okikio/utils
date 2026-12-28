@@ -1,7 +1,7 @@
 {
 	"name": "@okikio/result",
 	"version": "0.1.4",
-	"description": "Make expected failures explicit and give unexpected faults a bounded diagnostic form.",
+	"description": "Return expected failures as values your caller can act on. Keep unexpected faults useful for diagnostics and save the exception path for a problem that actually surprised you.",
 	"type": "module",
 	"engines": {
 		"node": ">=26"

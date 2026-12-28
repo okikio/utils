@@ -1,13 +1,13 @@
 import * as recordCore from '@okikio/collection/record';
 import * as catalogCore from '@okikio/collection/catalog';
 import type { CatalogEntryIdentity, DefinitionInput as CatalogDefinitionInput } from '@okikio/collection/catalog';
-import * as requirement from '@okikio/capability/requirement';
+import * as requirement from '../requirement/mod.ts';
 import type { ResourceDefinition, ResourceValidationIssue } from './types.ts';
 
 /** Collect every statically reachable requirement from a resource graph. */
 export function reachable(
 	input: CatalogDefinitionInput<ResourceDefinition>,
-): readonly import('@okikio/capability/requirement').RequirementDefinition[] {
+): readonly import('../requirement/mod.ts').RequirementDefinition[] {
 	const definitions = collectDefinitions(catalogCore.values(input), []);
 	const inputs = definitions.map((definition) => definition.requirements);
 	return inputs.length === 0 ? Object.freeze([]) : requirement.compose(inputs);
@@ -106,7 +106,7 @@ function collectTransitiveDependencies(definition: ResourceDefinition): Resource
 /** Collect requirements reachable from one resource and its dependency graph. */
 function collectTransitiveRequirements(
 	definition: ResourceDefinition,
-): readonly import('@okikio/capability/requirement').RequirementDefinition[] {
+): readonly import('../requirement/mod.ts').RequirementDefinition[] {
 	return reachable(definition);
 }
 

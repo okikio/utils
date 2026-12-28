@@ -4,7 +4,20 @@ A data import job can open a connection, create a temporary file, and then fail 
 close the connection and remove the file. `@okikio/dispose` gives that owner a cleanup list which runs in reverse order,
 even when one cleanup fails. You write the cleanup once instead of repeating it on every return and error path.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/dispose    # Deno
+npx jsr add @okikio/dispose     # JSR in an npm-compatible project
+npm install @okikio/dispose     # npm registry
+```
+
+Import the package as `@okikio/dispose` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A **resource** is something that needs to be released, such as a reader or connection. **Disposal** is its cleanup, not
 necessarily deletion of its data. A **stack** remembers cleanup callbacks in the order you register them.
@@ -22,7 +35,7 @@ does not do this. Use an asynchronous stack for cleanup that returns a Promise; 
 Direct imports give this lifetime its own stack without installing or replacing global constructors. This example also
 works when the host's stack globals are absent.
 
-From a checkout of this experimental workspace, run `mise trust`, `mise install`, then `mise run prepare` at the repository root. Save the following program as `example.ts` and run `mise exec -- deno run example.ts`. These commands use the workspace export maps; they do not assume a published registry version.
+After installing the package, save this example as `example.ts` and run `deno run example.ts`.
 
 ```ts runnable
 import { AsyncDisposableStack } from '@okikio/dispose';
@@ -143,10 +156,10 @@ close failed
 import failed
 ```
 
-- **Import a CSV file:** combine this stack with [CSV](../format/csv/README.md) and [Streams](../streams/README.md). The
+- **Import a CSV file:** combine this stack with [CSV](https://github.com/okikio/utils/blob/main/packages/format/csv/README.md) and [Streams](https://github.com/okikio/utils/blob/main/packages/streams/README.md). The
   importer owns readers and temporary outputs; parsing owns how bytes become rows. The linked CSV guide shows those
   responsibilities with a complete example and a small in-memory input.
-- **Run an external converter:** let [Process](../worker/process/README.md) own the child process, and register other
+- **Run an external converter:** let [Process](https://github.com/okikio/utils/blob/main/packages/worker/process/README.md) own the child process, and register other
   application-owned resources alongside it. A disposal stack coordinates cleanup; it does not add process-tree
   guarantees beyond the selected process adapter.
 
@@ -224,7 +237,7 @@ deno task --cwd=packages/dispose bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
 
 ## Read further

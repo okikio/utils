@@ -1,6 +1,6 @@
 import { SchemaValidationError } from '@okikio/schema';
 import * as json from '@okikio/collection/record/json';
-import * as endpoint from '@okikio/server/endpoint';
+import * as endpoint from '../endpoint/mod.ts';
 import * as problem from '@okikio/http/problem';
 import * as response from '@okikio/http/response';
 import * as requestWire from '@okikio/http/request';

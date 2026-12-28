@@ -4,7 +4,7 @@ import * as effect from '@okikio/capability/effect';
 import * as http from '../http/mod.ts';
 import * as context from '@okikio/context';
 import type { Context, Owned } from '@okikio/context';
-import type { MiddlewareContextDefinition, MiddlewareContextValue } from '@okikio/server/middleware';
+import type { MiddlewareContextDefinition, MiddlewareContextValue } from '../middleware/mod.ts';
 import * as requestWire from '@okikio/http/request';
 import * as requirements from '@okikio/capability/requirement';
 import type {

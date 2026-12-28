@@ -122,6 +122,10 @@ run = "pnpm exec sampo add"
 description = "Prepare Sampo versions and project them into Deno manifests"
 run = "node tools/releases/plan.ts --write"
 
+[tasks."release:status"]
+description = "Check a tagged release on npm and JSR and show JSR backfill requirements"
+run = "node tools/releases/status.ts"
+
 [tasks."release:publish"]
 description = "Publish one explicit registry target, or inspect it with --check"
 raw_args = true

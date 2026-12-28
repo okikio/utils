@@ -4,7 +4,20 @@ Suppose an editor can publish a draft. You have two kinds of object: the permiss
 itself. Use Catalog to select the permission without replacing the object other code already recognizes. Use Record
 to copy the draft or inspect its fields without reading inherited properties or running ordinary getters.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/collection    # Deno
+npx jsr add @okikio/collection     # JSR in an npm-compatible project
+npm install @okikio/collection     # npm registry
+```
+
+Import the package as `@okikio/collection` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A **definition** is a JavaScript object that describes an allowed operation, such as a read permission. Some utilities
 recognize the exact object with `===`, not just its text ID. A catalog therefore holds the original objects. An ordinary
@@ -19,7 +32,7 @@ JSON cannot preserve the identity its consumers use.
 A deployment can narrow a shared catalog, then an endpoint can narrow that selection again. The selected definitions
 remain the same objects, and a later selection cannot recover a definition excluded earlier.
 
-From a checkout of this experimental workspace, run `mise trust`, `mise install`, then `mise run prepare` at the repository root. Save the following program as `select-definitions.ts` and run `mise exec -- deno run select-definitions.ts`. These commands use the workspace export maps; they do not assume a published registry version.
+After installing the package, save this example as `select-definitions.ts` and run `deno run select-definitions.ts`.
 
 ```ts runnable=select-definitions.ts
 import { catalog } from '@okikio/collection';
@@ -89,8 +102,8 @@ Catalog keeps a fixed set of definitions so you can look them up again. If you a
 to collect the fields. Record can check and copy the data within limits. Use Schema to check what those fields mean
 for your application, such as whether an age is a whole number.
 
-Read the [Catalog guide](./catalog/README.md), [Record guide](./record/README.md), [JSON contract](../../docs/collection/json.md),
-and [change contract](../../docs/collection/change.md).
+Read the [Catalog guide](./catalog/README.md), [Record guide](./record/README.md), [JSON contract](https://github.com/okikio/utils/blob/main/docs/collection/json.md),
+and [change contract](https://github.com/okikio/utils/blob/main/docs/collection/change.md).
 
 ## Choose identity-preserving catalogs or copied data
 
@@ -199,5 +212,5 @@ deno task --cwd=packages/collection bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.

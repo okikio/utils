@@ -2,7 +2,20 @@
 
 Check data before your application acts on it. For a profile form, accept a nonempty name and a whole, nonnegative age. Print the checked profile, then show an actionable response to invalid input.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/schema    # Deno
+npx jsr add @okikio/schema     # JSR in an npm-compatible project
+npm install @okikio/schema     # npm registry
+```
+
+Import the package as `@okikio/schema` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 A TypeScript type helps while you write code, but it is absent when JavaScript runs. It cannot stop an HTTP client from
 sending `age: -1`. A **schema** is executable validation: it inspects that actual value before your save function uses it.
@@ -419,8 +432,8 @@ options and types.
 | `@okikio/schema/zod`         | Adapt Zod schemas explicitly, including supported representation conversion. | [Contract](./zod.ts)         |
 | `@okikio/schema/codec`       | Keep application and wire values connected by directional codecs.            | [Contract](./codec/mod.ts)   |
 | `@okikio/schema/codec/types` | Import public types for this capability; this entry does not start work.     | [Contract](./codec/types.ts) |
-| `@okikio/schema/contract` | Export portable contracts with named rules, limits and shared cases ([guide](../../docs/schema/contract.md)). | [Contract](./contract/mod.ts) |
-| `@okikio/schema/wire` | Read stored data tolerantly, migrate revisions and write strictly ([guide](../../docs/schema/wire.md)). | [Contract](./wire/mod.ts) |
+| `@okikio/schema/contract` | Export portable contracts with named rules, limits and shared cases ([guide](https://github.com/okikio/utils/blob/main/docs/schema/contract.md)). | [Contract](./contract/mod.ts) |
+| `@okikio/schema/wire` | Read stored data tolerantly, migrate revisions and write strictly ([guide](https://github.com/okikio/utils/blob/main/docs/schema/wire.md)). | [Contract](./wire/mod.ts) |
 
 ## Bound returned validation diagnostics
 
@@ -529,5 +542,5 @@ deno task --cwd=packages/schema bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.

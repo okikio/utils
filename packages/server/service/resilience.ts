@@ -1,6 +1,6 @@
 import { retry as retryAsync, RetryError } from '@std/async/retry';
 import * as durationCore from '@okikio/duration';
-import type { EmptyEndpointHost } from '@okikio/server/endpoint/types';
+import type { EmptyEndpointHost } from '../endpoint/types.ts';
 import type { ResiliencePolicy, RetryPolicy } from '@okikio/capability/resilience';
 import * as fault from '@okikio/result/fault';
 

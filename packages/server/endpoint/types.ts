@@ -10,7 +10,7 @@ import type { ProblemDefinition } from '@okikio/http/problem';
 import type { ResponseDefinition } from '@okikio/http/response';
 import type { EffectDefinitions } from '@okikio/capability/effect';
 import type { RequestParsingOptions } from '@okikio/http/request';
-import type { MiddlewareInput } from '@okikio/server/middleware';
+import type { MiddlewareInput } from '../middleware/mod.ts';
 import type { ResilienceInput } from '@okikio/capability/resilience';
 import type { RequirementInput } from '@okikio/capability/requirement';
 

@@ -4,7 +4,20 @@ A download has two waits: one for the response and another for its body. If the 
 both waits should stop, and anything the download opened should still close. A Context carries the cancellation
 signal, deadline, clock and cleanup for related work. Your function still returns the downloaded text.
 
-For Deno, Node, and Bun execution, see [run a portable example](../../docs/05-runtime.md#run-a-portable-example-in-your-own-project). Host-specific adapters keep their native runtime requirements.
+## Install
+
+Use native JSR imports in Deno or use the JSR CLI in an npm-compatible project. If you install from npm directly,
+configure the [JSR compatibility registry](https://github.com/okikio/utils/blob/main/docs/maintenance/02-packaging.md#npm-registry-setup)
+for packages that depend on other JSR libraries.
+
+```sh
+deno add jsr:@okikio/context    # Deno
+npx jsr add @okikio/context     # JSR in an npm-compatible project
+npm install @okikio/context     # npm registry
+```
+
+Import the package as `@okikio/context` after installing it. Select an adapter that your runtime provides when an
+example uses host-specific APIs. [Run an example in your own project](https://github.com/okikio/utils/blob/main/docs/05-runtime.md#run-a-portable-example-in-your-own-project).
 
 An owned context also releases resources registered with `use`, `adopt`, and `defer`. Pass a context to work that should
 borrow that lifetime. Create a child when the work needs an independently closable lifetime.
@@ -20,7 +33,8 @@ For coding agents, see the [cancel work and release its resources skill](./skill
 The child allows two elapsed seconds for both the request and the body read. The `data:` URL supplies real offline
 input. Context uses the owned local Temporal and disposal implementations when needed; importing it changes no globals.
 
-From a checkout of this experimental workspace, run `mise trust`, `mise install`, then `mise run prepare` at the repository root. Save the following program as `download-text.ts` and run `mise exec -- deno run download-text.ts`. These commands use the workspace export maps; they do not assume a published registry version.
+After installing the package, save this example as `download-text.ts` and run `deno run download-text.ts`.
+For the JSR installation, also run `deno add jsr:@okikio/duration`.
 
 ```ts runnable=download-text.ts
 import * as context from '@okikio/context';
@@ -148,7 +162,7 @@ console.log(reopened.reader.get().completed);
 
 The memory adapter retains one encoded snapshot in the reused store object. It does not survive process restart. The Web
 Storage and PostgreSQL adapters select a durable host key explicitly; their concurrency and retention rules are
-documented in [Storage state](../storage/state/README.md). A failed write never appears as a successful local update.
+documented in [Storage state](https://github.com/okikio/utils/blob/main/packages/storage/state/README.md). A failed write never appears as a successful local update.
 Conflicts and uncertain commits require explicit reconciliation with `reload` before another mutation.
 
 That save-before-display order matters when a database accepts a write but the connection drops before returning its
@@ -194,8 +208,8 @@ The Observable attaches a listener when subscribed. Unsubscription removes that 
 it and completes the observation. `once` also removes it before completion, including for a mock that emits while
 registering. Observing a socket does not acquire ownership of the socket itself.
 
-Read the [usage guide](../../docs/context/README.md) for ownership, exact time, observer failures, transport, and
-cancellation rules, and the [stored-state guide](../../docs/context/state.md) for commits, codecs, and
+Read the [usage guide](https://github.com/okikio/utils/blob/main/docs/context/README.md) for ownership, exact time, observer failures, transport, and
+cancellation rules, and the [stored-state guide](https://github.com/okikio/utils/blob/main/docs/context/state.md) for commits, codecs, and
 restart. Source contracts are in [types.ts](./types.ts), [state.ts](./state/mod.ts), and [events.ts](./events.ts).
 
 ## Choose the owner for each operation
@@ -346,5 +360,5 @@ deno task --cwd=packages/context bench
 ```
 
 These commands use package-owned fixtures and development dependencies. The
-[benchmark protocol](../../docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
+[benchmark protocol](https://github.com/okikio/utils/blob/main/docs/benchmarks/01-running.md#choose-a-comparison-that-answers-the-question) explains fair
 comparisons, raw report collection and the limits of local measurements.
