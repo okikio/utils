@@ -5,7 +5,10 @@ resources to close. Context carries those concerns while the operation keeps its
 
 The request closes its Context when it ends. Helpers can use that same Context or create a child when their
 work needs to end sooner and run its own cleanup. Use a view to attach fields while keeping the same cleanup
-and deadline. A view adds no timer.
+and deadline. A view adds no timer. Use `const` for `context.extend` or its alias `context.with`.
+Using `await using` on an extension of an owner closes the same request when the block ends.
+[Attach progress](../../packages/context/README.md#attach-progress-to-a-request) to share a
+read-only value while the request owns the cell and closes its subscriptions.
 
 ## Give a download its own deadline
 

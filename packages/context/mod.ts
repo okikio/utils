@@ -5,6 +5,8 @@
  * Create an owner, derive a child when work needs its own lifetime, and register cleanup with the owner
  * that acquired the resource. Call extend(request, fields) to add local data or operations while sharing
  * the request's cancellation and cleanup. The original request stays unchanged.
+ * Keep extensions in const bindings. Disposing one also closes its owner.
+ * The alias with(request, fields) has the same behavior.
  *
  * Snapshots carry identity and deadlines across a transport. They do not transfer resources or
  * cancellation listeners. TestClock lets tests advance logical time explicitly.
@@ -35,6 +37,8 @@ export type {
 	Snapshot,
 } from './types.ts';
 
+export type { Extended, InvalidMethods, Method, receiver } from './core.ts';
+
 export * as state from './state/mod.ts';
 export * as events from './events.ts';
 export { create as createState } from './state/mod.ts';
@@ -61,4 +65,5 @@ export {
 	remaining,
 	timeout,
 	view,
+	view as with,
 } from './core.ts';

@@ -86,7 +86,7 @@ owner a way to join cleanup before returning.
 | Wait within a budget              | `wait(ctx, min(2))`                                      | Uses the supplied clock and cancellation; long waits use timer slices.              |
 | Check remaining time              | `remaining(ctx)`                                         | Returns the exact duration, including nanoseconds. No deadline returns `undefined`. |
 | Carry identity across a queue     | `snapshot(ctx)` and `restore(snapshot)`                  | The receiver creates a new local owner and signal.                                  |
-| Publish local state               | `createState(value)` or `state.create(value)`            | Cell owns writes and completion; reader borrows observation.                        |
+| Publish local state               | `state.create(value)`            | Cell owns writes and completion; reader borrows observation.                        |
 | Publish saved state               | `await state.open({ store, contract, value, initial? })` | Owner saves before publication and joins active I/O when disposed.                  |
 | Observe an EventTarget            | `fromEvents(ctx, target, type)` or `events.from(...)`    | Each subscriber owns one listener and borrows the target.                           |
 
@@ -99,7 +99,12 @@ Ordinary imports install no globals or timers.
 `context.extend(request, fields)` returns a new, shallowly frozen object. The
 request stays unchanged. Both objects use the same signal, clock and cleanup
 stack. Dispose the original owner once. Use `context.child` for a separate
-lifetime. Existing calls to `context.view` work identically.
+lifetime. `context.with` and `context.view` are aliases of `context.extend`.
+
+**Use `const` for extensions.** If you write `await using email = context.extend(request, fields)`,
+leaving that block disposes the original request. Its signal aborts, and its cleanup runs once,
+even if the outer scope disposes it again. A parameter typed as `Context` exposes no disposal
+method. Use `await using child = context.child(request)` for an independent cleanup boundary.
 
 Save as `request.ts` and run `mise exec -- deno run request.ts`.
 
@@ -157,9 +162,35 @@ does not replay old changes. `reader.subscribe(callback, { immediate: true })` a
 Payloads remain borrowed values. Replace them through `set` or `update`; mutation inside an existing value cannot create
 a revision. Use the existing `@okikio/observables` operators when projecting or filtering changes.
 
-Attach this reader with `extend(owner, { progress: progress.reader })` when related functions need it. Keep the mutation
-cell with its real owner. A local cell retains state in that owner alone. Choose `state.open` when a value must be saved
-and reopened through an explicit storage adapter. Queue claims and workflow history continue to use their own stores.
+### Attach progress to a request
+
+The request owns the cell through `use`. Workers receive only the reader. They can read
+a count immediately and listen for updates without permission to set the count or close the cell.
+
+```ts runnable=request-progress.ts
+import * as context from '@okikio/context';
+import * as state from '@okikio/context/state';
+
+await using request = context.create({ id: 'upload' });
+const counter = request.use(state.create(0));
+const upload = context.with(request, { progress: counter.reader });
+using subscription = upload.progress.subscribe(({ value }) =>
+  console.log(value)
+);
+console.log(upload.progress.get());
+counter.set(1);
+```
+
+```text output
+0
+1
+```
+
+`state.create`, `context.state.create` and `context.createState` call the same factory.
+The root name `state` already groups `create`, `open`, `select` and `combine`.
+Use `state.open` to save a value between requests. Use an ordinary Observable for events
+that need no current value, revision or batching. The cell exposes `reader.changes` as an
+Observable so a subscriber cannot publish or close the private event bus.
 
 ## Report progress on a request
 
@@ -231,8 +262,11 @@ https://example.org/report
 https://preview.example.org/report
 ```
 
-Keep `base` a string wherever you reuse `link`. TypeScript checks the method's
-arguments but cannot tell that an inherited method still needs that field.
+`context.method` marks `link` as a function whose first argument comes from the
+object you read it from. An ordinary function keeps its original receiver.
+TypeScript checks that `base` exists and stays a string while `link` depends on it.
+Replacing both together is safe. Keep the inferred type when passing a view along.
+A cast or an explicit plain function type can erase this dependency.
 The two views share cancellation and cleanup. Reading `preview.link` binds
 `preview` as the first argument, even when another function calls `link` later.
 

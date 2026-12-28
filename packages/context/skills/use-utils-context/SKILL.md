@@ -8,7 +8,25 @@ description: Share cancellation, deadlines, and cleanup across related async ope
 Add fields with `const email = context.extend(request, { locale: 'fr' })`.
 The result shares the request's lifetime and leaves the original fields intact.
 TypeScript keeps existing fields and uses the new type for each override.
-`context.view` is the same function. Use `context.child` for separate cleanup.
+`context.with` and `context.view` are the same function. Use `const` for the result.
+`await using` on an extension of an owner closes that owner too. For separate cleanup,
+create a child with `context.child`.
+
+To give a worker read access to progress, keep the writer with the request.
+
+```ts
+import * as context from '@okikio/context';
+import * as state from '@okikio/context/state';
+
+await using request = context.create({ id: 'upload' });
+const count = request.use(state.create(0));
+const worker = context.with(request, { progress: count.reader });
+count.set(1);
+console.log(worker.progress.get());
+```
+
+Use `worker.progress.changes` for future changes. Closing the request completes the stream.
+Keep a plain Observable when there is no current value to read.
 
 For one call, pass the context directly, as in `progress.report(request, { done: 3, total: 10 })`.
 Use `context.method` inside `context.extend` when a helper must see fields on a

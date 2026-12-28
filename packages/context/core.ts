@@ -219,21 +219,40 @@ export function timeout(parent: Context, duration: Temporal.DurationLike | strin
 type Callable = (...args: never[]) => unknown;
 const operations = new WeakMap<Callable, Callable>();
 
+/** Type-only key for a method’s required receiver. Runtime bindings live in operations. */
+declare const receiver: unique symbol;
+
+/** A bound function whose first parameter describes the fields it needs on each new view. */
+export type Method<View, Args extends unknown[], Result> = ((...args: Args) => Result) & { readonly [receiver]: View };
+
+/** The fields visible after local replacements. An overridden method no longer constrains the view. */
+export type Extended<Base, Extra> = Omit<Base, keyof Extra> & Readonly<Extra>;
+
+/** Names of methods whose required fields are missing or incompatible after an extension. */
+export type InvalidMethods<Fields> = {
+	[Key in keyof Fields]-?: Fields[Key] extends { readonly [receiver]: infer Needs } ? Fields extends Needs ? never : Key
+		: never;
+}[keyof Fields];
+
+export type { receiver };
+
 /**
- * Expose a function that takes a context as a bound method of a view.
- * Each derived view passes itself, including its local overrides. Read the method
- * from the view before calling it. A detached method retains that exact view.
- * For example, expose progress.report with `{ report: context.method(progress.report) }`
- * to let several steps call `ctx.report({ done, total })` on the same request.
+ * Turn a context-first operation into a method when it needs to follow local overrides.
+ * For example, a link builder can read a different base URL on each request.
+ * TypeScript checks the receiver fields when extending a context and the remaining
+ * arguments when calling the method. Keep the inferred type to retain this check.
+ *
+ * Call the original function directly for a single use. The placeholder returned
+ * here throws until read from a view. A detached method retains that exact view.
  */
 export function method<View extends Context, Args extends unknown[], Result>(
 	operation: (view: View, ...args: Args) => Result,
-): (...args: Args) => Result {
-	const unbound = (): never => {
+): Method<View, Args, Result> {
+	const unbound: (...args: Args) => Result = () => {
 		throw new TypeError('Read the method from a context view before calling it.');
 	};
 	operations.set(unbound, operation);
-	return unbound;
+	return unbound as Method<View, Args, Result>;
 }
 
 /**
@@ -252,8 +271,11 @@ export function method<View extends Context, Args extends unknown[], Result>(
  */
 export function view<Base extends Context, Extension extends object>(
 	base: Base,
-	extension: Extension & { readonly [Key in Extract<keyof Extension, keyof Owned>]: never },
-): Omit<Base, keyof Extension> & Readonly<Extension> {
+	extension:
+		& Extension
+		& { readonly [Key in Extract<keyof Extension, keyof Owned>]: never }
+		& ([InvalidMethods<Extended<Base, NoInfer<Extension>>>] extends [never] ? unknown : never),
+): Extended<Base, Extension> {
 	for (
 		let owner: object | null = extension;
 		owner !== null && owner !== Object.prototype;
@@ -279,7 +301,8 @@ export function view<Base extends Context, Extension extends object>(
  *
  * TypeScript keeps omitted fields and uses the new types for overridden fields.
  * Keep replacements compatible with any inherited operations that read them.
- * This is the same function as view, including its lifetime property checks.
+ * Use const for this result. Disposing an extension of an Owned context closes the owner.
+ * This is the same function as view and with, including lifetime property checks.
  *
  * @example
  * ```ts

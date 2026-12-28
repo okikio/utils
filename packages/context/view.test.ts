@@ -4,6 +4,35 @@ import * as context from './mod.ts';
 import { noop } from '@okikio/telemetry/instrument';
 
 describe('context views retain source capabilities', () => {
+	it('closes the same owner once when an extension leaves an await using block', async () => {
+		expect(context.with).toBe(context.extend);
+		let closes = 0;
+		let completed = false;
+		await using request = context.create({ id: 'upload' });
+		request.defer(() => {
+			closes++;
+		});
+		const count = request.use(context.state.create(0));
+		{
+			await using worker = context.with(request, { progress: count.reader });
+			worker.progress.changes.subscribe({
+				complete: () => {
+					completed = true;
+				},
+			});
+			count.set(2);
+			expect(worker.progress.get()).toBe(2);
+			expect('set' in worker.progress).toBe(false);
+			expect(request.signal.aborted).toBe(false);
+		}
+		await request.closed;
+		expect(request.signal.aborted).toBe(true);
+		expect(count.closed).toBe(true);
+		expect(completed).toBe(true);
+		await request[Symbol.asyncDispose]();
+		expect(closes).toBe(1);
+	});
+
 	it('forwards a deep extension directly to the original getter and ordinary method', async () => {
 		await using request = context.create({ id: 'chain' });
 		class Source {

@@ -155,7 +155,9 @@ export function add<Base extends context.Context>(
 export function scope<Base extends import('@okikio/context').Context>(
 	ctx: Base,
 	options?: RequirementScopeOptions,
-): RequirementContext<Base> {
+): RequirementContext<Base>;
+/** Install the runtime on any request. The public overload keeps the caller's extra fields. */
+export function scope(ctx: import('@okikio/context').Context, options?: RequirementScopeOptions): RequirementContext {
 	const selected = options ?? runtime(ctx);
 	const configured: RequirementRuntime = Object.freeze({
 		interpreters: Object.freeze({ ...(selected.interpreters ?? {}) }),

@@ -46,8 +46,13 @@ export interface ScopeOptions<Allowed extends ResourceDefinition = never> {
  */
 export function scope<Base extends Context, Allowed extends ResourceDefinition = never>(
 	base: Base,
+	options?: ScopeOptions<Allowed>,
+): Scope<Base, Allowed>;
+/** The resolver needs the request lifetime and the declared resources only. */
+export function scope<Allowed extends ResourceDefinition = never>(
+	base: Context,
 	options: ScopeOptions<Allowed> = {},
-): Scope<Base, Allowed> {
+): Scope<Context, Allowed> {
 	// Attach checks before exposing resources. A collection checks the borrowing caller, even for a cached value.
 	const governed = requirement.scope(base, options.requirements);
 	const accepted = effect.scope(governed, options.effects);
