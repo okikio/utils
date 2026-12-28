@@ -15,5 +15,7 @@ description: Validate incoming records and encode values for storage or HTTP wit
 4. For an object, decide who owns unknown fields and test that choice. When a field can be absent, test absence
    separately from a present invalid value.
 
-Open the [worked example](references/example.md) before choosing a call site. Use public imports from the project's
+Open the [validate an invoice id example](references/invoice-ids.md) before choosing a call site. Use public imports from the project's
 installed version and run its type check and tests.
+
+Install with `npm install @okikio/schema` or `deno add jsr:@okikio/schema`. [Package guide](../use-utils-schema/SKILL.md) · [Public imports](../use-utils-schema/references/imports.md)

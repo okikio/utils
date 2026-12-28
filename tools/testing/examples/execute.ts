@@ -1,4 +1,5 @@
 /** Run copyable examples on a selected native runtime and retain complete diagnostics. @module */
+import { exit, stderr as hostStderr, stdout as hostStdout } from 'node:process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -30,10 +31,10 @@ for (const entry of readdirSync('examples', { withFileTypes: true })) {
 			2,
 		),
 	);
-	process.stdout.write(result.stdout ?? '');
-	process.stderr.write(result.stderr ?? '');
+	hostStdout.write(result.stdout ?? '');
+	hostStderr.write(result.stderr ?? '');
 	if (result.error) throw result.error;
-	if (result.status !== 0) process.exit(result.status ?? 1);
+	if (result.status !== 0) exit(result.status ?? 1);
 }
 
 if (checked === 0) throw new Error('No executable examples were discovered.');

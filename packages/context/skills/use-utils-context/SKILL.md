@@ -1,0 +1,58 @@
+---
+name: use-utils-context
+description: Share cancellation, deadlines, and cleanup across related async operations. Use when integrating or debugging @okikio/context in TypeScript.
+---
+
+# @okikio/context
+
+For one call, pass the context directly, as in `progress.report(request, { done: 3, total: 10 })`.
+Use `context.method` inside `context.view` when a helper must see fields on a
+later view. A function read from a view stays bound to that view. For permissions
+and delivery, use `ctx.check(rule)` and `ctx.emit(event, value, options)` on a
+capability scope. Plain contexts still use `context.check(ctx)` for cancellation.
+
+The request owns a lifetime. Give one operation a shorter deadline and pass its signal to the actual I/O. Close the child before returning the parent to its owner.
+
+Install with `npm install @okikio/context @okikio/duration`
+or `deno add jsr:@okikio/context jsr:@okikio/duration`.
+
+## Limit a profile request
+
+Pass `request.signal` to `fetch` when the caller already sets the deadline. Use `context.timeout`
+for a tighter child deadline. Add request fields with `context.view` when the lifetime should
+stay the same.
+
+```ts
+import * as context from '@okikio/context';
+import { sec } from '@okikio/duration';
+
+await using request = context.create({ id: 'profile' });
+await using download = context.timeout(request, sec(2));
+const response = await fetch(url, { signal: download.signal });
+const body = await response.text();
+```
+
+## Report counts from several steps
+
+Install `@okikio/telemetry` from npm or JSR and configure the owner's
+instrument with a reporter. The view keeps that same lifetime.
+
+```ts
+import * as progress from '@okikio/telemetry/progress';
+
+const ctx = context.view(request, {
+  report: context.method(progress.report),
+});
+ctx.report({ done: 3, total: 10 });
+```
+
+Progress can be dropped. Await the operation for its result.
+
+## Choose a task
+
+- [Give a download one deadline](../limit-download-time/SKILL.md)
+- [Cancel work and release its resources](../cancel-work-with-okikio-utils/SKILL.md)
+
+## Look up an API
+
+[Creating and closing contexts](references/lifetime.md) · [Clocks and cancellation](references/cancellation.md) · [All imports](references/imports.md)

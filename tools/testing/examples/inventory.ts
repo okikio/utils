@@ -19,6 +19,8 @@ export const postgresDefaults: readonly string[] = [
 	'PGSLOT',
 	'PGCHANNEL_BINDING',
 	'PGCHANNELBINDING',
+	'PGREQUIREAUTH',
+	'PGREQUIRE_AUTH',
 	'PGMAX',
 	'PGSSL',
 	'PGSSLMODE',
@@ -112,7 +114,7 @@ export async function readmes(): Promise<readonly URL[]> {
 /**
  * Validate authored examples in fresh modules and retain the exact modules and subprocess results.
  *
- * Temporary modules live under the repository's .tmp directory. The owning
+ * Temporary modules live in tests/.tmp so the tests workspace supplies third-party examples. The owning
  * package's explicit Deno configuration preserves its real dependency resolution
  * even though the files are outside that package. Process examples may start native
  * children; thread examples may read their worker modules. PostgreSQL constructor
@@ -128,7 +130,7 @@ export async function checkExamples(
 	paths?: readonly URL[],
 	concurrency = availableParallelism(),
 ): Promise<number> {
-	const temporary = new URL('../../../.tmp/examples/', import.meta.url);
+	const temporary = new URL('../../../tests/.tmp/examples/', import.meta.url);
 	await Deno.mkdir(temporary, { recursive: true });
 	const documents = paths ?? await readmes();
 	const results: ({ count: number } | { error: unknown })[] = new Array(documents.length);
@@ -173,6 +175,8 @@ async function checkDocument(path: URL, temporary: URL): Promise<number> {
 					? ['--allow-run', '--allow-env=NODE_V8_COVERAGE']
 					: (path.pathname.endsWith('/worker/thread/README.md') ||
 							path.pathname.endsWith('/packages/worker/README.md') ||
+							path.pathname.endsWith('/worker/skills/summarize-in-thread/SKILL.md') ||
+							path.pathname.endsWith('/utils/skills/use-utils-packages/references/thread.md') ||
 							path.pathname.endsWith('/docs/worker/thread.md'))
 					? ['--allow-read']
 					: (path.pathname.endsWith('/storage/workflow/postgres/README.md') ||

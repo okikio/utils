@@ -1,4 +1,5 @@
 import { expect } from '@std/expect';
+import { readdir } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { parse } from '@std/jsonc';
@@ -142,6 +143,50 @@ describe('package documentation', () => {
 					if (range.startsWith('workspace:')) {
 						expect(names.has(name), `${path.pathname} ${field}: ${name}`).toBe(true);
 					}
+				}
+			}
+		}
+	});
+});
+
+describe('package skills', () => {
+	it('connects each task to its package guide and reaches every local reference', async () => {
+		for (const directory of await packageDirectories()) {
+			const skills = new URL(directory + '/skills/', packageRoot);
+			const overview = directory === 'utils' ? 'use-utils-packages' : 'use-utils-' + directory;
+			const guide = new URL(overview + '/SKILL.md', skills);
+			const menu = await Deno.readTextFile(guide);
+			for await (const skill of Deno.readDir(skills)) {
+				if (!skill.isDirectory) continue;
+				const base = new URL(skill.name + '/', skills);
+				const entry = new URL('SKILL.md', base);
+				const instructions = await Deno.readTextFile(entry);
+				if (skill.name !== overview) {
+					expect(menu, 'Task missing from ' + guide.href).toContain('](../' + skill.name + '/SKILL.md)');
+					expect(instructions, 'No route back from ' + entry.href).toContain('](../' + overview + '/SKILL.md)');
+				}
+				for (const command of ['npm install ', 'deno add jsr:']) {
+					expect(instructions, 'Missing installation instructions in ' + entry.href).toContain(command);
+				}
+				const references = new URL('references/', base);
+				const names = (await readdir(base, { recursive: true })).filter((name) =>
+					name.replaceAll('\\', '/').startsWith('references/')
+				);
+				const pages = names.filter((name) => name.endsWith('.md')).map((name) => new URL(name, base).href);
+				// Walk from the entry point so two orphan pages linking to each other still fail.
+				const reachable = new Set([entry.href]);
+				for (const page of reachable) {
+					const text = page === entry.href ? instructions : await Deno.readTextFile(new URL(page));
+					const prose = text.replace(/```[\s\S]*?```/gu, '');
+					for (const match of prose.matchAll(/\]\(([^#:)]+\.md)(?:#[^)]*)?\)/gu)) {
+						const target = new URL(match[1]!, page);
+						if (target.href.startsWith(references.href)) reachable.add(target.href);
+						else if (target.href.startsWith(skills.href)) await Deno.stat(target);
+					}
+				}
+				for (const page of pages) {
+					expect(page).not.toMatch(/\/(?:root|example|modules)\.md$|[-_]\d+\.md$/u);
+					expect(reachable.has(page), 'Missing link to ' + page).toBe(true);
 				}
 			}
 		}
