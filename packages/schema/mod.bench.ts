@@ -7,35 +7,55 @@ const NumberCodec = codec.define({
 	decode: schema.transform(schema.string(), Number),
 	encode: schema.transform(schema.number(), String),
 });
-for (const count of [2, 16]) {
+
+const lengths = [2, 16];
+const tuples = new Map(lengths.map((count) => {
 	const Definition = codec.tuple(Array.from({ length: count }, () => NumberCodec));
 	const wire = Array.from({ length: count }, (_, index) => String(index));
 	const values = wire.map(Number);
-	group(`codec tuple length ${count}`, () => {
-		bench('tuple decode', async () => {
+	return [count, { Definition, wire, values }] as const;
+}));
+
+group('codec tuple', () => {
+	bench('tuple decode, length $length', function* (state) {
+		const { Definition, wire } = tuples.get(state.get('length'))!;
+		yield async () => {
 			do_not_optimize(await codec.decode(Definition, wire));
-		});
-		bench('tuple encode', async () => {
+		};
+	}).args('length', lengths);
+	bench('tuple encode, length $length', function* (state) {
+		const { Definition, values } = tuples.get(state.get('length'))!;
+		yield async () => {
 			do_not_optimize(await codec.encode(Definition, values));
-		});
-		bench('manual sequential validated decode', async () => {
+		};
+	}).args('length', lengths);
+	bench('manual sequential validated decode, length $length', function* (state) {
+		const { wire } = tuples.get(state.get('length'))!;
+		yield async () => {
 			const output = [];
 			for (const value of wire) output.push(await codec.decode(NumberCodec, value));
 			do_not_optimize(Object.freeze(output));
-		});
-	});
-}
+		};
+	}).args('length', lengths);
+});
 
-for (const count of [100, 10000]) {
+const counts = [100, 10_000];
+const arrays = new Map(counts.map((count) => {
 	const InvalidSchema = schema.array(schema.object({ value: schema.number() }));
 	const invalid = Array.from({ length: count }, () => ({ value: 'bad' }));
-	group(`native invalid array ${count}`, () => {
-		bench(
-			'bounded native evidence, two issues',
-			async () =>
-				do_not_optimize(await schema.validate(InvalidSchema, invalid, { maximumIssues: 2, maximumPathLength: 1 })),
-		);
-		bench('complete native evidence', async () => do_not_optimize(await schema.validate(InvalidSchema, invalid)));
-	});
-}
+	return [count, { InvalidSchema, invalid }] as const;
+}));
+
+group('native invalid array', () => {
+	bench('bounded native evidence, two issues, $count items', function* (state) {
+		const { InvalidSchema, invalid } = arrays.get(state.get('count'))!;
+		yield async () =>
+			do_not_optimize(await schema.validate(InvalidSchema, invalid, { maximumIssues: 2, maximumPathLength: 1 }));
+	}).args('count', counts);
+	bench('complete native evidence, $count items', function* (state) {
+		const { InvalidSchema, invalid } = arrays.get(state.get('count'))!;
+		yield async () => do_not_optimize(await schema.validate(InvalidSchema, invalid));
+	}).args('count', counts);
+});
+
 await run();
