@@ -22,17 +22,24 @@ await using lifecycle = supervisor.create(owner, () => generation, {
 	backoff: 0,
 });
 await lifecycle.ready;
-for (const count of [1, 1000]) {
-	const requests = async function (supervised: boolean): Promise<number> {
-		let total = 0;
-		for (let index = 0; index < count; index++) {
-			total += supervised ? await lifecycle.request(owner, 1) : await generation.request(owner, 1);
-		}
-		return total;
-	};
-	group(`supervisor ${count} successful calls; no request replay`, () => {
-		bench('bounded admission and removable loss observation', async () => do_not_optimize(await requests(true)));
-		bench('direct ready generation; no supervisor capacity', async () => do_not_optimize(await requests(false)));
-	});
+
+async function requests(count: number, supervised: boolean): Promise<number> {
+	let total = 0;
+	for (let index = 0; index < count; index++) {
+		total += supervised ? await lifecycle.request(owner, 1) : await generation.request(owner, 1);
+	}
+	return total;
 }
+
+const sizes = [1, 1000];
+group('supervisor successful calls; no request replay', () => {
+	bench('bounded admission and removable loss observation ($calls calls)', function* (state) {
+		const calls = state.get('calls');
+		yield async () => do_not_optimize(await requests(calls, true));
+	}).args('calls', sizes);
+	bench('direct ready generation; no supervisor capacity ($calls calls)', function* (state) {
+		const calls = state.get('calls');
+		yield async () => do_not_optimize(await requests(calls, false));
+	}).args('calls', sizes);
+});
 await run();
