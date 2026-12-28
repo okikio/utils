@@ -17,7 +17,7 @@ const Live = workflow.implement(Definition, function* (ctx) {
 	for (let index = 0; index < ctx.input; index++) yield* workflow.sleep('PT1S');
 	return ctx.input;
 });
-for (const count of [10, 1000]) {
+async function record(count: number) {
 	const limits = { maximumEntries: count, maximumBytes: count * 2000 };
 	const recorded = await testing.run(Live, {
 		...limits,
@@ -31,13 +31,23 @@ for (const count of [10, 1000]) {
 		},
 	});
 	const archive = await testing.encode(recorded.fixture, limits);
-	group(`completed native history ${count}`, () => {
-		bench(
-			'production replay check',
-			async () => do_not_optimize(await replay.check(Live, recorded.fixture, { ...limits, ctx })),
-		);
-		bench('bounded archive integrity import', async () => do_not_optimize(await testing.decode(archive, limits)));
-		bench('bounded diagnostic copy', () => do_not_optimize(testing.freeze(recorded.fixture, limits)));
-	});
+	return { recorded, archive, limits };
 }
+
+const histories = new Map([[10, await record(10)], [1000, await record(1000)]]);
+const lengths = [...histories.keys()];
+group('completed native history', () => {
+	bench('production replay check, $count entries', function* (state) {
+		const { recorded, limits } = histories.get(state.get('count'))!;
+		yield async () => do_not_optimize(await replay.check(Live, recorded.fixture, { ...limits, ctx }));
+	}).args('count', lengths);
+	bench('bounded archive integrity import, $count entries', function* (state) {
+		const { archive, limits } = histories.get(state.get('count'))!;
+		yield async () => do_not_optimize(await testing.decode(archive, limits));
+	}).args('count', lengths);
+	bench('bounded diagnostic copy, $count entries', function* (state) {
+		const { recorded, limits } = histories.get(state.get('count'))!;
+		yield () => do_not_optimize(testing.freeze(recorded.fixture, limits));
+	}).args('count', lengths);
+});
 await run();
