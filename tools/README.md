@@ -157,7 +157,9 @@ mise run prepare:skills
 Mise reads the shared work standard from the revision in `mise.lock`. The local
 [development guide](../skills/develop-okikio-utils/SKILL.md) and
 [usage reporting guide](../packages/capability/skills/report-measured-usage/SKILL.md)
-come from this checkout. Open a new agent session after setup and read
+come from this checkout. For durable work, see the [actor queue](../skills/build-okikio-actors/SKILL.md)
+and [package composition](../skills/compose-okikio-utils/SKILL.md) guides.
+Open a new agent session after setup and read
 [the Utils entrypoint](../.agents/START.md). Run `mise skills ls` to check discovery.
 
 For linting, run `mise run prepare` and `mise run check:lint`.
