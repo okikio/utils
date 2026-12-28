@@ -66,27 +66,30 @@ export function queue(context: ContextType): Pick<Inspector, 'queue' | 'hosts'> 
 				const rows = await sql.rows(transaction, statements.hostPage(namespace, after, page.limit + 1));
 				return HostsSchema.parse({
 					observedAt,
-					items: rows.slice(0, page.limit).map((row) => ({
-						id: row.id,
-						generation: row.generation,
-						engine: row.engine,
-						definitions: row.definitions,
-						draining: row.draining,
-						live: row.live,
-						leaseUntil: date(row.expires),
-						activations: {
-							limit: row.activations,
-							active: count(row.active_runs),
-							free: row.live && !row.draining ? Math.max(0, row.activations - count(row.active_runs)) : 0,
-							expired: count(row.expired_runs),
-						},
-						activities: {
-							limit: row.activities,
-							active: count(row.active_jobs),
-							free: row.live && !row.draining ? Math.max(0, row.activities - count(row.active_jobs)) : 0,
-							expired: count(row.expired_jobs),
-						},
-					})),
+					items: rows.slice(0, page.limit).map((row) => {
+						const accepting = row.live && !row.draining;
+						return {
+							id: row.id,
+							generation: row.generation,
+							engine: row.engine,
+							definitions: row.definitions,
+							draining: row.draining,
+							live: row.live,
+							leaseUntil: date(row.expires),
+							activations: {
+								limit: row.activations,
+								active: count(row.active_runs),
+								free: accepting ? Math.max(0, row.activations - count(row.active_runs)) : 0,
+								expired: count(row.expired_runs),
+							},
+							activities: {
+								limit: row.activities,
+								active: count(row.active_jobs),
+								free: accepting ? Math.max(0, row.activities - count(row.active_jobs)) : 0,
+								expired: count(row.expired_jobs),
+							},
+						};
+					}),
 					next: rows.length > page.limit ? next('hosts', namespace, [rows[page.limit - 1]!.id]) : null,
 				});
 			});

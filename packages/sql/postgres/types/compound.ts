@@ -38,7 +38,10 @@ export function array<T>(element: SqlType<T>): SqlType<readonly T[]> {
 	const send = (values: readonly T[]): string => {
 		expect(values, (v): v is readonly T[] => Array.isArray(v), name);
 		// `null` is SQL NULL only for a nullable element; for `jsonb` it is the JSON value `null`.
-		const items = values.map((value) => value === null && sqlNull ? null : encode(value));
+		const items = values.map((value) => {
+			if (value === null && sqlNull) return null;
+			return encode(value);
+		});
 		return checkJson(JSON.stringify(items), 'array');
 	};
 	const base = textual<readonly T[]>(
@@ -106,10 +109,8 @@ export function composite<const F extends FieldsType>(
 		const out = Object.fromEntries(
 			Object.keys(fields).map((key) => {
 				const value = record[key];
-				return [
-					key,
-					value === undefined || (value === null && allowsNull(fields[key]!)) ? null : encoders[key]!(value),
-				];
+				if (value === undefined || (value === null && allowsNull(fields[key]!))) return [key, null];
+				return [key, encoders[key]!(value)];
 			}),
 		);
 		return checkJson(JSON.stringify(out), 'composite');

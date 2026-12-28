@@ -1,4 +1,5 @@
 /** Execute the physically installed npm projection through the supported Node ESM entrypoints. */
+import { execPath } from 'node:process';
 import assert from 'node:assert/strict';
 import { lstat, readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
@@ -134,7 +135,7 @@ console.log(
 
 // Provider startup must also work from the packed artifacts, not only TypeScript source.
 {
-	execFileSync(process.execPath, [
+	execFileSync(execPath, [
 		'--input-type=module',
 		'-e',
 		`
@@ -186,7 +187,7 @@ console.log('Packed ESM collection exported correlated LogTape logs and spans.')
 	const load = '(name) => import(name)';
 	const setup = '';
 	for (const missing of [false, true]) {
-		execFileSync(process.execPath, [
+		execFileSync(execPath, [
 			'--input-type=module',
 			'-e',
 			`
@@ -222,7 +223,7 @@ console.log(
 	const setup = '';
 	const load = '(name) => import(name)';
 	for (const mode of ['native', 'missing', 'local-keys']) {
-		execFileSync(process.execPath, [
+		execFileSync(execPath, [
 			'--input-type=module',
 			'-e',
 			`

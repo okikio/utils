@@ -1,4 +1,5 @@
 /** Exercise portable APIs, resource lifetimes and standard module Workers in a real browser. */
+import { argv, env } from 'node:process';
 import { resolver } from './resolve.ts';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -10,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'tsdown';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.UTILS_PLAYWRIGHT ?? 'playwright') as typeof import('playwright');
+const { chromium } = require(env.UTILS_PLAYWRIGHT ?? 'playwright') as typeof import('playwright');
 /** Pointer capture observations installed by the canonical browser fixture. */
 interface PointerHarness {
 	/** Ordered native pointer events recorded by the fixture. */
@@ -23,11 +24,11 @@ interface PointerHarness {
 type FixtureGlobal = typeof globalThis & { inputHarness: PointerHarness };
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const selected = process.argv.includes('--artifact')
+const selected = argv.includes('--artifact')
 	? (JSON.parse(await readFile(join(root, '.tmp/artifacts/npm/consumer-location.json'), 'utf8')) as {
 		directory: string;
 	}).directory
-	: process.env.UTILS_CONSUMER;
+	: env.UTILS_CONSUMER;
 const consumer = selected === undefined ? undefined : await realpath(selected);
 if (consumer === resolve(root) || consumer?.startsWith(root)) {
 	throw new Error('Artifact checks requires a consumer outside the source checkout.');
@@ -258,7 +259,7 @@ export async function verify(module) {
 	});
 	const address = server.address();
 	if (!address || typeof address === 'string') throw new Error('Test server did not bind a port.');
-	browser = await chromium.launch({ executablePath: process.env.UTILS_CHROMIUM, args: ['--no-sandbox'] });
+	browser = await chromium.launch({ executablePath: env.UTILS_CHROMIUM, args: ['--no-sandbox'] });
 	// The explicit browser context lets independent documents share the real origin's
 	// storage and lock service; a convenience newPage() context admits only one page.
 	const pages = await browser.newContext({ viewport: { width: 900, height: 600 } });

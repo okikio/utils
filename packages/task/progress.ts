@@ -136,10 +136,11 @@ export function combine(
 			known++;
 			ratio += normalized[index]! * (value.total === 0 ? 1 : value.completed / value.total);
 		}
+		const allKnown = values.length > 0 && known === values.length;
 		return Object.freeze({
 			children: values.length,
 			known,
-			ratio: values.length > 0 && known === values.length ? Math.min(1, ratio / totalWeight) : undefined,
+			ratio: allKnown ? Math.min(1, ratio / totalWeight) : undefined,
 		});
 	}, {
 		...options,

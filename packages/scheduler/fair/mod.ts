@@ -218,7 +218,8 @@ export function create<Value>(options: FairOptionsType): FairType<Value> {
 					blocked: new Map(),
 					leased: leases.size,
 				};
-				const sweep = every > 0 && picks % every === every - 1 ? swept(pick) : undefined;
+				const due = every > 0 && picks % every === every - 1;
+				const sweep = due ? swept(pick) : undefined;
 				const entry = sweep ?? tree.choose(root, pick);
 				if (entry === undefined) break;
 				picks += 1;

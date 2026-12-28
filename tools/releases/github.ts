@@ -1,4 +1,5 @@
 /** Record a workspace release on GitHub after checking its public registry artifacts. @module */
+import { argv, env } from 'node:process';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -108,11 +109,9 @@ export function registryNotes(results: readonly RegistryStatus[]): string {
 	const count = results.filter(({ jsr }) => jsr === 'published').length;
 	const rows = results.map(({ package: { name, version }, jsr }) => {
 		const npm = `[${version}](https://www.npmjs.com/package/${name}/v/${version})`;
-		const source = jsr === 'published'
-			? `[${version}](https://jsr.io/${name}@${version})`
-			: jsr === 'unknown'
-			? 'Could not verify'
-			: 'Pending';
+		let source = 'Pending';
+		if (jsr === 'published') source = `[${version}](https://jsr.io/${name}@${version})`;
+		else if (jsr === 'unknown') source = 'Could not verify';
 		return `| \`${name}\` | ${npm} | ${source} |`;
 	});
 	return [
@@ -125,8 +124,8 @@ export function registryNotes(results: readonly RegistryStatus[]): string {
 }
 
 async function main(): Promise<void> {
-	const preview = process.argv.includes('--check');
-	const requested = process.argv.slice(2).find((argument) => argument !== '--check');
+	const preview = argv.includes('--check');
+	const requested = argv.slice(2).find((argument) => argument !== '--check');
 	const tag = requested || `${umbrella}-v${manifest('HEAD', 'utils').version}`;
 	const { revision, version, members } = taggedRelease(tag);
 
@@ -144,7 +143,7 @@ async function main(): Promise<void> {
 		await delay(15_000);
 	}
 
-	const repository = process.env.GITHUB_REPOSITORY;
+	const repository = env.GITHUB_REPOSITORY;
 	if (!repository || !/^[\w.-]+\/[\w.-]+$/u.test(repository)) throw new Error('Expected GITHUB_REPOSITORY.');
 	const source = `https://github.com/${repository}`;
 	const notes = [
@@ -160,7 +159,7 @@ async function main(): Promise<void> {
 		return;
 	}
 
-	const token = process.env.GH_TOKEN;
+	const token = env.GH_TOKEN;
 	if (!token) throw new Error('Expected GH_TOKEN for GitHub release records.');
 	const response = await fetch(`https://api.github.com/repos/${repository}/releases/tags/${encodeURIComponent(tag)}`, {
 		headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },

@@ -25,9 +25,8 @@ export function outputSchema<Fields extends QueryFields>(
 	const leaves: unknown[] = [];
 	for (const [name, operators] of Object.entries(definition.filters)) {
 		const field = definition.fields[name]!;
-		let scalar = (operators ?? []).some((operator) => operator.value !== 'none')
-			? fieldProjection(field, name, 'output', target)
-			: undefined;
+		const takesValue = (operators ?? []).some((operator) => operator.value !== 'none');
+		let scalar = takesValue ? fieldProjection(field, name, 'output', target) : undefined;
 		if (scalar !== undefined) {
 			// Every operator points to one complete field document. Hoisting only
 			// documents with a root ID would still duplicate nested resource IDs.
@@ -52,7 +51,8 @@ export function outputSchema<Fields extends QueryFields>(
 				definitions[key] = scalar;
 				descriptors.set(descriptor, key);
 			}
-			const id = typeof scalar === 'object' && scalar !== null ? (scalar as Record<string, unknown>).$id : undefined;
+			const hasProjection = typeof scalar === 'object' && scalar !== null;
+			const id = hasProjection ? (scalar as Record<string, unknown>).$id : undefined;
 			scalar = { $ref: typeof id === 'string' ? id : `#/${definitionsKey}/${key}` };
 		}
 		for (const operator of operators ?? []) {

@@ -157,7 +157,8 @@ try {
 				}
 				if (!response.ok) {
 					await response.body?.cancel();
-					const definition = response.status >= 500 || response.status === 429 ? CaptureUnavailable : CaptureRejected;
+					const retryable = response.status >= 500 || response.status === 429;
+					const definition = retryable ? CaptureUnavailable : CaptureRejected;
 					throw await failures.create(definition, {
 						data: { status: response.status },
 						message: 'Capture request failed',
@@ -275,8 +276,10 @@ try {
 			policies: [importPolicy, ResearchPolicy],
 			classify(reason) {
 				if (reason instanceof Error && reason.message === 'fixture transient failure') return 'transient';
-				const code = typeof reason === 'object' && reason !== null ? (reason as { code?: unknown }).code : undefined;
-				return ['40001', '40P01', '53300', '57P01'].includes(String(code)) ? 'transient' : 'permanent';
+				if (typeof reason !== 'object' || reason === null) return 'permanent';
+				const code = (reason as { code?: unknown }).code;
+				if (['40001', '40P01', '53300', '57P01'].includes(String(code))) return 'transient';
+				return 'permanent';
 			},
 			engine: role === 'capture' ? CaptureEngine : ImportEngine,
 			capabilities: ['provider.idempotency'],

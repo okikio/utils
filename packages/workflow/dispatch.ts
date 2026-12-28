@@ -162,7 +162,8 @@ class Runtime {
 			}
 			const next = this.#ownerState.next(item);
 			// Already-ready queued work needs an executor mutation, not zero-delay polling.
-			const future = next !== undefined && temporal.Instant.compare(next, observed) > 0 ? next : undefined;
+			const scheduledLater = next !== undefined && temporal.Instant.compare(next, observed) > 0;
+			const future = scheduledLater ? next : undefined;
 			await wait(ctx, waiters, this.#ownerState.clock, this.#ownerState.delay(future));
 		}
 	}

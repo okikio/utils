@@ -54,10 +54,10 @@ Client for accepting and inspecting work without starting a worker or acquiring 
 
 - `effects` — Route background trigger effects into this durable client. Scope is application-authorized.
 - `send` — Validate and save an event for one run and logical wait key. Same value is idempotent; changed value conflicts.
-- `watch` — Poll saved progress snapshots. Unsubscribe or abort to stop observing, never to cancel work.
+- `watch` — Poll the latest saved progress for this run. Updates can be skipped or absent. Completion alone says nothing about success. Use wait for the worker's output. Unsubscribe or abort to stop observing while the job continues.
 - `in` — Join the transaction that saves the application's record. The client already knows the store. This view borrows one transaction and never commits it. A null or undefined transaction throws transaction_required. Use client.submit for an independent job.
 - `get` — Read one physical segment, or follow a bounded continuation chain when follow is true.
-- `wait` — Follow bounded continuation links to a result or failed, cancelled, or blocked state. Aborting stops only this observer.
+- `wait` — Read the worker's saved output, waiting if the job is still queued or running. A committed submission gives you the reference needed here. No watch is required. Follow bounded continuations and reject on failure, cancellation or a blocked job. Aborting stops only this observer.
 - `cancel` — Request cancellation of unfinished work. Return too_late if the run already has an intended exit.
 - `pause` — Persist a run-local admission pause with operator attribution. Active attempts keep their current permission.
 - `resume` — Resume admission at the inspected control revision. Blocked work still requires repair.

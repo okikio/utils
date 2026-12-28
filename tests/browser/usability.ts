@@ -1,6 +1,7 @@
 /** Real browser consumer flows for collected values, shared state and optional feedback. @module */
 import { clipboard, commands, feedback, files, forms, gestures, text } from '@okikio/input';
 import * as context from '@okikio/context';
+import { state } from '@okikio/context';
 import * as schema from '@okikio/schema';
 import { ms } from '@okikio/duration';
 
@@ -66,11 +67,11 @@ async function editing(area: HTMLElement): Promise<string[]> {
 	const editor = document.createElement('textarea');
 	area.append(editor);
 	await using operation = context.create({ id: 'browser-edit' });
-	using state = context.state.create({ title: '' });
-	const reader = context.view(operation, { draft: state.reader });
+	using draft = state.create({ title: '' });
+	const reader = context.view(operation, { draft: draft.reader });
 	const observations: string[] = [];
 	using _observe = reader.draft.changes.subscribe(({ value }) => observations.push(value.title));
-	const Rename = commands.define({ id: 'rename', label: 'Rename', invoke: (title: string) => state.set({ title }) });
+	const Rename = commands.define({ id: 'rename', label: 'Rename', invoke: (title: string) => draft.set({ title }) });
 	using binding = text.listen(editor, ({ value, event }) => {
 		assert(event instanceof Event, 'Native text editing lost its source event.');
 		commands.run(Rename, value);

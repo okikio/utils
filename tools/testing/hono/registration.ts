@@ -34,9 +34,7 @@ export function indexSource(path: string, text: string): readonly RegistrationTy
 			const callback = node.arguments.find((argument) =>
 				ts.isArrowFunction(argument) || ts.isFunctionExpression(argument)
 			);
-			const body = callback && (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
-				? callback.body
-				: undefined;
+			const body = callback?.body;
 			const assertions: SpanType[] = [];
 			const inputs: SpanType[] = [];
 			const inspect = (child: ts.Node): void => {
@@ -60,16 +58,15 @@ export function indexSource(path: string, text: string): readonly RegistrationTy
 				ts.forEachChild(child, inspect);
 			};
 			if (body) inspect(body);
+			let titleKind: RegistrationType['titleKind'] = 'computed';
+			if (title === undefined) titleKind = 'missing';
+			else if (ts.isStringLiteral(title) || ts.isNoSubstitutionTemplateLiteral(title)) titleKind = 'literal';
 			const entry: RegistrationType = {
 				id,
 				kind: registration.root === 'describe' ? 'suite' : 'test',
 				callee: node.expression.getText(source),
 				title: title ? span(title) : null,
-				titleKind: title === undefined
-					? 'missing'
-					: ts.isStringLiteral(title) || ts.isNoSubstitutionTemplateLiteral(title)
-					? 'literal'
-					: 'computed',
+				titleKind,
 				site: span(node, false),
 				body: body ? span(body, registration.root !== 'describe') : null,
 				ancestors,
@@ -88,7 +85,8 @@ export function indexSource(path: string, text: string): readonly RegistrationTy
 			ts.isWhileStatement(node) || ts.isDoStatement(node) ||
 			(ts.isCallExpression(node) && /\.(forEach|map)$/.test(callName(node.expression)));
 		const conditional = ts.isIfStatement(node) || ts.isConditionalExpression(node);
-		const contexts = looping || conditional ? [...dynamic, span(node, false)] : dynamic;
+		const dynamicScope = looping || conditional;
+		const contexts = dynamicScope ? [...dynamic, span(node, false)] : dynamic;
 		ts.forEachChild(node, (child) => visit(child, ancestors, contexts));
 	};
 	visit(source, [], []);
@@ -150,11 +148,9 @@ export function sharedSource(
 	const visit = (node: ts.Node): void => {
 		if (ts.isCallExpression(node)) {
 			const name = callName(node.expression);
-			const destination = /^(beforeEach|afterEach|beforeAll|afterAll)$/.test(name)
-				? hooks
-				: name === 'runTest'
-				? factories
-				: undefined;
+			let destination;
+			if (/^(beforeEach|afterEach|beforeAll|afterAll)$/.test(name)) destination = hooks;
+			else if (name === 'runTest') destination = factories;
 			if (destination) {
 				destination.push({
 					start: node.getStart(source),

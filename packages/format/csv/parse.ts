@@ -34,7 +34,8 @@ function parseUsingDialect(text: string, requested: CsvParseOptions['delimiter']
 	delimiter: CsvDelimiter;
 	records: string[][];
 } {
-	const candidates = requested && requested !== 'auto' ? [requested] : rank(text);
+	const specified = requested && requested !== 'auto';
+	const candidates = specified ? [requested] : rank(text);
 	let lastError: CsvParseError | undefined;
 
 	for (const delimiter of candidates) {

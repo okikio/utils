@@ -78,13 +78,10 @@ export async function readUtils(input: Omit<RequestCaseType, 'expected' | 'utils
 		const body = ['--boundary', 'Content-Disposition: form-data; name="foo"', '', 'bar', '--boundary--', ''].join(
 			'\r\n',
 		);
+		const fallback = input.operation === 'multipart-stale-clone' ? body : '{"foo":"bar"}';
 		const raw = new Request('http://localhost', {
 			method: 'POST',
-			body: input.operation === 'multipart-clone'
-				? form
-				: input.operation === 'multipart-stale-clone'
-				? body
-				: '{"foo":"bar"}',
+			body: input.operation === 'multipart-clone' ? form : fallback,
 			...(input.operation === 'multipart-stale-clone'
 				? {
 					headers: {
@@ -162,13 +159,12 @@ export async function readUtils(input: Omit<RequestCaseType, 'expected' | 'utils
 		}
 		return result;
 	}
-	const body = input.body === undefined
-		? undefined
-		: input.bodyKind === 'bytes'
-		? new TextEncoder().encode(input.body)
-		: input.bodyKind === 'blob'
-		? new Blob([input.body], { type: 'application/json' })
-		: input.body;
+	let body: BodyInit | undefined;
+	if (input.body !== undefined) {
+		if (input.bodyKind === 'bytes') body = new TextEncoder().encode(input.body);
+		else if (input.bodyKind === 'blob') body = new Blob([input.body], { type: 'application/json' });
+		else body = input.body;
+	}
 	const req = new Request(input.url ?? 'http://localhost', {
 		...(body === undefined ? {} : { method: 'POST', body }),
 		headers: input.headers,
@@ -266,13 +262,10 @@ export async function respondUtils(input: Omit<ResponseCaseType, 'expected'>): P
 	if (input.operation === 'response-init') {
 		fields = mergeHeaders(fields, input.original!.headers);
 		status = input.original!.status;
-		render = input.id.endsWith('-json')
-			? 'json'
-			: input.id.endsWith('-html')
-			? 'html'
-			: input.id.endsWith('-text')
-			? 'text'
-			: 'body';
+		if (input.id.endsWith('-json')) render = 'json';
+		else if (input.id.endsWith('-html')) render = 'html';
+		else if (input.id.endsWith('-text')) render = 'text';
+		else render = 'body';
 	}
 	if (render === 'text') fields = mergeHeaders(fields, { 'Content-Type': 'text/plain; charset=UTF-8' });
 	if (render === 'html' || render === 'async-html') {
@@ -282,19 +275,16 @@ export async function respondUtils(input: Omit<ResponseCaseType, 'expected'>): P
 	// A Hono record processes case variants in order and uses [] as deletion.
 	// Utils exposes replacement/append separately, so the application states those operations explicitly.
 	for (const [name, value] of Object.entries(input.headers ?? {})) {
-		fields = typeof value !== 'string' && value.length === 0
-			? mergeHeaders(
+		if (typeof value !== 'string' && value.length === 0) {
+			fields = mergeHeaders(
 				Object.fromEntries(Object.entries(fields).filter(([key]) => key.toLowerCase() !== name.toLowerCase())),
-			)
-			: mergeHeaders(fields, { [name]: value });
+			);
+		} else fields = mergeHeaders(fields, { [name]: value });
 	}
-	const body = render === 'json'
-		? JSON.stringify(input.body)
-		: render === 'async-html'
-		? await Promise.resolve(typeof input.body === 'string' ? input.body : '')
-		: typeof input.body === 'string'
-		? input.body
-		: null;
+	let body;
+	if (render === 'json') body = JSON.stringify(input.body);
+	else if (render === 'async-html') body = await Promise.resolve(typeof input.body === 'string' ? input.body : '');
+	else body = typeof input.body === 'string' ? input.body : null;
 	return new Response(body, { status, headers: toHeaders(fields) });
 }
 
@@ -394,8 +384,9 @@ export function createUtils(kind: ApplicationType): { fetch(request: Request): P
 		middleware.push(async (request, next) => {
 			const response = await next(request);
 			await response.body?.cancel();
+			const preserve = new URL(request.url).pathname === '/normal';
 			return new Response('Middleware', {
-				headers: new URL(request.url).pathname === '/normal' ? toHeaders(mergeHeaders(response.headers)) : undefined,
+				headers: preserve ? toHeaders(mergeHeaders(response.headers)) : undefined,
 			});
 		});
 		for (const path of ['/normal', '/overwrite']) {
@@ -457,13 +448,14 @@ export function createUtils(kind: ApplicationType): { fetch(request: Request): P
 			);
 		} else if (kind === 'mount-api') {
 			routes.push(mount('/api/another-app', () => new Response('AnotherApp'), { requestPath: 'strip-prefix' }));
-		} else {routes.push(
-				mount(
-					kind === 'mount-unicode' ? '/api/é' : kind === 'mount-slash' ? '/api/v1' : '/api',
-					(request) => new Response(new URL(request.url).pathname),
-					{ requestPath: 'strip-prefix' },
-				),
-			);}
+		} else {
+			let prefix = '/api';
+			if (kind === 'mount-unicode') prefix = '/api/é';
+			else if (kind === 'mount-slash') prefix = '/api/v1';
+			routes.push(
+				mount(prefix, (request) => new Response(new URL(request.url).pathname), { requestPath: 'strip-prefix' }),
+			);
+		}
 	} else if (kind === 'head') {
 		routes.push(
 			route(

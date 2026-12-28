@@ -80,8 +80,13 @@ function size(value: unknown, transfer: readonly unknown[] | undefined, options:
 	function text(value: string): void {
 		for (let index = 0; index < value.length; index++) {
 			const point = value.codePointAt(index)!;
-			add(point <= 0x7f ? 1 : point <= 0x7ff ? 2 : point <= 0xffff ? 3 : 4);
-			if (point > 0xffff) index++;
+			if (point <= 0x7f) add(1);
+			else if (point <= 0x7ff) add(2);
+			else if (point <= 0xffff) add(3);
+			else {
+				add(4);
+				index++;
+			}
 		}
 	}
 	/**

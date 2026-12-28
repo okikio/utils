@@ -37,9 +37,9 @@ export function isInternal(
  * @internal
  */
 export function documented(slot: EndpointInputSlot) {
-	return typeof slot === 'object' && slot !== null && (slot as { kind?: unknown }).kind === 'endpoint-input'
-		? slot as Extract<EndpointInputSlot, { kind: 'endpoint-input' }>
-		: undefined;
+	const hasMetadata = typeof slot === 'object' && slot !== null &&
+		(slot as { kind?: unknown }).kind === 'endpoint-input';
+	return hasMetadata ? slot as Extract<EndpointInputSlot, { kind: 'endpoint-input' }> : undefined;
 }
 /**
  * Return non-array object candidates for JSON Schema property inspection.

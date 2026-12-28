@@ -28,9 +28,8 @@ export function encodeValue(definition: MeterDefinition, value: MeterInputValueT
 	}
 	if (kind === 'integer') {
 		const exact = integer(definition.id, value);
-		return exact >= BigInt(Number.MIN_SAFE_INTEGER) && exact <= BigInt(Number.MAX_SAFE_INTEGER)
-			? Number(exact)
-			: exact.toString();
+		const fitsNumber = exact >= BigInt(Number.MIN_SAFE_INTEGER) && exact <= BigInt(Number.MAX_SAFE_INTEGER);
+		return fitsNumber ? Number(exact) : exact.toString();
 	}
 	const text = typeof value === 'string' ? value : integer(definition.id, value).toString();
 	if (!DECIMAL_PATTERN.test(text)) throw new TypeError(`Meter ${definition.id} records base-10 decimal text.`);

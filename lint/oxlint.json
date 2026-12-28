@@ -4,7 +4,7 @@
 	},
 	"jsPlugins": [
 		"./oxlint.mjs",
-		"./engineering.mjs"
+		"../.tmp/engineering-lint/plugin.ts"
 	],
 	"rules": {
 		"okikio-utils/public-imports": "error",
@@ -17,6 +17,8 @@
 		"okikio/file-extension": "error",
 		"okikio/file-size": "error",
 		"okikio/folder-name": "error",
+		"okikio/handler-pair": "error",
+		"okikio/raw-sql": "error",
 		"okikio/inert-module": "error",
 		"okikio/kept-result": "error",
 		"okikio/name-case": "error",
@@ -25,6 +27,10 @@
 		"okikio/no-skill-import": "error",
 		"okikio/plain-bench": "error",
 		"okikio/plain-comments": "error",
+		"okikio/every-row": "error",
+		"okikio/plain-ternary": "error",
+		"okikio/hover-only": "error",
+		"okikio/one-operation": "error",
 		"okikio/schema-name": "error",
 		"okikio/short-name": "error",
 		"okikio/member-access": "error",

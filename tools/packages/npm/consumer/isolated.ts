@@ -33,11 +33,9 @@ export async function isolated(workspace: SourceType, archives: readonly string[
 			}),
 		);
 		command(workspace, 'pnpm', ['install', '--ignore-scripts', '--no-frozen-lockfile'], directory);
-		const entries = name === '@okikio/server'
-			? [name, `${name}/gateway`]
-			: name === '@okikio/utils'
-			? [name, `${name}/sql`, `${name}/server/gateway`, `${name}/workflow`]
-			: [name];
+		const entries: string[] = [name];
+		if (name === '@okikio/server') entries.push(`${name}/gateway`);
+		if (name === '@okikio/utils') entries.push(`${name}/sql`, `${name}/server/gateway`, `${name}/workflow`);
 		command(workspace, 'node', [
 			'--input-type=module',
 			'--eval',

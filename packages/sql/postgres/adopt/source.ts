@@ -56,8 +56,10 @@ const reserved = new Set(
 
 const literal = (value: string): string => JSON.stringify(value);
 /** A computed __proto__ key creates an own property; a bare or quoted object key instead changes the prototype. */
-const key = (name: string): string =>
-	name === '__proto__' ? `[${literal(name)}]` : /^[A-Za-z_$][\w$]*$/u.test(name) ? name : literal(name);
+const key = (name: string): string => {
+	if (name === '__proto__') return `[${literal(name)}]`;
+	return /^[A-Za-z_$][\w$]*$/u.test(name) ? name : literal(name);
+};
 /** Fold database names into candidate bindings; allocation resolves reserved names and collisions. */
 const variable = (name: string): string => {
 	const words = name.replace(/[^A-Za-z0-9_$]+/gu, '_') || '_';

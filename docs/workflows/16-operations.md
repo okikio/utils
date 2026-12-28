@@ -219,8 +219,9 @@ ID and the job reference as soon as the database commits. It can reject before c
 commit if the connection drops before the reply. Retry an uncertain outcome with the same request
 while its run is retained. Keep display errors outside that retry path.
 
-If a screen needs live progress, the job reference connects the two steps. Here `signal` belongs to
-the screen. Closing it stops the polling while the worker continues.
+The upload can finish while every worker is offline. Return the receipt ID and job reference
+immediately if the caller only needs confirmation. Later, a screen can use that same reference to
+read progress. Here `signal` belongs to the screen. Closing it stops polling while the worker continues.
 
 ```ts
 const { job } = await jobs.transaction(request, saveReceipt);
@@ -229,8 +230,11 @@ for await (const snapshot of jobs.watch(job, { signal })) {
 }
 ```
 
-Use `jobs.wait(ReadReceipt, job, { signal })` to get the worker's result. Progress snapshots can
-skip intermediate updates. If an existing stream needs the upload acknowledgement itself, use
+For the extracted receipt, call `await jobs.wait(ReadReceipt, job, { signal })` directly.
+It reads the saved result if the job already finished. A watch can skip updates or complete without
+any reports, including when a worker fails. Never infer success from the end of a watch.
+
+If an existing stream needs the upload acknowledgement itself, use
 `Observable.from(pending)` from `@okikio/observables` on the promise returned by `jobs.transaction`.
 Each subscriber sees the same single result or error. Subscribing does not start another transaction,
 retry it or report worker progress.

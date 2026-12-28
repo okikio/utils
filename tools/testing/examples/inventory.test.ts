@@ -8,7 +8,7 @@ import { postgresDefaults } from './inventory.ts';
 const connection = new Set(['PGHOST', 'PGUSER', 'PGUSERNAME', 'PGPASSWORD', 'PGPASSFILE', 'PGDATABASE']);
 
 it('grants every option default that the installed Postgres.js reads', () => {
-	const source = readFileSync(new URL('../../../node_modules/postgres/src/index.js', import.meta.url), 'utf8');
+	const source = readFileSync(new URL('../../node_modules/postgres/src/index.js', import.meta.url), 'utf8');
 	const block = /const defaults = \{([\s\S]*?)\n {2}\}/.exec(source)?.[1];
 	expect(block).toBeDefined();
 	// Each default key becomes `PG` plus the key in upper case; literal reads cover the rest.

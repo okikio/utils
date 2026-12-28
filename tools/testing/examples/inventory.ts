@@ -169,23 +169,22 @@ async function checkDocument(path: URL, temporary: URL): Promise<number> {
 		}
 		await command(['check', '--config', config, ...values.map((value) => `${directory}/${value.filename}`)], path);
 		for (const value of values.filter((value) => value.runnable)) {
-			const permissions =
-				(path.pathname.endsWith('/process/README.md') || path.pathname.endsWith('/docs/worker/process.md'))
-					// Deno's node:child_process reads NODE_V8_COVERAGE when the system group host runs /bin/kill.
-					? ['--allow-run', '--allow-env=NODE_V8_COVERAGE']
-					: (path.pathname.endsWith('/worker/thread/README.md') ||
-							path.pathname.endsWith('/packages/worker/README.md') ||
-							path.pathname.endsWith('/worker/skills/summarize-in-thread/SKILL.md') ||
-							path.pathname.endsWith('/utils/skills/use-utils-packages/references/thread.md') ||
-							path.pathname.endsWith('/docs/worker/thread.md'))
-					? ['--allow-read']
-					: (path.pathname.endsWith('/storage/workflow/postgres/README.md') ||
-							path.pathname.endsWith('/storage/actors/postgres/README.md') ||
-							path.pathname.endsWith('/storage/README.md'))
-					? [
-						`--allow-env=${postgresDefaults.join(',')}`,
-					]
-					: [];
+			const permissions: string[] = [];
+			if (path.pathname.endsWith('/process/README.md') || path.pathname.endsWith('/docs/worker/process.md')) {
+				// Deno's node:child_process reads NODE_V8_COVERAGE when the system group host runs /bin/kill.
+				permissions.push('--allow-run', '--allow-env=NODE_V8_COVERAGE');
+			} else if (
+				path.pathname.endsWith('/worker/thread/README.md') ||
+				path.pathname.endsWith('/packages/worker/README.md') ||
+				path.pathname.endsWith('/worker/skills/summarize-in-thread/SKILL.md') ||
+				path.pathname.endsWith('/utils/skills/use-utils-packages/references/thread.md') ||
+				path.pathname.endsWith('/docs/worker/thread.md')
+			) permissions.push('--allow-read');
+			else if (
+				path.pathname.endsWith('/storage/workflow/postgres/README.md') ||
+				path.pathname.endsWith('/storage/actors/postgres/README.md') ||
+				path.pathname.endsWith('/storage/README.md')
+			) permissions.push(`--allow-env=${postgresDefaults.join(',')}`);
 			// Terminal colors describe presentation, not the example's returned values.
 			// A caller's FORCE_COLOR must not turn a correct numeric result into a failure.
 			const output = stripVTControlCharacters(

@@ -39,7 +39,8 @@ function text(input: unknown, name: string, maximum = 256, minimum = 1): string 
 
 /** A whole number from JSON, or from query text when `query` is true. */
 function whole(input: unknown, name: string, query = false): number {
-	const value = query && typeof input === 'string' && /^\d+$/u.test(input) ? Number(input) : input;
+	const numericQuery = query && typeof input === 'string' && /^\d+$/u.test(input);
+	const value = numericQuery ? Number(input) : input;
 	if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
 		schema.reject(`${name} must be a whole number of 0 or more.`);
 	}

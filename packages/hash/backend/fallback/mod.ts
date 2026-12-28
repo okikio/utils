@@ -22,8 +22,11 @@ interface NobleType {
 export function fixed(hash: NobleType, native?: string, keyed = true): FallbackType {
 	return {
 		...(native ? { native, hmac: keyed } : {}),
-		portable: (key) =>
-			key === undefined ? hash.create() : keyed ? (hmac.create(hash as never, key) as unknown as StateType) : undefined,
+		portable: (key) => {
+			if (key === undefined) return hash.create();
+			if (!keyed) return undefined;
+			return hmac.create(hash as never, key) as unknown as StateType;
+		},
 	};
 }
 
@@ -32,8 +35,9 @@ export function xof(hash: NobleType, custom?: string, native?: string): Fallback
 	return {
 		...(native ? { native, xof: true } : {}),
 		portable: (key, length) => {
-			if (key !== undefined && !custom) return undefined;
-			return hash.create({ dkLen: length, ...(key !== undefined && custom ? { [custom]: key } : {}) });
+			if (key === undefined) return hash.create({ dkLen: length });
+			if (!custom) return undefined;
+			return hash.create({ dkLen: length, [custom]: key });
 		},
 	};
 }

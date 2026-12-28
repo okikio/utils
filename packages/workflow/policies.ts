@@ -193,9 +193,8 @@ export const PolicySchema: schema.Reader<{
 		},
 		failures: list(data.failures === undefined ? [] : data.failures, (input) => {
 			const entry = object(input, ['definition', 'disposition']);
-			const id = typeof entry.definition === 'object' && entry.definition !== null
-				? (entry.definition as { id: unknown }).id
-				: entry.definition;
+			const hasDefinition = typeof entry.definition === 'object' && entry.definition !== null;
+			const id = hasDefinition ? (entry.definition as { id: unknown }).id : entry.definition;
 			return { definition: text(id), disposition: choice(entry.disposition, ['transient', 'permanent']) };
 		}),
 		activities: list(data.activities, (input) => {

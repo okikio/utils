@@ -328,11 +328,12 @@ class ExecutorRuntime {
 				await this.#dispatch.retry(this.#control, claim, { delay: delay(activity, claim.attempt, claim.itemId) });
 				return;
 			}
-			const reason = result.type === 'failure'
-				? new TypeError(`Activity ${JSON.stringify(activity.id)} returned an undeclared failure.`)
-				: result.type === 'lost'
-				? result.reason
-				: result.fault;
+			let reason: unknown;
+			if (result.type === 'failure') {
+				reason = new TypeError(`Activity ${JSON.stringify(activity.id)} returned an undeclared failure.`);
+			} else {
+				reason = result.type === 'lost' ? result.reason : result.fault;
+			}
 			await this.#commit(
 				claim,
 				Object.freeze({ type: 'fault', fault: durable.value(faultCore.encode(reason), 'activity fault') }),

@@ -48,13 +48,15 @@
 				"deno",
 				"node",
 				"bun",
-				"pnpm",
-				"jdx/mise"
+				"pnpm"
 			],
 			"groupName": "runtimes"
 		},
 		{
-			"description": "The tools read the TypeScript 6 compiler API. TypeScript 7.0 has no API; `typescript-native` carries 7.x for tsc.",
+			"description": "The declaration and documentation tools use the TypeScript 6 compiler API.",
+			"matchFileNames": [
+				"tools/package.json"
+			],
 			"matchDepNames": [
 				"typescript"
 			],
@@ -89,21 +91,6 @@
 		}
 	],
 	"customManagers": [
-		{
-			"customType": "regex",
-			"description": "mise version bootstrapped by jdx/mise-action and required by mise.toml.",
-			"managerFilePatterns": [
-				"/^\\.github/workflows/.+\\.ya?ml$/",
-				"/^mise\\.toml$/"
-			],
-			"matchStrings": [
-				"uses: jdx/mise-action@\\S+.*\\n\\s+with:\\n\\s+version: (?<currentValue>\\d+\\.\\d+\\.\\d+)",
-				"min_version = \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
-			],
-			"depNameTemplate": "jdx/mise",
-			"datasourceTemplate": "github-releases",
-			"extractVersionTemplate": "^v(?<version>.+)$"
-		},
 		{
 			"customType": "regex",
 			"description": "Rust toolchain that builds the hash WebAssembly modules. A bump needs `tools/packages/wasm/mod.ts --write`.",

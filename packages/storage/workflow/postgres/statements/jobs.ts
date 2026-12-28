@@ -70,11 +70,10 @@ export function candidates(
 		wait?: boolean;
 	},
 ) {
-	const order = host.leaf !== undefined
-		? [j.class, j.available, j.id]
-		: host.before !== undefined
-		? [j.available, j.id]
-		: [j.finalizer.desc(), j.available, j.id];
+	let order;
+	if (host.leaf !== undefined) order = [j.class, j.available, j.id];
+	else if (host.before !== undefined) order = [j.available, j.id];
+	else order = [j.finalizer.desc(), j.available, j.id];
 	// A host serving one definition can follow jobs_leaf_ready in claim order. Keep the full
 	// definition check too. A lane narrows the search but cannot establish identity.
 	const definitions = json.elements(sql.value(host.definitions, types.jsonb()), 'd');

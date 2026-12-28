@@ -36,13 +36,13 @@ async function trial(limit: number) {
 		const delivered = performance.now();
 		return { settleMs: settled - started, deliverMs: delivered - settled };
 	} finally {
-		await database.begin(async (tx) => {
-			await tx`delete from actor_effect_notes where namespace = ${namespace}`;
-			await tx`delete from actor_effect_inbox where namespace = ${namespace}`;
-			await tx`delete from utils_outbox.messages where namespace = ${namespace}`;
-			await tx`delete from utils_outbox.policies where namespace = ${namespace}`;
-			await tx`delete from utils_actors.messages where scope = ${namespace}`;
-			await tx`delete from utils_actors.actors where scope = ${namespace}`;
+		await database.begin(async (transaction) => {
+			await transaction`delete from actor_effect_notes where namespace = ${namespace}`;
+			await transaction`delete from actor_effect_inbox where namespace = ${namespace}`;
+			await transaction`delete from utils_outbox.messages where namespace = ${namespace}`;
+			await transaction`delete from utils_outbox.policies where namespace = ${namespace}`;
+			await transaction`delete from utils_actors.messages where scope = ${namespace}`;
+			await transaction`delete from utils_actors.actors where scope = ${namespace}`;
 		});
 	}
 }

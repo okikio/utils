@@ -40,16 +40,14 @@ export async function migrationStatus(options: { readonly database: Source }): P
 			}
 		}
 		const active = present.hosts ? await sql.rows(transaction, tables.activeHost) : [];
+		let state: MigrationStatusType['state'];
+		if (current === undefined) state = 'uninstalled';
+		else if (current === tables.revision) state = 'current';
+		else state = current < tables.revision ? 'upgrade' : 'incompatible';
 		return Object.freeze({
 			current,
 			target: tables.revision,
-			state: current === undefined
-				? 'uninstalled' as const
-				: current === tables.revision
-				? 'current' as const
-				: current < tables.revision
-				? 'upgrade' as const
-				: 'incompatible' as const,
+			state,
 			activeWorkers: active.length > 0,
 		});
 	});
@@ -68,7 +66,8 @@ export interface MigrationPlanType {
 /** Inspect installation/upgrade requirements without changing schema or draining hosts. */
 export async function planMigrations(options: { readonly database: Source }): Promise<MigrationPlanType> {
 	const status = await migrationStatus(options);
-	const steps = status.state === 'uninstalled' || status.state === 'upgrade'
+	const needsMigration = status.state === 'uninstalled' || status.state === 'upgrade';
+	const steps = needsMigration
 		? [
 			Object.freeze({
 				from: status.current,

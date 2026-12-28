@@ -96,20 +96,17 @@ export async function evaluate<
 			dimensions[field] = found.value;
 		}
 		const time = definition.time === undefined ? undefined : await cell(definition.time);
-		const at = time?.status === 'present' && typeof time.value === 'number' && Number.isSafeInteger(time.value)
-			? time.value
-			: undefined;
+		const validTime = time?.status === 'present' && typeof time.value === 'number' && Number.isSafeInteger(time.value);
+		const at = validTime ? time.value : undefined;
 		const key = definition.key === undefined ? undefined : await cell(definition.key);
-		const order =
-			key?.status === 'present' && typeof key.value === 'string' && key.value.length > 0 && key.value.length <= 4096
-				? key.value
-				: undefined;
+		const validKey = key?.status === 'present' && typeof key.value === 'string' && key.value.length > 0 &&
+			key.value.length <= 4096;
+		const order = validKey ? key.value : undefined;
 		if (definition.window !== undefined && at === undefined) {
 			issues.push(attributionIssue(definition.time!, 'time', time!, snapshots.get(definition.time!)!));
 		}
-		const memberships = definition.window === undefined || at === undefined
-			? [undefined]
-			: periods(definition.window, at);
+		const missingWindow = definition.window === undefined || at === undefined;
+		const memberships = missingWindow ? [undefined] : periods(definition.window, at);
 		const contributions = new Map<string, Contribution>();
 		let incomplete = issues.length > 0;
 		for (const [name, measure] of measures) {

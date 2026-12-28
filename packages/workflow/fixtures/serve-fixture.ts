@@ -75,7 +75,8 @@ function queue(jobs: JobType[], completed: string[]): ExecutionStore {
 			return undefined;
 		},
 		async take(_host, definitions, finalizer) {
-			return finalizer || definitions.length === 0 ? undefined : jobs.shift();
+			if (finalizer || definitions.length === 0) return undefined;
+			return jobs.shift();
 		},
 		async renew() {},
 		async recover() {},

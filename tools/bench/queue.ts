@@ -50,7 +50,7 @@ const harnessFiles = [
 	'tools/bench/output.ts',
 	'mise.toml',
 	'pnpm-workspace.yaml',
-	'node_modules/postgres/package.json',
+	'tools/node_modules/postgres/package.json',
 ];
 const metadata = {
 	status: 'running' as 'running' | 'pass' | 'fail' | 'invalid',

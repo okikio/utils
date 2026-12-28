@@ -44,9 +44,10 @@ export async function proxy(host: string, port: number) {
 			let pending = Buffer.alloc(0);
 			source.on('data', (chunk: Buffer) => {
 				pending = Buffer.concat([pending, chunk]);
-				while (pending.length >= (frontend && startup ? 4 : 5)) {
+				while (pending.length >= 4) {
 					// Startup length includes its header. Tagged messages add a one-byte type before the length.
 					const initial = frontend && startup;
+					if (!initial && pending.length < 5) break;
 					const length = initial ? pending.readInt32BE(0) : 1 + pending.readInt32BE(1);
 					// This fixture sends small statements/results. Fail closed on malformed or oversized frames.
 					if (length < (initial ? 8 : 5) || length > 1024 * 1024) {

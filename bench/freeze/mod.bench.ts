@@ -11,6 +11,7 @@
  * Collect Node samples with `mise run bench:freeze:run -- --seed 101`.
  * See this folder's README for Deno/Bun commands and explicit output filenames.
  */
+import { argv, execArgv as hostExecArgv, pid, version as hostVersion, versions as hostVersions } from 'node:process';
 import { writeFileSync } from 'node:fs';
 import { arch, cpus, platform, release } from 'node:os';
 import { resolve } from 'node:path';
@@ -21,8 +22,8 @@ let consumed = 0;
 
 /** Read simple CLI flags without runtime-specific argument parsing dependencies. */
 function option(name: string, fallback: string): string {
-	const index = process.argv.indexOf(name);
-	return index < 0 ? fallback : process.argv[index + 1] ?? fallback;
+	const index = argv.indexOf(name);
+	return index < 0 ? fallback : argv[index + 1] ?? fallback;
 }
 /** Reproducible order avoids always giving the second variant a warmed-up process. */
 function random(seed: number): () => number {
@@ -108,10 +109,10 @@ const report = {
 	seed,
 	pairs,
 	environment: {
-		processId: process.pid,
-		arguments: process.argv.slice(2),
-		node: process.version,
-		versions: process.versions,
+		processId: pid,
+		arguments: argv.slice(2),
+		node: hostVersion,
+		versions: hostVersions,
 		deno: runtimeGlobals.Deno?.version,
 		bun: runtimeGlobals.Bun?.version,
 		platform: platform(),
@@ -119,7 +120,7 @@ const report = {
 		kernel: release(),
 		cpuModel: cpus()[0]?.model,
 		logicalCpus: cpus().length,
-		execArgv: process.execArgv,
+		execArgv: hostExecArgv,
 	},
 	treatment:
 		'AST-generated source copies: Object.freeze(expression) becomes expression in the plain variant; original source stays unchanged. ProgressEffect is omitted from both progress copies to avoid unused effect initialization.',
@@ -136,7 +137,7 @@ console.log(
 	JSON.stringify({
 		output,
 		runtime: runtimeGlobals.Deno?.version.deno ?? runtimeGlobals.Bun?.version ??
-			process.version,
+			hostVersion,
 		samples: samples.length,
 		workloads: workloads.length,
 		consumed,

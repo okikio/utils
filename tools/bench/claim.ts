@@ -209,7 +209,7 @@ async function database(index: number): Promise<string> {
 	].join('\n');
 	const result = await new Deno.Command(executable, {
 		args: ['--input-type=module', '--eval', script],
-		cwd: root,
+		cwd: resolve(root, 'tools'),
 		env: { URL: databaseUrl!, NAME: name },
 		stderr: 'piped',
 	}).output();

@@ -64,9 +64,8 @@ export function copyValue<Value>(value: Value, limits: QueryValueLimits = {}): V
  */
 export function ownedOperand(value: unknown, limits: QueryValueLimits): PropertyDescriptor {
 	const saved = copyValue(value, limits);
-	return typeof saved === 'object' && saved !== null
-		? { enumerable: true, get: () => copyValue(saved, limits) }
-		: { enumerable: true, value: saved };
+	if (typeof saved === 'object' && saved !== null) return { enumerable: true, get: () => copyValue(saved, limits) };
+	return { enumerable: true, value: saved };
 }
 
 /** Keep legacy scalar/comma spellings only when they preserve the whole value. */
@@ -159,7 +158,8 @@ function convert(value: unknown, limits: Required<QueryValueLimits>, decode: boo
 			return input;
 		}
 		if (typeof input === 'number' && Number.isFinite(input)) {
-			return !decode && Object.is(input, -0) ? { $number: '-0' } : input;
+			if (!decode && Object.is(input, -0)) return { $number: '-0' };
+			return input;
 		}
 		if (!decode && typeof input === 'bigint') {
 			const text = String(input);
@@ -179,7 +179,10 @@ function convert(value: unknown, limits: Required<QueryValueLimits>, decode: boo
 			const properties = entries(input);
 			if (!decode) {
 				return {
-					$object: properties.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, entry]) => {
+					$object: properties.sort(([a], [b]) => {
+						if (a < b) return -1;
+						return a > b ? 1 : 0;
+					}).map(([key, entry]) => {
 						charge(depth);
 						return [key, visit(entry, depth + 1)];
 					}),

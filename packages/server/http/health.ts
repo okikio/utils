@@ -35,7 +35,8 @@ export function health(options: HealthOptions = {}): Handler {
 	// converts an explicit historical start once, then measures only elapsed
 	// monotonic time so clock corrections cannot move uptime backward or forward.
 	const elapsedStart = normalized.now === undefined ? performance.now() : 0;
-	const initialAge = normalized.now === undefined && normalized.startedAt !== undefined ? Date.now() - startedAt : 0;
+	const hasHistoricalStart = normalized.now === undefined && normalized.startedAt !== undefined;
+	const initialAge = hasHistoricalStart ? Date.now() - startedAt : 0;
 	return () => {
 		const current = now();
 		if (!(current instanceof Date) || !Number.isFinite(current.getTime())) {

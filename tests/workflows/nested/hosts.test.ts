@@ -120,7 +120,8 @@ async function start(namespace: string, kind: string) {
 	let stopping: Promise<void> | undefined;
 	const stop = () =>
 		stopping ??= (async () => {
-			const exited = child.exitCode === null && child.signalCode === null ? once(child, 'exit') : undefined;
+			const running = child.exitCode === null && child.signalCode === null;
+			const exited = running ? once(child, 'exit') : undefined;
 			try {
 				process.kill(-child.pid!, 'SIGKILL');
 			} catch (error) {

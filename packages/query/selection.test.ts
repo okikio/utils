@@ -66,18 +66,22 @@ describe('portable query selection', () => {
 		const and = await Outcomes.create({ filter: query.and(left, right) });
 		const or = await Outcomes.create({ filter: query.or(left, right) });
 		const not = await Outcomes.create({ filter: query.not(left) });
-		const values = [true, false, 'unknown'] as const;
-		for (const a of values) {
-			for (const b of values) {
-				const record = { ...(a === 'unknown' ? {} : { success: a }), ...(b === 'unknown' ? {} : { other: b }) };
-				expect(await Outcomes.evaluate(and, record)).toBe(
-					a === false || b === false ? false : a === 'unknown' || b === 'unknown' ? 'unknown' : true,
-				);
-				expect(await Outcomes.evaluate(or, record)).toBe(
-					a === true || b === true ? true : a === 'unknown' || b === 'unknown' ? 'unknown' : false,
-				);
-				expect(await Outcomes.evaluate(not, record)).toBe(a === 'unknown' ? 'unknown' : !a);
-			}
+		const cases = [
+			// Input record, AND, OR, NOT success. Missing fields have unknown values.
+			[{ success: true, other: true }, true, true, false],
+			[{ success: true, other: false }, false, true, false],
+			[{ success: true }, 'unknown', true, false],
+			[{ success: false, other: true }, false, true, true],
+			[{ success: false, other: false }, false, false, true],
+			[{ success: false }, false, 'unknown', true],
+			[{ other: true }, 'unknown', true, 'unknown'],
+			[{ other: false }, false, 'unknown', 'unknown'],
+			[{}, 'unknown', 'unknown', 'unknown'],
+		] as const;
+		for (const [record, expectedAnd, expectedOr, expectedNot] of cases) {
+			expect(await Outcomes.evaluate(and, record)).toBe(expectedAnd);
+			expect(await Outcomes.evaluate(or, record)).toBe(expectedOr);
+			expect(await Outcomes.evaluate(not, record)).toBe(expectedNot);
 		}
 	});
 

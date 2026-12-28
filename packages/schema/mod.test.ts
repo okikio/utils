@@ -9,9 +9,8 @@ const PositiveInteger = {
 		version: 1,
 		vendor: 'test',
 		validate(value: unknown) {
-			return Number.isInteger(value) && Number(value) > 0
-				? { value: value as number }
-				: { issues: [{ message: 'Expected a positive integer.' }] };
+			if (Number.isInteger(value) && Number(value) > 0) return { value: value as number };
+			return { issues: [{ message: 'Expected a positive integer.' }] };
 		},
 	},
 } as const satisfies StandardSchemaV1<unknown, number>;

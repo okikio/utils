@@ -9,7 +9,7 @@
 	"dependencies": {
 		"@okikio/server": "workspace:*",
 		"@okikio/schema": "workspace:*",
-		"@modelcontextprotocol/server": "2.4.0",
-		"@modelcontextprotocol/client": "2.4.0"
+		"@modelcontextprotocol/server": "2.6.0",
+		"@modelcontextprotocol/client": "2.6.0"
 	}
 }

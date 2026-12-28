@@ -87,6 +87,7 @@ export async function readCgroup(root: string): Promise<{
 	]);
 	const anon = parseFlat(memory).get('anon');
 	const pressure = [parsePressure(cpuPressure), parsePressure(memoryPressure), parsePressure(ioPressure)];
+	const hasPressure = pressure.every((value) => value !== undefined);
 	return {
 		cpu: parseCpu(cpu),
 		memory: {
@@ -95,7 +96,7 @@ export async function readCgroup(root: string): Promise<{
 			currentBytes: counter(current?.trim()),
 		},
 		io: parseIo(io),
-		...(pressure.every((value) => value !== undefined)
+		...(hasPressure
 			? { pressure: { cpuSomeAvg10: pressure[0]!, memorySomeAvg10: pressure[1]!, ioSomeAvg10: pressure[2]! } }
 			: {}),
 	};

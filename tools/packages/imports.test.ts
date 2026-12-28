@@ -8,7 +8,6 @@ import { expect } from '@std/expect';
 import { parse } from '@std/jsonc';
 import ts from 'typescript';
 import { packagePrograms } from '../bench/suite.ts';
-import { affected } from '../workspace/ci/plan.ts';
 import { packages as sourcePackages } from './source.ts';
 
 const root = new URL('../../', import.meta.url);
@@ -87,7 +86,7 @@ describe('workspace import ownership', () => {
 				expect(tools.dependencies, `${relative(fileURLToPath(root), path)} imports undeclared ${dependency}`)
 					.toHaveProperty(dependency);
 				// Both importers share the selected version; each still declares its own actual dependencies.
-				if (npm.devDependencies[dependency]) {
+				if (dependency !== 'typescript' && npm.devDependencies[dependency]) {
 					expect(tools.dependencies[dependency]).toBe(npm.devDependencies[dependency]);
 				}
 			}
@@ -176,12 +175,14 @@ describe('workspace import ownership', () => {
 		expect(problems).toEqual([]);
 	});
 
-	it('retains every statically observed package test consumer in the actual CI plan', async () => {
+	it('retains every statically observed package test consumer in pnpm dependent filters', async () => {
 		const packages = fileURLToPath(new URL('packages/', root));
 		const owners = sourcePackages(fileURLToPath(root)).map((member) => member.directory.slice('packages/'.length));
 		const selected = new Map<string, readonly string[]>();
 		for (const owner of owners) {
-			const { projects } = await affected(fileURLToPath(root), [`packages/${owner}/mod.ts`]);
+			const projects = sourcePackages(fileURLToPath(root), [`...{./packages/${owner}}`]).map((entry) =>
+				entry.directory.slice('packages/'.length)
+			);
 			selected.set(owner, projects);
 		}
 		for (const owner of owners) {

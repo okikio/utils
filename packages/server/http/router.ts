@@ -88,7 +88,8 @@ export function routeKey(route: RoutePlanInput): string {
 /** Canonicalize a mount prefix so `/api` and `/api/` cannot claim the same subtree. */
 export function normalizeMountPath(path: string): string {
 	const normalized = normalizePath(path);
-	return normalized.length > 1 && normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
+	const trimSlash = normalized.length > 1 && normalized.endsWith('/');
+	return trimSlash ? normalized.slice(0, -1) : normalized;
 }
 
 /** Rewrite one URL relative to a matched mount while preserving query and origin. */
@@ -273,16 +274,8 @@ export function inspect(
 			}
 			comparisons++;
 			const a = plan.routes[left]!, b = plan.routes[right]!;
-			const method = a.kind === 'mount'
-				? b.kind === 'mount' ? 'GET' : b.method
-				: b.kind === 'mount' || a.method === b.method
-				? a.method
-				: [a.method, b.method].every((value) => value === 'HEAD' || value === 'GET')
-				? 'HEAD'
-				: undefined;
-			if (method === undefined) {
-				continue;
-			}
+			const method = sharedMethod(a, b);
+			if (method === undefined) continue;
 			const path = witness(a, b);
 			if (path === undefined) continue;
 			if (overlaps.length === options.maximumOverlaps) {
@@ -298,6 +291,14 @@ export function inspect(
 	return Object.freeze({ overlaps: Object.freeze(overlaps), comparisons, capped: false });
 }
 
+/** Pick a method both routes accept. A mount accepts any method and GET routes also match HEAD. */
+function sharedMethod(left: RoutePlanInput, right: RoutePlanInput): string | undefined {
+	if (left.kind === 'mount') return right.kind === 'mount' ? 'GET' : right.method;
+	if (right.kind === 'mount' || left.method === right.method) return left.method;
+	if ([left.method, right.method].every((value) => value === 'HEAD' || value === 'GET')) return 'HEAD';
+	return undefined;
+}
+
 /** Construct one intersection point for this router's literal/one-segment-parameter/prefix grammar. */
 function witness(left: RoutePlanInput, right: RoutePlanInput): string | undefined {
 	const a = routeParts(left.path), b = routeParts(right.path);
@@ -309,7 +310,9 @@ function witness(left: RoutePlanInput, right: RoutePlanInput): string | undefine
 		const literalX = x !== undefined && !(left.kind === 'route' && x.startsWith(':'));
 		const literalY = y !== undefined && !(right.kind === 'route' && y.startsWith(':'));
 		if (literalX && literalY && x !== y) return undefined;
-		parts.push(literalX ? x! : literalY ? y! : 'inspection');
+		if (literalX) parts.push(x);
+		else if (literalY) parts.push(y);
+		else parts.push('inspection');
 	}
 	return parts.length === 0 ? '/' : `/${parts.join('/')}`;
 }

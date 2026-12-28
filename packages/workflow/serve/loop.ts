@@ -48,11 +48,9 @@ export async function loop(input: LoopType): Promise<void> {
 		try {
 			const pass = await input.claim();
 			const due = await input.due();
-			delay = pass.started > 0
-				? 0
-				: pass.busy
-				? busyDelay()
-				: Math.min(input.pollIntervalMs, due === 0 ? input.recoveryDelay() : due ?? input.pollIntervalMs);
+			if (pass.started > 0) delay = 0;
+			else if (pass.busy) delay = busyDelay();
+			else delay = Math.min(input.pollIntervalMs, due === 0 ? input.recoveryDelay() : due ?? input.pollIntervalMs);
 			errors = 0;
 			input.succeeded();
 		} catch (error) {

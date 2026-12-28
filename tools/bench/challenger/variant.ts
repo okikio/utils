@@ -1,4 +1,5 @@
 /** Compare isolated source projections in eight alternating pairs; never edit either source tree. */
+import { argv, env as hostEnv, execPath } from 'node:process';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
@@ -12,7 +13,7 @@ import { challengerCandidates, challengerNames } from '#tools/bench/challenger/c
 import { compareChallengers } from '#tools/bench/challenger/compare.ts';
 import { measurements } from '#tools/bench/validate.ts';
 
-const args = process.argv.slice(2);
+const args = argv.slice(2);
 for (const value of args) {
 	if (
 		value.startsWith('--') &&
@@ -37,7 +38,7 @@ const workload = option('workload') ?? 'challenger-api';
 const output = resolve(positional[0]!);
 await mkdir(resolve(output, '..'), { recursive: true });
 await mkdir(output);
-const environment: NodeJS.ProcessEnv = { ...process.env, NODE_DISABLE_COLORS: '1', NO_COLOR: '1' };
+const environment: NodeJS.ProcessEnv = { ...hostEnv, NODE_DISABLE_COLORS: '1', NO_COLOR: '1' };
 delete environment.FORCE_COLOR;
 const rows = Object.fromEntries(
 	Object.keys(roots).map((
@@ -126,12 +127,10 @@ async function trial(variant: keyof typeof roots, index: number) {
 	const stdout = resolve(output, `${stem}.json`), stderr = resolve(output, `${stem}.stderr`);
 	const program = resolve(root, 'bench/http/challengers.bench.ts');
 	const flags = ['--json', `--order=${index}`, `--workload=${workload}`];
-	const launch = runtime === 'deno'
-		? ['run', '--no-check', '--v8-flags=--expose-gc', '-A', program, ...flags]
-		: runtime === 'node'
-		? ['--expose-gc', program, ...flags]
-		: [program, ...flags];
-	const child = spawn(runtime === 'node' ? process.execPath : runtime, launch, {
+	const launch = [program, ...flags];
+	if (runtime === 'deno') launch.unshift('run', '--no-check', '--v8-flags=--expose-gc', '-A');
+	else if (runtime === 'node') launch.unshift('--expose-gc');
+	const child = spawn(runtime === 'node' ? execPath : runtime, launch, {
 		cwd: root,
 		env: environment,
 		stdio: ['ignore', 'pipe', 'pipe'],

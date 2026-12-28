@@ -174,9 +174,10 @@ class Runtime<Value> {
 				await this.#ownerState.wait(acquisition.ctx);
 			}
 		} catch (error) {
-			const failure = acquisition?.timeout !== undefined && error instanceof context.ContextDeadlineExceededError
-				? new PoolAcquireTimeoutError(acquisition.timeout)
-				: error;
+			let failure = error;
+			if (acquisition?.timeout !== undefined && error instanceof context.ContextDeadlineExceededError) {
+				failure = new PoolAcquireTimeoutError(acquisition.timeout);
+			}
 			if (granted !== undefined) {
 				// A child cleanup can fail after a lease was prepared but before the
 				// caller receives it. Retire that unreachable value before rejecting.
@@ -204,7 +205,8 @@ class Runtime<Value> {
 				const slot = [...this.#ownerState.leased.keys(), ...this.#ownerState.reserved].find((slot) =>
 					Object.is(slot.value, target)
 				);
-				throw new PoolSelectionError(slot && !slot.retired ? 'busy' : 'missing');
+				const busy = slot && !slot.retired;
+				throw new PoolSelectionError(busy ? 'busy' : 'missing');
 			}
 			const slot = this.#ownerState.idle.splice(index, 1)[0]!.slot;
 			this.#ownerState.reserved.add(slot);

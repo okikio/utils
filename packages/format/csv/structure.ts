@@ -152,7 +152,8 @@ function scoreHeader(records: readonly (readonly string[])[], index: number): nu
 
 	// A final row cannot establish that it names following data. Keep a sole
 	// header usable, but avoid treating a trailing data record as a header.
-	const trailing = index > 0 && following.length === 0 ? 24 : 0;
+	const lastDataRow = index > 0 && following.length === 0;
+	const trailing = lastDataRow ? 24 : 0;
 	return textLike * 8 + consistent * 40 + uniqueness * 20 + Math.min(row.length, 40) - duplicates * 3 - nonHeader * 20 -
 		index * 2 - trailing;
 }

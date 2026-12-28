@@ -304,10 +304,10 @@ export function registerCases() {
 				nextCursor: 'next',
 			}, {
 				url: '/widgets',
-				link: ({ relation, generated }) =>
-					relation === 'next' && generated
-						? `/signed?target=${encodeURIComponent(generated.pathname + generated.search)}`
-						: undefined,
+				link: ({ relation, generated }) => {
+					if (relation !== 'next' || !generated) return;
+					return `/signed?target=${encodeURIComponent(generated.pathname + generated.search)}`;
+				},
 			});
 			const links = (response.finalize(logical).body as { links: response.PaginationLinks }).links;
 			expect(links.next).toContain('/signed?target=');

@@ -137,9 +137,8 @@ try {
 		} catch (error) {
 			const conflict = error instanceof workflow.ExecutionError && error.code === 'admission_conflict';
 			const invalid = error instanceof schemaCore.SchemaValidationError || error instanceof SyntaxError;
-			response.writeHead(conflict ? 409 : invalid ? 400 : 503).end(
-				conflict ? 'Command key conflicts' : 'Request failed',
-			);
+			if (conflict) response.writeHead(409).end('Command key conflicts');
+			else response.writeHead(invalid ? 400 : 503).end('Request failed');
 		}
 	});
 	server.requestTimeout = 5000;

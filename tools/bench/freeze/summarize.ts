@@ -1,4 +1,5 @@
 /** Summarize independent process runs without treating batch averages as service tails. */
+import { argv } from 'node:process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,7 +81,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const directory = resolve(root, '.tmp/artifacts/bench/freeze');
 const inventorySha256 = digest(await readFile(resolve(directory, 'inventory.json')));
 /** Explicit files allow a local rerun to be summarized without mixing it with archived measurements. */
-const requested = process.argv.slice(2);
+const requested = argv.slice(2);
 /** Default discovery accepts completed runtime sample names and excludes summaries or unrelated JSON. */
 const paths = requested.length > 0 ? requested.map((path) => resolve(path)) : (await readdir(directory))
 	.filter((name) => /^(?:node|deno|bun)-\d+\.json$/.test(name))
@@ -157,11 +158,10 @@ for (const path of paths) {
 	}
 	receipts.push({ path: basename(path), bytes: bytes.length, sha256: digest(bytes), inventorySha256 });
 	/** Deno and Bun expose Node compatibility versions, so prefer their native runtime identity. */
-	const runtime = data.environment.deno
-		? `Deno ${data.environment.deno.deno}`
-		: data.environment.bun
-		? `Bun ${data.environment.bun}`
-		: `Node ${data.environment.node}`;
+	let runtime;
+	if (data.environment.deno) runtime = `Deno ${data.environment.deno.deno}`;
+	else if (data.environment.bun) runtime = `Bun ${data.environment.bun}`;
+	else runtime = `Node ${data.environment.node}`;
 	runs.push({ path: basename(path), runtime, ...data });
 }
 

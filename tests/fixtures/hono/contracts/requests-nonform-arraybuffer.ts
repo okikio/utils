@@ -136,7 +136,7 @@ export const cases: readonly RequestCaseType[] = [
 			'parsed': {},
 			'view': {
 				'text': '{"event":"push"}',
-				'type': nativeRequestMetadata.jsonBlobType,
+				'type': nativeRequestMetadata.jsonBodyType,
 			},
 		},
 		'body': '{"event":"push"}',

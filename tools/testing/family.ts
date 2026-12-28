@@ -48,11 +48,6 @@ function resource(path: string): string | undefined {
 	return Resource.exec(path)?.[1];
 }
 
-/** Return true for container tests that also drive Playwright browsers. Only a CI shard that runs one installs the engines. */
-export function usesBrowser(path: string): boolean {
-	return resource(path) === 'browser';
-}
-
 /** Classify a test by its owned capability. Every new ordinary test defaults to every portable runtime. */
 export function classify(path: string): TestFile {
 	if (/(?:^|\.)types\.test\.ts$/u.test(path) || /\/types\.test\.ts$/u.test(path)) {

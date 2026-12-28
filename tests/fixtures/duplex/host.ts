@@ -165,10 +165,10 @@ const server = createServer(async (incoming, outgoing) => {
 			headers,
 			signal: disconnected.signal,
 			duplex: 'half',
-			...(['GET', 'HEAD'].includes(incoming.method ?? 'GET')
-				? {}
-				: { body: Readable.toWeb(incoming) as ReadableStream<Uint8Array> }),
 		};
+		if (!['GET', 'HEAD'].includes(incoming.method ?? 'GET')) {
+			options.body = Readable.toWeb(incoming) as ReadableStream<Uint8Array>;
+		}
 		const response = await route(new Request(`http://fixture${incoming.url}`, options));
 		outgoing.writeHead(response.status, Object.fromEntries(response.headers));
 		outgoing.flushHeaders();

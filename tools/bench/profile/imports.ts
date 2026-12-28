@@ -1,3 +1,4 @@
+import { env as hostEnv } from 'node:process';
 import { spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -8,7 +9,7 @@ import type { ExitType, ResponseType } from './types.ts';
 /** Absolute checkout owner for source inputs; installed consumers must live outside it. */
 export const root = fileURLToPath(new URL('../../../', import.meta.url));
 /** Child-only color policy keeps native diagnostic output machine-readable. */
-export const policy = { ...process.env, NODE_DISABLE_COLORS: '1', NO_COLOR: '1', FORCE_COLOR: '0' };
+export const policy = { ...hostEnv, NODE_DISABLE_COLORS: '1', NO_COLOR: '1', FORCE_COLOR: '0' };
 
 /** Start sampling before resuming the actual fixture's initial script pause; earlier native startup is outside this scope. */
 async function inspectedImport(args: string[], directory: string, timeoutMs: number) {

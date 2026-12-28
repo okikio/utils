@@ -31,9 +31,8 @@ export function wireSchema<Fields extends QueryFields>(
 	}
 	for (const [fieldName, operators] of Object.entries(definition.filters)) {
 		const fieldDefinition = definition.fields[fieldName]!;
-		const fieldSchema = (operators ?? []).some((operator) => operator.value === 'one')
-			? fieldProjection(fieldDefinition, fieldName, 'input', target)
-			: {};
+		const takesSingleValue = (operators ?? []).some((operator) => operator.value === 'one');
+		const fieldSchema = takesSingleValue ? fieldProjection(fieldDefinition, fieldName, 'input', target) : {};
 		if (schemaResources(fieldSchema).linked) {
 			// OpenAPI copies each parameter schema into its own location. A local
 			// definition or repeated resource ID cannot retain its scope there.
@@ -48,10 +47,9 @@ export function wireSchema<Fields extends QueryFields>(
 		);
 		if (implicit.length > 0) {
 			const acceptsValue = implicit.some((operator) => operator.name === 'eq');
-			const keywords = [
-				...(implicit.some((operator) => operator.name === 'isNull') ? ['null'] : []),
-				...(implicit.some((operator) => operator.name === 'isNotNull') ? ['not_null'] : []),
-			];
+			const keywords: string[] = [];
+			if (implicit.some((operator) => operator.name === 'isNull')) keywords.push('null');
+			if (implicit.some((operator) => operator.name === 'isNotNull')) keywords.push('not_null');
 			let schema: Readonly<Record<string, unknown>>;
 			if (acceptsValue && keywords.length > 0) {
 				schema = Object.freeze({

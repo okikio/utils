@@ -67,12 +67,23 @@ const result = await jobs.transaction(
 );
 ```
 
-Use `jobs.submit` alone when the worker can do all the writing. Here the inbox
-needs the receipt immediately. `tx` lets your save function write it on the same
-connection that `submit` uses to queue the job. The store opens and closes the
-transaction. `submit` inherits the scope and key. After the commit, use
-`jobs.watch(result.job, { signal })` for progress or `jobs.wait(ReadReceipt, result.job, { signal })`
-for the worker's result.
+`tx` lets your save function write the receipt on the same connection that
+`submit` uses to queue the job. The store opens and closes the transaction.
+`submit` inherits the scope and key.
+
+Imagine the worker is offline. The upload still succeeds. Once PostgreSQL commits,
+the inbox can show the receipt as queued. The callback returned a receipt ID and
+a job reference. Only the worker can supply the extracted total, possibly much later.
+
+| What the caller needs | What to do after the commit |
+| --- | --- |
+| Acknowledge the upload | Return `result`. The worker can pick up the job after the request ends. |
+| Display progress | Subscribe to `jobs.watch(result.job, { signal })`. A worker that reports no progress can finish without a single update. |
+| Use the extracted data | Call `await jobs.wait(ReadReceipt, result.job, { signal })`. It returns the saved output or rejects if the job failed, was cancelled or is blocked. |
+
+Choose either observation independently. A later request can use the saved job
+reference even if the worker already finished. Stopping observation leaves the
+job running. A worker failure after commit leaves the receipt in the inbox.
 
 Await every write and let errors escape. A rejected callback or submission rolls
 back both writes, even if you catch the submission error inside the callback.

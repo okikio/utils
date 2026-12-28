@@ -47,7 +47,10 @@ describe('restart supervision without replay', () => {
 		const second = generation();
 		let attempts = 0;
 		let commits = 0;
-		const lifecycle = supervisor.create(owner, () => ++attempts === 1 ? first.worker : second.worker, options);
+		const lifecycle = supervisor.create(owner, () => {
+			attempts++;
+			return attempts === 1 ? first.worker : second.worker;
+		}, options);
 		const events: string[] = [];
 		const subscription = lifecycle.events.subscribe((event) => events.push(event.status));
 		await lifecycle.ready;

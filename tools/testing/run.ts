@@ -6,7 +6,8 @@ import { finished } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { relative, resolve, sep } from 'node:path';
 import process from 'node:process';
-import { denoTargets, discover, select, supports } from '#tools/testing/discover.ts';
+import { parseArgs } from 'node:util';
+import { denoTargets, discover, select, shard, supports } from '#tools/testing/discover.ts';
 import type { Runtime, TestFile } from '#tools/testing/discover.ts';
 
 const Root = fileURLToPath(new URL('../../', import.meta.url));
@@ -14,6 +15,7 @@ const Root = fileURLToPath(new URL('../../', import.meta.url));
 const Help = `Usage: run.ts <deno|node|bun|postgres|containers|interop|soak|docs|list|check> [file-or-directory ...]
        run.ts comparisons <deno|node|bun> [file-or-directory ...]
 
+Deno and Node accept --shard=INDEX/COUNT after the command. Example: deno --shard=1/2 packages/context.
 Source tests use one discovered file set with declared host/resource requirements.
 Postgres requires UTILS_TEST_DATABASE_URL for a disposable database.
 Containers owns Docker fixtures. Interop starts every compatible server in Docker. Soak owns opt-in multi-hour Docker runs. Docs compiles runnable examples with Deno.
@@ -47,12 +49,14 @@ async function execute(
 		timeout: 5000,
 		maxBuffer: 64 * 1024,
 	});
+	const sharded = args.some((arg) => arg.startsWith('--shard=') || arg.startsWith('--test-shard='));
 	const report = {
 		status: 'running',
 		startedAt,
 		runtime: { executable: binary, version: version.stdout?.trim() ?? '', versionExitCode: version.status },
 		arguments: args,
-		files: selection,
+		// The runtime chooses which candidates ran. Do not claim every candidate was executed.
+		...(sharded ? { candidates: selection, shard: args.find((arg) => arg.includes('shard=')) } : { files: selection }),
 		log: `${name}.log`,
 	};
 	const receipt = new URL(`${name}.json`, reports);
@@ -85,13 +89,14 @@ async function execute(
 	log.end();
 	await saved;
 	const error = result.error ?? logError;
+	const passed = result.code === 0 && error === undefined && result.signal === null;
 	await writeFile(
 		receipt,
 		`${
 			JSON.stringify(
 				{
 					...report,
-					status: result.code === 0 && error === undefined && result.signal === null ? 'passed' : 'failed',
+					status: passed ? 'passed' : 'failed',
 					exitCode: result.code,
 					signal: result.signal,
 					elapsedMs: performance.now() - started,
@@ -142,12 +147,22 @@ function runtime(value: string | undefined): value is Runtime {
 }
 
 if (import.meta.main) {
-	const [command, ...filters] = process.argv.slice(2);
+	const [command, ...args] = process.argv.slice(2);
 	if (command === '--help' || command === '-h' || command === undefined) {
 		console.log(Help);
 		if (command === undefined) process.exitCode = 2;
 	} else {
-		const host = command === 'comparisons' ? filters.shift() : runtime(command) ? command : undefined;
+		const { values, positionals: filters } = parseArgs({
+			args,
+			allowPositionals: true,
+			options: { shard: { type: 'string' } },
+		});
+		if (values.shard !== undefined && command !== 'node' && command !== 'deno') {
+			throw new TypeError('Choose deno or node for --shard.');
+		}
+		let host;
+		if (command === 'comparisons') host = filters.shift();
+		else if (runtime(command)) host = command;
 		if (command === 'comparisons' && !runtime(host)) throw new TypeError('Comparisons requires deno, node or bun.');
 		// Package scripts run from their own directory. Keep the native working-directory contract,
 		// then use repository-relative paths only for resource classification and retained receipts.
@@ -172,15 +187,21 @@ if (import.meta.main) {
 			console.log(
 				`${command}: ${selected.length} discovered test files. Type fixtures and other resource owners are separate tasks.`,
 			);
+			const proxy = 'packages/runtime/deno/proxy.network.test.ts';
+			const count = selected.filter((file) => file.path !== proxy).length;
+			const part = shard(command, values.shard, count);
+			const flags = part.flag ? [part.flag] : [];
 			const label = command === 'comparisons' ? `comparisons-${host}` : command;
 			if (host === 'deno' || command === 'docs') {
-				const proxy = 'packages/runtime/deno/proxy.network.test.ts';
 				const ordinary = selected.filter((file) => file.path !== proxy).map((file) => file.path);
 				const args = ['test', '--frozen', '--unstable-worker-options', ...DenoPermissions];
 				const targets = command === 'deno' ? denoTargets(files, ordinary, selectors) : ordinary;
-				if (ordinary.length) await execute(process.env.DENO_BIN ?? 'deno', [...args, ...targets], label, ordinary);
-				if (selected.some((file) => file.path === proxy)) {
-					// This fixture explicitly selects its local SOCKS server. Inherited proxy bypass would change its contract.
+				if (ordinary.length) {
+					await execute(process.env.DENO_BIN ?? 'deno', [...args, ...flags, ...targets], label, ordinary);
+				}
+				if (part.first && selected.some((file) => file.path === proxy)) {
+					// This single file must never receive --shard. Deno can otherwise report success with zero tests.
+					// Inherited proxy bypass would also change its contract.
 					await execute(process.env.DENO_BIN ?? 'deno', [...args, proxy], label, [proxy], {
 						NO_PROXY: '',
 						no_proxy: '',
@@ -203,6 +224,7 @@ if (import.meta.main) {
 					selected.map((file) => file.path),
 				);
 			} else {
+				const longRunning = command === 'soak' || command === 'interop';
 				await execute(
 					process.env.UTILS_TEST_NODE ?? 'node',
 					[
@@ -211,7 +233,8 @@ if (import.meta.main) {
 						'--import',
 						'./packages/dispose/polyfill.ts',
 						'--test',
-						command === 'soak' || command === 'interop' ? '--test-timeout=90000000' : '--test-timeout=300000',
+						...flags,
+						longRunning ? '--test-timeout=90000000' : '--test-timeout=300000',
 						`--test-concurrency=${host === 'node' ? 4 : 1}`,
 						...selected.map((file) => file.path),
 					],

@@ -6,7 +6,9 @@ const ItemSchema: StandardSchemaV1<unknown, { readonly id: string }> = {
 		version: 1,
 		vendor: 'test',
 		validate(value) {
-			return typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string'
+			const hasStringId = typeof value === 'object' && value !== null &&
+				typeof (value as { id?: unknown }).id === 'string';
+			return hasStringId
 				? { value: Object.freeze({ id: (value as { id: string }).id }) }
 				: { issues: [{ message: 'Expected an item.' }] };
 		},

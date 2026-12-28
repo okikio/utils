@@ -1,4 +1,6 @@
 /** Profile actual fresh import children; diagnostic CPU samples are separate from benchmark wall-time estimates. */
+import { argv, execPath, version as hostVersion } from 'node:process';
+import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
@@ -208,7 +210,7 @@ async function record(
 			...(entry.module === undefined ? [] : [entry.module]),
 		];
 	} else {
-		command = process.execPath;
+		command = execPath;
 		cwd = consumer;
 		const expression =
 			'const value = process.argv[1] ? await import(process.argv[1]) : {}; process.stdout.write(JSON.stringify(Object.keys(value).length) + "\\n");';
@@ -264,7 +266,7 @@ async function record(
 
 /** Collect startup measurements for the selected runtime and workload. */
 export async function main() {
-	const arguments_ = process.argv.slice(2);
+	const arguments_ = argv.slice(2);
 	const value = (name: string) =>
 		arguments_.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
 	const section = value('section') ?? 'all', match = value('match');
@@ -286,7 +288,7 @@ export async function main() {
 	} = {
 		status: 'running',
 		startedAt: new Date().toISOString(),
-		controller: process.version,
+		controller: hostVersion,
 		samplingIntervalUs: 100,
 		scope:
 			'Actual fresh-child JavaScript import profiles. Each completed case scope defines its authoritative capture boundary: native CLI profiling or an initial-script inspector pause. Sampling perturbs elapsed time; these are not benchmark speed estimates. OS and dependency caches may be warm.',
@@ -305,7 +307,7 @@ export async function main() {
 		metadata.consumer = consumer;
 		metadata.inputs = await identity(consumer);
 		for (
-			const [name, command, args] of [['deno', 'deno', ['--version']], ['node', process.execPath, [
+			const [name, command, args] of [['deno', 'deno', ['--version']], ['node', execPath, [
 				'--version',
 			]]] as const
 		) {
@@ -365,5 +367,5 @@ export async function main() {
 	}
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+if (argv[1] !== undefined && resolve(argv[1]) === fileURLToPath(import.meta.url)) await main();
 export { policy, root } from './imports.ts';

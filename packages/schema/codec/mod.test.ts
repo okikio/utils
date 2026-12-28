@@ -25,11 +25,17 @@ function transform<Input, Output>(
 const DateCodec = codec.define({
 	decode: transform<string, Date>(
 		'date-decode',
-		(value) => typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value) : undefined,
+		(value) => {
+			if (typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value);
+			return undefined;
+		},
 	),
 	encode: transform<Date, string>(
 		'date-encode',
-		(value) => value instanceof Date && !Number.isNaN(value.valueOf()) ? value.toISOString() : undefined,
+		(value) => {
+			if (value instanceof Date && !Number.isNaN(value.valueOf())) return value.toISOString();
+			return undefined;
+		},
 	),
 });
 

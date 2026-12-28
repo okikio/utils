@@ -110,23 +110,20 @@ export async function explain(
 	}
 	check(ctx);
 	const normalized = parseDecisions(answers, definitions.length, (message) => new EntitlementDecisionError(message));
-	const entries = Object.freeze(normalized.map((decision, index): ExplanationEntryType =>
-		Object.freeze({
-			definition: definitions[index]!,
-			status: 'error' in decision ? 'fault' : decision.allowed ? 'allowed' : 'denied',
-			...(!('error' in decision) && details && maximumReasonLength > 0 && decision.reason !== undefined
-				? { reason: decision.reason.slice(0, maximumReasonLength) }
-				: {}),
-		})
-	));
-	return Object.freeze({
-		status: entries.some((entry) => entry.status === 'fault')
-			? 'fault'
-			: entries.some((entry) => entry.status === 'denied')
-			? 'denied'
-			: 'allowed',
-		entries,
-	});
+	const entries = Object.freeze(normalized.map((decision, index): ExplanationEntryType => {
+		const definition = definitions[index]!;
+		if ('error' in decision) return Object.freeze({ definition, status: 'fault' });
+		const showReason = details && maximumReasonLength > 0 && decision.reason !== undefined;
+		return Object.freeze({
+			definition,
+			status: decision.allowed ? 'allowed' : 'denied',
+			...(showReason ? { reason: decision.reason.slice(0, maximumReasonLength) } : {}),
+		});
+	}));
+	let status: ExplanationType['status'] = 'allowed';
+	if (entries.some((entry) => entry.status === 'fault')) status = 'fault';
+	else if (entries.some((entry) => entry.status === 'denied')) status = 'denied';
+	return Object.freeze({ status, entries });
 }
 
 /**

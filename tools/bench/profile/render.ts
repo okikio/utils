@@ -1,3 +1,4 @@
+import { argv } from 'node:process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import type { ProfileType } from './types.ts';
@@ -12,7 +13,7 @@ type BranchType = {
 	children: Map<string, BranchType>;
 };
 import { profileReceipt } from '#tools/bench/profile/startup.ts';
-const folder = process.argv[2];
+const folder = argv[2];
 if (folder === undefined) throw new TypeError('Provide a profile directory.');
 const escape = (value: unknown) =>
 	String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -98,17 +99,12 @@ for (const name of await readdir(folder)) {
 	const fragments: string[] = [];
 	const draw = (branch: BranchType, x: number, y: number, w: number): void => {
 		const percent = (branch.total / tree.total * 100).toFixed(2);
-		const color = branch.name === '(garbage collector)'
-			? '#d884b3'
-			: branch.url.includes('/packages/server/gateway/')
-			? '#f5a35c'
-			: branch.url.includes('/packages/server/service/')
-			? '#ffd270'
-			: branch.url.includes('node_modules')
-			? '#8dc7e8'
-			: branch.url.includes('ext:')
-			? '#95cc9c'
-			: '#e7bc8f';
+		let color = '#e7bc8f';
+		if (branch.name === '(garbage collector)') color = '#d884b3';
+		else if (branch.url.includes('/packages/server/gateway/')) color = '#f5a35c';
+		else if (branch.url.includes('/packages/server/service/')) color = '#ffd270';
+		else if (branch.url.includes('node_modules')) color = '#8dc7e8';
+		else if (branch.url.includes('ext:')) color = '#95cc9c';
 		fragments.push(
 			`<g class="frame" onclick="zoom(this)" data-x="${x}" data-w="${w}"><title>${
 				escape(branch.name)

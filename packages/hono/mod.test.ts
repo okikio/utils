@@ -15,9 +15,10 @@ const Message = response.ok({
 		version: 1 as const,
 		vendor: 'test',
 		validate(value: unknown) {
-			return typeof value === 'object' && value !== null && typeof (value as { message?: unknown }).message === 'string'
-				? { value }
-				: { issues: [{ message: 'Expected message.' }] };
+			if (typeof value === 'object' && value !== null && typeof (value as { message?: unknown }).message === 'string') {
+				return { value };
+			}
+			return { issues: [{ message: 'Expected message.' }] };
 		},
 	},
 }, { id: 'hono:message', description: 'Hono adapter test response.' });
@@ -27,9 +28,10 @@ const ItemParams = {
 		version: 1 as const,
 		vendor: 'test',
 		validate(value: unknown) {
-			return typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string'
-				? { value }
-				: { issues: [{ message: 'Expected item parameters.' }] };
+			if (typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string') {
+				return { value };
+			}
+			return { issues: [{ message: 'Expected item parameters.' }] };
 		},
 	},
 };

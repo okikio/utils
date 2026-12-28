@@ -136,11 +136,13 @@ function normalizeFilter<Fields extends QueryFields>(
 	}
 	if (value.kind === 'not') {
 		const child = normalizeFilter(value.filter, limits);
-		return !isFilter(child) && child.kind === 'not' ? child.filter : Object.freeze({ kind: 'not', filter: child });
+		if (!isFilter(child) && child.kind === 'not') return child.filter;
+		return Object.freeze({ kind: 'not', filter: child });
 	}
 	const children = value.filters.flatMap((child) => {
 		const result = normalizeFilter(child, limits);
-		return !isFilter(result) && result.kind === value.kind ? result.filters : [result];
+		if (!isFilter(result) && result.kind === value.kind) return result.filters;
+		return [result];
 	});
 	const unique = new Map(children.map((child) => [expressionKey(child, limits), child]));
 	const filters = Object.freeze([...unique].sort(([a], [b]) => compare(a, b)).map(([, child]) => child));
@@ -167,5 +169,6 @@ function expressionKey<Fields extends QueryFields>(
 
 /** Compare canonical text by code units, independent of machine locale. */
 function compare(a: string, b: string): number {
-	return a < b ? -1 : a > b ? 1 : 0;
+	if (a < b) return -1;
+	return a > b ? 1 : 0;
 }

@@ -358,7 +358,8 @@ export async function explain(
 		}
 		const definition = result.leaves[entry.index]!.definition;
 		const decision = result.decisions[entry.index]!;
-		const reason = options.details && 'reason' in decision ? decision.reason : undefined;
+		const showReason = options.details && 'reason' in decision;
+		const reason = showReason ? decision.reason : undefined;
 		return Object.freeze({
 			kind: 'permission',
 			outcome: state,

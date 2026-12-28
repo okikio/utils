@@ -245,11 +245,10 @@ export async function parseFilters<Fields extends QueryFields>(
 		for (const raw of values) {
 			const tagged = isTagged(raw);
 			const alias = explicit?.toLowerCase();
-			const operatorName = explicit === undefined
-				? tagged ? 'eq' : implicitOperator(raw)
-				: alias !== undefined && Object.hasOwn(operatorAliases, alias)
-				? operatorAliases[alias]!
-				: explicit as QueryOperatorName;
+			let operatorName: QueryOperatorName;
+			if (explicit === undefined) operatorName = tagged ? 'eq' : implicitOperator(raw);
+			else if (alias !== undefined && Object.hasOwn(operatorAliases, alias)) operatorName = operatorAliases[alias]!;
+			else operatorName = explicit as QueryOperatorName;
 			const operator = (definition.filters[fieldName] ?? []).find((candidate) => candidate.name === operatorName);
 			if (operator === undefined) {
 				issues.push(
@@ -273,9 +272,8 @@ export async function parseFilters<Fields extends QueryFields>(
 				issues.push(issue('invalid-value', 'Malformed or oversized typed filter value.', path));
 				continue;
 			}
-			const effective = explicit === undefined && (operatorName === 'isNull' || operatorName === 'isNotNull')
-				? undefined
-				: decoded;
+			const implicitNullCheck = explicit === undefined && (operatorName === 'isNull' || operatorName === 'isNotNull');
+			const effective = implicitNullCheck ? undefined : decoded;
 			const parsed = await parseOperatorValue(
 				definition.fields[fieldName]!.schema,
 				operator,
@@ -331,11 +329,10 @@ export async function parseOperatorValue<Fields extends QueryFields>(
 			return { accepted: false, hasValue: true };
 		}
 	}
-	const values = operator.value === 'one'
-		? raw === undefined ? [] : [raw]
-		: typed
-		? Array.isArray(raw) ? raw : [raw]
-		: listValues(raw);
+	let values: readonly unknown[];
+	if (operator.value === 'one') values = raw === undefined ? [] : [raw];
+	else if (typed) values = Array.isArray(raw) ? raw : [raw];
+	else values = listValues(raw);
 	if (values.length > definition.maximumValuesPerFilter) {
 		issues.push(issue(
 			'too-many-filter-values',
@@ -376,9 +373,10 @@ export async function parseOperatorValue<Fields extends QueryFields>(
 		const validation = await schema['~standard'].validate(copied);
 		if (validation.issues) {
 			for (const schemaIssue of validation.issues) {
-				const issuePath = (schemaIssue.path ?? []).map((segment) =>
-					typeof segment === 'object' && segment !== null && 'key' in segment ? segment.key : segment as PropertyKey
-				);
+				const issuePath = (schemaIssue.path ?? []).map((segment) => {
+					if (typeof segment === 'object' && segment !== null && 'key' in segment) return segment.key;
+					return segment as PropertyKey;
+				});
 				issues.push(issue('invalid-value', schemaIssue.message, [...path, ...issuePath]));
 			}
 		} else {

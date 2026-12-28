@@ -86,13 +86,10 @@ export class LiveCollection implements ResourceCollection {
 		}[] = [];
 		for (const definition of this.#implementationByDefinition.keys()) {
 			if (resources.length === maximum) break;
-			const state = this.#state === 'disposed'
-				? 'closed'
-				: this.#values.has(definition)
-				? this.#state === 'disposing' ? 'releasing' : 'ready'
-				: this.#acquisitions.has(definition)
-				? 'acquiring'
-				: 'configured';
+			let state: (typeof resources)[number]['state'];
+			if (this.#state === 'disposed') state = 'closed';
+			else if (this.#values.has(definition)) state = this.#state === 'disposing' ? 'releasing' : 'ready';
+			else state = this.#acquisitions.has(definition) ? 'acquiring' : 'configured';
 			resources.push(Object.freeze({ id: definition.id, state }));
 		}
 		return Object.freeze({

@@ -38,7 +38,8 @@ describe('real Worker and process cancellation receipts', () => {
 					expect(settled).toBe(false);
 					expect(provider.stats().leased).toBe(1);
 					const outcome = await result;
-					expect(outcome.type).toBe(mode === 'cancel' || mode === 'success' ? 'cancelled' : 'lost');
+					const cancelled = mode === 'cancel' || mode === 'success';
+					expect(outcome.type).toBe(cancelled ? 'cancelled' : 'lost');
 					expect(provider.stats().leased).toBe(0);
 					// A fault must retire the physical host rather than return it to the idle pool.
 					if (outcome.type === 'lost') expect(provider.stats().idle).toBe(0);

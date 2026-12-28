@@ -306,15 +306,10 @@ export async function parseStream(input: {
 		await source.prepare();
 		const contentType = input.contentType?.toLowerCase() ?? '';
 		const prefix = source.prefixText();
-		const mode = isTextSource(input.url, contentType)
-			? 'text'
-			: isXmlSource(input.url, contentType)
-			? 'xml'
-			: prefix.trimStart().startsWith('<')
-			? 'xml'
-			: 'text';
-		if (mode === 'text') format = 'text';
-		if (mode === 'text') {
+		const text = isTextSource(input.url, contentType) ||
+			(!isXmlSource(input.url, contentType) && !prefix.trimStart().startsWith('<'));
+		if (text) {
+			format = 'text';
 			await parseTextStream(source.iterate(), input.policy ?? 'lenient', report, accept);
 		} else {
 			const collector = new SitemapXmlCollector(input.policy ?? 'lenient', () => undefined);

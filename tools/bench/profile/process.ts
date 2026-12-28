@@ -1,4 +1,5 @@
 /** Profile the actual finite READY child, not the parent process orchestration. */
+import process from 'node:process';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -359,7 +360,10 @@ async function record(variant: string) {
 			if (parsed.errors.length > 0) throw new Error('Inspector eval source could not be parsed.');
 			return JSON.stringify(
 				parsed.program,
-				(key, value) => ['start', 'end', 'raw', 'loc', 'range'].includes(key) ? undefined : value,
+				(key, value) => {
+					if (['start', 'end', 'raw', 'loc', 'range'].includes(key)) return undefined;
+					return value;
+				},
 			);
 		};
 		if (typeof sourceReceipt.scriptSource !== 'string' || semantic(sourceReceipt.scriptSource) !== semantic(program)) {
@@ -472,7 +476,8 @@ try {
 	if (JSON.stringify(metadata.inputs) !== JSON.stringify(metadata.inputsAfter)) {
 		throw new Error('Process profile source inputs changed.');
 	}
-	metadata.status = metadata.completed.every((row) => row.status === 'pass') ? 'pass' : 'incomplete';
+	const passed = metadata.completed.every((row) => row.status === 'pass');
+	metadata.status = passed ? 'pass' : 'incomplete';
 	console.log(
 		JSON.stringify({
 			status: metadata.status,

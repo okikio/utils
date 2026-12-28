@@ -13,9 +13,31 @@ its requests and leaves saved work and the caller's pool intact.
 ### `Options`
 
 ```ts
-interface Options<Input extends Contract, Output extends Contract> {
-  readonly onObserverError?: (error: unknown) => void | PromiseLike<void>;
+interface Options<Input extends Contract, Output extends Contract>
+  extends QueueOptions<Input, Output> {
   readonly database: Pool | Database;
+}
+```
+
+One persistent queue's authored payloads and shared admission policy.
+
+- `database` — Borrowed Postgres.js pool or database port. The application opens and closes it.
+
+### `PolicyConflictError`
+
+```ts
+declare class PolicyConflictError {}
+```
+
+Hosts disagree about the contract or limits already registered for a queue.
+
+- `namespace` — The namespace of this policy conflict error.
+
+### `QueueOptions`
+
+```ts
+interface QueueOptions<Input extends Contract, Output extends Contract> {
+  readonly onObserverError?: (error: unknown) => void | PromiseLike<void>;
   readonly namespace: string;
   readonly contract: string;
   readonly input: Input;
@@ -28,10 +50,9 @@ interface Options<Input extends Contract, Output extends Contract> {
 }
 ```
 
-One persistent queue's authored payloads and shared admission policy.
+One persistent queue's authored payloads and shared admission policy, without its database.
 
 - `onObserverError` — Receive local subscriber callback failures without failing committed work.
-- `database` — Borrowed Postgres.js pool or database port. The application opens and closes it.
 - `namespace` — Isolated queue identity. Use separate namespaces for independently governed queues.
 - `contract` — Explicit payload contract revision. Every host using this namespace must agree.
 - `input` — Application values are encoded on add and decoded when claimed.
@@ -41,16 +62,6 @@ One persistent queue's authored payloads and shared admission policy.
 - `pollMilliseconds` — Poll interval in whole milliseconds, from 1 through 60,000. Defaults to 100.
 - `maximumBytes` — Encoded UTF-8 budget for each input, output, or failure, from 1 through 16 MiB. Defaults to 1 MiB.
 - `maximumWaiters` — Maximum local waiting operations. Defaults to 1,000; excess waits reject before polling.
-
-### `PolicyConflictError`
-
-```ts
-declare class PolicyConflictError {}
-```
-
-Hosts disagree about the contract or limits already registered for a queue.
-
-- `namespace` — The namespace of this policy conflict error.
 
 ### `migrate`
 

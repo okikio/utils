@@ -108,13 +108,13 @@ export async function evaluate<Fields extends QueryFields>(
 		const children: Prepared[] = [];
 		for (let index = 0; index < items.length; index++) {
 			const descriptor = Object.getOwnPropertyDescriptor(items, String(index));
-			children.push(
-				descriptor === undefined || !('value' in descriptor)
-					? { kind: 'unknown' }
-					: prepare(node.filter, collection.selection, descriptor.value, [...budgets, {
-						remaining: collection.selection.maximumCollectionItems,
-					}]),
-			);
+			if (descriptor === undefined || !('value' in descriptor)) {
+				children.push({ kind: 'unknown' });
+				continue;
+			}
+			children.push(prepare(node.filter, collection.selection, descriptor.value, [...budgets, {
+				remaining: collection.selection.maximumCollectionItems,
+			}]));
 		}
 		return { kind: 'collection', operator: node.operator, children };
 	}
@@ -136,6 +136,7 @@ export async function evaluate<Fields extends QueryFields>(
 				: 'unknown';
 		}
 		if (node.kind === 'not') return negate(await compare(node.child));
+		const none = node.kind === 'collection' && node.operator === 'none';
 		const every = node.kind === 'all' || (node.kind === 'collection' && node.operator === 'every');
 		let unknown = false;
 		for (const child of node.children) {
@@ -143,11 +144,11 @@ export async function evaluate<Fields extends QueryFields>(
 			if (result === 'unknown') unknown = true;
 			else if (result !== every) {
 				const answer = !every;
-				return node.kind === 'collection' && node.operator === 'none' ? negate(answer) : answer;
+				return none ? negate(answer) : answer;
 			}
 		}
 		const result = unknown ? 'unknown' : every;
-		return node.kind === 'collection' && node.operator === 'none' ? negate(result) : result;
+		return none ? negate(result) : result;
 	}
 }
 
@@ -191,7 +192,10 @@ function scalar(operator: QueryOperatorName, actual: unknown, expected: unknown,
 	if (operator === 'gt' || operator === 'gte' || operator === 'lt' || operator === 'lte') {
 		const order = ordered(actual, expected);
 		if (order === undefined) return 'unknown';
-		return operator === 'gt' ? order > 0 : operator === 'gte' ? order >= 0 : operator === 'lt' ? order < 0 : order <= 0;
+		if (operator === 'gt') return order > 0;
+		if (operator === 'gte') return order >= 0;
+		if (operator === 'lt') return order < 0;
+		return order <= 0;
 	}
 	if (typeof actual !== 'string' || typeof expected !== 'string') return 'unknown';
 	switch (operator) {
@@ -217,7 +221,8 @@ function ordered(left: unknown, right: unknown): number | undefined {
 		typeof left === 'bigint' && typeof right === 'bigint' ||
 		typeof left === 'string' && typeof right === 'string'
 	) {
-		return left < right ? -1 : left > right ? 1 : 0;
+		if (left < right) return -1;
+		return left > right ? 1 : 0;
 	}
 	return undefined;
 }

@@ -113,7 +113,12 @@ export async function bundle(contracts: readonly ContractType[], options: Bundle
 	const documents = new Map<string, ContractDocumentType>();
 	const entries: EntryType[] = [];
 	const ids = new Set<string>();
-	for (const contract of [...contracts].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) {
+	for (
+		const contract of [...contracts].sort((a, b) => {
+			if (a.id < b.id) return -1;
+			return a.id > b.id ? 1 : 0;
+		})
+	) {
 		if (ids.has(contract.id)) throw new ContractError(contract.id, 'a bundle holds one version of each id.');
 		ids.add(contract.id);
 		const document = contract.document();

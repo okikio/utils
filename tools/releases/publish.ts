@@ -1,4 +1,5 @@
 /** Publish one explicit registry target only after validating the clean source and tested artifacts. @module */
+import process from 'node:process';
 import { existsSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +24,8 @@ if (values.help) {
 	const target = z.enum(['npm', 'jsr']).parse(values.target);
 	if (!values.check) clean(root);
 	const channel = z.enum(['latest', 'beta']).parse(process.env.RELEASE_CHANNEL || 'beta');
-	await versions(root, false, values.check && !process.env.RELEASE_CHANNEL ? undefined : channel);
+	const checkAll = values.check && !process.env.RELEASE_CHANNEL;
+	await versions(root, false, checkAll ? undefined : channel);
 	const changesets = new URL('../../.sampo/changesets/', import.meta.url);
 	if (existsSync(changesets) && readdirSync(changesets).some((name) => name.endsWith('.md'))) {
 		throw new Error('Prepare and merge the release versions before publishing pending changesets.');

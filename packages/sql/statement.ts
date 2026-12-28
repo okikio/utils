@@ -230,7 +230,8 @@ export function prefix(ctes: readonly CteType<unknown>[]): Fragment {
 	const items = ctes.map((item) =>
 		join([identifier(item.name), keyword(item.materialized ? ' as materialized ' : ' as '), group(item.fragment)])
 	);
-	const word = ctes.some((item) => item.recursive) ? 'with recursive ' : 'with ';
+	const recursive = ctes.some((item) => item.recursive);
+	const word = recursive ? 'with recursive ' : 'with ';
 	return join([keyword(word), join(items, ', '), keyword(' ')]);
 }
 

@@ -22,11 +22,12 @@
 		"./polyfill": "./polyfill.ts"
 	},
 	"dependencies": {
-		"temporal-polyfill": "1.0.8"
+		"temporal-polyfill": "1.0.9"
 	},
 	"devDependencies": {
 		"@okikio/tools": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
+		"fast-check": "5.0.1",
 		"mitata": "^1.0.34"
 	},
 	"publishConfig": {

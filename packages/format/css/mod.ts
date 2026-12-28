@@ -98,8 +98,9 @@ export function parse(
 	options: { readonly context?: ParseContext; readonly filename?: string } = {},
 ): ParsedStylesheet {
 	const problems: ParseProblem[] = [];
+	const customContext = options.context && options.context !== 'stylesheet';
 	const ast = parseCss(source, {
-		...(options.context && options.context !== 'stylesheet' ? { context: options.context } : {}),
+		...(customContext ? { context: options.context } : {}),
 		...(options.filename ? { filename: options.filename } : {}),
 		positions: true,
 		parseCustomProperty: true,

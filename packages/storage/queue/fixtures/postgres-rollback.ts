@@ -248,15 +248,12 @@ export function registerCases() {
 					await release.promise;
 				});
 				await entered.promise;
-				const pending = Promise.allSettled([
-					mutation === 'complete'
-						? jobs.complete(ctx, claim!, 'late')
-						: mutation === 'retry'
-						? jobs.retry(ctx, claim!)
-						: mutation === 'renew'
-						? jobs.renew(ctx, claim!, { seconds: 30 })
-						: jobs.cancel(ctx, claim!, 'late'),
-				]);
+				let request: Promise<unknown>;
+				if (mutation === 'complete') request = jobs.complete(ctx, claim!, 'late');
+				else if (mutation === 'retry') request = jobs.retry(ctx, claim!);
+				else if (mutation === 'renew') request = jobs.renew(ctx, claim!, { seconds: 30 });
+				else request = jobs.cancel(ctx, claim!, 'late');
+				const pending = Promise.allSettled([request]);
 				try {
 					await until(async () =>
 						(await database.unsafe('select pid from pg_stat_activity where $1::integer = any(pg_blocking_pids(pid))', [

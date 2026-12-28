@@ -366,9 +366,8 @@ function routeManifest(route: CompiledGatewayRoute): GatewayRouteManifestEntry {
  * position. The fallback is not a durable definition identity.
  */
 function definitionId(value: unknown, index: number): string {
-	return typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string'
-		? (value as { id: string }).id
-		: `anonymous:${index}`;
+	const hasId = typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string';
+	return hasId ? (value as { id: string }).id : `anonymous:${index}`;
 }
 
 /**

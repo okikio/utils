@@ -2,66 +2,215 @@ name: CI
 
 on:
   pull_request:
-    # Only documented activity types. A PR that joins a native stack later is reselected on its next push.
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   merge_group:
     types: [checks_requested]
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
     inputs:
-      fresh:
-        description: Rebuild the Deno compiler state for diagnosis
+      full:
+        description: Recheck the source and retain the tested npm archives for Release
         type: boolean
         default: false
 
 permissions:
   contents: read
-  # The Quality plan job reads native stack membership.
-  pull-requests: read
 
+# Repeated pushes replace the waiting run. Never cancel a recorded main or release check.
 concurrency:
-  # Ordinary manual checks share their exact source; fresh attempts stay
-  # independent. PR revisions cannot interrupt either manual request.
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && format('{0}-{1}', github.sha, inputs.fresh && format('{0}-{1}', github.run_id, github.run_attempt) || 'reuse') || github.event.pull_request.number || github.ref }}
+  # A title or description edit must not cancel an in-flight test.
+  group: checks-${{ github.event_name }}-${{ github.event.action == 'edited' && !github.event.changes.base && github.run_id || github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-  queue: single
 
-# rust-toolchain.toml makes Rust a Mise tool; these jobs do not build Rust.
 env:
   MISE_DISABLE_TOOLS: rust
 
 jobs:
-  quality:
-    name: Quality
-    uses: $/.github/workflows/quality.yml
-    with:
-      fresh: ${{ inputs.fresh || false }}
-
-  changesets:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  plan:
+    name: Choose checks
+    if: >-
+      github.event_name != 'pull_request' || (!github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.base != null))
     permissions:
       contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      selected: ${{ steps.plan.outputs.selected }}
+      base: ${{ steps.plan.outputs.base }}
+      checks: ${{ steps.plan.outputs.checks }}
+      interop: ${{ steps.plan.outputs.interop }}
+      claims: ${{ steps.plan.outputs.claims }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Wait for three quiet minutes before starting the matrix
+        if: github.event_name == 'pull_request'
+        run: sleep 180
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - &mise
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: 2026.12.8
-          cache: true
-      - uses: $/.github/actions/cache/dependency
-        with:
-          stores: pnpm deno
-      - run: mise run prepare:node
+          auto_update: true
+          minimum_release_age: 0s
+      - id: plan
+        run: mise run --no-deps ci:plan
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+
+  changesets:
+    needs: plan
+    if: github.event_name == 'pull_request' && needs.plan.outputs.selected == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *mise
       - run: mise run release
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Save dependency downloads after successful changeset checks
-        uses: $/.github/actions/cache/dependency
+
+  verify:
+    needs: plan
+    if: needs.plan.outputs.selected == 'true'
+    name: ${{ matrix.task }} ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MISE_DISABLE_TOOLS: ${{ matrix.task != 'verify:rust' && 'rust' || '' }}
+      UTILS_TEST_SHARD: ${{ matrix.shard }}
+      MISE_AFFECTED_BASE: ${{ needs.plan.outputs.base || github.event.pull_request.base.sha }}
+      MISE_TASK_CACHE: ${{ inputs.full && 'off' || 'read-write' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.checks) }}
+    steps:
+      - *checkout
+      - id: tools
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          mode: save
-          stores: pnpm deno
+          auto_update: true
+          minimum_release_age: 0s
+          cache_tasks: >-
+            ${{ !inputs.full && (matrix.task == 'lint' || matrix.task == 'check:source' ||
+            matrix.task == 'verify:deno' || matrix.task == 'verify:node' || matrix.task == 'verify:bun') }}
+          cache_tasks_key: ${{ matrix.task }}-${{ matrix.shard || 'all' }}
+          cache_tasks_save_on_pull_request: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      - name: Restore Deno dependencies and compiler state
+        if: >-
+          !inputs.full && (matrix.task == 'verify:deno' || matrix.task == 'check:source' ||
+          matrix.task == 'lint' || matrix.task == 'verify:docs' || matrix.task == 'verify:packages')
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/deno
+          key: deno-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.deno }}-${{ matrix.task }}-${{ hashFiles('deno.lock', 'pnpm-lock.yaml', 'deno.jsonc') }}-${{ matrix.shard || 'all' }}-${{ github.sha }}
+          restore-keys: |
+            deno-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.deno }}-${{ matrix.task }}-${{ hashFiles('deno.lock', 'pnpm-lock.yaml', 'deno.jsonc') }}-${{ matrix.shard || 'all' }}-
+      - run: mise run --continue-on-error "$TASK"
+        env:
+          DENO_DIR: ${{ runner.temp }}/deno
+          TASK: ${{ matrix.task }}
+          GH_TOKEN: ${{ matrix.task == 'lint' && github.token || '' }}
+      - name: Retain test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.job }}-${{ strategy.job-index }}-reports
+          path: |
+            .tmp/artifacts/tests/**/*.json
+            .tmp/artifacts/tests/**/*.log
+            .tmp/tests/**/*.json
+            .tmp/tests/**/*.log
+            .tmp/tests/recovery/**/*.sql
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain tested npm publication candidates
+        if: inputs.full && matrix.task == 'verify:packages'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-candidates
+          path: .tmp/artifacts/npm/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  # Use the same client and target definitions as the integration suite.
+  interop-plan:
+    needs: plan
+    if: needs.plan.outputs.interop == 'true'
+    name: Plan PostgreSQL interoperability
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - *checkout
+      - *mise
+      - id: plan
+        run: mise run test:interop:targets
+
+  interop:
+    needs: interop-plan
+    if: needs.interop-plan.result == 'success'
+    name: PostgreSQL interoperability (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.interop-plan.outputs.shards) }}
+    env:
+      INTEROP_TARGETS: ${{ matrix.target }}
+      INTEROP_CLIENTS: ${{ matrix.clients }}
+      # Docker Hub limits anonymous pulls; Google's mirror serves the same digests.
+      INTEROP_MIRROR: mirror.gcr.io
+      TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/
+      # Clients run against one server side by side, each in its own schema; a pooler's module asks for one at a time.
+      INTEROP_CONCURRENCY: ${{ matrix.concurrency }}
+    steps:
+      - *checkout
+      - *mise
+      # Pulling by digest from the mirror beat restoring `docker save` archives from the Actions cache for every image
+      # measured, from 307 MiB (5 s against 6 s) to 2.4 GiB (27 s against 35 s), so images are not cached.
+      - name: Run compatible clients against ${{ matrix.target }}
+        id: interop
+        run: mise run test:interop
+      - name: Upload the compatibility report
+        if: always() && steps.interop.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: interop-report-${{ matrix.target }}
+          path: .tmp/tests/interop/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+  claims:
+    needs: plan
+    if: needs.plan.outputs.claims == 'true'
+    uses: $/.github/workflows/measure.yml
+    with:
+      base: ${{ needs.plan.outputs.base || github.event.pull_request.base.sha }}
+
+  result:
+    name: Required checks
+    if: always() && !cancelled() && (needs.plan.result == 'failure' || needs.plan.outputs.selected == 'true')
+    needs: [plan, verify, changesets, interop-plan, interop, claims]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reject failed or missing checks
+        if: >-
+          needs.plan.result != 'success' || needs.verify.result != 'success' ||
+          (github.event_name == 'pull_request' && needs.changesets.result != 'success') ||
+          (needs.plan.outputs.interop == 'true' && needs.interop.result != 'success') ||
+          (needs.plan.outputs.claims == 'true' && needs.claims.result != 'success')
+        run: exit 1

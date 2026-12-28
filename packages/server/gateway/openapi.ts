@@ -230,12 +230,16 @@ export async function openapi(compiled: CompiledGateway, options: GatewayOpenApi
 		paths[path] = { ...paths[path], ...inherited, [method]: artifactProblems(operation, route) };
 	}
 	const schemes = referencedSchemes(paths, available);
+	const hasSchemes = Object.keys(schemes).length > 0;
+	const hasComponents = Object.keys(components).length > 0 || hasSchemes;
 	const document = freeze({
 		...base,
 		paths,
-		...(Object.keys(components).length === 0 && Object.keys(schemes).length === 0 ? {} : {
-			components: { ...components, ...(Object.keys(schemes).length === 0 ? {} : { securitySchemes: schemes }) },
-		}),
+		...(hasComponents
+			? {
+				components: { ...components, ...(hasSchemes ? { securitySchemes: schemes } : {}) },
+			}
+			: {}),
 	});
 	if (compiled.definition.artifacts?.length) assertReferences(document);
 	return document;
@@ -249,11 +253,12 @@ function artifactProblems(
 	const responses: Record<string, unknown> = { ...(isRecord(operation.responses) ? operation.responses : {}) };
 	for (const definition of edgeProblems(route)) {
 		const status = String(definition.status);
-		const existing = responses[status];
-		if (isRecord(existing) && '$ref' in existing) {
+		const saved = responses[status];
+		const existing = isRecord(saved) ? saved : {};
+		if ('$ref' in existing) {
 			throw new TypeError('Artifact referenced response requires owner inlining before gateway problem augmentation.');
 		}
-		const content = isRecord(existing) && isRecord(existing.content) ? existing.content : {};
+		const content = isRecord(existing.content) ? existing.content : {};
 		const media = isRecord(content['application/problem+json']) ? content['application/problem+json'] : {};
 		const schema = {
 			type: 'object',
@@ -267,8 +272,8 @@ function artifactProblems(
 			},
 		};
 		responses[status] = {
-			...(isRecord(existing) ? existing : {}),
-			description: isRecord(existing) && typeof existing.description === 'string'
+			...existing,
+			description: typeof existing.description === 'string'
 				? existing.description
 				: definition.description ?? definition.title,
 			content: {
@@ -294,16 +299,15 @@ function indexServices(
 		if (entry.kind !== 'service' && entry.kind !== 'compiled-service-definition' && entry.kind !== 'compiled-service') {
 			throw new TypeError('Gateway OpenAPI requires service definitions or compiled contracts, not route manifests.');
 		}
-		const artifact: CompiledServiceDefinition = entry.kind === 'service'
-			? compileDefinition(entry)
-			: entry.kind === 'compiled-service-definition'
-			? entry
-			: Object.freeze({
+		let artifact: CompiledServiceDefinition;
+		if (entry.kind === 'service') artifact = compileDefinition(entry);
+		else if (entry.kind === 'compiled-service-definition') artifact = entry;
+		else {artifact = Object.freeze({
 				kind: 'compiled-service-definition',
 				definition: entry.definition,
 				operations: entry.operations,
 				manifest: entry.manifest,
-			});
+			});}
 		const existing = supplied.get(artifact.definition.id);
 		if (existing !== undefined && existing !== entry) {
 			throw new TypeError(`Conflicting compiled service contracts for ${JSON.stringify(artifact.definition.id)}.`);

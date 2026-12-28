@@ -3,14 +3,11 @@ name: Measure
 # Pull requests compare claim performance with the base. Tests prove that the claims are correct.
 # A manual fairness run checks the selected revision against fixed scheduling budgets on a fresh database.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    paths:
-      - packages/storage/workflow/postgres/**
-      - packages/workflow/serve.ts
-      - packages/workflow/serve/**
-      - bench/claim.bench.ts
-      - tools/bench/claim.ts
+  workflow_call:
+    inputs:
+      base:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       fairness:
@@ -33,77 +30,28 @@ jobs:
     name: Workflow claims
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env:
-      UTILS_TEST_DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/utils_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: 2026.12.8
-          cache: true
-      - uses: $/.github/actions/cache/dependency
-        with:
-          stores: pnpm deno
-      - run: mise run prepare:node
-      - name: Check out and install the base
-        if: ${{ !inputs.fairness }}
+          auto_update: true
+          minimum_release_age: 0s
+      - if: inputs.fairness
+        run: mise run db:fixture -- mise run bench:claims-fairness
+      - if: '!inputs.fairness'
         env:
-          BASE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
-        run: |
-          set -euo pipefail
-          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
-          cd "$RUNNER_TEMP/base"
-          mise trust --quiet
-          mise run prepare:node
-      - name: Load the pinned container images
-        id: images
-        uses: $/.github/actions/cache/image
-      - name: Start PostgreSQL
-        env:
-          IMAGE: ${{ steps.images.outputs.postgres }}
-        run: |
-          set -euo pipefail
-          docker run --detach --name postgres --publish 127.0.0.1:5432:5432 \
-            --env POSTGRES_USER=fixture --env POSTGRES_PASSWORD=fixture --env POSTGRES_DB=utils_test \
-            --health-cmd 'pg_isready -U fixture -d utils_test' --health-interval 1s --health-retries 60 \
-            "$IMAGE" -c max_connections=200
-          for _ in $(seq 60); do
-            [[ "$(docker inspect --format '{{.State.Health.Status}}' postgres)" == healthy ]] && exit 0
-            sleep 1
-          done
-          docker logs postgres
-          exit 1
-      - name: Check fairness budgets
-        if: inputs.fairness
-        run: |
-          set -euo pipefail
-          mkdir -p .tmp/artifacts/claim
-          node bench/fairness.bench.ts | tee .tmp/artifacts/claim/fairness.json
-      - name: Measure claims
-        if: ${{ !inputs.fairness }}
-        run: |
-          set -euo pipefail
-          mise run bench:claim -- .tmp/artifacts/claim \
-            --source-root . --label candidate \
-            --source-root "$RUNNER_TEMP/base" --label base \
-            --jobs 400 --hosts 1,8,32 --topology flat,shared,split --samples 3
-          cat .tmp/artifacts/claim/report.md >> "$GITHUB_STEP_SUMMARY"
-          # The same workload with batches of 16; a base without takeBatch() still claims one at a time.
-          mise run bench:claim -- .tmp/artifacts/claim/batch \
-            --source-root . --label candidate \
-            --source-root "$RUNNER_TEMP/base" --label base \
-            --jobs 400 --hosts 1,8,32 --topology flat,shared,split --samples 3 --batch 16
-          cat .tmp/artifacts/claim/batch/report.md >> "$GITHUB_STEP_SUMMARY"
+          BASE: ${{ inputs.base || 'HEAD~1' }}
+        run: mise run db:fixture -- mise run bench:claims
       - name: Retain claim reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: claim-reports
-          path: .tmp/artifacts/claim
+          path: .tmp/artifacts/claim*
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14

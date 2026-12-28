@@ -1,4 +1,5 @@
 /** Emit the pinned TypeScript-only Vixeny dependency for portable benchmark consumers, without rewriting its source. */
+import { exit, version as hostVersion } from 'node:process';
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -8,16 +9,16 @@ import { build } from 'tsdown';
 import ts from 'typescript';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const source = await realpath(resolve(root, 'node_modules/vixeny'));
+const source = await realpath(resolve(root, 'tools/node_modules/vixeny'));
 const manifest = JSON.parse(await readFile(resolve(source, 'package.json'), 'utf8'));
 if (manifest.name !== 'vixeny' || manifest.version !== '0.1.53' || manifest.main !== 'main.ts') {
 	throw new Error('Benchmark preparation requires the pinned Vixeny0.1.53 TypeScript package.');
 }
-const compiler = JSON.parse(await readFile(resolve(root, 'node_modules/tsdown/package.json'), 'utf8'));
+const compiler = JSON.parse(await readFile(resolve(root, 'tools/node_modules/tsdown/package.json'), 'utf8'));
 // Check the installed tools against their owning manifest. Record the actual versions below.
-const { devDependencies } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
-if (compiler.version !== devDependencies.tsdown || ts.version !== devDependencies.typescript) {
-	throw new Error('Run mise run prepare:node to restore the pinned tsdown and TypeScript benchmark tools.');
+const { dependencies } = JSON.parse(await readFile(resolve(root, 'tools/package.json'), 'utf8'));
+if (compiler.version !== dependencies.tsdown || ts.version !== dependencies.typescript) {
+	throw new Error('Run mise run setup to restore the pinned tsdown and TypeScript benchmark tools.');
 }
 const output = resolve(root, '.tmp/artifacts/challengers');
 await mkdir(output, { recursive: true });
@@ -61,7 +62,7 @@ try {
 		createHash('sha256').update(await readFile(`${path}.map`)).digest('hex') === receipt.sourceMapSha256
 	) {
 		console.log('Pinned Vixeny benchmark emission is current.');
-		process.exit(0);
+		exit(0);
 	}
 } catch (error) {
 	if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
@@ -112,7 +113,7 @@ await writeFile(
 			{
 				status: 'pass',
 				inputs,
-				runtime: process.version,
+				runtime: hostVersion,
 				createdAt: new Date().toISOString(),
 				outputSha256: createHash('sha256').update(await readFile(path)).digest('hex'),
 				sourceMapSha256: createHash('sha256').update(await readFile(`${path}.map`)).digest('hex'),

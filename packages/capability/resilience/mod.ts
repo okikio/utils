@@ -299,18 +299,16 @@ export function inspect(
 		policies: Object.freeze([...selected.values()].map((policy) => {
 			const entries = byType.get(policy.type) ?? [];
 			const expectedOwner = owner(policy);
+			let outcome: PolicyInspectionType['outcome'];
+			if (entries.length === 0) outcome = 'missing';
+			else if (entries.length > 1) outcome = 'conflicting';
+			else outcome = entries[0]!.owner === expectedOwner ? 'claimed' : 'wrong-owner';
 			return Object.freeze({
 				type: policy.type,
 				stage: stage(policy),
 				expectedOwner,
 				owners: Object.freeze(entries.map((entry) => entry.id)),
-				outcome: entries.length === 0
-					? 'missing' as const
-					: entries.length > 1
-					? 'conflicting' as const
-					: entries[0]!.owner !== expectedOwner
-					? 'wrong-owner' as const
-					: 'claimed' as const,
+				outcome,
 			});
 		})),
 	});

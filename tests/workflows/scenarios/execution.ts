@@ -111,14 +111,10 @@ export const ProgramLive = workflow.implement(Program, function* (ctx) {
 				first: activity.request(Work, { value: 1, fail: true }),
 				second: activity.request(Work, { value: 2 }),
 			}, { failure: 'settle' });
-			return [
-				values.first.ok
-					? values.first.value
-					: failure.is(values.first.failure, Busy)
-					? values.first.failure.data.value
-					: -1,
-				values.second.ok ? values.second.value : -1,
-			];
+			let first = -1;
+			if (values.first.ok) first = values.first.value;
+			else if (failure.is(values.first.failure, Busy)) first = values.first.failure.data.value;
+			return [first, values.second.ok ? values.second.value : -1];
 		}
 		case 'retry': {
 			try {

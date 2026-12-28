@@ -77,9 +77,8 @@ export async function acceptQueued(
 	const priority = input.priority === undefined
 		? parent?.priority ?? partition.DefaultBand
 		: partition.priority(input.priority);
-	const location = input.location === undefined && parent?.location === undefined
-		? undefined
-		: placement.intersect(parent?.location, input.location);
+	const unconstrained = input.location === undefined && parent?.location === undefined;
+	const location = unconstrained ? undefined : placement.intersect(parent?.location, input.location);
 	const digest = await fingerprint(
 		location === undefined ? decode(input.input) : { input: decode(input.input), location },
 	);

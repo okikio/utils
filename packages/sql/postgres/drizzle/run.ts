@@ -68,8 +68,10 @@ function driver(client: unknown): Database | undefined {
 export function database(db: DrizzleDatabase, tag: Tag): Database {
 	const cancellable = driver(db.$client);
 	return Object.freeze({
-		run: (query: CompiledType, options?: RunOptions): Promise<readonly RawRow[]> =>
-			options?.signal && cancellable ? cancellable.run(query, options) : send(db, tag, query, options),
+		run: (query: CompiledType, options?: RunOptions): Promise<readonly RawRow[]> => {
+			if (options?.signal && cancellable) return cancellable.run(query, options);
+			return send(db, tag, query, options);
+		},
 		begin: <T>(work: (transaction: Executor) => Promise<T>, options?: BeginOptions): Promise<T> =>
 			db.transaction(
 				(transaction) => work(executor(transaction, tag)),

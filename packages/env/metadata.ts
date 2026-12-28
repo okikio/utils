@@ -6,7 +6,8 @@ import type { EnvironmentFieldMetadata, EnvironmentFieldMetadataInput } from './
  * @internal
  */
 function optionalString(value: unknown): string | undefined {
-	return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
+	if (typeof value !== 'string') return undefined;
+	return value.trim().length > 0 ? value : undefined;
 }
 
 /**

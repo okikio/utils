@@ -161,7 +161,9 @@ export function swipe<Target extends PointerTarget>(
 			const horizontal = x >= y;
 			if (sample.elapsed > duration || Math.max(x, y) < distance || Math.max(x, y) < Math.min(x, y) * ratio) return;
 			if (options.axis === 'x' && !horizontal || options.axis === 'y' && horizontal) return;
-			const direction = horizontal ? sample.x < 0 ? 'left' : 'right' : sample.y < 0 ? 'up' : 'down';
+			let direction: 'left' | 'right' | 'up' | 'down';
+			if (horizontal) direction = sample.x < 0 ? 'left' : 'right';
+			else direction = sample.y < 0 ? 'up' : 'down';
 			callback.notify(completed, { ...geometry(sample), direction }, options.onError);
 		},
 	});

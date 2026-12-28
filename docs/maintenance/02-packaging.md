@@ -133,12 +133,12 @@ mise run prepare:node
 mise run test:packages
 ```
 
-CI bootstraps mise at the version the workflows pin, which matches `min_version` in `mise.toml`. The runtime versions remain declared once in `mise.toml`; the action
-manager pin controls that bootstrap, not a second runtime configuration.
+The official action looks for the latest stable Mise even on a tool cache hit.
+The action itself stays pinned by commit. `mise.toml` and `mise.lock` select the runtimes that build and test the packages.
 
-The task uses the pinned stable tsdown release and its supported TypeScript 6.0.3 declaration API. TypeScript 7.0 ships no
-compiler API, so `typescript` stays on 6.x for tools that parse source; Renovate holds it below 7. Source and
-installed-consumer type gates invoke the separate TypeScript 7.0.2 CLI alias explicitly. The pinned declaration plugin
+The task uses the pinned stable tsdown release and its supported TypeScript 6.0.3 declaration API. Only
+`tools/package.json` pins that API because the TypeScript 7 package entry does not export the classic compiler
+functions. Source and installed-consumer checks use the root TypeScript 7.1.2 CLI. The pinned declaration plugin
 marks its TypeScript 7 integration experimental; fail-on-warning remains enabled. Each member builds in a fresh serial
 process so declaration graphs are released between packages. Each supported public subpath has an ESM JavaScript entry and matching declarations. Workspace dependencies remain external and become
 exact member versions in the staged manifests. Explicit polyfills retain side-effect metadata for their emitted files.
@@ -249,12 +249,18 @@ Save the next complete TypeScript block as
 import * as schema from '@okikio/schema';
 
 /** A nonempty display label. Its length policy belongs to runtime validation. */
-const LabelSchema: schema.JsonReader<string, string> = schema.string({ minLength: 1 });
+const LabelSchema: schema.JsonReader<string, string> = schema.string({
+  minLength: 1,
+});
 /** Keep object metadata so consumers can select or extend this contract. */
-export const ItemSchema: schema.ObjectReader<{ readonly label: typeof LabelSchema }, 'reject'> =
-	schema.object({ label: LabelSchema });
+export const ItemSchema: schema.ObjectReader<
+  { readonly label: typeof LabelSchema },
+  'reject'
+> = schema.object({ label: LabelSchema });
 
-const value: schema.Output<typeof ItemSchema> = ItemSchema.parse({ label: 'asset' });
+const value: schema.Output<typeof ItemSchema> = ItemSchema.parse({
+  label: 'asset',
+});
 console.log(value.label);
 ```
 

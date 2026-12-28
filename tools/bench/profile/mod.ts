@@ -1,4 +1,5 @@
 /** Record serial external-inspector profiles, immutable source identities and explicit coverage receipts. */
+import { argv, env as hostEnv, execPath, exit, stdout as hostStdout, version } from 'node:process';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -8,7 +9,7 @@ import { programs } from '#tools/bench/suite.ts';
 import type { HttpGateType, PendingType, ResponseType, WorkloadType } from './types.ts';
 import { profileReceipt } from '#tools/bench/profile/startup.ts';
 
-const arguments_ = process.argv.slice(2);
+const arguments_ = argv.slice(2);
 for (const argument of arguments_) {
 	if (
 		argument.startsWith('--') && !['--npm', '--list'].includes(argument) &&
@@ -52,25 +53,25 @@ if (!Number.isFinite(Number(duration)) || Number(duration) < 1) throw new TypeEr
 /** List the selected runtime's same fixture IDs without starting an inspector or writing a profile result. */
 if (arguments_.includes('--list')) {
 	if (selector !== 'http') throw new TypeError('Profile listing requires --section=http.');
-	const environment: NodeJS.ProcessEnv = { ...process.env, NODE_DISABLE_COLORS: '1', NO_COLOR: '1' };
+	const environment: NodeJS.ProcessEnv = { ...hostEnv, NODE_DISABLE_COLORS: '1', NO_COLOR: '1' };
 	delete environment.FORCE_COLOR;
-	const executable = runtime === 'node' ? process.execPath : 'deno';
+	const executable = runtime === 'node' ? execPath : 'deno';
 	const args = runtime === 'node'
 		? ['bench/http/profile.ts', '--list']
 		: ['run', '--no-check', '-A', 'bench/http/profile.ts', '--list'];
 	const list = select(JSON.parse(execFileSync(executable, args, { env: environment, timeout: 120_000 }).toString()));
 	await new Promise<void>((settle, reject) => {
-		process.stdout.write(`${JSON.stringify(list)}\n`, (error) => error ? reject(error) : settle());
+		hostStdout.write(`${JSON.stringify(list)}\n`, (error) => error ? reject(error) : settle());
 	});
-	process.exit(0);
+	exit(0);
 }
 // An earlier graph must not satisfy a later capture after its child fails.
 await mkdir(resolve(output, '..'), { recursive: true });
 await mkdir(output);
 // An isolated source projection has no Git database. Its copier supplies the
 // exact Git-visible manifest; ordinary checkouts discover that manifest directly.
-const sources = process.env.UTILS_PROFILE_INPUTS
-	? JSON.parse(await readFile(process.env.UTILS_PROFILE_INPUTS, 'utf8'))
+const sources = hostEnv.UTILS_PROFILE_INPUTS
+	? JSON.parse(await readFile(hostEnv.UTILS_PROFILE_INPUTS, 'utf8'))
 	: execFileSync('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'])
 		.toString().split('\0').filter(Boolean);
 const hashes: Record<string, string> = {};
@@ -100,7 +101,7 @@ const metadata: Record<string, unknown> & {
 	completed: object[];
 } = {
 	status: 'running',
-	controller: process.version,
+	controller: version,
 	workloadRuntime: runtime,
 	workloadVersions: undefined,
 	samplingIntervalUs: 100,
@@ -121,7 +122,7 @@ for (const name of ['cpu.max', 'memory.max', 'cpu.stat', 'memory.events']) {
 async function save() {
 	await writeFile(`${output}/coverage.json`, JSON.stringify(metadata, null, 2));
 }
-const policy: NodeJS.ProcessEnv = { ...process.env, NODE_DISABLE_COLORS: '1', NO_COLOR: '1' };
+const policy: NodeJS.ProcessEnv = { ...hostEnv, NODE_DISABLE_COLORS: '1', NO_COLOR: '1' };
 delete policy.FORCE_COLOR;
 
 /** Filter explicit capability membership; a challenger never falls back to a paired fixture. */
@@ -141,7 +142,7 @@ async function record(id: string, args: string[]) {
 			args[0] === 'bench/http/profile.ts' && args[1]!.startsWith('challenger-')) &&
 		challengerArtifacts.some((name) => hashes[name] === undefined)
 	) throw new Error('Prepare the portable challenger artifact and build receipt before profiling challengers.');
-	const executable = runtime === 'node' ? process.execPath : 'deno';
+	const executable = runtime === 'node' ? execPath : 'deno';
 	const launch = runtime === 'node'
 		? ['--inspect=127.0.0.1:0', '--expose-gc', ...args]
 		: ['run', '--no-check', '--v8-flags=--expose-gc', '--inspect=127.0.0.1:0', '-A', ...args];
@@ -320,7 +321,7 @@ async function record(id: string, args: string[]) {
 }
 try {
 	if (selector === undefined || selector === 'http') {
-		const executable = runtime === 'node' ? process.execPath : 'deno';
+		const executable = runtime === 'node' ? execPath : 'deno';
 		const args = runtime === 'node'
 			? ['bench/http/profile.ts', '--list']
 			: ['run', '--no-check', '-A', 'bench/http/profile.ts', '--list'];
@@ -339,7 +340,7 @@ try {
 		}
 	}
 	if (selector === undefined || selector === 'suite') {
-		const selected = [...programs, ...(process.argv.includes('--npm') ? ['bench/imports/npm.bench.ts'] : [])];
+		const selected = [...programs, ...(argv.includes('--npm') ? ['bench/imports/npm.bench.ts'] : [])];
 		for (const [index, program] of selected.entries()) {
 			if (filter && !program.includes(filter)) continue;
 			const id = `program-${index}`;

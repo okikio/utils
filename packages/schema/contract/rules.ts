@@ -80,8 +80,12 @@ function isDecimal(value: unknown, rule: RuleType): boolean {
 
 /** Days in a month of the proleptic Gregorian calendar. */
 function days(year: number, month: number): number {
-	if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
-	return [4, 6, 9, 11].includes(month) ? 30 : 31;
+	if (month === 2) {
+		const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+		return leapYear ? 29 : 28;
+	}
+	if ([4, 6, 9, 11].includes(month)) return 30;
+	return 31;
 }
 
 /** Return true when `value` is an RFC 3339 instant with a real calendar day and no leap second. */
@@ -271,7 +275,8 @@ export function decimal(
 		...(options.digits === undefined ? {} : { digits: options.digits }),
 		...(options.scale === undefined ? {} : { scale: options.scale }),
 	};
-	const message = options.digits === undefined && options.scale === undefined
+	const unbounded = options.digits === undefined && options.scale === undefined;
+	const message = unbounded
 		? 'Expected base-10 decimal text.'
 		: `Expected base-10 decimal text with at most ${options.digits ?? 'any'} digits and ${
 			options.scale ?? 'any'

@@ -74,14 +74,14 @@ Creates one raw Worker for the generic request protocol owner.
 
 ```ts
 interface WorkerFactoryOptions {
-  readonly type: 'module';
+  readonly type: 'classic' | 'module';
   readonly name?: string;
 }
 ```
 
 Construction choices supplied by the shared protocol; runtime-specific options stay in their adapter.
 
-- `type` — The shared protocol always creates an ECMAScript module Worker.
+- `type` — Script loading mode for hosts that distinguish classic and module workers.
 - `name` — Optional host-visible name for diagnostics.
 
 ### `WorkerHandle`

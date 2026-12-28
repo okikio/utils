@@ -1,0 +1,42 @@
+{
+	"name": "@okikio/bench",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#tools/*": "@okikio/tools/*",
+		"#fixtures/*": "@okikio/tests/fixtures/*",
+		"#bench/*": "./*"
+	},
+	"devDependencies": {
+		"@okikio/activity": "workspace:*",
+		"@okikio/authz": "workspace:*",
+		"@okikio/capability": "workspace:*",
+		"@okikio/collection": "workspace:*",
+		"@okikio/context": "workspace:*",
+		"@okikio/dispose": "workspace:*",
+		"@okikio/duration": "workspace:*",
+		"@okikio/format": "workspace:*",
+		"@okikio/hono": "workspace:*",
+		"@okikio/http": "workspace:*",
+		"@okikio/pool": "workspace:*",
+		"@okikio/query": "workspace:*",
+		"@okikio/result": "workspace:*",
+		"@okikio/runtime": "workspace:*",
+		"@okikio/scheduler": "workspace:*",
+		"@okikio/schema": "workspace:*",
+		"@okikio/server": "workspace:*",
+		"@okikio/storage": "workspace:*",
+		"@okikio/streams": "workspace:*",
+		"@okikio/task": "workspace:*",
+		"@okikio/tests": "workspace:*",
+		"@okikio/tools": "workspace:*",
+		"@okikio/undent": "0.3.3",
+		"@okikio/worker": "workspace:*",
+		"@okikio/workflow": "workspace:*",
+		"@standard-schema/spec": "1.1.0",
+		"@std/jsonc": "npm:@jsr/std__jsonc@1.0.3",
+		"hono": "5.0.6",
+		"mitata": "1.0.34",
+		"postgres": "4.4.0"
+	}
+}

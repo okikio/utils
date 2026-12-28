@@ -110,7 +110,8 @@ class Handle<Request, Response, Notice, CallRequest, CallResponse> {
 
 	/** Check outgoing control and reverse-call frames; RPC requests already own their retained reservation. */
 	#post(message: unknown, transfer?: readonly WorkerTransferable[]): void {
-		const charge = isRecord(message) && message.type === 'request' ? undefined : this.#budget.hold(message, transfer);
+		const isRequest = isRecord(message) && message.type === 'request';
+		const charge = isRequest ? undefined : this.#budget.hold(message, transfer);
 		try {
 			this.#raw.postMessage(message, transfer);
 		} finally {
@@ -249,7 +250,8 @@ class Handle<Request, Response, Notice, CallRequest, CallResponse> {
 
 	/** Route Worker output while keeping optional messages separate from terminal settlement. */
 	async #receive(message: unknown): Promise<void> {
-		const charge = isRecord(message) && message.type === 'call' ? undefined : this.#budget.hold(message);
+		const isCall = isRecord(message) && message.type === 'call';
+		const charge = isCall ? undefined : this.#budget.hold(message);
 		try {
 			await this.#read(message);
 		} finally {
@@ -296,15 +298,12 @@ class Handle<Request, Response, Notice, CallRequest, CallResponse> {
 			if (
 				message.type === 'cancelled' || (entry.cancelling && (message.type === 'result' || message.type === 'failure'))
 			) {
-				this.#settle(
-					requestId,
-					(current) =>
-						current.reject(
-							current.cancelling || this.#state === 'active'
-								? new contextCore.ContextCancelledError(current.ctx.signal.reason)
-								: new WorkerStoppedError(),
-						),
-				);
+				this.#settle(requestId, (current) => {
+					const cancelled = current.cancelling || this.#state === 'active';
+					current.reject(
+						cancelled ? new contextCore.ContextCancelledError(current.ctx.signal.reason) : new WorkerStoppedError(),
+					);
+				});
 				return;
 			}
 			if (entry.cancelling && (message.type === 'notice' || message.type === 'call')) return;

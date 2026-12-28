@@ -227,6 +227,9 @@ export async function inspect(executor: Executor, names: readonly string[]): Pro
 		const id = `${row.schema}.${row.table}`;
 		let table = tables.get(id);
 		if (!table) tables.set(id, table = { schema: row.schema, name: row.table, kind: kinds[row.kind]!, columns: [] });
+		let identity: 'always' | 'by default' | undefined;
+		if (row.identity === 'a') identity = 'always';
+		else if (row.identity === 'd') identity = 'by default';
 		table.columns.push(Object.freeze({
 			name: row.name,
 			position: row.position,
@@ -240,11 +243,7 @@ export async function inspect(executor: Executor, names: readonly string[]): Pro
 			...(row.base ? { base: row.base } : {}),
 			nullable: !row.notNull,
 			...(row.fallback ? { fallback: row.fallback } : {}),
-			...(row.identity === 'a'
-				? { identity: 'always' as const }
-				: row.identity === 'd'
-				? { identity: 'by default' as const }
-				: {}),
+			...(identity ? { identity } : {}),
 			generated: row.generated === 's',
 		}));
 	}

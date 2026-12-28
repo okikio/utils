@@ -1,4 +1,5 @@
 /** Project Sampo's npm versions into JSR manifests without changing authored JSONC. @module */
+import { argv, cwd } from 'node:process';
 import { existsSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -48,7 +49,7 @@ export async function versions(root: string, write = false, channel?: 'latest' |
 }
 
 if (import.meta.main) {
-	const mode = process.argv[2];
+	const mode = argv[2];
 	if (mode !== 'sync' && mode !== 'check') throw new TypeError('Expected sync or check.');
-	console.log(`Checked ${await versions(process.cwd(), mode === 'sync')} package release versions.`);
+	console.log(`Checked ${await versions(cwd(), mode === 'sync')} package release versions.`);
 }

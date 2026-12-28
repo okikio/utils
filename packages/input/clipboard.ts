@@ -75,8 +75,9 @@ export async function attempt<Value extends Item>(
 		return Object.freeze({ status: 'read', items: Object.freeze([...items]) });
 	} catch (error) {
 		options.signal?.throwIfAborted();
+		const denied = error instanceof Error && error.name === 'NotAllowedError';
 		return Object.freeze({
-			status: error instanceof Error && error.name === 'NotAllowedError' ? 'denied' : 'failed',
+			status: denied ? 'denied' : 'failed',
 			error,
 		});
 	}

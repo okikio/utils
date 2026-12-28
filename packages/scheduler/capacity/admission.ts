@@ -172,8 +172,9 @@ export function inspect(
 		count++;
 		if (deficient.length < options.maximumReasons) deficient.push(name);
 	}
+	const availability = count !== 0 ? 'unavailable' : 'available';
 	return Object.freeze({
-		status: state.waiters.length !== 0 ? 'queued' : count !== 0 ? 'unavailable' : 'available',
+		status: state.waiters.length !== 0 ? 'queued' : availability,
 		queuedRequests: state.waiters.length,
 		deficient: Object.freeze(deficient),
 		truncated: count > deficient.length,

@@ -44,10 +44,13 @@ const SavedSchema: StandardSchemaV1<
 		version: 1,
 		vendor: 'parity',
 		validate(value) {
-			return typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string' &&
-					'saved' in value && value.saved === true
-				? { value: { name: value.name, saved: true } }
-				: { issues: [{ message: 'Expected a saved account.' }] };
+			if (
+				typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string' &&
+				'saved' in value && value.saved === true
+			) {
+				return { value: { name: value.name, saved: true } };
+			}
+			return { issues: [{ message: 'Expected a saved account.' }] };
 		},
 	},
 };
@@ -106,9 +109,10 @@ export function createUtilsApi(): ParityApiType {
 		} catch (error) {
 			if (!(error instanceof RequestTransportError)) throw error;
 			const code = error.issues[0]!.code;
-			return Response.json({ code }, {
-				status: code === 'body-too-large' ? 413 : code === 'unsupported-content-type' ? 415 : 400,
-			});
+			let status = 400;
+			if (code === 'body-too-large') status = 413;
+			else if (code === 'unsupported-content-type') status = 415;
+			return Response.json({ code }, { status });
 		}
 	};
 	const app = createHttp({

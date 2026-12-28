@@ -8,6 +8,10 @@ Choose the import first. Each link opens the declarations and usage notes for th
 
 - [Runtime host contract](overview.md)
 
+## `@okikio/runtime/browser/shared-worker`
+
+- [Browser shared worker](browser/shared-worker.md)
+
 ## `@okikio/runtime/browser/worker`
 
 - [Browser worker](browser/worker.md)

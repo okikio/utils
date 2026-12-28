@@ -36,22 +36,24 @@ import * as context from '@okikio/context';
 import * as pool from '@okikio/pool';
 
 describe('pool waiting admission', () => {
-	it('rejects overflow without taking the active borrower resource', async () => {
-		await using ctx = context.create({ id: 'admission-test' });
-		await using values = await pool.create({
-			ctx,
-			maximum: 1,
-			maximumWaiting: 0,
-			create: () => ({ ready: true }),
-			close: () => {},
-		});
-		await using held = await values.acquire(ctx);
+  it('rejects overflow without taking the active borrower resource', async () => {
+    await using ctx = context.create({ id: 'admission-test' });
+    await using values = await pool.create({
+      ctx,
+      maximum: 1,
+      maximumWaiting: 0,
+      create: () => ({ ready: true }),
+      close: () => {},
+    });
+    await using held = await values.acquire(ctx);
 
-		await expect(values.acquire(ctx)).rejects.toBeInstanceOf(pool.PoolWaitLimitError);
+    await expect(values.acquire(ctx)).rejects.toBeInstanceOf(
+      pool.PoolWaitLimitError,
+    );
 
-		expect(held.value.ready).toBe(true);
-		expect(values.stats()).toMatchObject({ leased: 1, waiting: 0 });
-	});
+    expect(held.value.ready).toBe(true);
+    expect(values.stats()).toMatchObject({ leased: 1, waiting: 0 });
+  });
 });
 ```
 
@@ -137,8 +139,9 @@ Prefix each task with `mise run`. Put arguments after `--`. For example,
 `mise run test:comparisons -- bun` runs the independent comparisons on Bun.
 
 `mise run verify` checks source contracts, source tests and comparisons on Deno, Node and Bun, the native MCP examples,
-README examples, bundles, installed packages and JSR source publication. Real browser, database, container and soak
-suites remain explicit because they need their own environments. `mise run test` defaults to Deno source tests.
+README and skill examples, bundles, installed packages and a JSR publication dry run. Install the artifact browsers
+before the installed-package checks. On a Docker host, `mise run verify --full` also installs browsers, rebuilds
+Wasm and runs the browser, recovery and SQL interoperability suites. Soak tests remain a separate opt-in. `mise run test` defaults to Deno source tests.
 Each public package owns its native `check`, `test`, `build` and benchmark scripts. Its generated Deno tasks use the same
 commands. For example, `pnpm --filter ./packages/http --fail-if-no-match run test:node` selects the HTTP owner by path;
 native package names, globs and dependency selectors are also available. Use `--no-sort` for independent source checks
@@ -164,33 +167,17 @@ timeout or a passing Chromium run cannot establish that Firefox starts and compl
 
 ### Shared CI and release checks
 
-[`.github/workflows/quality.yml`](../../.github/workflows/quality.yml) selects jobs for source contracts, the
-Deno/Node/Bun matrix, native Chromium, installed packages, PostgreSQL recovery, container recovery, PostgreSQL
-interoperability, documentation and native examples. Source checks require formatting and both lint engines. Every job checks
-out the caller's commit and receives a read-only repository token. The runtime matrix, resource fixtures, pinned actions
-and report retention are defined once in that workflow.
+[CI](../../.github/workflows/ci.yml) waits three minutes for a ready PR to settle. The last PR in each
+stack checks the combined change. After updating a lower layer, restack the upper branches and push
+the tip. Run CI manually on a lower layer if you need to merge it separately.
 
-Automatic PRs run source contracts on each layer. Ordinary PRs and the top of a native stack run every affected
-lane of the combined candidate, each job within a 10-minute limit. Dispatch **CI** on the exact top branch for all
-lanes before landing a stack; dispatch the selected lower branch first if only a prefix will land. Lower layers skip the `Required checks` aggregate.
-GitHub [accepts a skipped job for required-check admission](https://docs.github.com/en/pull-requests/reference/status-checks),
-so that skip does not prove that the prefix passed its expensive tests or prevent someone from merging it separately.
-Validate each intended landing candidate before merging it. A selected top fails its aggregate when any selected job
-is missing, skipped, cancelled or failed. The [workflow guide](../../tools/README.md) explains cache identity and owner selection.
+Deno and Node each split their source suite into two native shards. Use `mise run test -- --shard=1/2`
+or `mise run test:node -- --shard=2/2` to repeat a job's source tests. Omit the flag for the whole host.
+The proxy fixture runs separately on the first Deno shard. See the [Mise commands and cache rules](../../tools/README.md#check-a-stack).
 
-Ordinary CI calls it through the `quality` job. Its separate `changesets` job checks the Sampo plan with a read-only
-repository token. The Release workflow calls the full quality workflow before either registry job can publish. The npm
-job downloads the exact candidates tested there; the JSR job publishes source from the same revision.
-See [the release guide](./03-releases.md) for setup and partial-release recovery.
-
-Check names include the caller prefix. Ordinary CI reports `Quality / Source and public contracts`,
-`Quality / Source on deno`, `Quality / Source on node`, `Quality / Source on bun`,
-`Quality / Native Chromium contracts`, `Quality / Installed package consumers`,
-`Quality / PostgreSQL queue and durable recovery`, `Quality / Container recovery`,
-`Quality / Plan PostgreSQL interoperability`, `Quality / PostgreSQL interoperability (<target>)` for each target with
-a cell no earlier run passed, and `Quality / Copyable examples`. `Quality / Keep PostgreSQL interoperability
-results` uploads the ledger of passed cells and is not required.
-Review branch-protection names when changing workflows; the release-metadata job is now `changesets`.
+The **Required checks** job distinguishes deliberately omitted work from a failed check.
+Main pushes, the merge queue, manual runs and release validation run every suite. Release asks CI
+to retain the exact archives it tested before publishing. See the [release guide](./03-releases.md).
 
 Install the browser before its source or package checks:
 
@@ -210,8 +197,7 @@ mise run test:containers -- tests/workflows/duplex/browser.test.ts
 
 The container CI lane performs this preparation itself. `mise run prepare:browser` selects Chromium by
 default; the lower-level `prepare:browser` command forwards its browser selection directly to Playwright.
-CI caches browser downloads by the installed Playwright version, operating system release, architecture and
-browser set. A restored download never skips system dependency installation or current tests. Playwright is an
+CI installs the selected browsers and system dependencies on each fresh runner. Playwright is an
 exact development dependency. The browser tool records the actual browser version and exercised checks;
 browser-selected code executed by Node is labeled separately.
 
@@ -272,7 +258,7 @@ Each source test task writes standard output and errors to its own logs. Before 
 which files ran, the runtime version, and the exit code or signal. Node tests time out after five minutes by
 default so a stuck test cannot wait forever. Set a different timeout for a case only when it needs one.
 
-CI keeps test reports, logs, and container SQL dumps for fourteen days, whether the run passes or fails. The
+CI retains failure reports, logs and available SQL dumps for fourteen days. It also retains SQL interoperability reports after successful runs. The
 source audit can see where a test registers. Check the native runner's report to see which assertions actually ran.
 
 ## Exercise meaningful boundaries

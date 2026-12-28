@@ -56,7 +56,7 @@ export function active(api: OpenTelemetryApi): TraceFields {
 		trace_id: value.traceId,
 		span_id: value.spanId,
 		trace_flags: value.traceFlags,
-		...(traceState === undefined || traceState.length === 0 ? {} : { trace_state: traceState }),
+		...(traceState ? { trace_state: traceState } : {}),
 	});
 }
 

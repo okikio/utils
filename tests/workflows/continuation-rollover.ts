@@ -297,15 +297,14 @@ export function registerCases() {
 				mode: mode === 'budget' ? 'basic' : mode,
 			}, { scope: 'test', key: mode });
 			const worker = await start(namespace);
+			let reason = 'cleanup_exhausted';
+			if (mode === 'nested') reason = 'continuation_scope';
+			else if (mode === 'budget') reason = 'continuation_limit';
 			await expect(client.wait(Program, ref, { signal: AbortSignal.timeout(15_000), intervalMs: 10 })).rejects
 				.toMatchObject({
 					snapshot: {
 						state: 'blocked',
-						reason: mode === 'nested'
-							? 'continuation_scope'
-							: mode === 'budget'
-							? 'continuation_limit'
-							: 'cleanup_exhausted',
+						reason,
 					},
 				});
 			const runs =

@@ -169,22 +169,24 @@ export function create(options: CreateOptions): Owned {
  */
 export function child(parent: Context, options: ChildOptions = {}): Owned {
 	const resolvedDeadline = earlier(parent.deadline, options.deadline);
+	const id = options.id ?? parent.id;
+	const traceId = options.traceId ?? parent.traceId;
+	const deploymentId = options.deploymentId ?? parent.deploymentId;
+	const idempotencyKey = options.idempotencyKey ?? parent.idempotencyKey;
+	const startedAt = parent.startedAt;
+	const signal = options.signal === undefined ? parent.signal : combineSignals([parent.signal, options.signal]);
+	const clock = options.clock ?? parent.clock;
+	const instrument = options.instrument ?? parent.instrument;
 	return create({
-		id: options.id ?? parent.id,
-		...(options.traceId ?? parent.traceId ? { traceId: options.traceId ?? parent.traceId } : {}),
-		...(options.deploymentId ?? parent.deploymentId
-			? { deploymentId: options.deploymentId ?? parent.deploymentId }
-			: {}),
-		...(options.idempotencyKey ?? parent.idempotencyKey
-			? { idempotencyKey: options.idempotencyKey ?? parent.idempotencyKey }
-			: {}),
-		startedAt: parent.startedAt,
+		id,
+		...(traceId ? { traceId } : {}),
+		...(deploymentId ? { deploymentId } : {}),
+		...(idempotencyKey ? { idempotencyKey } : {}),
+		startedAt,
 		...(resolvedDeadline ? { deadline: resolvedDeadline } : {}),
-		signal: options.signal === undefined ? parent.signal : combineSignals([parent.signal, options.signal]),
-		clock: options.clock ?? parent.clock,
-		...((options.instrument ?? parent.instrument) === undefined
-			? {}
-			: { instrument: options.instrument ?? parent.instrument }),
+		signal,
+		clock,
+		...(instrument === undefined ? {} : { instrument }),
 	});
 }
 

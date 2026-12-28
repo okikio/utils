@@ -15,6 +15,7 @@
  *
  * @module
  */
+import { cwd as hostCwd } from 'node:process';
 import * as contract from '@okikio/schema/contract';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -107,7 +108,7 @@ export const files = Object.freeze({
 	 * Read `contracts/` at a git revision of the repository that contains `cwd`. A revision without the folder gives no
 	 * files, so the first change that adds contracts has only notices.
 	 */
-	git(revision: string, cwd = process.cwd(), folder = 'contracts'): FilesType {
+	git(revision: string, cwd = hostCwd(), folder = 'contracts'): FilesType {
 		const names = execFileSync('git', ['ls-tree', '-r', '--name-only', revision, '--', folder], {
 			cwd,
 			encoding: 'utf8',

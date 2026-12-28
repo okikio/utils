@@ -37,14 +37,15 @@ export function provider(): ProviderType | undefined {
 
 /** Node accepts strings and views but not a bare ArrayBuffer; a view over it needs no copy. */
 function data(input: InputType): string | ArrayBufferView {
-	return typeof input === 'string' || ArrayBuffer.isView(input) ? input : new Uint8Array(input);
+	if (typeof input === 'string' || ArrayBuffer.isView(input)) return input;
+	return new Uint8Array(input);
 }
 
 /** A Buffer result as a plain Uint8Array; a digest Buffer owns its memory, so this is usually a view, not a copy. */
 export function bytes(value: Uint8Array): Uint8Array {
-	return value.byteOffset === 0 && value.buffer.byteLength === value.byteLength && value.buffer instanceof ArrayBuffer
-		? new Uint8Array(value.buffer)
-		: Uint8Array.from(value);
+	const wholeBuffer = value.byteOffset === 0 && value.buffer.byteLength === value.byteLength &&
+		value.buffer instanceof ArrayBuffer;
+	return wholeBuffer ? new Uint8Array(value.buffer) : Uint8Array.from(value);
 }
 
 /** Hash complete input with the host's SHA-2 and encode the result. Text is encoded as UTF-8. */

@@ -1,4 +1,5 @@
 /** Attach to the actual Deno Worker inspector session; parent CPU samples cannot stand in for worker evidence. */
+import { argv, version } from 'node:process';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -20,7 +21,7 @@ type PendingType = { settle(value: unknown): void; reject(reason: unknown): void
 type CpuType = Record<string, unknown> & { status: string };
 import { identity, policy, profileReceipt, root } from '#tools/bench/profile/startup.ts';
 
-const arguments_ = process.argv.slice(2);
+const arguments_ = argv.slice(2);
 const option = (name: string) =>
 	arguments_.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
 const phase = option('phase') ?? 'warm';
@@ -94,7 +95,7 @@ const metadata: Record<string, unknown> & {
 } = {
 	status: 'running',
 	startedAt: new Date().toISOString(),
-	controller: process.version,
+	controller: version,
 	samplingIntervalUs: 100,
 	fixture,
 	phase,

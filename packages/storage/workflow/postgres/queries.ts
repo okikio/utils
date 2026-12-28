@@ -175,7 +175,8 @@ export const terminal = ['completed', 'failed', 'cancelled', 'continued'];
 
 /** The terminal run state an intended outcome ends in. */
 export function terminalState(outcome: OutcomeType): 'completed' | 'cancelled' | 'failed' {
-	return outcome.type === 'success' ? 'completed' : outcome.type === 'cancelled' ? 'cancelled' : 'failed';
+	if (outcome.type === 'success') return 'completed';
+	return outcome.type === 'cancelled' ? 'cancelled' : 'failed';
 }
 
 /**
@@ -192,15 +193,12 @@ export function reserve(
 	const key = address(definition);
 	if (ancestors.has(key)) throw new ExecutionError('reservation_cycle');
 	const next = new Set(ancestors).add(key);
+	const needsFinalizer = policy.finalizers.some((entry) => entry.roots.some((root) => address(root) === key)) ||
+		policy.workflows.some((entry) => address(entry.definition) === key && entry.requires.includes('workflow.cleanup'));
 	const result = {
 		successors: 0,
 		children: 0,
-		finalizers: policy.finalizers.some((entry) => entry.roots.some((root) => address(root) === key)) ||
-				policy.workflows.some((entry) =>
-					address(entry.definition) === key && entry.requires.includes('workflow.cleanup')
-				)
-			? 1
-			: 0,
+		finalizers: needsFinalizer ? 1 : 0,
 	};
 	const children = policy.workflows.find((entry) => address(entry.definition) === key)?.children ?? [];
 	for (const child of children) {

@@ -1,0 +1,17 @@
+{
+	"name": "@examples/crawl-saved",
+	"private": true,
+	"type": "module",
+	"dependencies": {
+		"@okikio/activity": "workspace:*",
+		"@okikio/capability": "workspace:*",
+		"@okikio/context": "workspace:*",
+		"@okikio/dispose": "workspace:*",
+		"@okikio/duration": "workspace:*",
+		"@okikio/schema": "workspace:*",
+		"@okikio/sql": "workspace:*",
+		"@okikio/storage": "workspace:*",
+		"@okikio/workflow": "workspace:*",
+		"postgres": "4.4.0"
+	}
+}

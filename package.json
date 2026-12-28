@@ -15,6 +15,8 @@
 		"packages/*",
 		"examples/*",
 		"tools",
+		"tests",
+		"bench",
 		"tests/interop"
 	],
 	"fledgling": {
@@ -35,90 +37,14 @@
 		"test": "mise run test",
 		"release": "mise run release"
 	},
-	"overrides": {
-		"mysql2": "3.25.0",
-		"archiver-utils@5.0.2": {
-			"glob": "14.0.6"
-		},
-		"glob@14.0.6": {
-			"minimatch": "11.0.10"
-		},
-		"cross-spawn@7.0.6": "7.1.1",
-		"@prisma/config@7.10.1": {
-			"effect": "3.22.1"
-		},
-		"sequelize@6.37.8": {
-			"uuid": "11.1.1"
-		}
-	},
 	"devDependencies": {
-		"@okikio/engineering-lint": "github:okikio/skills#f87b6d8be913b4291ea90217739fd399cebd75bd&path:/standard/lint",
-		"@arethetypeswrong/cli": "0.18.5",
-		"@okikio/activity": "workspace:*",
-		"@okikio/authz": "workspace:*",
-		"@okikio/capability": "workspace:*",
-		"@okikio/collection": "workspace:*",
-		"@okikio/context": "workspace:*",
-		"@okikio/dispose": "workspace:*",
-		"@okikio/duration": "workspace:*",
-		"@okikio/env": "workspace:*",
-		"@okikio/format": "workspace:*",
-		"@okikio/hash": "workspace:*",
-		"@okikio/hono": "workspace:*",
-		"@okikio/http": "workspace:*",
-		"@okikio/input": "workspace:*",
-		"@okikio/pool": "workspace:*",
-		"@okikio/query": "workspace:*",
-		"@okikio/result": "workspace:*",
-		"@okikio/runtime": "workspace:*",
-		"@okikio/scheduler": "workspace:*",
 		"@okikio/schema": "workspace:*",
-		"@okikio/server": "workspace:*",
-		"@okikio/sql": "workspace:*",
-		"@okikio/storage": "workspace:*",
-		"@okikio/streams": "workspace:*",
-		"@okikio/task": "workspace:*",
-		"@okikio/telemetry": "workspace:*",
-		"@okikio/utils": "workspace:*",
-		"@okikio/worker": "workspace:*",
-		"@okikio/workflow": "workspace:*",
-		"@logtape/logtape": "2.4.2",
-		"@okikio/observables": "^1.4.0",
-		"@sinclair/typebox": "0.34.52",
-		"@standard-schema/spec": "1.1.0",
-		"@std/async": "npm:@jsr/std__async@1.5.1",
-		"@std/csv": "npm:@jsr/std__csv@1.0.6",
-		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"@std/jsonc": "npm:@jsr/std__jsonc@1.0.3",
-		"@testcontainers/postgresql": "12.2.2",
-		"@types/deno": "2.7.0",
-		"@types/node": "26.6.6",
-		"@types/pg": "8.23.1",
-		"ajv": "8.20.0",
-		"ajv-formats": "3.0.1",
-		"csv-parse": "7.0.3",
-		"drizzle-orm": "0.45.4",
-		"elysia": "1.4.32",
-		"fast-check": "4.11.0",
-		"hono": "4.13.27",
-		"kysely": "0.29.9",
-		"mitata": "1.0.34",
-		"neverthrow": "8.2.0",
-		"oxc-parser": "0.159.0",
-		"p-limit": "7.3.3",
-		"pg": "8.23.1",
-		"playwright": "1.65.1",
-		"postgres": "4.1.1",
-		"publint": "0.3.25",
-		"sampo": "0.24.1",
-		"saxes": "6.0.0",
-		"testcontainers": "12.2.2",
-		"tsdown": "0.23.7",
-		"typebox": "1.4.7",
-		"typescript": "6.0.3",
-		"typescript-native": "npm:typescript@7.0.2",
-		"vixeny": "0.1.53",
-		"zod": "^4.6.7"
+		"@types/deno": "2.7.1",
+		"@types/node": "26.6.12",
+		"sampo": "0.29.0",
+		"tsdown": "0.23.13",
+		"typescript": "7.1.2"
 	},
-	"packageManager": "pnpm@12.21.0"
+	"packageManager": "pnpm@12.31.0"
 }

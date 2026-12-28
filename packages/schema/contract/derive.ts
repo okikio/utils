@@ -37,13 +37,10 @@ function property(node: Node | undefined, key: string): Node | undefined {
 function resolve(node: Node | undefined, value: unknown): Node | undefined {
 	const branches = node?.anyOf as Node[] | undefined;
 	if (branches === undefined) return node;
-	const type = value === null
-		? 'null'
-		: Array.isArray(value)
-		? 'array'
-		: typeof value === 'object'
-		? 'object'
-		: typeof value;
+	let type: string;
+	if (value === null) type = 'null';
+	else if (Array.isArray(value)) type = 'array';
+	else type = typeof value;
 	return branches.find((branch) => branch.type === type || (type === 'number' && branch.type === 'integer')) ?? node;
 }
 

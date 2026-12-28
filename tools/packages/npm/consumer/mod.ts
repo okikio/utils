@@ -41,7 +41,7 @@ export async function consumer(workspace: SourceType): Promise<void> {
 			...archives,
 			'zod@4.5.4',
 			'valibot@1.4.2',
-			'hono@4.13.5',
+			'hono@5.0.6',
 			'fast-check@4.9.0',
 			'ajv@8.20.0',
 			'ajv-formats@3.0.1',

@@ -7,7 +7,7 @@ tag_format = "{package_name}-v{version}"
 
 [packages]
 # Release intent concerns libraries. Private tools and runnable examples have no registry release.
-ignore = ["npm/root", "npm/@okikio/tools", "npm/@okikio/example-*"]
+ignore = ["npm/root", "npm/@okikio/tools", "npm/@okikio/tests", "npm/@okikio/bench", "npm/@okikio/interop-tests", "npm/@examples/*"]
 
 [changelog]
 show_acknowledgments = false

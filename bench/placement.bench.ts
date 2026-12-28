@@ -6,7 +6,7 @@ import process from 'node:process';
 import { bench, do_not_optimize, group } from 'mitata';
 import postgresjs from 'postgres';
 import * as postgres from '@okikio/storage/workflow/postgres';
-import * as workflow from '@okikio/workflow';
+import { placement } from '@okikio/workflow';
 import { encode, identity } from '@okikio/workflow/execution';
 import { Engine, Policy, Work } from '#fixtures/nested/contract.ts';
 import { run } from '#tools/bench/run.ts';
@@ -77,7 +77,7 @@ group('shared budget 2, four root jobs: admit + competing claims + settle + boun
 					policy: Policy,
 					scope: 'bench',
 					key: String(index),
-					location: workflow.placement.within({ id: 'boundary:0', generation: 1 }),
+					location: placement.within({ id: 'boundary:0', generation: 1 }),
 				});
 			}
 			let completed = 0;

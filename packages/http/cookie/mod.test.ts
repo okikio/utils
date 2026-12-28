@@ -9,9 +9,8 @@ const Token: StandardSchemaV1<string, string> = {
 		version: 1,
 		vendor: 'test',
 		validate(value) {
-			return typeof value === 'string' && value.startsWith('guest_')
-				? { value }
-				: { issues: [{ message: 'Invalid guest token.' }] };
+			const isGuest = typeof value === 'string' && value.startsWith('guest_');
+			return isGuest ? { value } : { issues: [{ message: 'Invalid guest token.' }] };
 		},
 	},
 };

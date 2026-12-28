@@ -112,6 +112,8 @@ export function create(options: LocalProviderOptions): EngineProvider {
 			}
 			try {
 				// An exact attempt control owns its authority; provider defaults serve calls without that override.
+				const permission = control.permission ?? options.permission;
+				const effect = control.effect ?? options.effect;
 				const value = await activity.run({
 					implementation,
 					engine: options.engine,
@@ -121,10 +123,8 @@ export function create(options: LocalProviderOptions): EngineProvider {
 					jobId: attempt.jobId,
 					attempt: attempt.attempt,
 					admitted: attempt.admitted,
-					...((control.permission ?? options.permission) === undefined
-						? {}
-						: { permission: control.permission ?? options.permission }),
-					...((control.effect ?? options.effect) === undefined ? {} : { effect: control.effect ?? options.effect }),
+					...(permission === undefined ? {} : { permission }),
+					...(effect === undefined ? {} : { effect }),
 					...(options.requirements === undefined ? {} : { requirements: options.requirements }),
 					...(options.checkpoint === undefined ? {} : { checkpoint: options.checkpoint }),
 					heartbeat(value) {

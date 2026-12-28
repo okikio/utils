@@ -173,9 +173,8 @@ describe('deterministic workflow composition', () => {
 				first: operation<string>('first'),
 				second: operation<string, failures.Occurrence<typeof TestFailure>>('fail'),
 			}, { failure: 'settle' });
-			return values.first.ok && !values.second.ok
-				? `${values.first.value}:${values.second.failure.message}`
-				: 'invalid';
+			if (!values.first.ok || values.second.ok) return 'invalid';
+			return `${values.first.value}:${values.second.failure.message}`;
 		}, {
 			activity: async (_ctx, attempt) =>
 				attempt.input === 'fail' ? workflow.failed(branchFailure) : workflow.success(attempt.input),

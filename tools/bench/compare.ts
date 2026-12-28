@@ -45,16 +45,15 @@ export function compare(workload: string, utilsNs: readonly number[], honoNs: re
 	// Two-sided 95% Student-t critical value for five degrees of freedom (NIST table).
 	const error = 2.570581835636314 * Math.sqrt(variance / logs.length);
 	const interval95 = [Math.exp(mean - error), Math.exp(mean + error)] as const;
+	let conclusion: ComparisonType['conclusion'] = 'difference unresolved';
+	if (interval95[1] < 1) conclusion = 'lower Utils time';
+	else if (interval95[0] > 1) conclusion = 'higher Utils time';
 	return {
 		workload,
 		utilsNs,
 		honoNs,
 		ratio: Math.exp(mean),
 		interval95,
-		conclusion: interval95[1] < 1
-			? 'lower Utils time'
-			: interval95[0] > 1
-			? 'higher Utils time'
-			: 'difference unresolved',
+		conclusion,
 	};
 }

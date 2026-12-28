@@ -63,12 +63,14 @@ function assertParameters(
 ): void {
 	const expected = [...path.matchAll(/:([A-Za-z0-9_]+)/g)].map((match) => match[1]!);
 	const names = new Set<string>();
+	const inherited = isRecord(item) ? item.parameters : undefined;
 	const parameters = [
-		...(isRecord(item) && Array.isArray(item.parameters) ? item.parameters : []),
+		...(Array.isArray(inherited) ? inherited : []),
 		...(Array.isArray(operation.parameters) ? operation.parameters : []),
 	];
 	for (const input of parameters) {
-		const parameter = isRecord(input) && '$ref' in input ? resolve(document, input.$ref) : input;
+		const isReference = isRecord(input) && '$ref' in input;
+		const parameter = isReference ? resolve(document, input.$ref) : input;
 		if (!isRecord(parameter)) throw new TypeError('Artifact parameters must be records.');
 		if (parameter.in !== 'path') continue;
 		if (typeof parameter.name !== 'string' || parameter.required !== true || !expected.includes(parameter.name)) {
@@ -116,9 +118,10 @@ function project(
 				}
 				if (scheme.type === 'oauth2' && isRecord(scheme.flows)) {
 					const declaredScopes = new Set(
-						Object.values(scheme.flows).flatMap((flow) =>
-							isRecord(flow) && isRecord(flow.scopes) ? Object.keys(flow.scopes) : []
-						),
+						Object.values(scheme.flows).flatMap((flow) => {
+							if (!isRecord(flow) || !isRecord(flow.scopes)) return [];
+							return Object.keys(flow.scopes);
+						}),
 					);
 					if (scopes.some((scope) => !declaredScopes.has(scope))) {
 						throw new TypeError('Artifact caller mapping references undeclared OAuth scopes.');

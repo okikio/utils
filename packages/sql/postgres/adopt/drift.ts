@@ -72,9 +72,8 @@ function actual(column: ColumnInfoType): string {
 	if (column.element) {
 		return user(column.element.kind) ? `${column.element.schema}.${column.element.name}[]` : plain(column.declared);
 	}
-	return user(column.typeKind) && column.typeKind !== 'd'
-		? `${column.typeSchema}.${column.typeName}`
-		: plain(column.declared);
+	if (user(column.typeKind) && column.typeKind !== 'd') return `${column.typeSchema}.${column.typeName}`;
+	return plain(column.declared);
 }
 
 /** Compare every definition with the database and list the differences, errors first. */
@@ -102,7 +101,8 @@ export async function drift(executor: Executor, tables: readonly Table<Columns>[
 			}
 			const want = plain(def.type.name);
 			const have = actual(column);
-			const domainBase = column.typeKind === 'd' && column.base ? plain(column.base) : undefined;
+			const hasDomainBase = column.typeKind === 'd' && column.base;
+			const domainBase = hasDomainBase ? plain(column.base) : undefined;
 			if (want !== have && want !== domainBase) {
 				const close = near[want]?.includes(have) || (domainBase && near[want]?.includes(domainBase));
 				report(
@@ -140,5 +140,8 @@ export async function drift(executor: Executor, tables: readonly Table<Columns>[
 			}
 		}
 	}
-	return problems.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
+	return problems.sort((a, b) => {
+		if (a.severity === b.severity) return 0;
+		return a.severity === 'error' ? -1 : 1;
+	});
 }

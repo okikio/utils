@@ -253,8 +253,7 @@ function routeManifest(operation: ServiceOperationContract): ServiceRouteManifes
  * @internal
  */
 function definitionId(value: unknown, index: number): string {
-	return typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string'
-		? (value as { id: string }).id
-		: `anonymous:${index}`;
+	const hasId = typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string';
+	return hasId ? (value as { id: string }).id : `anonymous:${index}`;
 }
 export { executionPlan, generatedServerProblems, manifest, normalizeRouteShape, operationSafety, validateEnvironment };

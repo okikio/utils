@@ -228,6 +228,12 @@ describe('durable client boundary', () => {
 		state = { ref, state: 'completed', epoch: 1, exit: { type: 'success', value: { kind: 'value', value: 42 } } };
 		await expect(client.get(Text, ref)).rejects.toThrow();
 		state = { ref, state: 'blocked', epoch: 2, reason: 'reconciliation' };
+		// A progress stream can finish quietly even when the work needs intervention.
+		const reports = [];
+		for await (const report of client.watch(ref, { signal: AbortSignal.timeout(1000) })) {
+			reports.push(report);
+		}
+		expect(reports).toHaveLength(0);
 		await expect(client.wait(Text, ref, { signal: AbortSignal.timeout(1000) })).rejects.toMatchObject({
 			code: 'blocked',
 			snapshot: { epoch: 2, reason: 'reconciliation' },

@@ -117,6 +117,8 @@ export interface JobTransaction<T, Input> {
 export interface Jobs<T> extends Client {
 	/**
 	 * Save application SQL, one job and the callback's durable result together.
+	 * Resolves with the callback result after commit, even if no worker is running.
+	 * Return the job reference from the callback to watch progress or wait for worker output later.
 	 * A matching retry returns the stored result until the run is pruned. Changed input
 	 * or policy raises admission_conflict. The same error prevents a new application
 	 * write from attaching to a previously submitted job without a saved answer.

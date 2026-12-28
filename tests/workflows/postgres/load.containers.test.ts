@@ -129,9 +129,8 @@ describe('PostgreSQL load and ambiguous commit checks', { concurrency: false, ti
 							latencies.push(performance.now() - entered);
 							break;
 						} catch (error) {
-							const code = error !== null && typeof error === 'object' && 'code' in error
-								? String(error.code)
-								: 'unknown';
+							const hasCode = error !== null && typeof error === 'object' && 'code' in error;
+							const code = hasCode ? String(error.code) : 'unknown';
 							errors[code] = (errors[code] ?? 0) + 1;
 							if (
 								!/^(?:CONNECTION_(?:CLOSED|DESTROYED|ENDED)|CONNECT_TIMEOUT|ECONNREFUSED|ECONNRESET|57P01|57P02|57P03)$/u

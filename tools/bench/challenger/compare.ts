@@ -73,6 +73,9 @@ export function compareChallengers(
 	// NIST tabulates its rounded value as 2.365: https://www.itl.nist.gov/div898/handbook/eda/section3/eda3672.htm
 	const error = 2.364624251592784 * Math.sqrt(variance / 8);
 	const interval95 = [Math.exp(mean - error), Math.exp(mean + error)] as const;
+	let conclusion: ChallengerComparisonType['conclusion'] = 'difference unresolved';
+	if (interval95[1] < 1) conclusion = 'lower Utils time';
+	else if (interval95[0] > 1) conclusion = 'higher Utils time';
 	return {
 		workload,
 		competitor,
@@ -80,10 +83,6 @@ export function compareChallengers(
 		competitorNs,
 		ratio: Math.exp(mean),
 		interval95,
-		conclusion: interval95[1] < 1
-			? 'lower Utils time'
-			: interval95[0] > 1
-			? 'higher Utils time'
-			: 'difference unresolved',
+		conclusion,
 	};
 }

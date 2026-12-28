@@ -197,11 +197,9 @@ function nativeStack(value: Error, descriptors: PropertyDescriptorMap): string |
 function arrayValue(value: readonly unknown[], depth: number, path: WeakSet<object>, limits: Limits): FaultValue {
 	const descriptors = Object.getOwnPropertyDescriptors(value);
 	const lengthDescriptor = Object.getOwnPropertyDescriptor(value, 'length');
-	const rawLength =
-		lengthDescriptor !== undefined && 'value' in lengthDescriptor && typeof lengthDescriptor.value === 'number'
-			? lengthDescriptor.value
-			: 0;
-	const length = Number.isSafeInteger(rawLength) && rawLength > 0 ? rawLength : 0;
+	const rawLength = lengthDescriptor?.value;
+	const validLength = typeof rawLength === 'number' && Number.isSafeInteger(rawLength) && rawLength > 0;
+	const length = validLength ? rawLength : 0;
 	const count = Math.min(length, limits.maximumEntries);
 	const output: FaultValue[] = [];
 	for (let index = 0; index < count; index++) {
@@ -233,16 +231,14 @@ function recordValue(value: object, depth: number, path: WeakSet<object>, limits
 
 /** Return an own string data descriptor without invoking property access. @internal */
 function stringDescriptor(descriptor: PropertyDescriptor | undefined): string | undefined {
-	return descriptor !== undefined && 'value' in descriptor && typeof descriptor.value === 'string'
-		? descriptor.value
-		: undefined;
+	if (!descriptor || !('value' in descriptor)) return undefined;
+	return typeof descriptor.value === 'string' ? descriptor.value : undefined;
 }
 
 /** Return one own data descriptor as an explicit found/value pair. @internal */
 function dataDescriptor(descriptor: PropertyDescriptor | undefined): Readonly<{ found: boolean; value?: unknown }> {
-	return descriptor !== undefined && 'value' in descriptor
-		? { found: true, value: descriptor.value }
-		: { found: false };
+	if (!descriptor || !('value' in descriptor)) return { found: false };
+	return { found: true, value: descriptor.value };
 }
 
 /** Bound one diagnostic string without allowing one fault to dominate transport size. @internal */

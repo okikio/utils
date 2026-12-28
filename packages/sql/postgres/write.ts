@@ -158,7 +158,8 @@ export function sources(word: string, items: readonly Source[]): Fragment {
 
 /** `returning` with values converted for reading, or nothing for an empty shape. */
 export function returning(shape: Shape | undefined): Fragment {
-	return shape && Object.keys(shape).length ? join([keyword(' returning '), list(shape, true)]) : [];
+	if (shape && Object.keys(shape).length) return join([keyword(' returning '), list(shape, true)]);
+	return [];
 }
 
 /** What every write tracks. */

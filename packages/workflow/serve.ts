@@ -272,7 +272,11 @@ export async function serve(input: ServeInput): Promise<Serving> {
 		workflows: workflowIdentities,
 		providers,
 		next: { activity: 0, finalizer: 0 },
-		active: (slot) => slot === 'activity' ? activityCount : slot === 'finalizer' ? finalizerCount : activationCount,
+		active: (slot) => {
+			if (slot === 'activity') return activityCount;
+			if (slot === 'finalizer') return finalizerCount;
+			return activationCount;
+		},
 		running: () => phase === 'running',
 		startActivation: (activation) =>
 			launch(advance(activation, workflows, capabilities, policies, store, telemetry.get(options)), 'activation'),

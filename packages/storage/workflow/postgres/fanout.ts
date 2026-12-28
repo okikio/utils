@@ -64,7 +64,10 @@ export async function fanout(
 		name: NameSchema.parse(name),
 		definition,
 		input: encode(input, 16_777_216),
-	})).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+	})).sort((a, b) => {
+		if (a.name < b.name) return -1;
+		return a.name > b.name ? 1 : 0;
+	});
 	if (new Set(targets.map(({ name }) => name)).size !== targets.length) throw new ExecutionError('fanout_targets');
 	const members = targets.map(({ name, definition, input }) => ({ name, definition: identity(definition), input }));
 	const write = { key: 'fanout:' + key, contract: 'fanout-v1', input: { version, members }, result: Deliveries };

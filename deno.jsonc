@@ -3,11 +3,13 @@
 	"workspace": [
 		"packages/*",
 		"examples/*",
-		"tools"
+		"tools",
+		"tests",
+		"bench"
 	],
 	"tasks": {
-		"fmt": "mise run check:format",
-		"lint": "mise run check:lint",
+		"fmt": "mise run lint:format",
+		"lint": "mise run lint:code",
 		"check": "mise run check",
 		"test": "mise run test",
 		"test:docs": "mise run test:docs"
@@ -46,7 +48,6 @@
 			".entire/settings.json",
 			// Upstream guidance keeps its upstream formatting.
 			".agents/skills/**",
-			".agents/work-standard/**",
 			// Mise verifies the exact bytes of its generated npm tool locks.
 			".mise/locks/**",
 			"pnpm-lock.yaml",
@@ -70,13 +71,12 @@
 		"indentWidth": 2
 	},
 	"lint": {
-		"plugins": ["./lint/deno.mjs", "./lint/engineering.mjs"],
+		"plugins": ["./lint/deno.mjs", "./.tmp/engineering-lint/plugin.ts"],
 		"exclude": [
 			".tmp/**",
 			"**/.example-*/**",
 			// Upstream owns these guidance examples; local agent programs remain subject to lint.
 			".agents/skills/**",
-			".agents/work-standard/**",
 			"!**/*.bench.ts"
 		],
 		"rules": {

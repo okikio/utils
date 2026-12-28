@@ -27,7 +27,8 @@ function rate(rateMilli: number | null, burst: number | null) {
 
 /** The rate's next free start, or `null` when it is already free at `at`. */
 function upcoming(tat: Temporal.Instant | null, at: Temporal.Instant): string | null {
-	return tat === null || temporal.Instant.compare(tat, at) <= 0 ? null : date(tat);
+	if (tat === null || temporal.Instant.compare(tat, at) <= 0) return null;
+	return date(tat);
 }
 
 /** The fairness methods of an inspector. */

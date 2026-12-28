@@ -158,10 +158,10 @@ export async function safeCreate(
 				return index;
 			}
 			if (value.kind === 'collection') {
-				const collection =
-					typeof value.collection === 'string' && Object.hasOwn(state(scope).collections, value.collection)
-						? state(scope).collections[value.collection]
-						: undefined;
+				let collection;
+				if (typeof value.collection === 'string' && Object.hasOwn(state(scope).collections, value.collection)) {
+					collection = state(scope).collections[value.collection];
+				}
 				if (
 					collection === undefined ||
 					(value.operator !== 'some' && value.operator !== 'every' && value.operator !== 'none') ||

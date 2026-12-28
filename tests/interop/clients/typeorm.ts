@@ -24,7 +24,8 @@ export const client: ClientType = {
 		const run = (target: Target) => async (query: CompiledType) => {
 			const out = await target.query(query.text, [...query.values]);
 			// TypeORM returns [rows, count] for an update or delete on some paths.
-			return (Array.isArray(out) && Array.isArray(out[0]) ? out[0] : out) as Rows;
+			if (Array.isArray(out) && Array.isArray(out[0])) return out[0] as Rows;
+			return out as Rows;
 		};
 		return {
 			db: port(

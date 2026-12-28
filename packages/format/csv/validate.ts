@@ -115,7 +115,8 @@ export async function* rows<Input, Output>(
 				truncated: result.truncated ?? false,
 				issues: Object.freeze(result.issues.map((issue) => {
 					const first = issue.path?.[0];
-					const key = typeof first === 'object' && first !== null ? first.key : first;
+					const hasKey = typeof first === 'object' && first !== null;
+					const key = hasKey ? first.key : first;
 					const column = typeof key === 'string' ? positions.get(key) : undefined;
 					return Object.freeze({ issue, ...(column === undefined ? {} : { column: column + 1 }) });
 				})),

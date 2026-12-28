@@ -1,5 +1,6 @@
 /** Pinned Hono candidates. This module never imports a production Utils package. @module */
 import { Context, Hono } from 'hono';
+import { mount } from 'hono/mount';
 import { setCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { cloneRawRequest, HonoRequest } from 'hono/request';
@@ -62,7 +63,7 @@ export async function readHono(input: Omit<RequestCaseType, 'expected' | 'utilsE
 		);
 		await req.raw.text();
 		if (input.operation === 'external-cache-clone') {
-			req.bodyCache.json = Promise.resolve({ foo: 'bar' });
+			req.bodyCache.arrayBuffer = new TextEncoder().encode('{"foo":"bar"}').buffer;
 			return await (await cloneRawRequest(req)).json();
 		}
 		try {
@@ -88,7 +89,8 @@ export async function readHono(input: Omit<RequestCaseType, 'expected' | 'utilsE
 					? {
 						headers: {
 							'Content-Type': 'multipart/form-data; boundary=boundary',
-							'Content-Length': String(new TextEncoder().encode(body).length),
+							// A cached byte-for-byte copy preserves a correct length in Hono 5. Supply an actual mismatch.
+							'Content-Length': String(new TextEncoder().encode(body).length + 1),
 						},
 					}
 					: {}),
@@ -166,13 +168,12 @@ export async function readHono(input: Omit<RequestCaseType, 'expected' | 'utilsE
 		}
 		return result;
 	}
-	const body = input.body === undefined
-		? undefined
-		: input.bodyKind === 'bytes'
-		? new TextEncoder().encode(input.body)
-		: input.bodyKind === 'blob'
-		? new Blob([input.body], { type: 'application/json' })
-		: input.body;
+	let body: BodyInit | undefined;
+	if (input.body !== undefined) {
+		if (input.bodyKind === 'bytes') body = new TextEncoder().encode(input.body);
+		else if (input.bodyKind === 'blob') body = new Blob([input.body], { type: 'application/json' });
+		else body = input.body;
+	}
 	const req = new HonoRequest(
 		new Request(input.url ?? 'http://localhost', {
 			...(body === undefined ? {} : { method: 'POST', body }),
@@ -182,7 +183,8 @@ export async function readHono(input: Omit<RequestCaseType, 'expected' | 'utilsE
 	if (input.operation === 'query') {
 		return Object.fromEntries((input.keys ?? []).map((key) => {
 			const values = req.queries(key);
-			return [key, values === undefined ? null : values.length === 1 ? req.query(key) : values];
+			if (values === undefined) return [key, null];
+			return [key, values.length === 1 ? req.query(key) : values];
 		}));
 	}
 	if (input.operation === 'headers') {
@@ -389,11 +391,15 @@ export function createHono(kind: ApplicationType): { fetch(request: Request): Pr
 				if (url.pathname === '/with-query') return new Response(url.searchParams.toString());
 				return new Response('Not Found from AnotherApp', { status: 404 });
 			};
-			app.mount('/another-app', child);
-			app.mount('/another-app2/sub-slash/', child);
-		} else if (kind === 'mount-api') app.mount('/api/another-app', () => new Response('AnotherApp'));
-		else {app.mount(kind === 'mount-unicode' ? '/api/é' : kind === 'mount-slash' ? '/api/v1' : '/api', (req) =>
-				new Response(new URL(req.url).pathname));}
+			app.all('/another-app/*', mount(child));
+			app.all('/another-app2/sub-slash/*', mount(child));
+		} else if (kind === 'mount-api') app.all('/api/another-app/*', mount(() => new Response('AnotherApp')));
+		else {
+			let prefix = '/api';
+			if (kind === 'mount-unicode') prefix = '/api/é';
+			else if (kind === 'mount-slash') prefix = '/api/v1';
+			app.all(`${prefix}/*`, mount((req) => new Response(new URL(req.url).pathname)));
+		}
 	} else if (kind === 'head') {
 		app.get('/page', (c) => {
 			c.header('X-Message', 'Foo');

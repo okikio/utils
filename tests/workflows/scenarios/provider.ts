@@ -73,13 +73,10 @@ const server = createServer(async (req, response) => {
 		response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(manifest));
 	} catch (cause) {
 		const message = cause instanceof Error ? cause.message : 'invariant: provider error';
-		const status = cause instanceof schemaCore.SchemaValidationError || cause instanceof SyntaxError
-			? 400
-			: message.startsWith('authorization:')
-			? 403
-			: message.startsWith('conflict:')
-			? 409
-			: 503;
+		let status = 503;
+		if (cause instanceof schemaCore.SchemaValidationError || cause instanceof SyntaxError) status = 400;
+		else if (message.startsWith('authorization:')) status = 403;
+		else if (message.startsWith('conflict:')) status = 409;
 		response.writeHead(status).end(message);
 	}
 });

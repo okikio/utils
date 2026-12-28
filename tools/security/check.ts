@@ -16,6 +16,7 @@
  * Run it with `mise run check:security`. It needs network access to both advisory databases.
  * @module
  */
+import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -137,5 +138,6 @@ if (import.meta.main) {
 	const denoOk = audit(allowed);
 	console.log('==> osv-scanner');
 	const osvOk = osv();
-	process.exitCode = denoOk && osvOk ? 0 : 1;
+	const passed = denoOk && osvOk;
+	process.exitCode = passed ? 0 : 1;
 }

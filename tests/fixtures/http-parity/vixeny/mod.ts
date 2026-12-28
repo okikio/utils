@@ -38,7 +38,8 @@ function responseRoute(native: Vixeny, path: string, method: 'GET' | 'POST' | 'H
 function parameterRoute(native: Vixeny, path: string, fetch: (request: Request, id: string) => Response): RouteType {
 	const definition = responseRoute(native, path, 'GET', (request) => {
 		const found = read(request.url);
-		const encoded = typeof found === 'object' && found !== null ? found.id : found;
+		const record = typeof found === 'object' && found !== null;
+		const encoded = record ? found.id : found;
 		if (typeof encoded !== 'string' || encoded === '') return missing();
 		try {
 			return fetch(request, decodeURIComponent(encoded));

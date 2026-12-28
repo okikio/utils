@@ -6,6 +6,7 @@
  * Run through `mise run bench:queue`, which records provenance and fresh processes.
  * @module
  */
+import process from 'node:process';
 import { resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import postgresjs from 'postgres';
@@ -183,7 +184,11 @@ if (report.status !== 'pass') process.exitCode = 1;
 
 /** Keep driver credentials, connection strings and SQL parameters out of reports. */
 function failure(phase: string, error: unknown): { phase: string; name: string; code?: string } {
-	const name = error instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,63}$/u.test(error.name) ? error.name : 'Error';
-	const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
-	return { phase, name, ...(typeof code === 'string' && /^[0-9A-Z_]{1,32}$/u.test(code) ? { code } : {}) };
+	const validName = error instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,63}$/u.test(error.name);
+	const name = validName ? error.name : 'Error';
+	if (typeof error === 'object' && error !== null && 'code' in error) {
+		const { code } = error;
+		if (typeof code === 'string' && /^[0-9A-Z_]{1,32}$/u.test(code)) return { phase, name, code };
+	}
+	return { phase, name };
 }

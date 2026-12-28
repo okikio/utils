@@ -120,11 +120,10 @@ try {
 				await provider.retire(input.host);
 				return { status: 'retired' };
 			}
-			const location = input.reference
-				? placement.session(input.reference)
-				: input.host
-				? placement.host(compute, input.host)
-				: placement.on(compute);
+			let location;
+			if (input.reference) location = placement.session(input.reference);
+			else if (input.host) location = placement.host(compute, input.host);
+			else location = placement.on(compute);
 			if (request.url === '/durable') {
 				const ref = await client.trigger(Parent, input, { scope: 'session', key: crypto.randomUUID(), location });
 				return await client.wait(Parent, ref, { signal: AbortSignal.timeout(15000), intervalMs: 10 });
@@ -153,7 +152,8 @@ try {
 	try {
 		await new Promise<void>((resolve) => server.listen(Number(process.env.PORT ?? 0), '0.0.0.0', resolve));
 		const address = server.address();
-		console.log(`session-ready:${typeof address === 'object' && address ? address.port : ''}`);
+		const port = typeof address === 'object' ? address?.port : undefined;
+		console.log(`session-ready:${port ?? ''}`);
 		await serving.closed;
 	} finally {
 		server.close();

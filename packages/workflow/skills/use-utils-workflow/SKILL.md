@@ -48,9 +48,11 @@ run is retained the store returns its saved result without repeating the write.
 Keep a different key for each operation and version. If a plain submission
 already used this job key, the transaction rejects with `admission_conflict`.
 
-Use `await` for the upload. Show saved progress with `jobs.watch(result.job, { signal })`
-and read the worker outcome with `jobs.wait(ReadReceipt, result.job, { signal })`.
-Stopping the watch leaves the job running. Only wrap the transaction promise in
+The transaction resolves once the receipt and job are saved, even if the worker
+is offline. Return `result` now if the upload only needs acknowledgement.
+For a progress screen, use `jobs.watch(result.job, { signal })`. It can complete
+without reports. For the extracted data, use `await jobs.wait(ReadReceipt, result.job, { signal })`
+directly, even on a later request. Stopping observation leaves the job running. Only wrap the transaction promise in
 `Observable.from(pending)` if a stream needs its single answer or error.
 Keep yields in the worker so a slow subscriber cannot hold a database lock.
 

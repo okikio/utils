@@ -115,21 +115,19 @@ export class DialectObserver {
 	finish(): CsvDialectType {
 		if (this.#crPending) this.#ending('\r');
 		const ending = this.#firstEnding;
+		let lineEnding: CsvDialectType['lineEnding'] = 'none';
+		if (this.#endings.size > 1) lineEnding = 'mixed';
+		else if (ending === '\r\n') lineEnding = 'crlf';
+		else if (ending === '\n') lineEnding = 'lf';
+		else if (ending === '\r') lineEnding = 'cr';
+		const allQuoted = this.#allQuoted && this.#fields > 0;
 		return Object.freeze({
 			version: 1,
 			delimiter: this.delimiter,
 			encoding: this.encoding,
-			lineEnding: this.#endings.size > 1
-				? 'mixed'
-				: ending === '\r\n'
-				? 'crlf'
-				: ending === '\n'
-				? 'lf'
-				: ending === '\r'
-				? 'cr'
-				: 'none',
+			lineEnding,
 			recordDelimiter: ending ?? '\r\n',
-			quoting: this.#allQuoted && this.#fields > 0 ? 'all' : 'minimal',
+			quoting: allQuoted ? 'all' : 'minimal',
 			finalNewline: this.#finalNewline,
 		});
 	}

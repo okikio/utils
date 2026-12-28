@@ -162,7 +162,9 @@ export interface CompileOptions {
 export function compile(fragment: Fragment, dialect: Dialect, options: CompileOptions = {}): CompiledType {
 	const strings: string[] = [''];
 	const values: unknown[] = [];
-	const mode = options.routine ? 'routine' : options.ddl ? 'ddl' : undefined;
+	let mode: 'routine' | 'ddl' | undefined;
+	if (options.routine) mode = 'routine';
+	else if (options.ddl) mode = 'ddl';
 	let text = '';
 	for (const part of fragment) {
 		if (part.kind === 'param' && mode === undefined) {
@@ -179,13 +181,13 @@ export function compile(fragment: Fragment, dialect: Dialect, options: CompileOp
 				throw new TypeError(`A name in a function body may not hold "$": ${JSON.stringify(names.join('.'))}.`);
 			}
 		}
-		const piece = part.kind === 'text'
-			? part.text
-			: part.kind === 'name'
-			? dialect.quote(part.name)
-			: part.kind === 'column'
-			? (mode === 'ddl' ? [part.name] : [...part.owner, part.name]).map((name) => dialect.quote(name)).join('.')
-			: dialect.literal(part.value, part.type, mode!);
+		let piece: string;
+		if (part.kind === 'text') piece = part.text;
+		else if (part.kind === 'name') piece = dialect.quote(part.name);
+		else if (part.kind === 'column') {
+			const path = mode === 'ddl' ? [part.name] : [...part.owner, part.name];
+			piece = path.map((name) => dialect.quote(name)).join('.');
+		} else piece = dialect.literal(part.value, part.type, mode!);
 		strings[strings.length - 1] += piece;
 		text += piece;
 	}

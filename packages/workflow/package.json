@@ -36,9 +36,11 @@
 	},
 	"devDependencies": {
 		"@okikio/activity": "workspace:^0.1.4",
+		"@okikio/env": "workspace:*",
 		"@okikio/tools": "workspace:*",
 		"@standard-schema/spec": "^1.1.0",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
+		"fast-check": "5.0.1",
 		"mitata": "^1.0.34",
 		"zod": "^4.6.7"
 	},

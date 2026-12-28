@@ -214,22 +214,21 @@ export function runs(
 				)).map((row) => ({ ...row, sequence: String(row.sequence) }));
 				// A cursor must not silently skip deleted lifecycle evidence. Validate
 				// the lookahead row too before advertising a resumable next page.
-				let expected = after === null ? (totals.first === null ? 1n : BigInt(totals.first)) : BigInt(after) + 1n;
+				let expected = after === null ? BigInt(totals.first ?? '1') : BigInt(after) + 1n;
 				for (const row of rows) {
 					if (BigInt(row.sequence) !== expected) throw new ExecutionError('inspection_history_gap');
 					expected++;
 				}
 				// Return a tail cursor even at the current end. It can catch subsequent commits after restart.
 				const tail = rows[Math.min(rows.length, page.limit) - 1]?.sequence ?? after;
+				let coverage: 'empty' | 'retained' | 'migration' | 'created';
+				if (totals.first === null) coverage = 'empty';
+				else if (totals.first !== '1') coverage = 'retained';
+				else coverage = first?.kind === 'baseline' ? 'migration' : 'created';
+				const hasTail = tail !== null && tail !== undefined;
 				return HistorySchema.parse({
 					observedAt,
-					coverage: totals.first === null
-						? 'empty'
-						: totals.first !== '1'
-						? 'retained'
-						: first?.kind === 'baseline'
-						? 'migration'
-						: 'created',
+					coverage,
 					availableFrom: totals.first,
 					through: totals.last,
 					events: count(totals.count),
@@ -251,7 +250,7 @@ export function runs(
 						actor: row.actor,
 						hasReason: row.has_reason,
 					})),
-					next: tail === null || tail === undefined ? null : next('history', binding, [tail]),
+					next: hasTail ? next('history', binding, [tail]) : null,
 				});
 			});
 		},

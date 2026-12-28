@@ -98,12 +98,13 @@
 		"./types": "./types.ts"
 	},
 	"devDependencies": {
+		"@okikio/telemetry": "workspace:*",
 		"@okikio/tools": "workspace:*",
 		"@std/expect": "npm:@jsr/std__expect@^1.0.20",
 		"mitata": "^1.0.34"
 	},
 	"dependencies": {
-		"@noble/hashes": "^2.4.0",
+		"@noble/hashes": "^2.5.1",
 		"@okikio/streams": "workspace:^0.1.4",
 		"@okikio/context": "workspace:^0.1.4",
 		"@okikio/schema": "workspace:^0.1.4",
