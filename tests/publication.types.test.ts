@@ -3,6 +3,7 @@ import * as schema from '@okikio/schema';
 import * as codec from '@okikio/schema/codec';
 import { DateSchema, InstantSchema } from '@okikio/schema/time';
 import * as status from '@okikio/http/response/status';
+import * as context from '@okikio/context';
 import { SnapshotSchema } from '@okikio/context/state';
 import { PolicySchema, ReferenceSchema } from '@okikio/capability/resource/session';
 import { IdentitySchema, OutcomeSchema } from '@okikio/workflow/execution';
@@ -14,6 +15,18 @@ import { noop } from '@okikio/telemetry';
 
 /** These consumer expressions are checked, never executed: no database, timer or listener is opened. */
 function publicationTypes(): void {
+	// Packaged declarations must keep the account ID and replace the original language.
+	const request = context.create({ id: 'invoice' });
+	const account = context.extend(request, { accountId: 42, locale: 'en' as const });
+	const email = context.extend(account, { locale: 'fr' as const });
+	const recipient: number = email.accountId;
+	const language: 'fr' = email.locale;
+	// @ts-expect-error The override must replace the old literal without collapsing to never.
+	const original: 'en' = email.locale;
+	// @ts-expect-error A consumer cannot replace the request's lifetime.
+	context.extend(email, { signal: new AbortController().signal });
+	void [recipient, language, original];
+
 	// Optional authoring defaults become required output values after validation.
 	const input: schema.Input<typeof PolicySchema> = { leaseMs: 30, idleMs: 30, borrowMs: 30 };
 	const borrows: number = PolicySchema.parse(input).maximumBorrows;

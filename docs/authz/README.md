@@ -200,8 +200,8 @@ the permission code checks it against the schema before giving it to the checker
 
 Call `permission.scope()` to give the current operation a permission checker and the definitions it may check.
 The resulting view still uses the same context, clock, deadline, and cancellation signal. It creates no new
-lifetime or global registration. Permission and effect scopes both use `context.view()`, so either can wrap the
-other without losing its fields.
+lifetime or global registration. Like `context.extend()`, both permission and effect scopes keep existing fields.
+You can apply them in either order.
 
 Every runtime check must reference one exact permission definition declared by that scope. An undeclared dynamic check
 throws `UndeclaredPermissionError`. This preserves the architecture rule that static definitions describe everything

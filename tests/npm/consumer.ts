@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 // Focused additions must resolve through the same installed code as the umbrella.
 {
 	const names = [
+		['context', 'extend'],
 		['capability/attribute', 'define'],
 		['capability/aggregation', 'evaluate'],
 		['capability/effect/meter/archive', 'create'],

@@ -31,7 +31,7 @@ For coding agents, see the [cancel work and release its resources skill](./skill
 ## Download with a budget
 
 Pass `request.signal` to `fetch` when the caller already sets the deadline. Use `context.timeout`
-for a tighter child deadline. Add request fields with `context.view` when the lifetime should
+for a tighter child deadline. Add request fields with `context.extend` when the lifetime should
 stay the same.
 
 The child allows two elapsed seconds for both the request and the body read. The `data:` URL supplies real offline
@@ -82,7 +82,7 @@ owner a way to join cleanup before returning.
 | --------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Own a request or job              | `create({ id, signal?, clock?, deadline? })`             | Caller disposes the returned owner.                                                 |
 | Give nested work a shorter budget | `timeout(parent, sec(2))` or `deadline(parent, instant)` | Child cannot extend its parent's deadline.                                          |
-| Attach a typed capability         | `view(ctx, { progress: reader })`                        | Borrows the source lifetime and preserves its existing fields.                      |
+| Attach a typed capability         | `extend(ctx, { progress: reader })`                      | Borrows the source lifetime and preserves its existing fields.                      |
 | Wait within a budget              | `wait(ctx, min(2))`                                      | Uses the supplied clock and cancellation; long waits use timer slices.              |
 | Check remaining time              | `remaining(ctx)`                                         | Returns the exact duration, including nanoseconds. No deadline returns `undefined`. |
 | Carry identity across a queue     | `snapshot(ctx)` and `restore(snapshot)`                  | The receiver creates a new local owner and signal.                                  |
@@ -93,6 +93,38 @@ owner a way to join cleanup before returning.
 For focused imports, use `@okikio/context/state` and `@okikio/context/events`. Their functions and types are identical
 to the root families. Native event targets retain native event types; structural mocks do not require DOM constructors.
 Ordinary imports install no globals or timers.
+
+## Add fields to the same request
+
+`context.extend(request, fields)` returns a new, shallowly frozen object. The
+request stays unchanged. Both objects use the same signal, clock and cleanup
+stack. Dispose the original owner once. Use `context.child` for a separate
+lifetime. Existing calls to `context.view` work identically.
+
+Save as `request.ts` and run `mise exec -- deno run request.ts`.
+
+```ts runnable=request.ts
+import * as context from '@okikio/context';
+
+await using request = context.create({ id: 'invoice' });
+const account = context.extend(request, { accountId: 42, locale: 'en' });
+const email = context.extend(account, { locale: 'fr' as const });
+
+const recipient: number = email.accountId;
+const language: 'fr' = email.locale;
+console.log(recipient, language, account.locale);
+console.log(email.signal === request.signal);
+```
+
+```text output
+42 fr en
+true
+```
+
+TypeScript keeps the fields you omit and uses the new type for each field you
+replace. Added properties are read-only. You cannot replace the request ID,
+signal, clock, deadline, instrumentation or cleanup operations. Objects stored
+in fields are still shared. Extending a context does not deep-copy them.
 
 ## Publish progress without sharing mutation
 
@@ -125,7 +157,7 @@ does not replay old changes. `reader.subscribe(callback, { immediate: true })` a
 Payloads remain borrowed values. Replace them through `set` or `update`; mutation inside an existing value cannot create
 a revision. Use the existing `@okikio/observables` operators when projecting or filtering changes.
 
-Attach this reader with `view(owner, { progress: progress.reader })` when related functions need it. Keep the mutation
+Attach this reader with `extend(owner, { progress: progress.reader })` when related functions need it. Keep the mutation
 cell with its real owner. A local cell retains state in that owner alone. Choose `state.open` when a value must be saved
 and reopened through an explicit storage adapter. Queue claims and workflow history continue to use their own stores.
 
@@ -150,7 +182,7 @@ const sink = progress.latest({
 });
 const trace = instrument.create({ reporter: sink });
 await using owner = context.create({ id: 'import', instrument: trace });
-const ctx = context.view(owner, {
+const ctx = context.extend(owner, {
   report: context.method(progress.report),
 });
 
@@ -181,14 +213,14 @@ Save as `links.ts` and run `mise exec -- deno run links.ts`.
 import * as context from '@okikio/context';
 
 await using owner = context.create({ id: 'links' });
-const live = context.view(owner, {
+const live = context.extend(owner, {
   base: 'https://example.org/',
   link: context.method((
     ctx: context.Context & { base: string },
     path: string,
   ) => new URL(path, ctx.base).href),
 });
-const preview = context.view(live, { base: 'https://preview.example.org/' });
+const preview = context.extend(live, { base: 'https://preview.example.org/' });
 const { link } = preview;
 console.log(live.link('report'));
 console.log(link('report'));
@@ -199,6 +231,8 @@ https://example.org/report
 https://preview.example.org/report
 ```
 
+Keep `base` a string wherever you reuse `link`. TypeScript checks the method's
+arguments but cannot tell that an inherited method still needs that field.
 The two views share cancellation and cleanup. Reading `preview.link` binds
 `preview` as the first argument, even when another function calls `link` later.
 
@@ -231,7 +265,7 @@ const value = schema.object({
       signal: operation.signal,
     }),
   );
-  const display = context.view(operation, { progress: progress.reader });
+  const display = context.extend(operation, { progress: progress.reader });
   await progress.update((current) => ({ completed: current.completed + 1 }));
   console.log(display.progress.get().completed);
 }

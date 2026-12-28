@@ -3,8 +3,8 @@
  * request can give a download a shorter deadline while keeping it within the request's lifetime.
  *
  * Create an owner, derive a child when work needs its own lifetime, and register cleanup with the owner
- * that acquired the resource. A view adds capabilities to an existing lifetime. It does not create another
- * owner.
+ * that acquired the resource. Call extend(request, fields) to add local data or operations while sharing
+ * the request's cancellation and cleanup. The original request stays unchanged.
  *
  * Snapshots carry identity and deadlines across a transport. They do not transfer resources or
  * cancellation listeners. TestClock lets tests advance logical time explicitly.
@@ -56,6 +56,7 @@ export {
 	ContextDeadlineExceededError,
 	create,
 	deadline,
+	extend,
 	method,
 	remaining,
 	timeout,

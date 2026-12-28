@@ -8,8 +8,8 @@ Give an operation and its nested work one cancellation signal, clock, and cleanu
 request can give a download a shorter deadline while keeping it within the request's lifetime.
 
 Create an owner, derive a child when work needs its own lifetime, and register cleanup with the owner
-that acquired the resource. A view adds capabilities to an existing lifetime. It does not create another
-owner.
+that acquired the resource. Call extend(request, fields) to add local data or operations while sharing
+the request's cancellation and cleanup. The original request stays unchanged.
 
 Snapshots carry identity and deadlines across a transport. They do not transfer resources or
 cancellation listeners. TestClock lets tests advance logical time explicitly.
@@ -199,6 +199,14 @@ declare function deadline(parent: Context, value: Temporal.Instant): Owned;
 
 Derive a child with an absolute deadline that cannot exceed its parent's deadline.
 
+### `extend`
+
+```ts
+declare const extend: typeof view;
+```
+
+Add or replace local fields without changing the original context. The returned object is shallowly frozen. It shares the owner's signal, clock and cleanup stack. Dispose the original owner once. Use child for a new lifetime.
+
 ### `method`
 
 ```ts
@@ -241,7 +249,7 @@ declare function view<Base extends Context, Extension extends object>(
 ): Omit<Base, keyof Extension> & Readonly<Extension>;
 ```
 
-Create a typed view that adds runtime-local fields without creating a new lifetime.
+Add local fields to the same operation. Also available as context.extend.
 
 ## Related
 

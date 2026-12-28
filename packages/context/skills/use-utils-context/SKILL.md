@@ -5,8 +5,13 @@ description: Share cancellation, deadlines, and cleanup across related async ope
 
 # @okikio/context
 
+Add fields with `const email = context.extend(request, { locale: 'fr' })`.
+The result shares the request's lifetime and leaves the original fields intact.
+TypeScript keeps existing fields and uses the new type for each override.
+`context.view` is the same function. Use `context.child` for separate cleanup.
+
 For one call, pass the context directly, as in `progress.report(request, { done: 3, total: 10 })`.
-Use `context.method` inside `context.view` when a helper must see fields on a
+Use `context.method` inside `context.extend` when a helper must see fields on a
 later view. A function read from a view stays bound to that view. For permissions
 and delivery, use `ctx.check(rule)` and `ctx.emit(event, value, options)` on a
 capability scope. Plain contexts still use `context.check(ctx)` for cancellation.
@@ -19,7 +24,7 @@ or `deno add jsr:@okikio/context jsr:@okikio/duration`.
 ## Limit a profile request
 
 Pass `request.signal` to `fetch` when the caller already sets the deadline. Use `context.timeout`
-for a tighter child deadline. Add request fields with `context.view` when the lifetime should
+for a tighter child deadline. Add request fields with `context.extend` when the lifetime should
 stay the same.
 
 ```ts
@@ -40,7 +45,7 @@ instrument with a reporter. The view keeps that same lifetime.
 ```ts
 import * as progress from '@okikio/telemetry/progress';
 
-const ctx = context.view(request, {
+const ctx = context.extend(request, {
   report: context.method(progress.report),
 });
 ctx.report({ done: 3, total: 10 });

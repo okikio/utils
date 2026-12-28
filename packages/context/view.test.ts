@@ -4,6 +4,40 @@ import * as context from './mod.ts';
 import { noop } from '@okikio/telemetry/instrument';
 
 describe('context views retain source capabilities', () => {
+	it('extends a request without copying resources or changing its fields', async () => {
+		expect(context.extend).toBe(context.view);
+		let closed = 0;
+		{
+			await using request = context.create({ id: 'invoice' });
+			const account = context.extend(request, {
+				locale: 'en',
+				cache: new Map<string, string>(),
+				language: context.method((ctx: context.Context & { locale: string }) => ctx.locale),
+			});
+			const email = context.extend(account, { locale: 'fr' });
+			const { language } = email;
+			expect(language()).toBe('fr');
+			expect(account.language()).toBe('en');
+			expect('locale' in request).toBe(false);
+			expect(email.cache).toBe(account.cache);
+			expect(email.signal).toBe(request.signal);
+			expect(email.clock).toBe(request.clock);
+			expect(Object.isFrozen(email)).toBe(true);
+			email.defer(() => {
+				closed++;
+			});
+			expect(closed).toBe(0);
+		}
+		expect(closed).toBe(1);
+	});
+
+	it('rejects lifetime overrides even from untyped callers', async () => {
+		await using owner = context.create({ id: 'protected' });
+		for (const fields of [{ id: 'other' }, { signal: new AbortController().signal }, { defer() {} }]) {
+			expect(() => Reflect.apply(context.extend, undefined, [owner, fields])).toThrow(TypeError);
+		}
+	});
+
 	it('borrows instrumentation across local children and restores it explicitly', async () => {
 		await using parent = context.create({ id: 'instrumented-context', instrument: noop });
 		await using child = context.child(parent);

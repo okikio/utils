@@ -239,7 +239,7 @@ export function method<View extends Context, Args extends unknown[], Result>(
 }
 
 /**
- * Create a typed view that adds runtime-local fields without creating a new lifetime.
+ * Add local fields to the same operation. Also available as context.extend.
  *
  * The view retains the source context's cancellation and ownership identity. It is
  * useful when a focused utility adds one execution capability, such as permissions
@@ -272,6 +272,24 @@ export function view<Base extends Context, Extension extends object>(
 	views.set(value, base);
 	return value;
 }
+
+/**
+ * Add or replace local fields without changing the original context.
+ * The returned object is shallowly frozen. It shares the owner's signal, clock
+ * and cleanup stack. Dispose the original owner once. Use child for a new lifetime.
+ *
+ * TypeScript keeps omitted fields and uses the new types for overridden fields.
+ * Keep replacements compatible with any inherited operations that read them.
+ * This is the same function as view, including its lifetime property checks.
+ *
+ * @example
+ * ```ts
+ * const account = context.extend(request, { accountId: 42, locale: 'en' });
+ * const email = context.extend(account, { locale: 'fr' as const });
+ * // email.accountId is a number. account.locale is still 'en'.
+ * ```
+ */
+export const extend: typeof view = view;
 
 /**
  * Delegate data, getters and methods without flattening a class or changing its receiver.

@@ -11,7 +11,7 @@ snapshot and returns an asynchronous owner whose writes publish only after
 storage confirms them. Both expose the same read-only Reader, so consumers
 can borrow state without receiving write, storage, or disposal authority.
 
-A Context can carry either reader through view(); it does not discover the
+A Context can carry either reader through context.extend(); it does not discover the
 store or own it implicitly. Register the cell with the lifetime that created
 it. Store adapters live in @okikio/storage/state and are borrowed by open().
 
