@@ -36,10 +36,11 @@ async function load(name?: string): Promise<number> {
 	if (!output.success) throw new Error(new TextDecoder().decode(output.stderr));
 	return JSON.parse(new TextDecoder().decode(output.stdout)) as number;
 }
-for (const format of ['esm'] as const) {
-	group(`fresh native Node ${format} exact npm artifacts: process startup included`, () => {
-		bench('empty child: launch + exit baseline', async () => do_not_optimize(await load()));
-		for (const name of selected) bench(name, async () => do_not_optimize(await load(name))).gc('once');
-	});
-}
+group('fresh native Node esm exact npm artifacts: process startup included', () => {
+	bench('empty child: launch + exit baseline', async () => do_not_optimize(await load()));
+	bench('$package', function* (state) {
+		const name = state.get('package');
+		yield async () => do_not_optimize(await load(name));
+	}).args('package', selected);
+});
 await run();

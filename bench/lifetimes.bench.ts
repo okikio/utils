@@ -87,12 +87,10 @@ async function pipeline(blocks: number): Promise<number> {
 	return await work.done;
 }
 group('bounded import: capacity, owned resource, Task, stream and ordered mapping', () => {
-	for (const blocks of [1, 1024]) {
-		bench(
-			`${blocks * 100} records, 31-byte chunks, concurrency 4, joined cleanup`,
-			async () => do_not_optimize(await pipeline(blocks)),
-		);
-	}
+	bench('$records records, 31-byte chunks, concurrency 4, joined cleanup', function* (state) {
+		const blocks = state.get('records') / 100;
+		yield async () => do_not_optimize(await pipeline(blocks));
+	}).args('records', [100, 102400]);
 	bench('cancel 100 related children and join asynchronous cleanup', async () => do_not_optimize(await cancellation()));
 });
 await run();
