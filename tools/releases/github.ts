@@ -109,11 +109,9 @@ export function registryNotes(results: readonly RegistryStatus[]): string {
 	const count = results.filter(({ jsr }) => jsr === 'published').length;
 	const rows = results.map(({ package: { name, version }, jsr }) => {
 		const npm = `[${version}](https://www.npmjs.com/package/${name}/v/${version})`;
-		const source = jsr === 'published'
-			? `[${version}](https://jsr.io/${name}@${version})`
-			: jsr === 'unknown'
-			? 'Could not verify'
-			: 'Pending';
+		let source = 'Pending';
+		if (jsr === 'published') source = `[${version}](https://jsr.io/${name}@${version})`;
+		else if (jsr === 'unknown') source = 'Could not verify';
 		return `| \`${name}\` | ${npm} | ${source} |`;
 	});
 	return [

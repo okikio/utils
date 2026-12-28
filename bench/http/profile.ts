@@ -28,11 +28,12 @@ import { challengerCandidates, httpChallengerCases } from '#bench/http/fixtures/
 /** Only the diagnostic IO changes by host; both runtimes load the same utility and Hono fixture implementations. */
 const args = typeof Deno === 'undefined' ? process.argv.slice(2) : Deno.args;
 const bun = (globalThis as { readonly Bun?: { readonly version: string } }).Bun;
-const runtime = typeof Deno !== 'undefined'
-	? Deno.version
-	: bun !== undefined
-	? { bun: bun.version }
-	: { node: process.versions.node, v8: process.versions.v8 };
+function versions() {
+	if (typeof Deno !== 'undefined') return Deno.version;
+	if (bun !== undefined) return { bun: bun.version };
+	return { node: process.versions.node, v8: process.versions.v8 };
+}
+const runtime = versions();
 /**
  * Keep optional memory telemetry from aborting a native CPU capture.
  * Bun's Linux memoryUsage syscall can receive EINTR from the profiler signal.

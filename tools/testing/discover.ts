@@ -10,9 +10,8 @@ export type { Family, Runtime, TestFile } from './family.ts';
 /** Native globs traverse only selected source directories; this module classifies the discovered tests. */
 export async function discover(root: string, filters: readonly string[] = []): Promise<readonly TestFile[]> {
 	const selected = filters.map(testPath);
-	const directories = selected.length === 0 || selected.includes('.')
-		? ['packages', 'tests', 'tools', 'bench']
-		: selected;
+	const all = selected.length === 0 || selected.includes('.');
+	const directories = all ? ['packages', 'tests', 'tools', 'bench'] : selected;
 	const paths = new Set<string>();
 	for (const directory of directories) {
 		if (
@@ -78,7 +77,8 @@ export function denoTargets(
 	ordinary: readonly string[],
 	selectors: readonly string[],
 ): readonly string[] {
-	const roots = selectors.length === 0 || selectors.includes('.') ? ['packages'] : selectors;
+	const all = selectors.length === 0 || selectors.includes('.');
+	const roots = all ? ['packages'] : selectors;
 	if (
 		!roots.every((path) => /^packages(?:\/[a-z0-9-]+)?$/u.test(path)) ||
 		!ordinary.some((path) => path.startsWith('packages/'))

@@ -103,11 +103,10 @@ describe('established alternatives on explicit overlapping contracts', () => {
 				}
 			};
 			const limiter = pLimit(2);
-			const completion = name === 'utils'
-				? Array.fromAsync(mapOrdered({ items: values, concurrency: 2, map: mapper }))
-				: name === 'p-limit'
-				? Promise.all(values.map((value) => limiter(() => mapper(value))))
-				: Array.fromAsync(pooledMap(2, values, mapper));
+			let completion;
+			if (name === 'utils') completion = Array.fromAsync(mapOrdered({ items: values, concurrency: 2, map: mapper }));
+			else if (name === 'p-limit') completion = Promise.all(values.map((value) => limiter(() => mapper(value))));
+			else completion = Array.fromAsync(pooledMap(2, values, mapper));
 			try {
 				await entered.promise;
 				expect(active).toBe(2);

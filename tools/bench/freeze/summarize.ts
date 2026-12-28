@@ -158,11 +158,10 @@ for (const path of paths) {
 	}
 	receipts.push({ path: basename(path), bytes: bytes.length, sha256: digest(bytes), inventorySha256 });
 	/** Deno and Bun expose Node compatibility versions, so prefer their native runtime identity. */
-	const runtime = data.environment.deno
-		? `Deno ${data.environment.deno.deno}`
-		: data.environment.bun
-		? `Bun ${data.environment.bun}`
-		: `Node ${data.environment.node}`;
+	let runtime;
+	if (data.environment.deno) runtime = `Deno ${data.environment.deno.deno}`;
+	else if (data.environment.bun) runtime = `Bun ${data.environment.bun}`;
+	else runtime = `Node ${data.environment.node}`;
 	runs.push({ path: basename(path), runtime, ...data });
 }
 

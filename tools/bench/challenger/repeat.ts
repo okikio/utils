@@ -99,11 +99,9 @@ async function save() {
 
 /** Join the native child on every exit path, retaining stderr and raw native stdout. */
 async function trial(index: number) {
-	const launch = runtime === 'deno'
-		? ['run', '--no-check', '--v8-flags=--expose-gc', '-A', program, '--json', `--order=${index}`]
-		: runtime === 'node'
-		? ['--expose-gc', program, '--json', `--order=${index}`]
-		: [program, '--json', `--order=${index}`];
+	const launch = [program, '--json', `--order=${index}`];
+	if (runtime === 'deno') launch.unshift('run', '--no-check', '--v8-flags=--expose-gc', '-A');
+	else if (runtime === 'node') launch.unshift('--expose-gc');
 	const row: TrialType = {
 		index,
 		order: challengerOrders[index],
@@ -132,13 +130,10 @@ async function trial(index: number) {
 	try {
 		await new Promise<void>((settle, reject) => {
 			child.on('error', reject);
-			child.on(
-				'close',
-				(code, signal) =>
-					code === 0 && !expired
-						? settle()
-						: reject(new Error(`Challenger trial exited ${code}/${signal}${expired ? ' after watchdog' : ''}.`)),
-			);
+			child.on('close', (code, signal) => {
+				if (code === 0 && !expired) return settle();
+				reject(new Error(`Challenger trial exited ${code}/${signal}${expired ? ' after watchdog' : ''}.`));
+			});
 		});
 		const receipts = stderr.split('\n').flatMap((line) => {
 			try {

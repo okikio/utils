@@ -138,5 +138,6 @@ if (import.meta.main) {
 	const denoOk = audit(allowed);
 	console.log('==> osv-scanner');
 	const osvOk = osv();
-	process.exitCode = denoOk && osvOk ? 0 : 1;
+	const passed = denoOk && osvOk;
+	process.exitCode = passed ? 0 : 1;
 }

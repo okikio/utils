@@ -43,9 +43,8 @@ export function packages(root: string, filters: readonly string[] = ['./packages
 	if (result.status !== 0) throw new Error(`Native package selection failed: ${result.stderr}`);
 	const selected = ListingSchema.parse(JSON.parse(result.stdout)).flatMap((member) => {
 		const directory = relative(root, member.path).split(sep).join('/');
-		return !member.private && directory.startsWith('packages/')
-			? [{ name: member.name, path: member.path, directory }]
-			: [];
+		if (member.private || !directory.startsWith('packages/')) return [];
+		return [{ name: member.name, path: member.path, directory }];
 	}).sort((left, right) => left.directory.localeCompare(right.directory));
 	if (selected.length === 0) throw new Error('Native selection contains no public source package.');
 	return selected;

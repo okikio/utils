@@ -51,9 +51,8 @@ export async function listen(port = 8000): Promise<ListenerType> {
 			for (let index = 0; index < incoming.rawHeaders.length; index += 2) {
 				headers.append(incoming.rawHeaders[index]!, incoming.rawHeaders[index + 1]!);
 			}
-			const body = incoming.method === 'GET' || incoming.method === 'HEAD'
-				? undefined
-				: Readable.toWeb(incoming) as ReadableStream<Uint8Array>;
+			const bodyless = incoming.method === 'GET' || incoming.method === 'HEAD';
+			const body = bodyless ? undefined : Readable.toWeb(incoming) as ReadableStream<Uint8Array>;
 			// Node requires duplex: 'half' for a streamed request body. This option
 			// admits that body; it does not turn HTTP into a WebSocket connection.
 			const init: RequestInit & { duplex?: 'half' } = {

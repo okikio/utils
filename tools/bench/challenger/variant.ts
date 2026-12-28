@@ -127,11 +127,9 @@ async function trial(variant: keyof typeof roots, index: number) {
 	const stdout = resolve(output, `${stem}.json`), stderr = resolve(output, `${stem}.stderr`);
 	const program = resolve(root, 'bench/http/challengers.bench.ts');
 	const flags = ['--json', `--order=${index}`, `--workload=${workload}`];
-	const launch = runtime === 'deno'
-		? ['run', '--no-check', '--v8-flags=--expose-gc', '-A', program, ...flags]
-		: runtime === 'node'
-		? ['--expose-gc', program, ...flags]
-		: [program, ...flags];
+	const launch = [program, ...flags];
+	if (runtime === 'deno') launch.unshift('run', '--no-check', '--v8-flags=--expose-gc', '-A');
+	else if (runtime === 'node') launch.unshift('--expose-gc');
 	const child = spawn(runtime === 'node' ? execPath : runtime, launch, {
 		cwd: root,
 		env: environment,

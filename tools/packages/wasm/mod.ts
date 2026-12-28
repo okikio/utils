@@ -260,4 +260,6 @@ const { values } = parseArgs({
 });
 if (values.lint) lint();
 else if (values.vectors) vectors();
-else await (values.write ? write() : values.verify ? verify() : Promise.resolve(check()));
+else if (values.write) await write();
+else if (values.verify) await verify();
+else await check();

@@ -29,8 +29,11 @@ function evalPrograms(source: string): Record<string, ProgramType> {
 		}
 	}
 	const found: Record<'utils' | 'raw', ProgramType[]> = { utils: [], raw: [] };
-	const propertyName = (node: Node | undefined) =>
-		node?.type === 'Identifier' ? node.name : node?.type === 'Literal' ? node.value : undefined;
+	const propertyName = (node: Node | undefined) => {
+		if (node?.type === 'Identifier') return node.name;
+		if (node?.type === 'Literal') return node.value;
+		return undefined;
+	};
 	function visit(input: unknown): void {
 		if (typeof input !== 'object' || input === null || !('type' in input)) return;
 		const node = input as Node;

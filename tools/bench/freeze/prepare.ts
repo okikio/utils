@@ -125,6 +125,15 @@ for (const file of files.sort()) {
 				current = current.parent;
 			}
 			const argument = node.arguments[0];
+			let declarationHint = 'inside-unexported-declaration';
+			if (insidePrivateMethod) declarationHint = 'inside-private-method';
+			else if (insideExportedDeclaration) declarationHint = 'inside-exported-declaration';
+			let executionHint = 'invoked-code-unclassified';
+			if (!insideFunction) {
+				executionHint = insideInstanceInitializer ? 'instance-field-initialization' : 'module-initialization';
+			} else if (owners.some((owner) => /^(?:define(?:[A-Z]|$)|catalog$|protocol$)/.test(owner))) {
+				executionHint = 'definition-factory-candidate';
+			}
 			sites.push({
 				file: name,
 				line: source.getLineAndCharacterOfPosition(node.getStart(source)).line +
@@ -132,16 +141,8 @@ for (const file of files.sort()) {
 				production: !/(?:\.test\.|\.bench\.|\/fixtures\/)/.test(name),
 				owners: owners.reverse(),
 				insideFunction,
-				declarationHint: insidePrivateMethod
-					? 'inside-private-method'
-					: insideExportedDeclaration
-					? 'inside-exported-declaration'
-					: 'inside-unexported-declaration',
-				executionHint: !insideFunction
-					? insideInstanceInitializer ? 'instance-field-initialization' : 'module-initialization'
-					: owners.some((owner) => /^(?:define(?:[A-Z]|$)|catalog$|protocol$)/.test(owner))
-					? 'definition-factory-candidate'
-					: 'invoked-code-unclassified',
+				declarationHint,
+				executionHint,
 				directReturn: ts.isReturnStatement(node.parent),
 				operand: argument ? ts.SyntaxKind[argument.kind] : 'missing',
 				snippet: node.getText(source).replace(/\s+/g, ' ').slice(0, 200),

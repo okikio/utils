@@ -137,12 +137,14 @@ describe('pinned Hono proxy upstream vectors', () => {
 				aborted.resolve();
 				entered.resolve();
 				const settled = await outcome;
-				cancellation = await (settled.status === 'fulfilled' && !settled.value.bodyUsed
-					? settled.value.body?.cancel('test cleanup') ?? Promise.resolve()
-					: Promise.resolve()).then(
-						() => ({ status: 'fulfilled' } as const),
-						(reason: unknown) => ({ status: 'rejected', reason } as const),
-					);
+				let cleanup;
+				if (settled.status === 'fulfilled' && !settled.value.bodyUsed) {
+					cleanup = settled.value.body?.cancel('test cleanup');
+				}
+				cancellation = await (cleanup ?? Promise.resolve()).then(
+					() => ({ status: 'fulfilled' } as const),
+					(reason: unknown) => ({ status: 'rejected', reason } as const),
+				);
 				joinedEntry = await entryOutcome;
 				await entrySignal;
 				test.signal.removeEventListener('abort', stop);

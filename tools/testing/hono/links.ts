@@ -31,9 +31,8 @@ export async function links(
 		const parsed: unknown = JSON.parse(text);
 		if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
 			const header = parsed as Record<string, unknown>;
-			const pin = header.upstream !== null && typeof header.upstream === 'object' && !Array.isArray(header.upstream)
-				? header.upstream as Record<string, unknown>
-				: header;
+			const nested = header.upstream !== null && typeof header.upstream === 'object' && !Array.isArray(header.upstream);
+			const pin = nested ? header.upstream as Record<string, unknown> : header;
 			if (
 				pin.commit !== undefined && pin.commit !== Upstream.commit ||
 				pin.version !== undefined && pin.version !== Upstream.version ||
@@ -42,11 +41,11 @@ export async function links(
 				throw new Error(`Executable mapping uses a different Hono pin: ${path}`);
 			}
 		}
-		const entries: unknown[] = Array.isArray(parsed)
-			? parsed
-			: parsed !== null && typeof parsed === 'object' && 'cases' in parsed && Array.isArray(parsed.cases)
-			? parsed.cases
-			: [];
+		let entries: unknown[] = [];
+		if (Array.isArray(parsed)) entries = parsed;
+		else if (parsed !== null && typeof parsed === 'object' && 'cases' in parsed && Array.isArray(parsed.cases)) {
+			entries = parsed.cases;
+		}
 		if (entries.length === 0) throw new Error(`Empty or unsupported provenance links: ${path}`);
 		for (const entry of entries) {
 			if (entry === null || typeof entry !== 'object') throw new Error(`Invalid provenance link in ${path}`);
@@ -85,9 +84,10 @@ export async function links(
 				coverageSource: relative(Root, path).replaceAll('\\', '/'),
 			});
 		}
-		const reviews = parsed !== null && typeof parsed === 'object' && 'audit' in parsed && Array.isArray(parsed.audit)
-			? parsed.audit
-			: [];
+		let reviews: unknown[] = [];
+		if (parsed !== null && typeof parsed === 'object' && 'audit' in parsed && Array.isArray(parsed.audit)) {
+			reviews = parsed.audit;
+		}
 		const reviewed = new Map<string, Set<number>>();
 		for (const value of reviews) {
 			if (value === null || typeof value !== 'object') throw new Error(`Invalid applicability review in ${path}`);

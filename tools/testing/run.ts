@@ -49,15 +49,14 @@ async function execute(
 		timeout: 5000,
 		maxBuffer: 64 * 1024,
 	});
+	const sharded = args.some((arg) => arg.startsWith('--shard=') || arg.startsWith('--test-shard='));
 	const report = {
 		status: 'running',
 		startedAt,
 		runtime: { executable: binary, version: version.stdout?.trim() ?? '', versionExitCode: version.status },
 		arguments: args,
 		// The runtime chooses which candidates ran. Do not claim every candidate was executed.
-		...(args.some((arg) => arg.startsWith('--shard=') || arg.startsWith('--test-shard='))
-			? { candidates: selection, shard: args.find((arg) => arg.includes('shard=')) }
-			: { files: selection }),
+		...(sharded ? { candidates: selection, shard: args.find((arg) => arg.includes('shard=')) } : { files: selection }),
 		log: `${name}.log`,
 	};
 	const receipt = new URL(`${name}.json`, reports);
@@ -90,13 +89,14 @@ async function execute(
 	log.end();
 	await saved;
 	const error = result.error ?? logError;
+	const passed = result.code === 0 && error === undefined && result.signal === null;
 	await writeFile(
 		receipt,
 		`${
 			JSON.stringify(
 				{
 					...report,
-					status: result.code === 0 && error === undefined && result.signal === null ? 'passed' : 'failed',
+					status: passed ? 'passed' : 'failed',
 					exitCode: result.code,
 					signal: result.signal,
 					elapsedMs: performance.now() - started,
@@ -160,7 +160,9 @@ if (import.meta.main) {
 		if (values.shard !== undefined && command !== 'node' && command !== 'deno') {
 			throw new TypeError('Choose deno or node for --shard.');
 		}
-		const host = command === 'comparisons' ? filters.shift() : runtime(command) ? command : undefined;
+		let host;
+		if (command === 'comparisons') host = filters.shift();
+		else if (runtime(command)) host = command;
 		if (command === 'comparisons' && !runtime(host)) throw new TypeError('Comparisons requires deno, node or bun.');
 		// Package scripts run from their own directory. Keep the native working-directory contract,
 		// then use repository-relative paths only for resource classification and retained receipts.
@@ -222,6 +224,7 @@ if (import.meta.main) {
 					selected.map((file) => file.path),
 				);
 			} else {
+				const longRunning = command === 'soak' || command === 'interop';
 				await execute(
 					process.env.UTILS_TEST_NODE ?? 'node',
 					[
@@ -231,7 +234,7 @@ if (import.meta.main) {
 						'./packages/dispose/polyfill.ts',
 						'--test',
 						...flags,
-						command === 'soak' || command === 'interop' ? '--test-timeout=90000000' : '--test-timeout=300000',
+						longRunning ? '--test-timeout=90000000' : '--test-timeout=300000',
 						`--test-concurrency=${host === 'node' ? 4 : 1}`,
 						...selected.map((file) => file.path),
 					],
