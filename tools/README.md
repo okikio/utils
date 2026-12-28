@@ -144,7 +144,9 @@ verifies its commit identity, and extracts only `standard/lint` into `.tmp/engin
 Run `mise run lint:code -- packages/streams` without installing an agent.
 See the [lint policy](../lint/README.md) for diagnostics.
 
-To update, review upstream main, run `mise lock --bump --minimum-release-age 0s` and inspect the lock diff.
+The current ref follows [Skills PR 29](https://github.com/okikio/skills/pull/29) until its stack lands.
+After the merge, set `skills.work-standard.ref` in `mise.toml` back to `main`.
+To update, review the upstream ref, run `MISE_LOCKED=false mise lock --bump --minimum-release-age 0s` and inspect the lock diff.
 Both skills and lint rules use the same locked commit. Check `mise run setup`,
 `mise run lint:code` and `mise run check:lock` before committing the lock.
 
