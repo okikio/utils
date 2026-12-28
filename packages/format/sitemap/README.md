@@ -36,8 +36,13 @@ const text = `
     <loc>https://example.com/guide</loc>
   </url>
 </urlset>`;
-// Supply local source text explicitly. Parsing these locations does not fetch pages or crawl the site.
-const source = { url: 'https://example.com/sitemap.xml', contentType: 'application/xml', text };
+// Supply local source text explicitly. Parsing these locations does not fetch
+// pages or crawl the site.
+const source = {
+  url: 'https://example.com/sitemap.xml',
+  contentType: 'application/xml',
+  text,
+};
 // locations() reads supplied XML. It does not fetch the page named by loc.
 console.log(JSON.stringify(sitemap.locations(source)));
 ```
@@ -62,20 +67,22 @@ Save it as `index-decisions.ts` and run `mise exec -- deno run index-decisions.t
 import { locations, parse } from '@okikio/format/sitemap';
 
 const source = {
-	url: 'https://example.com/sitemap.xml',
-	contentType: 'application/xml',
-	text: `
+  url: 'https://example.com/sitemap.xml',
+  contentType: 'application/xml',
+  text: `
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap>
     <loc>https://example.com/pages.xml</loc>
   </sitemap>
 </sitemapindex>`,
 };
-// locations() keeps the child address too; only parse() retains its source/page distinction.
+// locations() keeps the child address too; only parse() retains its source/page
+// distinction.
 console.log(JSON.stringify(locations(source)));
 for (const record of parse(source)) {
-	if (record.kind === 'sitemap') console.log(`Read another source: ${record.loc}`);
-	else console.log(`Consider a page: ${record.loc}`);
+  if (record.kind === 'sitemap') {
+    console.log(`Read another source: ${record.loc}`);
+  } else console.log(`Consider a page: ${record.loc}`);
 }
 ```
 

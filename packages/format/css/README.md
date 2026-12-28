@@ -15,8 +15,16 @@ const parsed = css.parse(`
 .hero { background-image: url(hero.webp); --accent: red; }
 @media (prefers-reduced-motion: reduce) { a:focus-visible { outline: 2px solid; } }
 `);
-console.log(css.resources(parsed).map((reference) => `${reference.kind} ${reference.url}`));
-console.log(css.customProperties(parsed), css.mediaFeatures(parsed), css.pseudoClasses(parsed));
+console.log(
+  css.resources(parsed).map((reference) =>
+    `${reference.kind} ${reference.url}`
+  ),
+);
+console.log(
+  css.customProperties(parsed),
+  css.mediaFeatures(parsed),
+  css.pseudoClasses(parsed),
+);
 ```
 
 ```text output

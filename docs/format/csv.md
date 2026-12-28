@@ -19,12 +19,13 @@ Run from this checkout after `mise run prepare`. Save the runnable block as `exa
 ```ts runnable=example.ts
 import * as csv from '@okikio/format/csv';
 
-const source = 'Company,Email,Note\n"Ada, Inc.",ada@example.com,"hello, world"\n';
+const source =
+  'Company,Email,Note\n"Ada, Inc.",ada@example.com,"hello, world"\n';
 const options = { headerRow: 1 };
 const document = csv.parse(source, options);
-// Select by the parsed header key so a changed column order does not select the wrong field.
-const email = document.columns.find((column) => column.key === 'email');
-if (email === undefined) throw new Error('The contact file needs an Email column.');
+// Select by the parsed header key so a changed column order does not select the
+// wrong field.
+const email = csv.column(document, 'email');
 console.log(document.columns.map((column) => column.key).join(','));
 console.log(document.rows[0]?.values[email.index]);
 ```
@@ -51,14 +52,19 @@ the original header text, then the number and label of each record, including th
 ```ts runnable=contact-positions.ts
 import * as csv from '@okikio/format/csv';
 
-const document = csv.parse(' Company ,Email\n"Ada, Inc.",ada@example.com\n\nLin,lin@example.com\n', {
-	headerRow: 1,
-	preserveBlankRows: true,
-});
+const document = csv.parse(
+  ' Company ,Email\n"Ada, Inc.",ada@example.com\n\nLin,lin@example.com\n',
+  {
+    headerRow: 1,
+    preserveBlankRows: true,
+  },
+);
 console.log(JSON.stringify(document.columns[0]?.rawHeader));
 for (const row of document.rows) {
-	const label = row.values.every((value) => value === '') ? '(blank)' : row.values[0];
-	console.log(row.row, label);
+  const label = row.values.every((value) => value === '')
+    ? '(blank)'
+    : row.values[0];
+  console.log(row.row, label);
 }
 ```
 
@@ -114,11 +120,11 @@ import * as csv from '@okikio/format/csv';
 
 const bytes = await Deno.readFile('accounts.csv');
 const document = csv.parseBytes(bytes, {
-	fileName: 'accounts.csv',
-	maximumBytes: 64 * 1024 * 1024,
-	maximumRows: 1_000_000,
-	maximumColumns: 512,
-	maximumCellCharacters: 1_000_000,
+  fileName: 'accounts.csv',
+  maximumBytes: 64 * 1024 * 1024,
+  maximumRows: 1_000_000,
+  maximumColumns: 512,
+  maximumCellCharacters: 1_000_000,
 });
 
 console.log(document.encoding); // utf-8, utf-8-bom, or windows-1252
@@ -136,36 +142,40 @@ with a write and decide when those writes should become visible.
 
 ```ts runnable=import-contacts.ts
 import * as csv from '@okikio/format/csv';
-const source = new Response('Company,Email,Note\n"Ada, Inc.",ada@example.com,"hello, world"\n').body!;
+const source = new Response(
+  'Company,Email,Note\n"Ada, Inc.",ada@example.com,"hello, world"\n',
+).body!;
 const cancel = new AbortController();
 let saved = 0;
 
 /** Validate one contact before counting its accepted write; replace this sink with an awaited real save. */
 async function saveContact(email: string): Promise<void> {
-	if (!email.includes('@')) throw new Error('Invalid contact email.');
-	saved++;
+  if (!email.includes('@')) throw new Error('Invalid contact email.');
+  saved++;
 }
 try {
-	await using document = await csv.parseStream(source, {
-		headerRow: 1,
-		maximumBytes: 64 * 1024,
-		maximumRows: 100,
-		maximumColumns: 3,
-		maximumCellCharacters: 1024,
-		headerScanRows: 1,
-		maximumPeekBytes: 4096,
-		signal: cancel.signal,
-	});
-	// Select by the parsed header key so a changed column order does not select the wrong field.
-	const email = document.columns.find((column) => column.key === 'email');
-	if (email === undefined) throw new Error('Missing Email column.');
-	for await (const row of document.rows) {
-		// Await the sink before asking for another row: a slow save limits input consumption.
-		await saveContact(row.values[email.index] ?? '');
-	}
-	console.log('Contacts saved:', saved);
+  await using document = await csv.parseStream(source, {
+    headerRow: 1,
+    maximumBytes: 64 * 1024,
+    maximumRows: 100,
+    maximumColumns: 3,
+    maximumCellCharacters: 1024,
+    headerScanRows: 1,
+    maximumPeekBytes: 4096,
+    signal: cancel.signal,
+  });
+  // Select by the parsed header key so a changed column order does not select
+  // the wrong field.
+  const email = document.columns.find((column) => column.key === 'email');
+  if (email === undefined) throw new Error('Missing Email column.');
+  for await (const row of document.rows) {
+    // Await the sink before asking for another row: a slow save limits input
+    // consumption.
+    await saveContact(row.values[email.index] ?? '');
+  }
+  console.log('Contacts saved:', saved);
 } finally {
-	cancel.abort();
+  cancel.abort();
 }
 console.log('Reader released:', !source.locked);
 ```
@@ -230,20 +240,23 @@ not recognize a name, it uses `unknown`.
 ```ts
 import * as csv from '@okikio/format/csv';
 
-const source = 'Company Domain Name,Website URL\nexample.com,https://example.com\n';
+const source =
+  'Company Domain Name,Website URL\nexample.com,https://example.com\n';
 const roles = new Map(
-	[
-		[csv.normalizeHeader('Company Domain Name'), 'domain'],
-		[csv.normalizeHeader('Website URL'), 'website'],
-	] as const,
+  [
+    [csv.normalizeHeader('Company Domain Name'), 'domain'],
+    [csv.normalizeHeader('Website URL'), 'website'],
+  ] as const,
 );
 
 const document = csv.parse(source);
 const columns = document.columns.map((column) => ({
-	...column,
-	role: roles.get(column.normalizedName) ?? 'unknown',
+  ...column,
+  role: roles.get(column.normalizedName) ?? 'unknown',
 }));
-console.log(columns.map((column) => `${column.key}: ${column.role}`).join(', '));
+console.log(
+  columns.map((column) => `${column.key}: ${column.role}`).join(', '),
+);
 // company domain name: domain, website url: website
 ```
 
