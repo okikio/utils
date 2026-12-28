@@ -1,6 +1,6 @@
 /** Statements: writes, reads, triggers, upserts, CTEs, JSON, keysets, functions and transactions. @module */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import { temporal } from '@okikio/duration/temporal';
 import { same } from './check.ts';
 import type { CaseType } from './types.ts';
@@ -28,7 +28,7 @@ export const cases: readonly CaseType[] = [
 			same(
 				await sql.one(
 					db,
-					sql.select({ c: sql.fn.count() }).from(t.kinds).where(
+					sql.select({ c: fn.count() }).from(t.kinds).where(
 						t.kinds.c.id.gte(1000),
 					),
 				),
@@ -66,12 +66,12 @@ export const cases: readonly CaseType[] = [
 					'Mixed Case "Name"': null,
 				},
 			] as const;
-			await db.begin(async (tx) => {
+			await db.begin(async (transaction) => {
 				await sql.execute(
-					tx,
-					sql.select({ s: sql.fn.setLocal('TimeZone', 'Europe/London') }),
+					transaction,
+					sql.select({ s: fn.setLocal('TimeZone', 'Europe/London') }),
 				);
-				await sql.execute(tx, sql.insert(t.extras, rows));
+				await sql.execute(transaction, sql.insert(t.extras, rows));
 			});
 			const out = await sql.rows(
 				db,
@@ -147,9 +147,9 @@ export const cases: readonly CaseType[] = [
 		after: [tables],
 		run: async ({ db, t }) => {
 			const k = t.kinds.c;
-			await db.begin(async (tx) => {
+			await db.begin(async (transaction) => {
 				await sql.execute(
-					tx,
+					transaction,
 					sql.insert(t.kinds, { id: 900, label: 'rolled back' }),
 				);
 				throw new Error('stop');
@@ -169,18 +169,18 @@ export const cases: readonly CaseType[] = [
 				[types.text()],
 				types.text(),
 			);
-			const level = await db.begin(async (tx) => {
+			const level = await db.begin(async (transaction) => {
 				await sql.execute(
-					tx,
+					transaction,
 					// `application_name` reads back as written everywhere; CockroachDB drops the unit from `statement_timeout`.
-					sql.select({ v: sql.fn.setLocal('application_name', 'interop tx') }),
+					sql.select({ v: fn.setLocal('application_name', 'interop tx') }),
 				);
 				const isolation = await sql.one(
-					tx,
+					transaction,
 					sql.select({ v: setting('transaction_isolation') }),
 				);
 				const name = await sql.one(
-					tx,
+					transaction,
 					sql.select({ v: setting('application_name') }),
 				);
 				return [isolation?.v, name?.v];

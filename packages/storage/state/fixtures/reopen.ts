@@ -1,4 +1,5 @@
 /** One owned child process proves PostgreSQL supplies restart state rather than a retained JavaScript object. @module */
+import { argv, env } from 'node:process';
 import postgresjs from 'postgres';
 import * as state from '@okikio/context/state';
 import * as schema from '@okikio/schema';
@@ -6,8 +7,8 @@ import * as codec from '@okikio/schema/codec';
 import { DateSchema } from '@okikio/schema/time';
 import * as adapter from '../postgres.ts';
 
-const [action, namespace] = process.argv.slice(2);
-const url = process.env.UTILS_TEST_DATABASE_URL;
+const [action, namespace] = argv.slice(2);
+const url = env.UTILS_TEST_DATABASE_URL;
 if (url === undefined || namespace === undefined || !['write', 'read'].includes(action ?? '')) {
 	throw new TypeError('State restart fixture requires write/read, namespace and its disposable database URL.');
 }

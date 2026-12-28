@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import { temporal } from '@okikio/duration/temporal';
 import * as sql from './mod.ts';
-import { types } from './mod.ts';
+import { fn, json, types } from './mod.ts';
 import { executor, isClient } from './postgresjs.ts';
 
 const app = sql.schema('app');
@@ -71,7 +71,7 @@ describe('statements', () => {
 	});
 
 	it('updates with expressions, moves time in SQL, and deletes with conditions', () => {
-		const later = sql.later(sql.fn.clockTimestamp(), 1500);
+		const later = sql.later(fn.clockTimestamp(), 1500);
 		const changed = sql.toQuery(
 			sql.update(notes, { state: 'done', seen: later, rank: sql.add(n.rank, 1) }).where(n.id.eq('a')),
 		);
@@ -118,9 +118,9 @@ describe('statements', () => {
 				' where "app"."notes"."rank" between ($5::text)::int4 and ($6::text)::int4',
 		);
 		const members = sql.toQuery(
-			sql.select({ kind: sql.json.kind(n.body), words: sql.json.text(n.body, 'words') }).from(notes).where(
-				sql.json.hasAll(n.body, ['words']),
-				sql.json.get(n.body, 'words').eq(3),
+			sql.select({ kind: json.kind(n.body), words: json.text(n.body, 'words') }).from(notes).where(
+				json.hasAll(n.body, ['words']),
+				json.get(n.body, 'words').eq(3),
 			),
 		);
 		expect(members.text).toBe(
@@ -176,7 +176,7 @@ describe('schema statements', () => {
 		expect(sql.toDdlQuery(sql.begin('read committed')).text).toBe('begin isolation level read committed');
 		expect(sql.toDdlQuery(sql.commit()).text).toBe('commit');
 		expect(sql.toDdlQuery(sql.rollback()).text).toBe('rollback');
-		expect(sql.toQuery(sql.select({ present: sql.fn.tableExists('app', 'notes') })).text).toBe(
+		expect(sql.toQuery(sql.select({ present: fn.tableExists('app', 'notes') })).text).toBe(
 			'select (to_regclass($1::text) is not null)::boolean as "present"',
 		);
 	});
@@ -212,7 +212,7 @@ describe('running and decoding', () => {
 	});
 
 	it('reads epoch milliseconds as whole microseconds, so no float read or session setting rounds them', async () => {
-		const query = sql.select({ ms: sql.fn.epochMilliseconds(sql.fn.clockTimestamp()) });
+		const query = sql.select({ ms: fn.epochMilliseconds(fn.clockTimestamp()) });
 		expect(sql.toQuery(query).text).toBe(
 			'select (((extract(epoch from clock_timestamp()) * 1000)::double precision) * 1000)::int8::text as "ms"',
 		);

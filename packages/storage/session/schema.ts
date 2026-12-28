@@ -5,7 +5,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import { RecordSchema } from '@okikio/capability/resource/session';
 
 /** The revision this module installs. */
@@ -40,12 +40,12 @@ export function guard(key: string): sql.Statement<{ locked: undefined }> {
 
 /** Whether the version table exists, so an installed revision is checked instead of created. */
 export const installed: sql.Statement<{ present: boolean }> = sql.select({
-	present: sql.fn.tableExists('utils_session', 'version'),
+	present: fn.tableExists('utils_session', 'version'),
 });
 
 /** Whether the records table exists. */
 export const complete: sql.Statement<{ present: boolean }> = sql.select({
-	present: sql.fn.tableExists('utils_session', 'records'),
+	present: fn.tableExists('utils_session', 'records'),
 });
 
 /** The stored revision. */

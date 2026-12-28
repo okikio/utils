@@ -20,13 +20,13 @@ export const client: ClientType = {
 			(await target.query(query.text, [...query.values])).rows as Rows;
 		return {
 			db: port(run(db), (work, options) =>
-				db.transaction(async (tx) => {
+				db.transaction(async (transaction) => {
 					if (options?.isolation) {
-						await tx.exec(
+						await transaction.exec(
 							`set transaction isolation level ${options.isolation}`,
 						);
 					}
-					return await work({ run: run(tx) } as Executor);
+					return await work({ run: run(transaction) } as Executor);
 				})),
 			close: () => db.close(),
 		};

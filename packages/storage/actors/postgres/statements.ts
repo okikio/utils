@@ -1,6 +1,6 @@
 /** Typed actor-head statements. Admission, lease, and settlement share the same lock order. @module */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import type { JsonValue } from '@okikio/schema';
 import type { Address, Admission, Alarm, Selection, Ticket } from '@okikio/workflow/actors/store';
 import { actors, messages, repairs } from './schema.ts';
@@ -10,7 +10,7 @@ const a = actors.c;
 const m = messages.c;
 const statementTime = sql.declare('statement_timestamp', [], types.timestamptz);
 const floor = sql.declare('floor', [types.double], types.double);
-const cutoff = floor(sql.fn.epochMilliseconds(statementTime())).cast(types.long);
+const cutoff = floor(fn.epochMilliseconds(statementTime())).cast(types.long);
 
 function actor(address: Address) {
 	return sql.and(a.scope.eq(address.scope), a.kind.eq(address.kind), a.id.eq(address.id));
@@ -22,12 +22,12 @@ function message(address: Address) {
 
 /** A shared statement timeout leaves connection and pool lifetime with the application. */
 export function timeout(milliseconds: number): sql.Statement<{ value: string }> {
-	return sql.select({ value: sql.fn.setLocal('statement_timeout', String(milliseconds)) });
+	return sql.select({ value: fn.setLocal('statement_timeout', String(milliseconds)) });
 }
 
 /** Use database time after acquiring the head lock. */
 export const clock: sql.Statement<{ now: number }> = sql.select({
-	now: sql.fn.epochMilliseconds(sql.fn.clockTimestamp()),
+	now: fn.epochMilliseconds(fn.clockTimestamp()),
 });
 
 /** Let the primary key resolve concurrent first admissions before either assigns an ordinal. */

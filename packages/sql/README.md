@@ -23,6 +23,10 @@ example uses host-specific APIs. [Run an example in your own project](https://gi
 
 ## Entry points
 
+Execute the statement with `sql.rows(db, statement)`. Use `toQuery` if you need the text and
+bound values for a driver. Import `json`, `types` or `trigger` directly from
+`@okikio/sql/postgres` when using those modules.
+
 SQL dialects share an algebra but differ in clauses, types and built-in functions. Each dialect has its own entry point
 on a shared core:
 
@@ -45,18 +49,27 @@ they would need their own model rather than tables.
 
 ```ts ignore
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 
 const app = sql.schema('app');
-const notes = app.table('notes', {
-	id: sql.column(types.uuid).default(sql.fn.randomUuid()),
-	title: sql.column(types.text()),
-	state: sql.column(types.text(['open', 'done'])).default('open'),
-	seen: sql.column(types.timestamptz).nullable(),
-}, (c) => ({ primaryKey: [c.id], indexes: [{ name: 'notes_open', on: [c.title], where: c.state.eq('open') }] }));
+const notes = app.table(
+  'notes',
+  {
+    id: sql.column(types.uuid).default(fn.randomUuid()),
+    title: sql.column(types.text()),
+    state: sql.column(types.text(['open', 'done'])).default('open'),
+    seen: sql.column(types.timestamptz).nullable(),
+  },
+  (c) => ({
+    primaryKey: [c.id],
+    indexes: [{ name: 'notes_open', on: [c.title], where: c.state.eq('open') }],
+  }),
+);
 
 const n = notes.c;
-const open = sql.select({ id: n.id, title: n.title }).from(notes).where(n.state.eq('open')).orderBy(n.title);
+const open = sql.select({ id: n.id, title: n.title }).from(notes).where(
+  n.state.eq('open'),
+).orderBy(n.title);
 const found = await sql.rows(executor, open); // { id: string; title: string }[]
 ```
 
@@ -67,11 +80,13 @@ import * as sql from '@okikio/sql/postgres';
 import { types } from '@okikio/sql/postgres';
 
 const notes = sql.schema('app').table('notes', {
-	id: sql.column(types.uuid),
-	title: sql.column(types.text()),
-	state: sql.column(types.text(['open', 'done'])),
+  id: sql.column(types.uuid),
+  title: sql.column(types.text()),
+  state: sql.column(types.text(['open', 'done'])),
 });
-const open = sql.select({ title: notes.c.title }).from(notes).where(notes.c.state.eq('open')).limit(10);
+const open = sql.select({ title: notes.c.title }).from(notes).where(
+  notes.c.state.eq('open'),
+).limit(10);
 const query = sql.toQuery(open);
 console.log(query.text);
 console.log(JSON.stringify(query.values));
@@ -104,10 +119,16 @@ as in `Expr<boolean, 'app.notes'>`. A statement collects the owners it reads and
 `Statement` must read nothing else:
 
 ```ts ignore
-// Type error, and `toQuery` throws: the select reads `app.people` but never names it.
-const stray: sql.Statement<{ id: string }> = sql.select({ id: n.id }).from(notes).where(p.name.eq('a'));
+// Type error, and `toQuery` throws: the select reads `app.people` but never
+// names it.
+const stray: sql.Statement<{ id: string }> = sql.select({ id: n.id }).from(
+  notes,
+).where(p.name.eq('a'));
 // Fine: the join brings `app.people` into scope.
-sql.select({ title: n.title, name: p.name }).from(notes).join(people, p.id.eq(n.owner));
+sql.select({ title: n.title, name: p.name }).from(notes).join(
+  people,
+  p.id.eq(n.owner),
+);
 ```
 
 A subquery may read an outer statement's columns. Those owners pass up through `sql.exists`, `sql.scalar`,
@@ -175,10 +196,16 @@ plain SQL can be described and queried the same way:
 import { drift, generate, inspect } from '@okikio/sql/postgres/adopt';
 
 // 1. Write definitions from the catalog once, and commit them.
-await Deno.writeTextFile('tables.ts', generate(await inspect(db, ['prisma_app'])));
+await Deno.writeTextFile(
+  'tables.ts',
+  generate(await inspect(db, ['prisma_app'])),
+);
 
-// 2. Check them in a test, so a change made elsewhere fails there instead of in production.
-expect((await drift(db, [User, Post])).filter((item) => item.severity === 'error')).toEqual([]);
+// 2. Check them in a test, so a change made elsewhere fails there instead of in
+// production.
+expect(
+  (await drift(db, [User, Post])).filter((item) => item.severity === 'error'),
+).toEqual([]);
 ```
 
 - `sql.schema(name, { owned: false })` marks a schema made elsewhere. Its tables can be queried, and `createTable`,
@@ -222,7 +249,7 @@ A query that would need several round trips in application code can stay one sta
   `delete … using` do.
 - `insert(table, select)` inserts the rows a select returns. Name each selected value after the column it fills.
 - `.for({ of: [table], skipLocked: true })` locks rows of one source only and skips rows other workers hold.
-- `sql.fn.count(condition)` counts only matching rows, and `sql.fn.rowNumber(order)` numbers rows as a window
+- `fn.count(condition)` counts only matching rows, and `fn.rowNumber(order)` numbers rows as a window
   function.
 - `sql.unionAll(...)` keeps each select's own order and limit, and `sql.recursive(name, shape, step)` walks a tree.
   `cte(name, query, { materialized: true })` computes shared rows once.
@@ -231,10 +258,14 @@ A query that would need several round trips in application code can stay one sta
 
 ```ts ignore
 const due = sql.cte(
-	'due',
-	sql.select({ id: n.id }).from(notes).where(n.state.eq('open')).limit(10).for({ skipLocked: true }),
+  'due',
+  sql.select({ id: n.id }).from(notes).where(n.state.eq('open')).limit(10).for({
+    skipLocked: true,
+  }),
 );
-const take = sql.update(notes, { state: 'done' }).with(due).from(due).where(n.id.eq(due.c.id)).returning({ id: n.id });
+const take = sql.update(notes, { state: 'done' }).with(due).from(due).where(
+  n.id.eq(due.c.id),
+).returning({ id: n.id });
 ```
 
 ## Built-in functions
@@ -263,14 +294,22 @@ and `trigger.changed(table, 'new' | 'old')` gives the changed row with the table
 drops and creates the trigger, so a later revision can change its events or condition.
 
 ```ts ignore
-const n = sql.trigger.changed(notes, 'new').c;
-const stamp = sql.trigger.routine('app', 'stamp', [
-	sql.trigger.assign(n.seen, sql.fn.clockTimestamp()),
-	sql.trigger.result('new'),
+import { fn, trigger } from '@okikio/sql/postgres';
+
+const n = trigger.changed(notes, 'new').c;
+const stamp = trigger.routine('app', 'stamp', [
+  trigger.assign(n.seen, fn.clockTimestamp()),
+  trigger.result('new'),
 ]);
 const statements = [
-	stamp.ddl,
-	...sql.trigger.create({ name: 'notes_stamp', table: notes, timing: 'before', events: ['insert'], routine: stamp }),
+  stamp.ddl,
+  ...trigger.create({
+    name: 'notes_stamp',
+    table: notes,
+    timing: 'before',
+    events: ['insert'],
+    routine: stamp,
+  }),
 ];
 ```
 
@@ -291,28 +330,44 @@ A compiled statement has `$1` text with `values`, and the same statement as temp
 import { database, executor } from '@okikio/sql/postgres/postgresjs';
 const db = database(pool); // also opens transactions: db.begin(async (tx) => …)
 
-// Drizzle and Kysely: pass the library's own `sql` tag. `executor(tx, tag)` joins their transactions.
+// Drizzle and Kysely: pass the library's own `sql` tag. `executor(tx, tag)`
+// joins their transactions.
 import { sql as drizzleTag } from 'drizzle-orm';
 import * as drizzle from '@okikio/sql/postgres/drizzle';
 const viaDrizzle = drizzle.database(orm, drizzleTag);
-await orm.transaction(async (tx) => sql.execute(drizzle.executor(tx, drizzleTag), statement));
+await orm.transaction(async (tx) =>
+  sql.execute(drizzle.executor(tx, drizzleTag), statement)
+);
 import { sql as kyselyTag } from 'kysely';
 import * as kysely from '@okikio/sql/postgres/kysely';
 const viaKysely = kysely.database(k, kyselyTag);
-await k.transaction().execute(async (trx) => sql.execute(kysely.executor(trx, kyselyTag), statement));
+await k.transaction().execute(async (trx) =>
+  sql.execute(kysely.executor(trx, kyselyTag), statement)
+);
 
-// Any driver that takes text and values: pg, Kysely's CompiledQuery.raw, Prisma's $queryRawUnsafe, TypeORM,
+// Any driver that takes text and values: pg, Kysely's CompiledQuery.raw,
+// Prisma's $queryRawUnsafe, TypeORM,
 // pg-promise, Bun's sql.unsafe and Deno's @db/postgres.
-const plain = { run: async (query) => (await client.query(query.text, query.values)).rows };
+const plain = {
+  run: async (query) => (await client.query(query.text, query.values)).rows,
+};
 
-// Clients with `?` placeholders, such as knex and MikroORM: escape each literal `?` (jsonb's `?&`), then join.
-const positional = (query) => query.strings.map((piece) => piece.replaceAll('?', '\\?')).join('?');
-const viaKnex = { run: async (query) => (await knex.raw(positional(query), query.values)).rows };
+// Clients with `?` placeholders, such as knex and MikroORM: escape each literal
+// `?` (jsonb's `?&`), then join.
+const positional = (query) =>
+  query.strings.map((piece) => piece.replaceAll('?', '\\?')).join('?');
+const viaKnex = {
+  run: async (query) => (await knex.raw(positional(query), query.values)).rows,
+};
 
-// Sequelize: pass `bind` only when there are values, or it reads `$body$` in a function body as a parameter.
+// Sequelize: pass `bind` only when there are values, or it reads `$body$` in a
+// function body as a parameter.
 const viaSequelize = {
-	run: async (query) =>
-		(await sequelize.query(query.text, { ...(query.values.length ? { bind: query.values } : {}), type: 'RAW' }))[0],
+  run: async (query) =>
+    (await sequelize.query(query.text, {
+      ...(query.values.length ? { bind: query.values } : {}),
+      type: 'RAW',
+    }))[0],
 };
 ```
 
@@ -326,7 +381,9 @@ Supavisor in both pool modes, a Neon proxy, Supabase, TimescaleDB, Citus, Parade
 YugabyteDB, and lists each known limit with its reason.
 
 `@okikio/sql/postgres/pg` binds a node-postgres pool the same way: `database(pool)` runs, cancels and opens
-transactions. Drizzle's `node-postgres` driver, Kysely's `PostgresDialect`, TypeORM, Sequelize, knex and MikroORM all
+transactions. During checkout the adapter listens for connection errors and discards a disconnected client.
+A lost COMMIT reply leaves the outcome unknown. Retry only with a stable request key or check the stored result.
+The pool owner still handles errors from idle connections. Drizzle's `node-postgres` driver, Kysely's `PostgresDialect`, TypeORM, Sequelize, knex and MikroORM all
 sit on a `pg` pool, so pass that pool to share its connections and get cancellation too.
 
 `run` also takes `{ signal }`. The bindings cancel the running query when the signal aborts and reject with the abort

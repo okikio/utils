@@ -1,20 +1,21 @@
 /** PostgreSQL proves that compiled statements parse, plan, run and round-trip every value type the same way. */
+import { env } from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import postgres from 'postgres';
 import { temporal } from '@okikio/duration/temporal';
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import { database as bind, executor } from '@okikio/sql/postgres/postgresjs';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 if (!url) throw new Error('SQL checks require a disposable PostgreSQL database.');
 const client = postgres(url, { max: 2, onnotice() {} });
 const db = bind(client);
 
 const space = sql.schema('utils_sql_test');
 const notes = space.table('notes', {
-	id: sql.column(types.uuid).default(sql.fn.randomUuid()),
+	id: sql.column(types.uuid).default(fn.randomUuid()),
 	title: sql.column(types.text()),
 	state: sql.column(types.text(['open', 'done'])).default('open'),
 	body: sql.column(types.jsonb()),
@@ -70,18 +71,20 @@ describe('typed statements on PostgreSQL', () => {
 	});
 
 	it('locks, conflicts, updates with SQL time and keyset-pages in byte order', async () => {
-		await db.begin(async (tx) => {
-			expect(await sql.one(tx, sql.select({ locked: lock(hash('notes', 0n)) }))).toEqual({ locked: undefined });
+		await db.begin(async (transaction) => {
+			expect(await sql.one(transaction, sql.select({ locked: lock(hash('notes', 0n)) }))).toEqual({
+				locked: undefined,
+			});
 			const skipped = await sql.rows(
-				tx,
+				transaction,
 				sql.insert(notes, { title: 'null', body: 1 }).onConflict({ target: [n.title], action: 'nothing' }).returning({
 					id: n.id,
 				}),
 			);
 			expect(skipped).toEqual([]);
 			await sql.execute(
-				tx,
-				sql.update(notes, { state: 'done', seen: sql.later(sql.fn.clockTimestamp(), 1000), rank: sql.add(n.rank, 2) })
+				transaction,
+				sql.update(notes, { state: 'done', seen: sql.later(fn.clockTimestamp(), 1000), rank: sql.add(n.rank, 2) })
 					.where(n.title.eq('null')),
 			);
 		});
@@ -93,7 +96,7 @@ describe('typed statements on PostgreSQL', () => {
 				),
 		);
 		expect(page).toEqual([{ title: 'null', rank: 2 }, { title: 'string', rank: 0 }]);
-		const counted = await sql.one(db, sql.select({ open: sql.fn.count() }).from(notes).where(n.state.eq('open')));
+		const counted = await sql.one(db, sql.select({ open: fn.count() }).from(notes).where(n.state.eq('open')));
 		expect(counted).toEqual({ open: 1 });
 	});
 
@@ -179,15 +182,15 @@ describe('typed statements on PostgreSQL', () => {
 			'Mixed "Name"': row.odd,
 		}));
 		const e = edges.c;
-		const back = await db.begin(async (tx) => {
+		const back = await db.begin(async (transaction) => {
 			for (
 				const [name, value] of [['TimeZone', 'Pacific/Chatham'], ['DateStyle', 'SQL, DMY'], ['extra_float_digits', '3']]
 			) {
-				await sql.execute(tx, sql.select({ s: sql.fn.setLocal(name!, value!) }));
+				await sql.execute(transaction, sql.select({ s: fn.setLocal(name!, value!) }));
 			}
-			await sql.execute(tx, sql.insert(edges, rows));
+			await sql.execute(transaction, sql.insert(edges, rows));
 			return await sql.rows(
-				tx,
+				transaction,
 				sql.select({
 					id: e.id,
 					small: e.small,

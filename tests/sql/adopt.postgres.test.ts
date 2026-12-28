@@ -1,4 +1,5 @@
 /** A schema made elsewhere is read from the catalog, defined by generated code, checked for drift and queried. */
+import { env } from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,11 +9,11 @@ import { expect } from '@std/expect';
 import postgres from 'postgres';
 import { temporal } from '@okikio/duration/temporal';
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import { drift, generate, inspect } from '@okikio/sql/postgres/adopt';
 import { database } from '@okikio/sql/postgres/postgresjs';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 if (!url) throw new Error('Adoption checks require a disposable PostgreSQL database.');
 const client = postgres(url, { max: 2, onnotice() {} });
 const db = database(client);
@@ -119,7 +120,7 @@ describe('adopting a schema made elsewhere', () => {
 			balance: sql.column(types.numeric).default('0'),
 			dollars: sql.column(types.numeric).nullable(),
 			missing: sql.column(types.text()).nullable(),
-			updatedAt: sql.column(types.timestamp).default(sql.fn.now()),
+			updatedAt: sql.column(types.timestamp).default(fn.now()),
 		});
 		const problems = await drift(db, [wrong, space.table('gone', {})]);
 		expect(problems.filter((item) => item.severity === 'error').map((item) => `${item.table} ${item.column ?? ''}`))
@@ -142,8 +143,8 @@ describe('adopting a schema made elsewhere', () => {
 			email: sql.column(types.text()),
 			handle: sql.column(types.text()),
 			seenAt: sql.column(types.timestamptz).nullable().named('seen_at'),
-			createdAt: sql.column(types.timestamp).onInsert(() => sql.fn.now()),
-			updatedAt: sql.column(types.timestamp).onInsert(() => sql.fn.now()).onUpdate(() => sql.fn.now()),
+			createdAt: sql.column(types.timestamp).onInsert(() => fn.now()),
+			updatedAt: sql.column(types.timestamp).onInsert(() => fn.now()).onUpdate(() => fn.now()),
 		});
 		const u = users.c;
 		const seen = temporal.Instant.from('2026-05-01T00:00:00Z');

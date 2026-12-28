@@ -35,9 +35,9 @@ export async function open(
 				options?.isolation
 					? client.begin(
 						`isolation level ${options.isolation}`,
-						(tx: BunSql) => work({ run: run(tx) } as Executor),
+						(transaction: BunSql) => work({ run: run(transaction) } as Executor),
 					)
-					: client.begin((tx: BunSql) => work({ run: run(tx) } as Executor)),
+					: client.begin((transaction: BunSql) => work({ run: run(transaction) } as Executor)),
 		},
 		close: () => client.close(),
 	};

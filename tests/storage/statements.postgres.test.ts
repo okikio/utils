@@ -3,6 +3,7 @@
  * against the installed schema. Set `UPDATE_SQL=1` to rewrite an adapter's `statements.sql` after an intended change,
  * then review the diff.
  */
+import { env } from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -22,7 +23,7 @@ import * as queueStatements from '../../packages/storage/queue/statements.ts';
 import * as actorTables from '../../packages/storage/actors/postgres/schema.ts';
 import * as actorStatements from '../../packages/storage/actors/postgres/statements.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 if (!url) throw new Error('Statement checks require a disposable PostgreSQL database.');
 const client = postgres(url, { max: 2, onnotice() {} });
 before(async () => {
@@ -191,7 +192,7 @@ for (const [name, adapter] of Object.entries(adapters)) {
 
 		it('match the committed SQL', () => {
 			const text = sql.render(adapter.catalog);
-			if (process.env.UPDATE_SQL === '1') writeFileSync(adapter.committed, text);
+			if (env.UPDATE_SQL === '1') writeFileSync(adapter.committed, text);
 			expect(text).toBe(readFileSync(adapter.committed, 'utf8'));
 		});
 

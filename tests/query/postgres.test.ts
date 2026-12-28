@@ -1,4 +1,5 @@
 /** Execute compiled queries against PostgreSQL, including NULL and literal text semantics. */
+import { env } from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import postgres from 'postgres';
@@ -8,7 +9,7 @@ import { compile, compilePage } from '../../packages/query/postgres.ts';
 import * as cursors from '@okikio/query/cursor';
 import * as hmac from '@okikio/hash/hmac';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 if (!url) throw new Error('PostgreSQL query verification requires a disposable database.');
 const database = postgres(url, { max: 1, onnotice() {} });
 const table = `query_${crypto.randomUUID().replaceAll('-', '')}`;

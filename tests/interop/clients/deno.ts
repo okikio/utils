@@ -40,19 +40,19 @@ export async function open(
 			},
 			async begin(work, options) {
 				const connection = await pool.connect();
-				const tx = connection.createTransaction(
+				const transaction = connection.createTransaction(
 					`interop_${++count}`,
 					options?.isolation ? { isolation_level: options.isolation.replace(' ', '_') } : {},
 				);
 				try {
-					await tx.begin();
+					await transaction.begin();
 					const result = await work({
-						run: async (query) => (await tx.queryObject(query.text, [...query.values])).rows,
+						run: async (query) => (await transaction.queryObject(query.text, [...query.values])).rows,
 					});
-					await tx.commit();
+					await transaction.commit();
 					return result;
 				} catch (error) {
-					await tx.rollback().catch(() => {});
+					await transaction.rollback().catch(() => {});
 					throw error;
 				} finally {
 					connection.release();

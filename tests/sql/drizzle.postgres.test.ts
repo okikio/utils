@@ -1,4 +1,5 @@
 /** Drizzle tables become table definitions, and statements run through Drizzle, in its transactions too. */
+import { env } from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import pg from 'pg';
@@ -12,7 +13,7 @@ import { types } from '@okikio/sql/postgres';
 import { drift } from '@okikio/sql/postgres/adopt';
 import * as bridge from '@okikio/sql/postgres/drizzle';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 if (!url) throw new Error('Bridge checks require a disposable PostgreSQL database.');
 const pool = new pg.Pool({ connectionString: url, max: 4 });
 const client = postgresjs(url, { max: 2, onnotice: () => {} });
@@ -94,15 +95,18 @@ describe('Drizzle tables', () => {
 	});
 
 	it('run inside a Drizzle transaction and roll back with it', async () => {
-		await expect(orm.transaction(async (tx) => {
-			await sql.execute(bridge.executor(tx, drizzleTag), sql.insert(accounts, { displayName: 'gone', cents: 1n }));
-			await tx.insert(drizzleAccounts).values({ displayName: 'also gone', cents: 2n });
+		await expect(orm.transaction(async (transaction) => {
+			await sql.execute(
+				bridge.executor(transaction, drizzleTag),
+				sql.insert(accounts, { displayName: 'gone', cents: 1n }),
+			);
+			await transaction.insert(drizzleAccounts).values({ displayName: 'also gone', cents: 2n });
 			throw new Error('undo');
 		})).rejects.toThrow('undo');
 		const db = bridge.database(orm, drizzleTag);
-		const level = await db.begin(async (tx) => {
+		const level = await db.begin(async (transaction) => {
 			const current = sql.declare('current_setting', [types.text()], types.text());
-			return await sql.one(tx, sql.select({ v: current('transaction_isolation') }));
+			return await sql.one(transaction, sql.select({ v: current('transaction_isolation') }));
 		}, { isolation: 'serializable' });
 		expect(level).toEqual({ v: 'serializable' });
 		const names = await sql.rows(db, sql.select({ name: a.displayName }).from(accounts));

@@ -7,7 +7,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { active, items, policies } from './schema.ts';
 
@@ -15,13 +15,13 @@ const c = items.c;
 
 /** The time after `milliseconds` from now, in database time. */
 function after(milliseconds: number): sql.Expr<Temporal.Instant> {
-	return sql.later(sql.fn.clockTimestamp(), milliseconds);
+	return sql.later(fn.clockTimestamp(), milliseconds);
 }
 
 /** Whether a worker may claim the item now: it is queued and due, or its claim expired. */
 const claimable: sql.Expr<boolean, typeof items.key> = sql.or(
-	sql.and(c.state.eq('queued'), c.available.lte(sql.fn.clockTimestamp())),
-	sql.and(c.state.eq('claimed'), c.expires.lte(sql.fn.clockTimestamp())),
+	sql.and(c.state.eq('queued'), c.available.lte(fn.clockTimestamp())),
+	sql.and(c.state.eq('claimed'), c.expires.lte(fn.clockTimestamp())),
 );
 
 /** The exact live claim: same item, claim and owner, still claimed and not expired. */
@@ -32,7 +32,7 @@ function live(namespace: string, claim: ClaimReference): sql.Expr<boolean, typeo
 		c.claim.eq(claim.id),
 		c.owner.eq(claim.owner),
 		c.state.eq('claimed'),
-		c.expires.gt(sql.fn.clockTimestamp()),
+		c.expires.gt(fn.clockTimestamp()),
 	);
 }
 
@@ -83,7 +83,7 @@ export function keyed(namespace: string, key: string) {
 
 /** The number of items that hold capacity. */
 export function occupied(namespace: string) {
-	return sql.select({ count: sql.fn.count() }).from(items).where(c.namespace.eq(namespace), c.state.in(active));
+	return sql.select({ count: fn.count() }).from(items).where(c.namespace.eq(namespace), c.state.in(active));
 }
 
 /** Add a queued item. */
@@ -139,9 +139,9 @@ export function claim(options: {
 	);
 	return sql.update(items, {
 		state: 'claimed',
-		claim: sql.fn.randomUuid(),
+		claim: fn.randomUuid(),
 		owner: options.owner,
-		claimed: sql.fn.clockTimestamp(),
+		claimed: fn.clockTimestamp(),
 		expires: after(options.lease),
 		attempt: sql.add(c.attempt, 1),
 	}).with(candidates).from(candidates).where(c.namespace.eq(options.namespace), c.id.eq(candidates.c.id))
@@ -176,7 +176,7 @@ export function finish(
 	return sql.update(items, {
 		...released,
 		...result,
-		finished: sql.fn.clockTimestamp(),
+		finished: fn.clockTimestamp(),
 	}).where(live(namespace, claim)).returning({ id: c.id });
 }
 
@@ -188,7 +188,7 @@ export function cancel(namespace: string, id: string, reason: string | null, cla
 	return sql.update(items, {
 		...released,
 		state: 'cancelled',
-		finished: sql.fn.clockTimestamp(),
+		finished: fn.clockTimestamp(),
 		cancellation: reason,
 	}).where(...conditions).returning({ id: c.id });
 }
@@ -204,17 +204,17 @@ export function exists(namespace: string, id: string) {
  */
 export function stats(namespace: string) {
 	return sql.select({
-		queued: sql.fn.count(sql.or(c.state.eq('queued'), claimable)),
-		claimed: sql.fn.count(sql.and(c.state.eq('claimed'), c.expires.gt(sql.fn.clockTimestamp()))),
-		completed: sql.fn.count(c.state.eq('completed')),
-		failed: sql.fn.count(c.state.eq('failed')),
-		cancelled: sql.fn.count(c.state.eq('cancelled')),
+		queued: fn.count(sql.or(c.state.eq('queued'), claimable)),
+		claimed: fn.count(sql.and(c.state.eq('claimed'), c.expires.gt(fn.clockTimestamp()))),
+		completed: fn.count(c.state.eq('completed')),
+		failed: fn.count(c.state.eq('failed')),
+		cancelled: fn.count(c.state.eq('cancelled')),
 	}).from(items).where(c.namespace.eq(namespace));
 }
 
 /** The highest admission sequence, or 0 for an empty namespace. */
 export function last(namespace: string) {
-	return sql.select({ last: sql.coalesce(sql.fn.max(c.sequence), 0n) }).from(items).where(c.namespace.eq(namespace));
+	return sql.select({ last: sql.coalesce(fn.max(c.sequence), 0n) }).from(items).where(c.namespace.eq(namespace));
 }
 
 /** Items admitted after `after` and up to `through`, in admission order. */
@@ -254,7 +254,7 @@ export function prune(namespace: string, retention: RetentionType, limit: number
 		sql.select({
 			id: c.id,
 			finished: c.finished,
-			position: sql.fn.rowNumber(c.finished.desc(), c.sequence.desc()),
+			position: fn.rowNumber(c.finished.desc(), c.sequence.desc()),
 		}).from(items).where(c.namespace.eq(namespace), c.finished.isNotNull()),
 	);
 	const selected = sql.cte(
@@ -272,8 +272,8 @@ export function prune(namespace: string, retention: RetentionType, limit: number
 export function more(namespace: string, retention: RetentionType) {
 	return sql.select({
 		more: sql.or(
-			sql.fn.count().gt(retention.retained),
-			sql.coalesce(expired(sql.fn.min(c.finished), retention.ttl), false),
+			fn.count().gt(retention.retained),
+			sql.coalesce(expired(fn.min(c.finished), retention.ttl), false),
 		),
 	}).from(items).where(c.namespace.eq(namespace), c.finished.isNotNull());
 }

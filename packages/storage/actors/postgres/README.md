@@ -13,10 +13,10 @@ import * as postgres from '@okikio/storage/actors/postgres';
 
 const database = postgresjs('postgres://fixture:fixture@127.0.0.1:1/example');
 try {
-	const store = postgres.open({ database });
-	console.log(typeof store.take);
+  const store = postgres.open({ database });
+  console.log(typeof store.take);
 } finally {
-	await database.end();
+  await database.end();
 }
 ```
 

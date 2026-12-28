@@ -1,6 +1,6 @@
 /** Limits and odd conditions: huge statements, bad text, big values, session settings, concurrency and cancellation. @module */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import { temporal } from '@okikio/duration/temporal';
 import { type ContextType, raw, same } from './check.ts';
 import type { CaseType } from './types.ts';
@@ -26,7 +26,7 @@ const backend = sql.declare('pg_backend_pid', [], types.integer);
 /** Wait until no other connection runs `pg_sleep`, or fail after two seconds. */
 async function stopped(db: sql.Database, label: string): Promise<void> {
 	const a = activity.c;
-	const sleeping = sql.select({ n: sql.fn.count() }).from(activity).where(
+	const sleeping = sql.select({ n: fn.count() }).from(activity).where(
 		a.state.eq('active'),
 		a.pid.ne(backend()),
 		// Other clients may run their own sleep at the same time; each one names its result column after its schema.
@@ -62,7 +62,7 @@ export const edges: readonly CaseType[] = [
 			} catch (error) {
 				refusal = error;
 			}
-			same(await sql.one(db, sql.select({ c: sql.fn.count() }).from(wide)), {
+			same(await sql.one(db, sql.select({ c: fn.count() }).from(wide)), {
 				c: 0,
 			}, 'nothing written');
 			if (
@@ -257,12 +257,12 @@ async function settled(
 	settings: readonly (readonly [string, string])[],
 ): Promise<void> {
 	const v = temporal.Instant.from('2026-03-08T07:30:00.000001Z');
-	const out = await db.begin(async (tx) => {
+	const out = await db.begin(async (transaction) => {
 		for (const [key, value] of settings) {
-			await sql.execute(tx, sql.select({ s: sql.fn.setLocal(key, value) }));
+			await sql.execute(transaction, sql.select({ s: fn.setLocal(key, value) }));
 		}
 		return await sql.one(
-			tx,
+			transaction,
 			sql.select({
 				t: sql.value(v, types.timestamptz),
 				later: sql.later(sql.value(v, types.timestamptz), 86_400_000),

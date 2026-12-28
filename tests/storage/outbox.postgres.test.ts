@@ -4,6 +4,7 @@
  *
  * Set `UPDATE_SQL=1` to rewrite `packages/storage/outbox/statements.sql` after an intended change, then review the diff.
  */
+import { env } from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ import * as outbox from '@okikio/storage/outbox/postgres';
 import * as statements from '../../packages/storage/outbox/statements.ts';
 import * as tables from '../../packages/storage/outbox/schema.ts';
 
-const url = process.env.UTILS_WORKFLOW_TEST_DATABASE_URL;
+const url = env.UTILS_WORKFLOW_TEST_DATABASE_URL;
 if (!url) throw new Error('Outbox statement checks require a disposable PostgreSQL database.');
 const client = postgres(url, { max: 4, onnotice() {} });
 before(async () => {
@@ -68,7 +69,7 @@ describe('outbox statements', () => {
 
 	it('match the committed SQL', () => {
 		const text = sql.render(catalog);
-		if (process.env.UPDATE_SQL === '1') writeFileSync(committed, text);
+		if (env.UPDATE_SQL === '1') writeFileSync(committed, text);
 		expect(text).toBe(readFileSync(committed, 'utf8'));
 	});
 
@@ -89,17 +90,24 @@ describe('outbox statements', () => {
 function plain(target: postgres.Sql | postgres.TransactionSql): sql.Executor {
 	return { run: async (query) => await target.unsafe(query.text, query.values as never[]) };
 }
-const text: sql.Database = { ...plain(client), begin: (work) => client.begin((tx) => work(plain(tx))) as never };
+const text: sql.Database = {
+	...plain(client),
+	begin: (work) => client.begin((transaction) => work(plain(transaction))) as never,
+};
 
 describe('outbox through a text-only client', () => {
 	it('appends inside the caller transaction, delivers, completes and retires through that client', async () => {
 		const namespace = `plain-${crypto.randomUUID()}`;
 		const box = outbox.open({ database: text, namespace, maximum: 10 });
-		await client.begin(async (tx) => {
-			await box.append(plain(tx), { id: 'note.saved', key: 'one', value: { title: 'Read later', tags: null } });
+		await client.begin(async (transaction) => {
+			await box.append(plain(transaction), {
+				id: 'note.saved',
+				key: 'one',
+				value: { title: 'Read later', tags: null },
+			});
 			// A JSON null payload stays JSON, not SQL NULL, and a string payload is not encoded twice.
-			await box.append(plain(tx), { id: 'note.saved', key: 'null', value: null });
-			await box.append(plain(tx), { id: 'note.saved', key: 'text', value: 'plain' });
+			await box.append(plain(transaction), { id: 'note.saved', key: 'null', value: null });
+			await box.append(plain(transaction), { id: 'note.saved', key: 'text', value: 'plain' });
 		});
 		await expect(box.append(text, { id: 'note.saved', key: 'one', value: { title: 'Changed' } })).rejects.toThrow(
 			outbox.OutboxError,
@@ -114,8 +122,8 @@ describe('outbox through a text-only client', () => {
 		const later = Date.now() + 60_000;
 		const found = await box.completed({ before: later, where: outbox.messages.c.key.ne('text') });
 		expect(found.map((item) => item.key)).toEqual(['one', 'null']);
-		await client.begin(async (tx) => {
-			for (const item of found) expect(await box.remove(plain(tx), item, later)).toBe(true);
+		await client.begin(async (transaction) => {
+			for (const item of found) expect(await box.remove(plain(transaction), item, later)).toBe(true);
 		});
 		expect(await box.inspect('note.saved', 'one')).toBeUndefined();
 		expect(await box.inspect('note.saved', 'text')).toBe('complete');

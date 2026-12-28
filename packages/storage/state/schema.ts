@@ -8,7 +8,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, json, types } from '@okikio/sql/postgres';
 import { SnapshotSchema } from '@okikio/context/state';
 
 /** The revision this module installs. */
@@ -32,18 +32,18 @@ export const snapshots = space.table('snapshots', {
 	return {
 		primaryKey: [c.namespace, c.key],
 		checks: [
-			sql.fn.charLength(c.namespace).between(1, 128),
-			sql.fn.charLength(c.key).between(1, 512),
+			fn.charLength(c.namespace).between(1, 128),
+			fn.charLength(c.key).between(1, 512),
 			// A snapshot is a Context envelope: format 1 with a nonblank contract and version.
 			sql.coalesce(
 				sql.and(
-					sql.json.kind(s).eq('object'),
-					sql.json.hasAll(s, ['format', 'contract', 'version', 'value']),
-					sql.json.get(s, 'format').eq(1),
-					sql.json.kind(sql.json.get(s, 'contract')).eq('string'),
-					sql.fn.charLength(sql.json.text(s, 'contract')).between(1, 256),
-					sql.json.kind(sql.json.get(s, 'version')).eq('string'),
-					sql.fn.charLength(sql.json.text(s, 'version')).between(1, 128),
+					json.kind(s).eq('object'),
+					json.hasAll(s, ['format', 'contract', 'version', 'value']),
+					json.get(s, 'format').eq(1),
+					json.kind(json.get(s, 'contract')).eq('string'),
+					fn.charLength(json.text(s, 'contract')).between(1, 256),
+					json.kind(json.get(s, 'version')).eq('string'),
+					fn.charLength(json.text(s, 'version')).between(1, 128),
 				),
 				false,
 			),
@@ -58,12 +58,12 @@ export const migrationLock: sql.Statement<{ locked: undefined }> = sql.select({
 
 /** Whether the version table exists, so an installed revision is checked instead of created. */
 export const installed: sql.Statement<{ present: boolean }> = sql.select({
-	present: sql.fn.tableExists('utils_state', 'version'),
+	present: fn.tableExists('utils_state', 'version'),
 });
 
 /** Whether the snapshots table exists. */
 export const complete: sql.Statement<{ present: boolean }> = sql.select({
-	present: sql.fn.tableExists('utils_state', 'snapshots'),
+	present: fn.tableExists('utils_state', 'snapshots'),
 });
 
 /** The stored revision. */

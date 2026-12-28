@@ -11,7 +11,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 
 /** The revision this module installs. */
 export const revision = 2;
@@ -58,7 +58,7 @@ export const items = space.table('items', {
 	redriven_from: sql.column(types.uuid).nullable(),
 	priority: sql.column(types.long).default(0),
 	state: sql.column(types.text(states)),
-	available: sql.column(types.timestamptz).default(sql.fn.clockTimestamp()),
+	available: sql.column(types.timestamptz).default(fn.clockTimestamp()),
 	attempt: sql.column(types.integer).default(0),
 	claim: sql.column(types.uuid).nullable(),
 	owner: sql.column(types.text()).nullable(),

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
 import * as sql from './mod.ts';
-import { types } from './mod.ts';
+import { fn, types } from './mod.ts';
 import { database, executor } from './postgresjs.ts';
 
 const app = sql.schema('app');
@@ -36,7 +36,7 @@ describe('composed statements', () => {
 	it('ranks rows with a window function and deletes through using', () => {
 		const ranked = sql.cte(
 			'ranked',
-			sql.select({ id: j.id, position: sql.fn.rowNumber(j.finished.desc()) }).from(jobs).where(j.finished.isNotNull()),
+			sql.select({ id: j.id, position: fn.rowNumber(j.finished.desc()) }).from(jobs).where(j.finished.isNotNull()),
 		);
 		const query = sql.toQuery(
 			sql.remove(jobs).with(ranked).using(ranked).where(j.id.eq(ranked.c.id), ranked.c.position.gt(10)),
@@ -72,7 +72,7 @@ describe('composed statements', () => {
 	});
 
 	it('counts filtered rows and reads a 64-bit count as a safe number', () => {
-		const query = sql.toQuery(sql.select({ queued: sql.fn.count(j.state.eq('queued')) }).from(jobs));
+		const query = sql.toQuery(sql.select({ queued: fn.count(j.state.eq('queued')) }).from(jobs));
 		expect(query.text).toBe(
 			'select ((count(*) filter (where "app"."jobs"."state" = $1::text))::int4)::int4 as "queued"' +
 				' from "app"."jobs"',

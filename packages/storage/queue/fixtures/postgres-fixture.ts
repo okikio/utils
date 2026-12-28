@@ -1,3 +1,4 @@
+import { env } from 'node:process';
 import { after, before } from 'node:test';
 import postgresjs from 'postgres';
 import type { Sql, TransactionSql } from 'postgres';
@@ -5,7 +6,7 @@ import * as schema from '@okikio/schema';
 import * as adapter from '../postgres.ts';
 
 /** Database URL supplied by the integration environment. */
-const url = process.env.UTILS_QUEUE_DATABASE_URL;
+const url = env.UTILS_QUEUE_DATABASE_URL;
 
 /** Borrowed test connection initialized by the suite. */
 let database: Sql;
@@ -51,17 +52,17 @@ function gate() {
  */
 function transactions(
 	database: Sql,
-	visit: (tx: TransactionSql, body: (tx: TransactionSql) => Promise<unknown>) => Promise<unknown>,
+	visit: (transaction: TransactionSql, body: (transaction: TransactionSql) => Promise<unknown>) => Promise<unknown>,
 ): Sql {
 	return new Proxy(database, {
 		get(target, key, receiver) {
 			if (key !== 'begin') return Reflect.get(target, key, receiver);
 			return (
-				options: string | ((tx: TransactionSql) => Promise<unknown>),
-				body?: (tx: TransactionSql) => Promise<unknown>,
+				options: string | ((transaction: TransactionSql) => Promise<unknown>),
+				body?: (transaction: TransactionSql) => Promise<unknown>,
 			) =>
-				target.begin(typeof options === 'string' ? options : '', async (tx) => {
-					return await visit(tx, typeof options === 'function' ? options : body!);
+				target.begin(typeof options === 'string' ? options : '', async (transaction) => {
+					return await visit(transaction, typeof options === 'function' ? options : body!);
 				});
 		},
 	});

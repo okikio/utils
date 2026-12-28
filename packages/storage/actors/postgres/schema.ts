@@ -1,6 +1,6 @@
 /** Actor heads and retained messages live in one PostgreSQL schema. @module */
 import * as sql from '@okikio/sql/postgres';
-import { types } from '@okikio/sql/postgres';
+import { fn, types } from '@okikio/sql/postgres';
 import { json } from '@okikio/workflow/actors/store';
 
 const space = sql.schema('utils_actors');
@@ -104,15 +104,15 @@ export const migrationLock: sql.Statement<{ locked: undefined }> = sql.select({
 });
 /** Check whether the actor schema has already been installed. */
 export const installed: sql.Statement<{ present: boolean }> = sql.select({
-	present: sql.fn.tableExists('utils_actors', 'version'),
+	present: fn.tableExists('utils_actors', 'version'),
 });
 /** Check for the schema objects required to use the actor store. */
 export const complete: sql.Statement<{ present: boolean }> = sql.select({
-	present: sql.and(sql.fn.tableExists('utils_actors', 'actors'), sql.fn.tableExists('utils_actors', 'messages')),
+	present: sql.and(fn.tableExists('utils_actors', 'actors'), fn.tableExists('utils_actors', 'messages')),
 });
 /** Confirm the repair audit table for the current revision. */
 export const auditable: sql.Statement<{ present: boolean }> = sql.select({
-	present: sql.fn.tableExists('utils_actors', 'repairs'),
+	present: fn.tableExists('utils_actors', 'repairs'),
 });
 /** Read the schema revision recorded in the database. */
 export const stored: sql.Statement<{ revision: number }> = sql.select({ revision: version.c.revision }).from(version)

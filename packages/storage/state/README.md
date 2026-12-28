@@ -47,19 +47,25 @@ import * as state from '@okikio/context/state';
 import * as stores from '@okikio/storage/state';
 import * as schema from '@okikio/schema';
 
-// This store outlives each state view, but its data still belongs to this process.
+// This store outlives each state view, but its data still belongs to this
+// process.
 const store = stores.memory();
 {
-	await using draft = await state.open({
-		store,
-		contract: 'draft.v1',
-		value: schema.string(),
-		initial: () => '',
-	});
-	await draft.set('Saved title');
+  await using draft = await state.open({
+    store,
+    contract: 'draft.v1',
+    value: schema.string(),
+    initial: () => '',
+  });
+  await draft.set('Saved title');
 }
-// Reopen the same contract after the first view closes; the store supplies the saved snapshot.
-await using restored = await state.open({ store, contract: 'draft.v1', value: schema.string() });
+// Reopen the same contract after the first view closes; the store supplies the
+// saved snapshot.
+await using restored = await state.open({
+  store,
+  contract: 'draft.v1',
+  value: schema.string(),
+});
 console.log(restored.reader.get());
 ```
 
@@ -77,19 +83,33 @@ Run this complete program as `competing-saves.ts` after the checkout setup above
 import { memory, SnapshotSchema } from '@okikio/storage/state';
 
 const store = memory();
-const initial = SnapshotSchema.parse({ format: 1, contract: 'draft.v1', version: 'v1', value: 'Original' });
+const initial = SnapshotSchema.parse({
+  format: 1,
+  contract: 'draft.v1',
+  version: 'v1',
+  value: 'Original',
+});
 await store.save(initial, { expectedVersion: undefined });
 
 // Both writers started from v1. Each proposes its own fresh replacement token.
-const left = SnapshotSchema.parse({ ...initial, version: 'left', value: 'Left edit' });
-const right = SnapshotSchema.parse({ ...initial, version: 'right', value: 'Right edit' });
+const left = SnapshotSchema.parse({
+  ...initial,
+  version: 'left',
+  value: 'Left edit',
+});
+const right = SnapshotSchema.parse({
+  ...initial,
+  version: 'right',
+  value: 'Right edit',
+});
 const accepted = await Promise.all([
-	store.save(left, { expectedVersion: 'v1' }),
-	store.save(right, { expectedVersion: 'v1' }),
+  store.save(left, { expectedVersion: 'v1' }),
+  store.save(right, { expectedVersion: 'v1' }),
 ]);
 console.log(accepted.filter(Boolean).length);
 
-// Reload before deciding whether to merge or submit a new edit against the winner.
+// Reload before deciding whether to merge or submit a new edit against the
+// winner.
 console.log((await store.load())?.value);
 ```
 
@@ -110,16 +130,16 @@ import * as schema from '@okikio/schema';
 import * as web from '@okikio/storage/state/web';
 
 const store = web.open({
-	storage: localStorage,
-	key: 'editor:article-42',
-	mode: 'locked',
-	locks: navigator.locks,
+  storage: localStorage,
+  key: 'editor:article-42',
+  mode: 'locked',
+  locks: navigator.locks,
 });
 await using draft = await state.open({
-	store,
-	contract: 'article.draft.v1',
-	value: schema.object({ title: schema.string() }),
-	initial: () => ({ title: '' }),
+  store,
+  contract: 'article.draft.v1',
+  value: schema.object({ title: schema.string() }),
+  initial: () => ({ title: '' }),
 });
 await draft.set({ title: 'Working title' });
 ```
@@ -153,17 +173,28 @@ import * as snapshots from '@okikio/storage/state/postgres';
 
 const database = postgresjs('postgres://application@127.0.0.1/catalog');
 try {
-	await snapshots.migrate({ database });
-	await using cursor = await state.open({
-		store: snapshots.open({ database, namespace: 'catalog-crawl', key: 'pages' }),
-		contract: 'catalog.cursor.v1',
-		value: schema.object({ next: schema.string(), visited: schema.number({ integer: true, minimum: 0 }) }),
-		initial: () => ({ next: '/catalog', visited: 0 }),
-	});
-	// Fetching and processing a page belongs to the caller. Save its accepted checkpoint explicitly.
-	await cursor.update((current) => ({ next: '/catalog?page=2', visited: current.visited + 1 }));
+  await snapshots.migrate({ database });
+  await using cursor = await state.open({
+    store: snapshots.open({
+      database,
+      namespace: 'catalog-crawl',
+      key: 'pages',
+    }),
+    contract: 'catalog.cursor.v1',
+    value: schema.object({
+      next: schema.string(),
+      visited: schema.number({ integer: true, minimum: 0 }),
+    }),
+    initial: () => ({ next: '/catalog', visited: 0 }),
+  });
+  // Fetching and processing a page belongs to the caller. Save its accepted
+  // checkpoint explicitly.
+  await cursor.update((current) => ({
+    next: '/catalog?page=2',
+    visited: current.visited + 1,
+  }));
 } finally {
-	await database.end();
+  await database.end();
 }
 ```
 
