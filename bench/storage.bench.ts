@@ -20,15 +20,23 @@ owners.defer(async () => {
 	await database`delete from utils_state.snapshots where namespace=${namespace}`;
 });
 let serial = 0;
-for (const bytes of [1024, 1048576]) {
+async function snapshot(bytes: number) {
 	const configuration = { database, namespace, key: `value-${bytes}` };
 	const store = state.open(configuration), peer = state.open(configuration);
 	const text = 'x'.repeat(bytes);
 	await store.save(SnapshotSchema.parse({ format: 1, contract: 'bench', version: `v${serial++}`, value: text }), {
 		expectedVersion: undefined,
 	});
-	for (const writers of [2, 8]) {
-		const compete = async function (): Promise<number> {
+	return { store, peer, text };
+}
+
+// Seed one key per size. Both writer counts compete over successive versions of that same key.
+const snapshots = new Map([[1024, await snapshot(1024)], [1048576, await snapshot(1048576)]]);
+group('PostgreSQL CAS competition including reopen read', () => {
+	bench('$bytes bytes, $writers contenders', function* (parameters) {
+		const { store, peer, text } = snapshots.get(parameters.get('bytes'))!;
+		const writers: number = parameters.get('writers');
+		yield async () => {
 			const previous = (await store.load())!;
 			const outcomes = await Promise.all(
 				Array.from({ length: writers }, (_, index) =>
@@ -37,14 +45,10 @@ for (const bytes of [1024, 1048576]) {
 						{ expectedVersion: previous.version },
 					)),
 			);
-			const accepted = outcomes.filter(Boolean).length;
-			return accepted;
+			do_not_optimize(outcomes.filter(Boolean).length);
 		};
-		group(`PostgreSQL state ${bytes} bytes, ${writers} contenders`, () => {
-			bench('real CAS competition including reopen read', async () => do_not_optimize(await compete()));
-		});
-	}
-}
+	}).args({ writers: [2, 8], bytes: [...snapshots.keys()] });
+});
 group('current PostgreSQL schema, borrowed pool', () => {
 	bench(
 		'read-only migration plan with host evidence',

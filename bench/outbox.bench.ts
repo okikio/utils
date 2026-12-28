@@ -27,52 +27,50 @@ const messages = Array.from({ length: 16 }, (_, index) => ({
 }));
 
 await outbox.migrate({ database });
-for (const limit of [1, 16]) {
-	const namespace = `outbox-bench-${crypto.randomUUID()}`;
-	// Register each namespace separately so one failed cleanup cannot skip the
-	// other namespaces or the pool. Async disposal retains both failures.
-	owners.defer(async () => {
-		await database.begin(async (tx) => {
-			await tx`delete from utils_outbox.messages where namespace=${namespace}`;
-			await tx`delete from utils_outbox.policies where namespace=${namespace}`;
+group('sixteen 4 KiB SQL messages', () => {
+	bench('accept + claim + acknowledge + prune, claim batch $limit', function* (state) {
+		const limit: number = state.get('limit');
+		const namespace = `outbox-bench-${crypto.randomUUID()}`;
+		// Register each namespace separately so one failed cleanup cannot skip the
+		// other namespaces or the pool. Async disposal retains both failures.
+		owners.defer(async () => {
+			await database.begin(async (transaction) => {
+				await transaction`delete from utils_outbox.messages where namespace=${namespace}`;
+				await transaction`delete from utils_outbox.policies where namespace=${namespace}`;
+			});
 		});
-	});
-	const box = outbox.open({ database, namespace, maximum: 16 });
-	/** Include the complete stored lifetime; retention cannot accumulate between samples. */
-	const cycle = async (): Promise<number> => {
-		await database.begin(async (tx) => {
-			for (const message of messages) await box.append(tx, message);
-		});
-		let completed = 0;
-		while (completed < messages.length) {
-			const claims = await box.claim({ limit });
-			for (const claim of claims) await box.complete(claim);
-			completed += claims.length;
-		}
-		// Every row is terminal. A future cutoff removes this sample's dedupe
-		// history so the next sample may reuse its fixed occurrence keys.
-		await box.prune(Number.MAX_SAFE_INTEGER, messages.length);
-		do_not_optimize(completed);
-		return completed;
-	};
-
-	group(`sixteen 4 KiB SQL messages, claim batch ${limit}`, () => {
-		bench('accept + claim + acknowledge + prune', cycle);
-	});
-}
+		const box = outbox.open({ database, namespace, maximum: 16 });
+		/** Include the complete stored lifetime; retention cannot accumulate between samples. */
+		yield async () => {
+			await database.begin(async (transaction) => {
+				for (const message of messages) await box.append(transaction, message);
+			});
+			let completed = 0;
+			while (completed < messages.length) {
+				const claims = await box.claim({ limit });
+				for (const claim of claims) await box.complete(claim);
+				completed += claims.length;
+			}
+			// Every row is terminal. A future cutoff removes this sample's dedupe
+			// history so the next sample may reuse its fixed occurrence keys.
+			await box.prune(Number.MAX_SAFE_INTEGER, messages.length);
+			do_not_optimize(completed);
+		};
+	}).args('limit', [1, 16]);
+});
 
 /** Compare operator inspection and an audited recovery cycle, with fixed retained history. */
 {
 	const namespace = `outbox-recovery-bench-${crypto.randomUUID()}`;
 	owners.defer(async () => {
-		await database.begin(async (tx) => {
-			await tx`delete from utils_outbox.messages where namespace=${namespace}`;
-			await tx`delete from utils_outbox.policies where namespace=${namespace}`;
+		await database.begin(async (transaction) => {
+			await transaction`delete from utils_outbox.messages where namespace=${namespace}`;
+			await transaction`delete from utils_outbox.policies where namespace=${namespace}`;
 		});
 	});
 	const box = outbox.open({ database, namespace, maximumAttempts: 1 });
-	await database.begin(async (tx) => {
-		for (const message of messages) await box.append(tx, message);
+	await database.begin(async (transaction) => {
+		for (const message of messages) await box.append(transaction, message);
 	});
 	for (const claim of await box.claim({ limit: 16 })) {
 		await box.retry(claim, { delayMs: 0, reason: 'fixture_sink_unavailable' });

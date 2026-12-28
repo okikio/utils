@@ -46,8 +46,10 @@ owners.defer(async () => {
 		await database`delete from utils_workflow.compute where namespace=${namespace}`;
 	}
 });
-for (const contenders of [1, 8]) {
-	for (const depth of [2, 5]) {
+group('shared budget 2, four root jobs: admit + competing claims + settle + bounded fixture cleanup', () => {
+	bench('$contenders SQL contenders, $depth levels', async function* (state) {
+		const contenders: number = state.get('contenders');
+		const depth: number = state.get('depth');
 		const namespace = `placement-bench-${crypto.randomUUID()}`;
 		namespaces.push(namespace);
 		const store = owners.use(postgres.open({ database, namespace }));
@@ -67,7 +69,7 @@ for (const contenders of [1, 8]) {
 			),
 		);
 		/** Four fixed root jobs compete under one shared two-attempt ancestor budget. */
-		const cycle = async (): Promise<void> => {
+		yield async () => {
 			for (let index = 0; index < 4; index++) {
 				await store.accept({
 					definition: identity(Work),
@@ -102,9 +104,6 @@ for (const contenders of [1, 8]) {
 			do_not_optimize(completed);
 			await clear(namespace);
 		};
-		group(`${contenders} SQL contenders, ${depth} levels, shared budget 2, four root jobs`, () => {
-			bench('admit + competing claims + settle + bounded fixture cleanup', cycle);
-		});
-	}
-}
+	}).args({ depth: [2, 5], contenders: [1, 8] });
+});
 await run();

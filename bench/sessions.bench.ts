@@ -22,6 +22,7 @@ try {
 	const references: session.ReferenceType[] = [];
 	const registry = session.registry(postgres.open({ database, namespace: `session-bench-${crypto.randomUUID()}` }));
 	try {
+		const sessions = new Map<number, session.ReferenceType>();
 		for (const maximumBorrows of [1, 4]) {
 			const reference = {
 				id: crypto.randomUUID(),
@@ -32,9 +33,14 @@ try {
 			references.push(reference);
 			await registry.create(reference, { leaseMs: 600000, idleMs: 600000, borrowMs: 60000, maximumBorrows });
 
-			for (const contenders of [1, 8]) {
+			sessions.set(maximumBorrows, reference);
+		}
+		group('claim competition + release winners + renew owner', () => {
+			bench('$contenders SQL contenders, session borrow limit $limit', function* (state) {
+				const reference = sessions.get(state.get('limit'))!;
+				const contenders: number = state.get('contenders');
 				/** Every successful claim releases. The others are refused as busy. */
-				const cycle = async () => {
+				yield async () => {
 					const outcomes = await Promise.allSettled(
 						Array.from({ length: contenders }, () => registry.borrow(reference)),
 					);
@@ -48,12 +54,8 @@ try {
 					await registry.renew(reference);
 					do_not_optimize(claims.length);
 				};
-				group(`${contenders} SQL contenders, session borrow limit ${maximumBorrows}`, () => {
-					bench('claim competition + release winners + renew owner', cycle);
-				});
-			}
-			// Records stay available through measurement and are removed afterward.
-		}
+			}).args({ contenders: [1, 8], limit: [...sessions.keys()] });
+		});
 		await run();
 	} finally {
 		for (const reference of references) {
