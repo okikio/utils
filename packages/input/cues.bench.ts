@@ -21,22 +21,33 @@ async function burst(count: number): Promise<readonly PromiseSettledResult<feedb
 	return await Promise.allSettled(Array.from({ length: count }, () => player.play(cue, { enabled: false })));
 }
 
-for (const count of [1, 100]) {
-	group(`${count} interaction scopes; warm frozen cue, player construction and disposal included`, () => {
-		bench('disabled optional effects with retained text', async () => do_not_optimize(await independent(count, false)));
-		bench(
-			'enabled optional effects without available devices',
-			async () => do_not_optimize(await independent(count, true)),
-		);
-		bench('direct primitive absence checks; no status, player or supersession policy', async () => {
-			for (let index = 0; index < count; index++) {
-				do_not_optimize(
-					await Promise.all([feedback.tone(undefined), feedback.rumble(undefined), feedback.brightness(undefined)]),
-				);
-			}
-		});
-		bench('one scope supersession burst', async () => do_not_optimize(await burst(count)));
-	});
-}
+const counts = [1, 100];
+group('interaction scopes, warm frozen cue with player construction and disposal', () => {
+	bench('disabled optional effects with retained text, $count requests', function* (state) {
+		const count: number = state.get('count');
+		yield async () => do_not_optimize(await independent(count, false));
+	}).args('count', counts);
+	bench('enabled optional effects without available devices, $count requests', function* (state) {
+		const count: number = state.get('count');
+		yield async () => do_not_optimize(await independent(count, true));
+	}).args('count', counts);
+	bench(
+		'direct primitive absence checks; no status, player or supersession policy, $count requests',
+		function* (state) {
+			const count: number = state.get('count');
+			yield async () => {
+				for (let index = 0; index < count; index++) {
+					do_not_optimize(
+						await Promise.all([feedback.tone(undefined), feedback.rumble(undefined), feedback.brightness(undefined)]),
+					);
+				}
+			};
+		},
+	).args('count', counts);
+	bench('one scope supersession burst, $count requests', function* (state) {
+		const count: number = state.get('count');
+		yield async () => do_not_optimize(await burst(count));
+	}).args('count', counts);
+});
 
 await run();

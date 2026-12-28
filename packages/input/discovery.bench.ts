@@ -4,7 +4,9 @@ import { run } from '@okikio/tools/bench/package';
 import * as forms from '@okikio/input/forms';
 import * as commands from '@okikio/input/commands';
 import * as keys from '@okikio/input/keys';
-for (const count of [1, 100, 1000]) {
+
+const counts = [1, 100, 1_000];
+const fixtures = new Map(counts.map((count) => {
 	const entries = Array.from({ length: count }, (_, index) => [`field-${index % 10}`, String(index)] as const);
 	// Saved and newly captured entries are distinct snapshots, even when values agree.
 	const saved = entries.map(([name, value]) => [name, value] as const);
@@ -24,18 +26,35 @@ for (const count of [1, 100, 1000]) {
 	const bounds = { maximumItems: count, maximumTextCodeUnits: 128 };
 	const metadata = commands.inspect(source, bounds);
 	const options = { ...bounds, maximumResults: count, maximumQueryCodeUnits: 32, includeDisabled: false };
-	group(`input evidence ${count} entries`, () => {
-		bench('equal repeated-field snapshots', () => do_not_optimize(forms.dirty(entries, saved, policy)));
-		bench('one changed value at the end', () => do_not_optimize(forms.dirty(changed, saved, policy)));
-		bench('metadata without command invocation', () => do_not_optimize(commands.inspect(source, bounds)));
-		bench('literal command search', () => do_not_optimize(commands.search(metadata, 'Command', options)));
-	});
-}
-for (const count of [1, 10, 100]) {
-	const bindings = Array.from({ length: count }, (_, index) => ({ code: `Key${index}`, run() {} }));
-	const bounds = { maximumBindings: count, maximumConflicts: 1, maximumComparisons: count * (count - 1) / 2 };
-	group(`shortcut comparison ${count} declarations`, () => {
-		bench('complete bounded pair scan', () => do_not_optimize(keys.conflicts(bindings, bounds)));
-	});
-}
+	return [count, { entries, saved, changed, policy, source, bounds, metadata, options }] as const;
+}));
+
+group('input evidence', () => {
+	bench('equal repeated-field snapshots, $count entries', function* (state) {
+		const { entries, saved, policy } = fixtures.get(state.get('count'))!;
+		yield () => do_not_optimize(forms.dirty(entries, saved, policy));
+	}).args('count', counts);
+	bench('one changed value at the end, $count entries', function* (state) {
+		const { changed, saved, policy } = fixtures.get(state.get('count'))!;
+		yield () => do_not_optimize(forms.dirty(changed, saved, policy));
+	}).args('count', counts);
+	bench('metadata without command invocation, $count entries', function* (state) {
+		const { source, bounds } = fixtures.get(state.get('count'))!;
+		yield () => do_not_optimize(commands.inspect(source, bounds));
+	}).args('count', counts);
+	bench('literal command search, $count entries', function* (state) {
+		const { metadata, options } = fixtures.get(state.get('count'))!;
+		yield () => do_not_optimize(commands.search(metadata, 'Command', options));
+	}).args('count', counts);
+});
+
+group('shortcut comparison', () => {
+	bench('complete bounded pair scan, $count declarations', function* (state) {
+		const count: number = state.get('count');
+		const bindings = Array.from({ length: count }, (_, index) => ({ code: `Key${index}`, run() {} }));
+		const bounds = { maximumBindings: count, maximumConflicts: 1, maximumComparisons: count * (count - 1) / 2 };
+		yield () => do_not_optimize(keys.conflicts(bindings, bounds));
+	}).args('count', [1, 10, 100]);
+});
+
 await run();
