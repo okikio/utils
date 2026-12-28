@@ -22,18 +22,24 @@ const clock = {
 		});
 	},
 };
-for (const count of [64, 1024]) {
-	const source = Array.from({ length: count }, (_, index) => index);
-	const consume = async function (timed: boolean): Promise<number> {
-		let total = 0;
-		for await (const values of batch(source, { maximumItems: 32, ...(timed ? { maximumDelay: 1000, clock } : {}) })) {
-			total += values.length;
-		}
-		return total;
-	};
-	group(`batch ${count} immediately available items`, () => {
-		bench('count and cancellable deadline', async () => do_not_optimize(await consume(true)));
-		bench('count only; no time guarantee', async () => do_not_optimize(await consume(false)));
-	});
+
+const counts = [64, 1024];
+const inputs = new Map(counts.map((count) => [count, Array.from({ length: count }, (_, index) => index)]));
+async function consume(source: readonly number[], timed: boolean): Promise<number> {
+	let total = 0;
+	for await (const values of batch(source, { maximumItems: 32, ...(timed ? { maximumDelay: 1000, clock } : {}) })) {
+		total += values.length;
+	}
+	return total;
 }
+group('batch immediately available items', () => {
+	bench('count and cancellable deadline ($items items)', function* (state) {
+		const source = inputs.get(state.get('items'))!;
+		yield async () => do_not_optimize(await consume(source, true));
+	}).args('items', counts);
+	bench('count only; no time guarantee ($items items)', function* (state) {
+		const source = inputs.get(state.get('items'))!;
+		yield async () => do_not_optimize(await consume(source, false));
+	}).args('items', counts);
+});
 await run();
