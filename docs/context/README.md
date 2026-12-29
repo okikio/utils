@@ -206,12 +206,19 @@ It cannot set or dispose the value. Objects inside it are still borrowed, so pub
 ## Why forward methods?
 
 ```ts
+import * as context from '@okikio/context';
+
 class Counter {
   #rows = 10;
-  get total() { return this.#rows; }
-  read() { return this.#rows; }
+  get total() {
+    return this.#rows;
+  }
+  read() {
+    return this.#rows;
+  }
 }
 
+await using request = context.create({ id: 'counter' });
 const report = context.with(request, new Counter());
 const { read } = report;
 console.log(report.total, read()); // 10 10
