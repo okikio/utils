@@ -104,7 +104,7 @@ lifetime. `context.with` and `context.view` are aliases of `context.extend`.
 **Use `const` for extensions.** If you write `await using email = context.extend(request, fields)`,
 leaving that block disposes the original request. Its signal aborts, and its cleanup runs once,
 even if the outer scope disposes it again. A parameter typed as `Context` exposes no disposal
-method. Use `await using child = context.fork(request)` for an independent cleanup boundary.
+method. Use `await using child = context.clone(request)` for an independent cleanup boundary.
 
 Save as `request.ts` and run `mise exec -- deno run request.ts`.
 
@@ -178,9 +178,10 @@ of failure undoes an accepted update. Use an awaited activity for writes that mu
 ### Who can write and who closes the cell?
 
 `with` and `extend` borrow fields. Both work as request methods or as `context.with(request, fields)`.
-`disposeOnClose` (also called `use`) registers cleanup once and returns the same object.
-An extension shares that cleanup stack. A `context.fork(request)` has its own stack and a linked
-signal. It inherits standard context data only. Pass custom fields to the fork explicitly.
+`request.wrap(resource)` (also called `use`) returns the same object and schedules disposal.
+Register it once. For a plain cleanup callback, use `request.defer(callback)`.
+An extension shares that cleanup stack. A `context.clone(request)` has its own stack and a linked
+signal. It inherits standard context data only. Pass custom fields to the clone explicitly.
 
 ```ts
 import * as context from '@okikio/context';
@@ -189,7 +190,7 @@ import { map, Observable, pipe } from '@okikio/observables';
 
 await using request = context.create({ id: 'index' });
 const worker = request
-  .with({ pages: request.disposeOnClose(state.create(0)) })
+  .with({ pages: request.wrap(state.create(0)) })
   .extend({ site: 'example.org' });
 worker.pages.update((count) => count + 1);
 
@@ -223,7 +224,7 @@ too when you no longer need that value.
 
 ### Attach progress to a request
 
-The request owns the cell through `disposeOnClose`. Workers receive only the reader. They can read
+The request owns the cell through `wrap`. Workers receive only the reader. They can read
 a count immediately and listen for updates without permission to set the count or close the cell.
 
 ```ts runnable=request-progress.ts
@@ -231,7 +232,7 @@ import * as context from '@okikio/context';
 import * as state from '@okikio/context/state';
 
 await using request = context.create({ id: 'upload' });
-const counter = request.disposeOnClose(state.create(0));
+const counter = request.wrap(state.create(0));
 const upload = context.with(request, { progress: counter.reader });
 using subscription = upload.progress.subscribe(({ value }) =>
   console.log(value)

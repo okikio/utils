@@ -19,7 +19,7 @@ const lifetimeKeys = new Set<PropertyKey>([
 	'closed',
 	'with',
 	'extend',
-	'disposeOnClose',
+	'wrap',
 	'use',
 	'adopt',
 	'defer',
@@ -69,7 +69,7 @@ export function cancelled(value: unknown): boolean {
  *
  * A supplied signal is borrowed and linked until disposal. Clock and instrument
  * are also borrowed. The owner disposes only values explicitly registered with
- * disposeOnClose (use), adopt or defer; aborting its signal alone does not run that cleanup stack.
+ * wrap (use), adopt or defer; aborting its signal alone does not run that cleanup stack.
  * Every disposal call joins the same completion, including calls from an abort
  * observer or a cleanup callback. The closed observation settles after cleanup
  * and deadline retirement even when disposal rejects with a cleanup failure.
@@ -134,7 +134,7 @@ export function create(options: CreateOptions): Owner {
 		return disposal;
 	}
 
-	function disposeOnClose<Value extends Disposable | AsyncDisposable | null | undefined>(value: Value): Value {
+	function wrap<Value extends Disposable | AsyncDisposable | null | undefined>(value: Value): Value {
 		return resources.use(value);
 	}
 
@@ -152,8 +152,8 @@ export function create(options: CreateOptions): Owner {
 			closed,
 			with: addFields,
 			extend: addFields,
-			disposeOnClose,
-			use: disposeOnClose,
+			wrap,
+			use: wrap,
 			adopt<Value>(value: Value, disposer: (value: Value) => void | PromiseLike<void>): Value {
 				return resources.adopt(value, disposer);
 			},
@@ -170,7 +170,7 @@ export function create(options: CreateOptions): Owner {
 }
 
 /**
- * Fork a separate cleanup stack (context.fork or context.child) for work that inherits identity, cancellation, and the
+ * Clone the standard request fields with a separate cleanup stack. The clone inherits cancellation and the
  * earlier of the two deadlines. Parent cancellation reaches the child signal;
  * it does not join the child cleanup. Dispose each returned child at its owner.
  */

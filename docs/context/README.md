@@ -91,7 +91,7 @@ return value remains its useful answer; context supplies the lifetime around tha
 
 ## Extend a request or start a child
 
-`fork(parent)` (also called `child`) creates a new cleanup stack and signal linked to the parent. Standard identity, clock, instrumentation,
+`clone(parent)` (also called `child`) creates a new cleanup stack and signal linked to the parent. Standard identity, clock, instrumentation,
 and deadline fields are inherited. A child can shorten its deadline, never extend the parent's deadline. Custom
 application capabilities are not automatically copied into a new child.
 
@@ -185,7 +185,7 @@ import * as context from '@okikio/context';
 import * as state from '@okikio/context/state';
 
 await using request = context.create({ id: 'invoice' });
-const rows = request.disposeOnClose(state.create(0));
+const rows = request.wrap(state.create(0));
 const report = context.with(request, { progress: rows.reader });
 
 rows.set(10);
@@ -195,9 +195,10 @@ console.log(report.progress.get()); // 10, even with no subscription
 ### Who can write and who closes the cell?
 
 `with` and `extend` borrow fields. Both work as request methods or as `context.with(request, fields)`.
-`disposeOnClose` (also called `use`) registers cleanup once and returns the same object.
-An extension shares that cleanup stack. A `context.fork(request)` has its own stack and a linked
-signal. It inherits standard context data only. Pass custom fields to the fork explicitly.
+`request.wrap(resource)` (also called `use`) returns the same object and schedules disposal.
+Register it once. For a plain cleanup callback, use `request.defer(callback)`.
+An extension shares that cleanup stack. A `context.clone(request)` has its own stack and a linked
+signal. It inherits standard context data only. Pass custom fields to the clone explicitly.
 
 ```ts
 import * as context from '@okikio/context';
@@ -206,7 +207,7 @@ import { map, Observable, pipe } from '@okikio/observables';
 
 await using request = context.create({ id: 'index' });
 const worker = request
-  .with({ pages: request.disposeOnClose(state.create(0)) })
+  .with({ pages: request.wrap(state.create(0)) })
   .extend({ site: 'example.org' });
 worker.pages.update((count) => count + 1);
 
