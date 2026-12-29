@@ -62,7 +62,7 @@ export class LiveRuns implements AsyncDisposable {
 	readonly #waiting = new Map<string, Entry>();
 	constructor(limit: number) {
 		if (!Number.isSafeInteger(limit) || limit < 1) {
-			throw new RangeError('liveRuns must be a non-negative safe integer.');
+			throw new RangeError('Suspension capacity must be a positive safe integer.');
 		}
 		this.#limit = limit;
 	}

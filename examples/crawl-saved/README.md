@@ -91,7 +91,7 @@ an object with a `run` method, so `executor(transaction)` wraps the tag. It neit
 connection nor begins another transaction. Passing the pool here could let a page commit even if
 saving the receipt fails.
 
-`liveRuns: 1` keeps the root generator for one parked run on this worker. A healthy worker can resume
+With one activation slot, the PostgreSQL worker automatically keeps the root generator for one parked run on this worker. A healthy worker can resume
 at the current round. Killing the worker deletes that optimization. The receipt still drives recovery.
 
 ## Reproduce the crash

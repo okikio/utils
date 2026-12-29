@@ -40,8 +40,6 @@ export type { ServeInput, ServeOptions, Serving } from './serving.ts';
  * and its database pool. This operation does not install or close those owners.
  */
 export async function serve(input: ServeInput): Promise<Serving> {
-	const limit = input.liveRuns ?? 0;
-	const live = limit === 0 ? undefined : new LiveRuns(limit);
 	const localActivities = input.activities ?? [];
 	const engines = (input.engines ?? []).map(adapt);
 	const remote = new Map(
@@ -117,6 +115,10 @@ export async function serve(input: ServeInput): Promise<Serving> {
 		}
 	}
 	const store = options.store;
+	// A snapshot alone cannot guarantee that completed answers stay immutable
+	// across consecutive claims. The store must promise that contract explicitly.
+	const reuse = options.resume !== 'replay' && store.capabilities.includes('workflow.resume');
+	const live = reuse ? new LiveRuns(options.capacity.activations) : undefined;
 	if (
 		options.activities.some((entry) =>
 			entry.definition.effects.some((definition) => options.progress.includes(definition))

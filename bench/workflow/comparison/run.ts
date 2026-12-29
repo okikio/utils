@@ -13,10 +13,10 @@ if (mode !== 'chain' && mode !== 'crawl') throw new Error('Choose chain or crawl
 if (adapter !== 'live' && adapter !== 'cold' && adapter !== 'dbos') throw new Error('Choose live, cold or dbos.');
 await using server = await site();
 await using resources = new AsyncDisposableStack();
-const limit = adapter === 'live' ? 1 : 0;
+const resume = adapter === 'live' ? 'auto' : 'replay';
 const run = adapter === 'dbos'
 	? await dbos(url, server.origin, resources)
-	: await utils(url, server.origin, limit, resources);
+	: await utils(url, server.origin, resume, resources);
 for (const phase of ['first', 'repeat']) {
 	const before = counts();
 	const cpu = cpuUsage();
