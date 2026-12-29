@@ -27,11 +27,18 @@ without compute ancestors can lock its live registration and the workflow run in
 A worker with ancestors locks them from the root down first. Both paths recheck the claim
 against the database clock after acquiring the run lock.
 
-For a host without ancestors, the next query checks for a duplicate path, counts instructions
-and sums their bytes in one scan. Events and progress reports also count toward the limit.
-This query needs a fresh snapshot after the lock. Otherwise the budget could miss a sibling
-that committed while this worker waited. The worker records one answer per transaction.
-An interrupted batch can keep its completed pages without waiting for the slowest page.
+With Postgres.js and the default Read Committed isolation, a local checkpoint can
+send three statements in one round trip. PostgreSQL sets the timeouts, locks the host
+and run, then conditionally inserts the answer. The last statement sees what committed
+while the lock was busy. It counts instructions and charges their bytes together with
+events and progress. A duplicate returns the saved answer or reports a replay conflict.
+
+Each page still commits separately. If the worker stops after page A commits while page B
+is loading, a replacement reuses A and can repeat B. A lost reply also leaves the outcome
+uncertain until replay. Choose reads that are safe to run again. For external writes,
+use an idempotency key or a receipt that the provider can verify.
+Other drivers and hosts with compute ancestors keep the explicit transaction path.
+Both paths use the same schema.
 
 ## Save a job with a record
 

@@ -34,6 +34,14 @@ run is retained the store returns its saved result without repeating the write.
 Keep a different key for each operation and version. If a plain submission
 already used this job key, the transaction rejects with `admission_conflict`.
 
+## Resume a local read
+
+Use `workflow.step` for a read you can safely repeat. With Postgres.js, keep
+Read Committed isolation so each checkpoint sees what other pages saved while
+it waited for the run lock. No batching option is needed. Each answer commits
+independently. After a lost reply, resume the same run so replay can reuse
+that answer. Put external writes behind a receipt or an idempotency key.
+
 ## Reopen a saved draft
 
 ```ts

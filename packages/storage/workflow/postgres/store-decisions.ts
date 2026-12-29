@@ -17,6 +17,7 @@ import { readRun, referenceOf } from './admission.ts';
 import { applyOutcome, exitRun, finishCleanup, recordOutcome, settleRun, startCleanup } from './finish.ts';
 import { saveInstruction } from './instructions.ts';
 import { refund, settle } from './claim.ts';
+import { checkpoint } from './checkpoint.ts';
 import type { StoreSession } from './session.ts';
 
 /**
@@ -51,12 +52,16 @@ async function runInstruction(
 	intent: IntentType,
 	options = { park: true },
 ): Promise<OutcomeType | undefined> {
+	session.assert();
+	const claim = activation.claim;
+	const snapshot = session.claims.has(claim) ? snapshots.get(claim) : undefined;
+	const local = intent.type === 'step' || intent.type === 'control';
+	if (snapshot && local && !options.park) {
+		const saved = await checkpoint(session, claim, snapshot, intent);
+		if (saved) return saved.outcome;
+	}
 	return await session.transaction(async (transaction) => {
-		// The permission token must have been issued by this exact store view.
-		// Keep all other command kinds on their existing admission path.
-		const claim = activation.claim;
-		const snapshot = session.claims.has(claim) ? snapshots.get(claim) : undefined;
-		if (snapshot && (intent.type === 'step' || intent.type === 'control')) {
+		if (snapshot && local) {
 			const host = { id: claim.hostId, generation: claim.hostGeneration };
 			const locked = await one(transaction, runs.lockLocal(session.namespace, claim.runId, host));
 			if (locked) {

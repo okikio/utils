@@ -310,3 +310,27 @@ export function repair(namespace: string, id: string, state: 'settling' | 'waiti
 		expires: null,
 	}).where(owned(namespace, id));
 }
+
+/**
+ * A batch cannot branch in JavaScript between statements. Record whether the
+ * host and run were locked in this transaction, including a negative result.
+ * Always overwrite the local setting so a pooled connection cannot lend a
+ * previous caller's answer. A missing host must never turn into permission if
+ * it registers between this statement and the insert.
+ */
+export function lockCheckpoint(
+	namespace: string,
+	id: string,
+	host: { id: string; generation: number },
+	epoch: number,
+	policyhash: string,
+) {
+	const locked = lockLocal(namespace, id, host).where(r.epoch.eq(epoch), r.policyhash.eq(policyhash));
+	return sql.select({
+		locked: sql.choose(
+			sql.exists(locked),
+			fn.setLocal('utils.checkpoint', 'locked'),
+			fn.setLocal('utils.checkpoint', 'missing'),
+		),
+	});
+}

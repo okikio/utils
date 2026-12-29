@@ -322,6 +322,10 @@ class PostgresStore implements JobStore<Tx> {
 	 * Return a completed step during replay, or save its requested work and waiting state together.
 	 * A job cannot become visible without its instruction. A worker result cannot be lost to a later waiting update.
 	 * The shared run lock orders those changes even when different containers advance and complete the work.
+	 *
+	 * With `park: false`, Postgres.js can send a local step's lock and conditional insert together.
+	 * The insert checks the lease and remaining budget after the lock. Each answer commits on its own.
+	 * If the connection fails before the reply, replay the same path to discover whether the answer was saved.
 	 */
 	instruction(
 		activation: ActivationType,
