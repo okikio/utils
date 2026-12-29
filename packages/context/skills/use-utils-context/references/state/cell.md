@@ -17,7 +17,7 @@ interface Cell<Value> extends Disposable {
 
 State owner; keep this capability with the code responsible for mutations.
 
-- `reader` — Separate runtime facade containing only read and subscribe operations.
+- `reader` — Read-only view, created on first access and shared by all readers of this cell.
 - `closed` — Whether this cell has closed and stopped accepting updates.
 - `observerError` — Most recent observer/reporting error, retained without an unbounded error log.
 - `set` — Replace the current value; equal values do not advance the revision.

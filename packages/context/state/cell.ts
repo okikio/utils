@@ -51,7 +51,7 @@ export interface Reader<Value> {
 
 /** State owner; keep this capability with the code responsible for mutations. */
 export interface Cell<Value> extends Disposable {
-	/** Separate runtime facade containing only read and subscribe operations. */
+	/** Read-only view, created on first access and shared by all readers of this cell. */
 	readonly reader: Reader<Value>;
 	/** Whether this cell has closed and stopped accepting updates. */
 	readonly closed: boolean;
@@ -95,13 +95,15 @@ export function reportFailure(
 function notify<Value>(
 	observer: (change: Change<Value>) => void,
 	change: Change<Value>,
-	report: (failure: unknown) => void,
+	state: State<Value>,
 ): void {
 	try {
 		const result: unknown = observer(change);
-		if (result !== null && typeof result === 'object' && 'then' in result) Promise.resolve(result).catch(report);
+		if (result !== null && typeof result === 'object' && 'then' in result) {
+			Promise.resolve(result).catch((error) => state.report(error));
+		}
 	} catch (error) {
-		report(error);
+		state.report(error);
 	}
 }
 
@@ -134,7 +136,7 @@ function listen<Value>(
 	bus: EventBus<Change<Value>>,
 	signal: AbortSignal,
 	next: (change: Change<Value>) => void,
-	releases: () => DisposableStack | undefined,
+	state: State<Value>,
 ): Subscription {
 	// A borrowed getter can throw. Check before attaching anything to the bus.
 	const aborted = signal.aborted;
@@ -143,9 +145,7 @@ function listen<Value>(
 		next,
 		complete() {
 			if (!linked) return;
-			const stack = releases();
-			if (stack) stack.use(subscription);
-			else unsubscribe();
+			state.release(subscription);
 		},
 	});
 	function unsubscribe(): void {
@@ -186,7 +186,8 @@ function changesOf<Value>(bus: EventBus<Change<Value>>, reader: Reader<Value>): 
 /**
  * Create one state cell without installing listeners or timers elsewhere.
  *
- * The reader exposes get and observation without exposing set or disposal.
+ * Read cell.reader to borrow the same read-only view each time. Writing alone creates
+ * neither the reader nor a stream. The first subscription or access to changes creates the event bus.
  * A revision lets observers skip changes committed before they joined, including
  * subscriptions added while EventBus is delivering a batch. Each accepted write
  * advances it once. Exhaustion throws before committing an imprecise number.
@@ -210,143 +211,227 @@ function changesOf<Value>(bus: EventBus<Change<Value>>, reader: Reader<Value>): 
  * progress.update((value) => ({ ...value, completed: value.completed + 1 }));
  * ```
  */
-export function create<Value>(initial: Value, options: Options<Value> = {}): Cell<Value> {
-	const limit = options.notificationLimit ?? 32;
-	if (!Number.isSafeInteger(limit) || limit < 1) {
-		throw new RangeError('State notification limit must be a positive integer.');
+export function create<Value>(initial: Value, options?: Options<Value>): Cell<Value> {
+	return new Writer(new State(initial, options));
+}
+
+/** Public callbacks keep their receiver when passed to a timer, queue or disposal stack.
+ * Use arrow fields only where callers can detach the operation. All instances
+ * share the getters and the code that validates, batches and publishes writes. */
+class Writer<Value> implements Cell<Value> {
+	readonly #state: State<Value>;
+	#reader?: Reader<Value>;
+
+	constructor(state: State<Value>) {
+		this.#state = state;
+		Object.defineProperty(this, 'reader', reader);
+		Object.defineProperty(this, 'closed', closed);
+		Object.defineProperty(this, 'observerError', observerError);
+		Object.freeze(this);
 	}
-	const equal = options.equal ?? Object.is;
-	// Reading and replacing a value needs no stream. A first subscriber after
-	// disposal must still receive completion instead of a fresh, open channel.
-	let bus: EventBus<Change<Value>> | undefined;
-	function events(): EventBus<Change<Value>> {
-		if (!bus) {
-			bus = new EventBus<Change<Value>>();
-			if (closed) bus.close();
+
+	get reader(): Reader<Value> {
+		return this.#reader ??= new CellReader(this.#state);
+	}
+
+	get closed(): boolean {
+		return this.#state.closed;
+	}
+
+	get observerError(): unknown {
+		return this.#state.observerError;
+	}
+
+	readonly set = (value: Value): void => this.#state.set(value);
+	readonly update = (change: (value: Value) => Value): void => {
+		this.#state.assertOpen();
+		this.#state.set(change(this.#state.current));
+	};
+	readonly batch = <Return>(action: () => Return): Return => this.#state.batch(action);
+	readonly [dispose] = (): void => this.#state.close();
+}
+
+/** Projections pass subscribe on as a standalone callback. Keep the value
+ * accessible after close without retaining the writer or exposing its methods. */
+class CellReader<Value> implements Reader<Value> {
+	readonly #state: State<Value>;
+	#changes?: Observable<Change<Value>>;
+
+	constructor(state: State<Value>) {
+		this.#state = state;
+		Object.defineProperty(this, 'revision', revision);
+		Object.defineProperty(this, 'changes', changes);
+		Object.freeze(this);
+	}
+
+	get revision(): number {
+		return this.#state.revision;
+	}
+
+	get changes(): Observable<Change<Value>> {
+		return this.#changes ??= changesOf(this.#state.events(), this);
+	}
+
+	readonly get = (): Value => this.#state.current;
+	readonly subscribe = (
+		observer: (change: Change<Value>) => void,
+		{ signal, immediate = false }: SubscribeOptions = {},
+	): Subscription => {
+		const state = this.#state;
+		const after = state.revision;
+		function next(change: Change<Value>): void {
+			// A listener joining during delivery has already seen this revision.
+			if (change.revision > after) notify(observer, change, state);
 		}
-		return bus;
-	}
-	// EventBus owns the only subscriber registry. Signal removal can throw, so
-	// collect those releases during close and run them after every observer completes.
-	let closing: DisposableStack | undefined;
-	let changes: Observable<Change<Value>> | undefined;
-	let current = initial;
-	let revision = 0;
-	let closed = false;
-	let depth = 0;
-	let notifying = false;
-	let pending: Change<Value> | undefined;
-	let observerError: unknown;
+		const bus = state.events();
+		const subscription = signal ? listen(bus, signal, next, state) : bus.subscribe(next);
+		if (immediate && !subscription.closed) {
+			const value = state.current;
+			notify(observer, Object.freeze({ previous: value, value, revision: state.revision }), state);
+		}
+		return subscription;
+	};
+}
 
-	function remember(error: unknown): void {
-		observerError = error;
-	}
-	function report(error: unknown): void {
-		reportFailure(options, error, remember);
+/** Only the two frozen public objects above can reach this mutable record.
+ * Cells share the method implementations while values and listeners stay local. */
+class State<Value> {
+	current: Value;
+	revision = 0;
+	closed = false;
+	observerError: unknown;
+	#releases: DisposableStack | undefined;
+	readonly #options: Options<Value> | undefined;
+	readonly #equal: (left: Value, right: Value) => boolean;
+	readonly #limit: number;
+	#bus?: EventBus<Change<Value>>;
+	#pending: Change<Value> | undefined;
+	#depth = 0;
+	#notifying = false;
+
+	constructor(initial: Value, options?: Options<Value>) {
+		this.#limit = options?.notificationLimit ?? 32;
+		if (!Number.isSafeInteger(this.#limit) || this.#limit < 1) {
+			throw new RangeError('State notification limit must be a positive integer.');
+		}
+		this.#options = options;
+		this.#equal = options?.equal ?? Object.is;
+		this.current = initial;
 	}
 
-	/** Deliver bounded synchronous feedback with at most one pending aggregate. */
-	function flush(): void {
-		if (closed || notifying || depth > 0) return;
-		notifying = true;
+	/** A first subscriber after close must see completion, even if no bus existed at close. */
+	events(): EventBus<Change<Value>> {
+		if (!this.#bus) {
+			this.#bus = new EventBus<Change<Value>>();
+			if (this.closed) this.#bus.close();
+		}
+		return this.#bus;
+	}
+
+	/** Only a failing observer needs a callback for a rejected diagnostic report. */
+	report(error: unknown): void {
+		if (!this.#options) {
+			this.observerError = error;
+			return;
+		}
+		reportFailure(this.#options, error, (reason) => {
+			this.observerError = reason;
+		});
+	}
+
+	assertOpen(): void {
+		if (this.closed) throw new ReferenceError('State cell is closed.');
+	}
+
+	/** Commit before announcing so every observer can read the latest accepted value. */
+	set(value: Value): void {
+		this.assertOpen();
+		// Call user code without giving it the private state as its receiver.
+		const equal = this.#equal;
+		if (equal(this.current, value)) return;
+		if (!Number.isSafeInteger(this.revision + 1)) {
+			throw new RangeError('State revision exceeded safe integer precision.');
+		}
+		const previous = this.#pending === undefined ? this.current : this.#pending.previous;
+		this.current = value;
+		this.revision++;
+		// The first listener may join partway through a batch and need the original value.
+		if (!this.#bus && this.#depth === 0) return;
+		this.#pending = Object.freeze({ previous, value, revision: this.revision });
+		this.#flush();
+	}
+
+	/** Flush on unwind even when action throws. Committed updates are never rolled back. */
+	batch<Return>(action: () => Return): Return {
+		this.assertOpen();
+		this.#depth++;
+		try {
+			return action();
+		} finally {
+			this.#depth--;
+			this.#flush();
+		}
+	}
+
+	/** Reentrant writes replace the pending change. Only the outer call drains it. */
+	#flush(): void {
+		if (this.closed || this.#notifying || this.#depth > 0) return;
+		this.#notifying = true;
 		let passes = 0;
 		try {
-			while (pending !== undefined && !closed) {
-				if (passes++ >= limit) {
-					pending = undefined;
-					report(new RangeError('State observer feedback exceeded the notification limit.'));
+			while (this.#pending !== undefined && !this.closed) {
+				if (passes++ >= this.#limit) {
+					this.#pending = undefined;
+					this.report(new RangeError('State observer feedback exceeded the notification limit.'));
 					break;
 				}
-				const change = pending;
-				pending = undefined;
-				bus?.emit(change);
+				const change = this.#pending;
+				this.#pending = undefined;
+				this.#bus?.emit(change);
 			}
 		} finally {
-			notifying = false;
+			this.#notifying = false;
 		}
 	}
 
-	/** Reject writes after disposal before evaluating caller-owned update functions. */
-	function assertOpen(): void {
-		if (closed) throw new ReferenceError('State cell is closed.');
+	/** Only signal subscriptions need deferred cleanup. EventBus closes them
+	 * synchronously, so collect the removals until all observers have finished. */
+	release(subscription: Subscription): void {
+		this.#releases ??= new DisposableStack();
+		this.#releases.use(subscription);
 	}
 
-	/** Commit before announcing, so every observer can read the accepted latest value. */
-	function set(value: Value): void {
-		assertOpen();
-		if (equal(current, value)) return;
-		if (!Number.isSafeInteger(revision + 1)) throw new RangeError('State revision exceeded safe integer precision.');
-		const previous = pending === undefined ? current : pending.previous;
-		current = value;
-		revision++;
-		// A future subscriber starts at this revision. Preserve a batch's first
-		// previous value in case the first listener joins before the batch ends.
-		if (!bus && depth === 0) return;
-		pending = Object.freeze({ previous, value, revision });
-		flush();
+	/** Complete every observer before unlinking borrowed signals, which can throw. */
+	close(): void {
+		if (this.closed) return;
+		this.closed = true;
+		this.#pending = undefined;
+		if (!this.#bus) return;
+		try {
+			this.#bus.close();
+		} finally {
+			const releases = this.#releases;
+			this.#releases = undefined;
+			releases?.dispose();
+		}
 	}
-
-	const reader: Reader<Value> = Object.freeze({
-		get revision() {
-			return revision;
-		},
-		get: () => current,
-		get changes() {
-			return changes ??= changesOf(events(), reader);
-		},
-		subscribe(
-			observer: (change: Change<Value>) => void,
-			{ signal, immediate = false }: SubscribeOptions = {},
-		): Subscription {
-			const after = revision;
-			function next(change: Change<Value>): void {
-				// EventBus iterates a live set. A subscriber added by another subscriber
-				// has already seen the current revision through get() or immediate.
-				if (change.revision > after) notify(observer, change, report);
-			}
-			const subscription = signal ? listen(events(), signal, next, () => closing) : events().subscribe(next);
-			if (immediate && !subscription.closed) {
-				notify(observer, Object.freeze({ previous: current, value: current, revision }), report);
-			}
-			return subscription;
-		},
-	});
-	return Object.freeze({
-		reader,
-		get closed() {
-			return closed;
-		},
-		get observerError() {
-			return observerError;
-		},
-		set,
-		update(change: (value: Value) => Value): void {
-			assertOpen();
-			set(change(current));
-		},
-		/** Flush on unwind even when action throws; already committed updates are not rolled back. */
-		batch<Return>(action: () => Return): Return {
-			assertOpen();
-			depth++;
-			try {
-				return action();
-			} finally {
-				depth--;
-				flush();
-			}
-		},
-		[dispose](): void {
-			if (closed) return;
-			closed = true;
-			pending = undefined;
-			if (!bus) return;
-			using cleanup = new DisposableStack();
-			closing = cleanup;
-			try {
-				bus.close();
-			} finally {
-				closing = undefined;
-			}
-		},
-	});
 }
+
+/** Object spread must still include the live fields of the original plain objects.
+ * Install the same getters on every instance. Creating a getter closure per field
+ * would retain a separate set of descriptors for each short-lived cell. */
+function field<T extends object>(prototype: T, key: keyof T): PropertyDescriptor {
+	// A descriptor must never inherit a setter or value from Object.prototype.
+	const get = Object.getOwnPropertyDescriptor(prototype, key)?.get;
+	if (!get) throw new TypeError('Missing state getter ' + String(key));
+	const descriptor: PropertyDescriptor = Object.create(null);
+	descriptor.get = get;
+	descriptor.enumerable = true;
+	return descriptor;
+}
+
+const reader = field(Writer.prototype, 'reader');
+const closed = field(Writer.prototype, 'closed');
+const observerError = field(Writer.prototype, 'observerError');
+const revision = field(CellReader.prototype, 'revision');
+const changes = field(CellReader.prototype, 'changes');

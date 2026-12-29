@@ -390,3 +390,52 @@ it('pipes transformed input into a cell and consumes only future revisions', asy
 	expect(cell.reader.revision).toBe(2);
 	await iterator.return?.();
 });
+
+it('keeps detached methods and a single frozen reader across the first write and close', () => {
+	const cell = state.create(1);
+	const { set, update, batch, [Symbol.dispose]: close } = cell;
+	batch(() => {
+		set(2);
+		update((n) => n + 1);
+	});
+	const reader = cell.reader;
+	const { get, subscribe } = reader;
+	expect(Object.isFrozen(cell)).toBe(true);
+	expect(Object.isFrozen(reader)).toBe(true);
+	expect(get()).toBe(3);
+	expect(reader.revision).toBe(2);
+	const seen: number[] = [];
+	using subscription = subscribe(({ value }) => seen.push(value));
+	set(4);
+	close();
+	expect(cell.reader).toBe(reader);
+	expect(get()).toBe(4);
+	expect(seen).toEqual([4]);
+	expect(subscription.closed).toBe(true);
+	expect(() => set(5)).toThrow(ReferenceError);
+});
+
+it('reads the last value when the first reader arrives after close', () => {
+	const cell = state.create(0);
+	cell.set(1);
+	cell[Symbol.dispose]();
+	expect(cell.reader.get()).toBe(1);
+	expect(cell.reader.revision).toBe(1);
+	const seen: number[] = [];
+	using late = cell.reader.subscribe(({ value }) => seen.push(value), { immediate: true });
+	expect(late.closed).toBe(true);
+	expect(seen).toEqual([]);
+	expect(cell.reader.changes).toBe(cell.reader.changes);
+});
+
+it('keeps the read and status fields when a consumer spreads a cell', () => {
+	using cell = state.create(0);
+	cell.set(1);
+	const owner = { ...cell };
+	const reader = { ...owner.reader };
+	expect(owner.closed).toBe(false);
+	expect(Object.hasOwn(owner, 'observerError')).toBe(true);
+	expect(reader.revision).toBe(1);
+	expect(reader.changes).toBe(cell.reader.changes);
+	expect(reader.get()).toBe(1);
+});
