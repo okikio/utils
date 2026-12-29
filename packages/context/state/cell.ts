@@ -108,7 +108,7 @@ function notify<Value>(
 /** A structural signal can close the cell before add returns or retain the listener and throw.
  * The two guards preserve both errors when unlinking also fails.
  */
-function listen(signal: AbortSignal, subscription: Subscription): void {
+function attach(signal: AbortSignal, subscription: Subscription): void {
 	const stop = subscription.unsubscribe;
 	using rollback = new DisposableStack();
 	let attached = false;
@@ -122,6 +122,51 @@ function listen(signal: AbortSignal, subscription: Subscription): void {
 	signal.addEventListener('abort', stop, { once: true });
 	if (signal.aborted) stop();
 	attached = true;
+}
+
+/**
+ * Only a borrowed signal needs an adapter. A host can throw while removing its
+ * listener. EventBus must finish all other observers before we report that error.
+ * The Observable signal option unlinks before source cleanup, so it cannot give
+ * this guarantee when a structural AbortSignal throws.
+ */
+function listen<Value>(
+	bus: EventBus<Change<Value>>,
+	signal: AbortSignal,
+	next: (change: Change<Value>) => void,
+	releases: () => DisposableStack | undefined,
+): Subscription {
+	// A borrowed getter can throw. Check before attaching anything to the bus.
+	const aborted = signal.aborted;
+	let linked = false;
+	const source = bus.subscribe({
+		next,
+		complete() {
+			if (!linked) return;
+			const stack = releases();
+			if (stack) stack.use(subscription);
+			else unsubscribe();
+		},
+	});
+	function unsubscribe(): void {
+		source.unsubscribe();
+		if (!linked) return;
+		linked = false;
+		signal.removeEventListener('abort', unsubscribe);
+	}
+	const subscription: Subscription = Object.freeze({
+		get closed() {
+			return source.closed;
+		},
+		unsubscribe,
+		[dispose]: unsubscribe,
+	});
+	if (aborted) source.unsubscribe();
+	if (!source.closed) {
+		attach(signal, subscription);
+		linked = !source.closed;
+	}
+	return subscription;
 }
 
 /** A read-only stream must hide EventBus.emit and close. Subscribe only to later revisions. */
@@ -166,7 +211,16 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 		throw new RangeError('State notification limit must be a positive integer.');
 	}
 	const equal = options.equal ?? Object.is;
-	const bus = new EventBus<Change<Value>>();
+	// Reading and replacing a value needs no stream. A first subscriber after
+	// disposal must still receive completion instead of a fresh, open channel.
+	let bus: EventBus<Change<Value>> | undefined;
+	function events(): EventBus<Change<Value>> {
+		if (!bus) {
+			bus = new EventBus<Change<Value>>();
+			if (closed) bus.close();
+		}
+		return bus;
+	}
 	// EventBus owns the only subscriber registry. Signal removal can throw, so
 	// collect those releases during close and run them after every observer completes.
 	let closing: DisposableStack | undefined;
@@ -198,7 +252,7 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 				}
 				const change = pending;
 				pending = undefined;
-				bus.emit(change);
+				bus?.emit(change);
 			}
 		} finally {
 			notifying = false;
@@ -228,45 +282,20 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 		},
 		get: () => current,
 		get changes() {
-			return changes ??= changesOf(bus, reader);
+			return changes ??= changesOf(events(), reader);
 		},
 		subscribe(
 			observer: (change: Change<Value>) => void,
 			{ signal, immediate = false }: SubscribeOptions = {},
 		): Subscription {
 			const after = revision;
-			let stopped = closed || signal?.aborted === true;
-			let linked = false;
-			// Completion and cancellation release the same registration. While add is
-			// reentrant, listen owns removal until the host has finished registering it.
-			const unsubscribe = (): void => {
-				if (stopped) return;
-				stopped = true;
-				source.unsubscribe();
-				if (linked) signal?.removeEventListener('abort', unsubscribe);
+			const next = (change: Change<Value>): void => {
+				// EventBus iterates a live set. A subscriber added by another subscriber
+				// has already seen the current revision through get() or immediate.
+				if (change.revision > after) notify(observer, change, report);
 			};
-			const subscription: Subscription = Object.freeze({
-				get closed() {
-					return stopped;
-				},
-				unsubscribe,
-				[dispose]: unsubscribe,
-			});
-			if (stopped) return subscription;
-			const source = bus.subscribe({
-				next(change) {
-					if (!stopped && change.revision > after) notify(observer, change, report);
-				},
-				complete() {
-					if (linked && closing) closing.use(subscription);
-					else unsubscribe();
-				},
-			});
-			if (signal) {
-				listen(signal, subscription);
-				linked = !stopped;
-			}
-			if (!stopped && immediate) {
+			const subscription = signal ? listen(events(), signal, next, () => closing) : events().subscribe(next);
+			if (immediate && !subscription.closed) {
 				notify(observer, Object.freeze({ previous: current, value: current, revision }), report);
 			}
 			return subscription;
@@ -300,6 +329,7 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 			if (closed) return;
 			closed = true;
 			pending = undefined;
+			if (!bus) return;
 			using cleanup = new DisposableStack();
 			closing = cleanup;
 			try {

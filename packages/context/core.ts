@@ -1,3 +1,4 @@
+import { delegateProperties, operations } from './fields.ts';
 import { AsyncDisposableStack, asyncDispose, DisposableStack } from '@okikio/dispose';
 import { type Temporal, temporal } from '@okikio/duration/temporal';
 import type { ChildOptions, Clock, Context, CreateOptions, Owned } from './types.ts';
@@ -215,10 +216,6 @@ export function timeout(parent: Context, duration: Temporal.DurationLike | strin
 	return deadline(parent, value);
 }
 
-// A context operation takes the current view explicitly. A class method needs its original receiver instead.
-type Callable = (...args: never[]) => unknown;
-const operations = new WeakMap<Callable, Callable>();
-
 /** Type-only key for a method’s required receiver. Runtime bindings live in operations. */
 declare const receiver: unique symbol;
 
@@ -312,82 +309,6 @@ export function view<Base extends Context, Extension extends object>(
  * ```
  */
 export const extend: typeof view = view;
-
-// A later extension can reuse already-bound class methods and read getters straight
-// from their original receiver. Neither needs to retain the intervening views.
-const forwarded = new WeakSet<Callable>();
-const receivers = new WeakMap<Callable, object>();
-
-/** Ordinary methods must see the original instance, including its private fields.
- * Only calls are intercepted. Constructors and other function properties keep their native behavior.
- */
-function invoke(this: { source: object }, fn: Callable, _receiver: unknown, args: unknown[]): unknown {
-	return Reflect.apply(fn, this.source, args);
-}
-
-/** Only marked operations receive the newest view. Reuse ordinary receivers across extensions. */
-function forward(target: object, source: object, fn: Callable): Callable {
-	const operation = operations.get(fn);
-	if (operation) {
-		const call = (...args: never[]) => Reflect.apply(operation, undefined, [target, ...args]);
-		operations.set(call, operation);
-		return call;
-	}
-	const handler = { source, apply: invoke };
-	const call = new Proxy(fn, handler);
-	forwarded.add(call);
-	return call;
-}
-
-/** Plain fields need no closure or receiver cache. A getter can return a different method on each read. */
-function delegateProperties(target: object, source: object): void {
-	let methods: WeakMap<Callable, Callable> | undefined;
-	for (
-		let owner: object | null = source;
-		owner !== null && owner !== Object.prototype;
-		owner = Object.getPrototypeOf(owner)
-	) {
-		for (const key of Reflect.ownKeys(owner)) {
-			if (Object.hasOwn(target, key)) continue;
-			const descriptor = Object.getOwnPropertyDescriptor(owner, key)!;
-			const enumerable = descriptor.enumerable;
-			if ('value' in descriptor) {
-				const value: unknown = descriptor.value;
-				if (typeof value !== 'function' || key === 'constructor' || forwarded.has(value as Callable)) {
-					Object.defineProperty(target, key, { enumerable, value });
-					continue;
-				}
-				methods ??= new WeakMap();
-				Object.defineProperty(target, key, {
-					enumerable,
-					value: methodFor(methods, target, source, value as Callable),
-				});
-				continue;
-			}
-			const original = descriptor.get ? receivers.get(descriptor.get) ?? source : source;
-			// Two inherited getters may return the same function on different private
-			// instances. Keep their cached receivers independent across later views.
-			let getters: WeakMap<Callable, Callable> | undefined;
-			const read = (): unknown => {
-				const value: unknown = Reflect.get(original, key, original);
-				if (typeof value !== 'function' || key === 'constructor' || forwarded.has(value as Callable)) return value;
-				getters ??= new WeakMap();
-				return methodFor(getters, target, original, value as Callable);
-			};
-			receivers.set(read, original);
-			Object.defineProperty(target, key, { enumerable, get: read });
-		}
-	}
-}
-
-/** Preserve method identity across aliases and repeated getter reads. */
-function methodFor(methods: WeakMap<Callable, Callable>, target: object, source: object, fn: Callable): Callable {
-	const known = methods.get(fn);
-	if (known) return known;
-	const result = forward(target, source, fn);
-	methods.set(fn, result);
-	return result;
-}
 
 /** Cancel an owned context or a view of that owned context. Repeated cancellation is harmless. */
 export function cancel(value: Owned, reason: unknown = new ContextCancelledError()): void {

@@ -167,7 +167,8 @@ a revision. Use the existing `@okikio/observables` operators when projecting or 
 Use `context.with(request, { site })` when a worker only needs a site name.
 A later override leaves existing workers on their original site. Use a cell when workers
 must see the same count change over time. Sharing its reader also shares the current revision.
-The cell creates the read-only Observable only when someone asks for `changes`. The bus stays
+A cell with no listeners needs no event bus. Ordinary callback subscriptions use the bus directly.
+The read-only Observable is created when someone asks for `changes`. The bus stays
 private because its `events` getter would also give callers `emit` and `close`.
 
 The owner can inspect `cell.observerError` after a subscriber throws. If its optional

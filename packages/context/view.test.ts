@@ -195,3 +195,23 @@ it('keeps independent receivers for getters returning one shared function', asyn
 	expect(both.readSecond()).toBe('second');
 	expect(both.readSecond).toBe(both.readSecond);
 });
+
+it('preserves explicit receivers while supporting detached calls on a view', async () => {
+	await using owner = context.create({ id: 'receiver' });
+	class Counter {
+		#count: number;
+		constructor(value: number) {
+			this.#count = value;
+		}
+		read() {
+			return this.#count;
+		}
+	}
+	const view = context.with(owner, new Counter(1));
+	const { read } = view;
+	const other = new Counter(2);
+	expect(read()).toBe(1);
+	expect(view.read()).toBe(1);
+	expect(read.call(other)).toBe(2);
+	expect(read.apply(other, [])).toBe(2);
+});
