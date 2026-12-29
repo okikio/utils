@@ -177,3 +177,48 @@ cancellation through an explicit protocol when required; serialization alone can
 The [package examples](../../packages/context/README.md) are runnable modules. Full field contracts are documented in
 [types.ts](../../packages/context/types.ts); the [state](../../packages/context/state/mod.ts) and
 [event](../../packages/context/events.ts) subpaths describe their independent APIs.
+
+## Who closes it, who can see it, and who can change it?
+
+```ts
+import * as context from '@okikio/context';
+import * as state from '@okikio/context/state';
+
+await using request = context.create({ id: 'invoice' });
+const rows = request.use(state.create(0));
+const report = context.with(request, { progress: rows.reader });
+
+rows.set(10);
+console.log(report.progress.get()); // 10, even with no subscription
+```
+
+`request.use(value)` registers a disposable on the request's cleanup stack and returns that very
+value. No field is added. `context.with(request, fields)` returns a frozen view with fields and
+shares the same lifetime. It never registers the fields for disposal. Close the owner once.
+There is no separate `context.use(request, value)` function.
+
+If all you need is a stream of events, subscribe to an Observable directly. Keep a cell when you
+also need a synchronous answer to “where are we now?” before anyone subscribed, inside a batch,
+or after the producer closed. A batch can accept two writes and issue one notification.
+The reader is a separate object because a TypeScript-only restriction disappears at runtime.
+It cannot set or dispose the value. Objects inside it are still borrowed, so publish replacements.
+
+## Why forward methods?
+
+```ts
+class Counter {
+  #rows = 10;
+  get total() { return this.#rows; }
+  read() { return this.#rows; }
+}
+
+const report = context.with(request, new Counter());
+const { read } = report;
+console.log(report.total, read()); // 10 10
+```
+
+Object spread drops prototype methods and getters. Simply copying the method would make
+`this` point to the view, which has no `#rows`. The view reads the getter on the counter and
+forwards normal and detached calls to it. An explicit `read.call(otherCounter)` uses the other
+counter. Use `context.method` only for an operation that needs to see the latest view's fields,
+for example a formatter which should use the replacement locale after another extension.
