@@ -169,3 +169,29 @@ describe('borrowed capability composition', () => {
 		await expect(ctx[Symbol.asyncDispose]()).rejects.toBe(cleanup);
 	});
 });
+
+it('keeps detached checks and deliveries with the request that supplied their handlers', async () => {
+	await using editor = context.create({ id: 'editor' });
+	await using viewer = context.create({ id: 'viewer' });
+	const Save = requirement.define({ family: 'notes', action: 'save', definition: { id: 'notes', kind: 'store' } });
+	const Saved = effect.define({ id: 'note.saved', value: schema.string() });
+	const delivered: string[] = [];
+	const first = scope(editor, {
+		requirements: requirement.handlers(requirement.handler(Save, () => true)),
+		effects: effect.handlers(effect.handler(Saved, (ctx) => {
+			delivered.push('first:' + ctx.id);
+		})),
+	});
+	const { check, emit } = first;
+	const second = scope(viewer, {
+		requirements: requirement.handlers(requirement.handler(Save, () => false)),
+		effects: effect.handlers(effect.handler(Saved, (ctx) => {
+			delivered.push('second:' + ctx.id);
+		})),
+	});
+	await expect(second.check(Save)).rejects.toBeInstanceOf(requirement.RequirementDeniedError);
+	await check(Save);
+	await emit(Saved, 'a', { key: 'one' });
+	await second.emit(Saved, 'b', { key: 'two' });
+	expect(delivered).toEqual(['first:editor', 'second:viewer']);
+});
