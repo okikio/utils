@@ -9,6 +9,8 @@ export interface Cursor {
 	readonly keys: Set<string>;
 	readonly roots: Map<string, string>;
 	command?: WorkflowInstruction;
+	/** A custom branch may already be exhausted. Replay the parent to construct it again. */
+	rebuild?: boolean;
 	batch?: Batch;
 }
 
@@ -62,7 +64,7 @@ export class LiveRuns implements AsyncDisposable {
 	readonly #waiting = new Map<string, Entry>();
 	constructor(limit: number) {
 		if (!Number.isSafeInteger(limit) || limit < 1) {
-			throw new RangeError('liveRuns must be a non-negative safe integer.');
+			throw new RangeError('Suspension capacity must be a positive safe integer.');
 		}
 		this.#limit = limit;
 	}
@@ -95,6 +97,7 @@ export class LiveRuns implements AsyncDisposable {
 		cursor: Cursor,
 		lifetime: AsyncDisposableStack,
 	): Promise<void> {
+		if (cursor.rebuild) return;
 		const id = activation.ref.id;
 		const prior = this.#waiting.get(id);
 		if (prior && prior.claim.generation >= activation.claim.generation) return;

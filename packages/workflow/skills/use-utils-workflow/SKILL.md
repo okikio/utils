@@ -83,6 +83,6 @@ Set `capacity` to change the limits.
 
 [Steps and event waits](references/steps.md) · [History and replay](references/recording.md) · [All imports](references/imports.md)
 
-For deterministic workflows with frequent waits on the same PostgreSQL worker, try
-`liveRuns: 16` in `workflow.serve`. Measure retained memory and compare with zero. Test a cold
+PostgreSQL workers resume automatically with one parked root per activation slot.
+Compare retained memory with `resume: 'replay'` in `workflow.serve`. Test a cold
 restart too. The worker can evict any generator, so never depend on its local state surviving.

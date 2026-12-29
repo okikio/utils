@@ -22,11 +22,11 @@ export type ServeInput =
 /** Full settings after serve supplies the empty lists, resource collection and one slot per lane. */
 export interface ServeOptions {
 	/**
-	 * Maximum parked root generators retained by this worker. Zero disables reuse.
-	 * Use only with immutable saved answers per repair epoch and consecutive claim
-	 * generations. Eviction or handoff replays history. Each entry holds user locals.
+	 * Resume a suspended root after a verified wait on supported stores (default).
+	 * Select replay to release locals on every wait. Neither choice can skip the
+	 * store's fresh claim or its commit checks.
 	 */
-	readonly liveRuns?: number;
+	readonly resume?: 'auto' | 'replay';
 	/** Trusted registered compute path. Register one executor per exact placement target. */
 	readonly compute?: ComputeType;
 	/** Scalar host facts required by authored activities. */

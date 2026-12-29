@@ -45,3 +45,10 @@ export function instructionOf(value: WorkflowOperation<unknown, unknown>, label:
 	}
 	return instruction;
 }
+
+/** Built-in operations create a fresh iterator on every visit. A caller can
+ * also supply a generator object, whose iterator is the already advanced object.
+ * Only the former can be revisited from a suspended parent without replay. */
+export function repeatable(operation: WorkflowOperation<unknown, unknown>): boolean {
+	return operationInstructions.has(operation);
+}

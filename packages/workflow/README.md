@@ -564,7 +564,8 @@ connects registration, ancestor capacity, durable claims, replacement fences, an
 
 ## Avoid repeating completed work in a busy worker
 
-A worker can retain suspended root generators across short waits with `liveRuns: 16` in
-`workflow.serve`. The default is zero. Budget for local variables held by each suspended run.
+The PostgreSQL worker automatically suspends a root generator at a wait. It keeps at most
+one parked generator per activation slot. Use `resume: 'replay'` in `workflow.serve` for long
+waits or large local variables when releasing memory matters more than repeating computation.
 The worker rechecks the saved history under a new claim and can always recover from PostgreSQL
 after eviction or restart. Keep the generator deterministic and put I/O in activities.

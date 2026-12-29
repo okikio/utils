@@ -6,7 +6,7 @@
 
 ```ts
 interface ServeOptions {
-  readonly liveRuns?: number;
+  readonly resume?: 'auto' | 'replay';
   readonly compute?: ComputeType;
   readonly affinity?: EngineAffinityType;
   readonly instrument?: telemetry.Instrument;
@@ -38,7 +38,7 @@ interface ServeOptions {
 
 Full settings after serve supplies the empty lists, resource collection and one slot per lane.
 
-- `liveRuns` — Maximum parked root generators retained by this worker. Zero disables reuse. Use only with immutable saved answers per repair epoch and consecutive claim generations. Eviction or handoff replays history. Each entry holds user locals.
+- `resume` — Resume a suspended root after a verified wait on supported stores (default). Select replay to release locals on every wait. Neither choice can skip the store's fresh claim or its commit checks.
 - `compute` — Trusted registered compute path. Register one executor per exact placement target.
 - `affinity` — Scalar host facts required by authored activities.
 - `instrument` — Borrowed diagnostic instrument propagated through every local execution context.

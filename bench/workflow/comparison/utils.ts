@@ -74,7 +74,7 @@ const Program = workflow.handler(Job, function* (ctx) {
 });
 
 /** Keep worker setup, migrations and pool teardown outside observation. */
-export async function utils(url: string, origin: string, liveRuns: number, resources: AsyncDisposableStack) {
+export async function utils(url: string, origin: string, resume: 'auto' | 'replay', resources: AsyncDisposableStack) {
 	const profile = argv.includes('--statements');
 	let statements = 0;
 	const database = postgres(url, {
@@ -99,7 +99,7 @@ export async function utils(url: string, origin: string, liveRuns: number, resou
 			policies: [Policy],
 			workflows: [Program],
 			activities: [reader],
-			liveRuns,
+			resume,
 			pollIntervalMs: 10,
 			capacity: { activations: 1, activities: 2, finalizers: 1, control: 1 },
 			shutdown: new AbortController().signal,
@@ -109,7 +109,7 @@ export async function utils(url: string, origin: string, liveRuns: number, resou
 		statements = 0;
 		const ref = await client.submit(Job, mode, { scope: 'profile', key: crypto.randomUUID() });
 		const results = await client.wait(Job, ref, { signal: AbortSignal.timeout(60000), intervalMs: 10 });
-		if (profile) console.error({ mode, liveRuns, statements });
+		if (profile) console.error({ mode, resume, statements });
 		return results;
 	};
 }

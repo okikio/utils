@@ -421,10 +421,10 @@ automatic renewal fails. Read the guide before applying the test's retry policy 
 
 ## Resume a suspended generator on the same worker
 
-For a deterministic workflow with many short waits, add `liveRuns: 16` to the options you already pass
-to `workflow.serve`. Start small. The limit counts parked generators, not bytes. Each generator can keep
-its inputs, local variables and the current batch alive. Zero (the default) always rebuilds from history.
-A worker that mostly waits hours for approvals usually benefits more from freeing the memory.
+The PostgreSQL worker suspends at a yield automatically. With four activation slots,
+up to four parked generators can hold inputs, local variables and the current batch.
+For large locals or long approvals, pass `resume: 'replay'` to `workflow.serve` to release
+all parked state between turns. Either mode uses the same durable history.
 
 A worker keeps the root generator only after the store commits its wait. It releases the activation slot.
 On the next claim it reads the saved steps and checks the worker registration, consecutive claim generation,
@@ -439,6 +439,6 @@ Keep file handles, application writes, live clocks and randomness out of the gen
 activities and use durable cleanup for obligations that must survive process loss. A cached iterator has
 no permission to publish. The store must check the new claim at commit even on a cache hit.
 
-Use this option only with stores such as the PostgreSQL adapter that provide `readSteps` and `publish`,
+Stores must advertise `workflow.resume` only if they provide `readSteps` and `publish`,
 keep completed answers immutable within an epoch and increment the claim generation on every advance.
 Other stores without the snapshot hooks continue to rebuild.

@@ -8,7 +8,7 @@ import * as workflow from '@okikio/workflow';
 import { address, fingerprint, identity } from '@okikio/workflow/execution';
 import { LiveRuns } from '../../packages/workflow/replay/live.ts';
 import { advance } from '../../packages/workflow/advance.ts';
-import { sql } from './execution-fixture.ts';
+import { sql, until } from './execution-fixture.ts';
 import { Approved, Engine } from './scenarios/events.ts';
 import { Policy, Program, Work } from './scenarios/execution.ts';
 
@@ -33,6 +33,34 @@ const changed = workflow.handler(Program, function* () {
 
 /** Keep a second claimant available throughout the turn. A blocked job row would still be a defect. */
 export function registerCases() {
+	for (const replay of [false, true]) {
+		it('resumes automatically unless forced to replay = ' + replay, async () => {
+			await using store = postgres.open({ database: sql, namespace: crypto.randomUUID() });
+			const client = store.jobs(Policy);
+			let starts = 0;
+			const program = workflow.handler(Program, function* () {
+				starts++;
+				yield* workflow.wait({ event: Approved, key: 'open' });
+				return [1];
+			});
+			await using worker = await workflow.serve({
+				store,
+				engine: Engine,
+				hostId: 'resume',
+				workflows: [program],
+				policies: [Policy],
+				...(replay ? { resume: 'replay' as const } : {}),
+				shutdown: new AbortController().signal,
+			});
+			const ref = await client.submit(Program, { mode: 'events' }, { scope: 'resume', key: 'first' });
+			await until(async () => (await client.get(Program, ref)).state === 'waiting');
+			await client.send(ref, Approved, '1', { key: 'open' });
+			expect(await client.wait(Program, ref, { signal: AbortSignal.timeout(5000) })).toEqual([1]);
+			expect(starts).toBe(replay ? 2 : 1);
+			expect(worker.state().slots.activations.capacity).toBe(1);
+		});
+	}
+
 	for (const evict of [false, true]) {
 		it('recovers across a map and named waits with generator eviction = ' + evict, async () => {
 			const namespace = crypto.randomUUID();

@@ -11,6 +11,7 @@
 import type { Batch, Cursor } from './live.ts';
 import * as result from '@okikio/result';
 import { CancelledError, FaultError } from '../errors.ts';
+import { repeatable } from '../operation-identity.ts';
 import { sleep } from '../instructions.ts';
 import { ExecutionError } from '../execution.ts';
 import * as retry from '../retry.ts';
@@ -80,7 +81,11 @@ export async function replay(
 					keys.add(command.key);
 				}
 				waiting = undefined;
-				if (root) root.command = command;
+				if (root) {
+					root.command = command;
+					// Once the parent advances, it no longer needs the last control's children.
+					root.rebuild = false;
+				}
 				const position = `${index++}:${command.key ?? ''}`;
 				const path = parent === undefined ? position : `${parent}/${position}`;
 				if (command.category === 'control') {
@@ -114,6 +119,9 @@ export async function replay(
 	}
 	/** Each branch rebuilds its own iterator. Its first unfinished leaf is the saved continuation point. */
 	function branch(operation: WorkflowOperation<unknown, unknown>, path: string, key: string): Promise<Turn> {
+		// A generator object cannot rewind to replay a branch or its cleanup.
+		// Rebuild the parent on the next claim if this control has to wait.
+		if (cursor && !repeatable(operation)) cursor.rebuild = true;
 		return walk(
 			operation[Symbol.iterator](),
 			`${path}/${encodeURIComponent(key)}`,
