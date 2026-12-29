@@ -77,6 +77,23 @@ title and links in a receipt in the same transaction. A crash before commit can 
 after commit lets the next attempt return both the title and the links without launching a reader.
 Version 2 changes the recorded result and the submission key. Finish version 1 runs with their original worker.
 
+## Which transaction saves the page?
+
+[The worker](./worker.ts) imports the adapter explicitly.
+
+```ts
+import * as sql from '@okikio/sql/postgres';
+import { executor } from '@okikio/sql/postgres/postgresjs';
+```
+
+Inside `store.transaction`, `transaction` is the driver's Postgres.js tag. The query builder expects
+an object with a `run` method, so `executor(transaction)` wraps the tag. It neither checks out another
+connection nor begins another transaction. Passing the pool here could let a page commit even if
+saving the receipt fails.
+
+`liveRuns: 1` keeps the root generator for one parked run on this worker. A healthy worker can resume
+at the current round. Killing the worker deletes that optimization. The receipt still drives recovery.
+
 ## Reproduce the crash
 
 [The recovery test](../../tests/workflows/consumers.test.ts) kills Node just after the index transaction
