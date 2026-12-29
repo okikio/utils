@@ -5,7 +5,10 @@ description: Share cancellation, deadlines, and cleanup across related async ope
 
 # @okikio/context
 
-Add fields with `const email = context.extend(request, { locale: 'fr' })`.
+Chain `request.with({ locale: 'fr' }).extend({ priority: 2 })` to borrow fields.
+Use `context.fork(request)` for a separate lifetime. Register a writable cell with
+`const worker = request.with({ count: request.disposeOnClose(state.create(0)) })`.
+Call `worker.count.set(1)` and pass only `worker.count.reader` to observers.
 The result shares the request's lifetime and leaves the original fields intact.
 TypeScript keeps existing fields and uses the new type for each override.
 `context.with` and `context.view` are the same function. Use `const` for the result.
@@ -21,7 +24,7 @@ import * as context from '@okikio/context';
 import * as state from '@okikio/context/state';
 
 await using request = context.create({ id: 'upload' });
-const count = request.use(state.create(0));
+const count = request.disposeOnClose(state.create(0));
 const worker = context.with(request, { progress: count.reader });
 count.set(1);
 console.log(worker.progress.get());
@@ -82,7 +85,7 @@ Progress can be dropped. Await the operation for its result.
 
 [Creating and closing contexts](references/lifetime.md) · [Clocks and cancellation](references/cancellation.md) · [All imports](references/imports.md)
 
-Use `const count = request.use(state.create(0))` to close a counter with a request.
+Use `const count = request.disposeOnClose(state.create(0))` to close a counter with a request.
 Pass `context.with(request, { count: count.reader })` to a display. The view borrows fields,
 so attaching a disposable without `use` leaves cleanup to its original owner. A pure stream
 needs only an Observable. A cell also answers `get()` between events.

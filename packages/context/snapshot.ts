@@ -1,5 +1,5 @@
 import * as record from '@okikio/collection/record';
-import type { Context, Owned, RestoreOptions, Snapshot } from './types.ts';
+import type { Context, Owner, RestoreOptions, Snapshot } from './types.ts';
 import { temporal } from '@okikio/duration/temporal';
 import { create } from './mod.ts';
 
@@ -45,7 +45,7 @@ export function observe<Value>(signal: AbortSignal, value: Promise<Value>): Prom
 }
 
 /** Restore a snapshot into a new local context and cancellation controller. */
-export function restore(value: Snapshot, options: RestoreOptions = {}): Owned {
+export function restore(value: Snapshot, options: RestoreOptions = {}): Owner {
 	return create({
 		id: value.id,
 		...(value.traceId !== undefined ? { traceId: value.traceId } : {}),

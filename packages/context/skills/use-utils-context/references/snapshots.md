@@ -57,7 +57,7 @@ Let a caller stop waiting for a promise someone else owns. For example, a reques
 ### `restore`
 
 ```ts
-declare function restore(value: Snapshot, options?: RestoreOptions): Owned;
+declare function restore(value: Snapshot, options?: RestoreOptions): Owner;
 ```
 
 Restore a snapshot into a new local context and cancellation controller.

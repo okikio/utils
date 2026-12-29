@@ -91,7 +91,7 @@ return value remains its useful answer; context supplies the lifetime around tha
 
 ## Extend a request or start a child
 
-`child(parent)` creates a new cleanup stack and signal linked to the parent. Standard identity, clock, instrumentation,
+`fork(parent)` (also called `child`) creates a new cleanup stack and signal linked to the parent. Standard identity, clock, instrumentation,
 and deadline fields are inherited. A child can shorten its deadline, never extend the parent's deadline. Custom
 application capabilities are not automatically copied into a new child.
 
@@ -99,8 +99,8 @@ Use `context.extend` when the operation stays the same and another function need
 For example, attach the account once, then pick a language for just one email.
 
 ```ts
-const account = context.extend(request, { accountId: 42, locale: 'en' });
-const email = context.extend(account, { locale: 'fr' as const });
+const account = request.with({ accountId: 42, locale: 'en' });
+const email = account.extend({ locale: 'fr' as const });
 ```
 
 TypeScript knows `email.accountId` is a number and `email.locale` is the literal `'fr'`.
@@ -185,12 +185,58 @@ import * as context from '@okikio/context';
 import * as state from '@okikio/context/state';
 
 await using request = context.create({ id: 'invoice' });
-const rows = request.use(state.create(0));
+const rows = request.disposeOnClose(state.create(0));
 const report = context.with(request, { progress: rows.reader });
 
 rows.set(10);
 console.log(report.progress.get()); // 10, even with no subscription
 ```
+
+### Who can write and who closes the cell?
+
+`with` and `extend` borrow fields. Both work as request methods or as `context.with(request, fields)`.
+`disposeOnClose` (also called `use`) registers cleanup once and returns the same object.
+An extension shares that cleanup stack. A `context.fork(request)` has its own stack and a linked
+signal. It inherits standard context data only. Pass custom fields to the fork explicitly.
+
+```ts
+import * as context from '@okikio/context';
+import * as state from '@okikio/context/state';
+import { map, Observable, pipe } from '@okikio/observables';
+
+await using request = context.create({ id: 'index' });
+const worker = request
+  .with({ pages: request.disposeOnClose(state.create(0)) })
+  .extend({ site: 'example.org' });
+worker.pages.update((count) => count + 1);
+
+// Only the reader crosses this boundary. No writer or disposal method escapes.
+const display = request.with({ pages: worker.pages.reader });
+console.log(display.pages.get()); // 1
+const counts = pipe(display.pages.changes, map((change) => change.value));
+using log = counts.subscribe({ next: (count) => console.log(count) });
+
+// Start reading before writing. A TransformStream writer can wait for a reader.
+const stream = new TransformStream<number, number>();
+const writer = stream.writable.getWriter();
+const written = writer.write(2);
+for await (const count of Observable.from(stream.readable)) {
+  worker.pages.set(count); // log prints 2
+  break; // this example consumes one item and cancels the input
+}
+await written;
+writer.releaseLock();
+```
+
+`get()` reads the current value. The first `subscribe` or `changes` access creates the event bus.
+Only `changes` creates the cached Observable. Use `for await (const count of counts)` to receive
+future updates. Start that loop before the producer and break or close the cell to finish it.
+A loop that waits for disposal at the end of its own scope can wait forever.
+
+A revision counts accepted writes. During a batch, three writes can produce one notification
+with a revision jump of three. A write past `Number.MAX_SAFE_INTEGER` throws before changing the
+value. A cell holds the latest value by reference, including after close. Release the reader
+too when you no longer need that value.
 
 `request.use(value)` registers a disposable on the request's cleanup stack and returns that very
 value. No field is added. `context.with(request, fields)` returns a frozen view with fields and
