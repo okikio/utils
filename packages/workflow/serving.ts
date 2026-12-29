@@ -21,6 +21,12 @@ export type ServeInput =
 
 /** Full settings after serve supplies the empty lists, resource collection and one slot per lane. */
 export interface ServeOptions {
+	/**
+	 * Maximum parked root generators retained by this worker. Zero disables reuse.
+	 * Use only with immutable saved answers per repair epoch and consecutive claim
+	 * generations. Eviction or handoff replays history. Each entry holds user locals.
+	 */
+	readonly liveRuns?: number;
 	/** Trusted registered compute path. Register one executor per exact placement target. */
 	readonly compute?: ComputeType;
 	/** Scalar host facts required by authored activities. */

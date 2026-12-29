@@ -22,6 +22,7 @@ import type { JobType, LocalActivity, PolicyType } from './execution.ts';
 
 import type { ServeInput, Serving } from './serving.ts';
 import { attempt } from './attempt.ts';
+import { LiveRuns } from './replay/live.ts';
 import { advance } from './advance.ts';
 export type { ServeInput, ServeOptions, Serving } from './serving.ts';
 
@@ -39,6 +40,8 @@ export type { ServeInput, ServeOptions, Serving } from './serving.ts';
  * and its database pool. This operation does not install or close those owners.
  */
 export async function serve(input: ServeInput): Promise<Serving> {
+	const limit = input.liveRuns ?? 0;
+	const live = limit === 0 ? undefined : new LiveRuns(limit);
 	const localActivities = input.activities ?? [];
 	const engines = (input.engines ?? []).map(adapt);
 	const remote = new Map(
@@ -279,7 +282,7 @@ export async function serve(input: ServeInput): Promise<Serving> {
 		},
 		running: () => phase === 'running',
 		startActivation: (activation) =>
-			launch(advance(activation, workflows, capabilities, policies, store, telemetry.get(options)), 'activation'),
+			launch(advance(activation, workflows, capabilities, policies, store, telemetry.get(options), live), 'activation'),
 		startJob: launchJob,
 	};
 	const renewing = renewal({
@@ -350,6 +353,11 @@ export async function serve(input: ServeInput): Promise<Serving> {
 				terminalErrors.push(error);
 			}
 			changes.close();
+			try {
+				await live?.[Symbol.asyncDispose]();
+			} catch (error) {
+				terminalErrors.push(error);
+			}
 			try {
 				await store.leave(host);
 			} catch (error) {

@@ -97,6 +97,8 @@ export async function start(store: JobStore, table: Awaited<ReturnType<typeof pa
 		hostId,
 		compute: { id: hostId, generation: 1, parent: 'site', ancestors: [{ id: 'site', generation: 1, capacity: 2 }] },
 		shutdown: new AbortController().signal,
+		// Keep the current round on a healthy worker. The crash test forces a cold replay.
+		liveRuns: 1,
 		pollIntervalMs: 100,
 		capacity: { activations: 1, activities: 2, finalizers: 1, control: 1 },
 	});

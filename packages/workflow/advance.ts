@@ -11,6 +11,8 @@ import * as context from '@okikio/context';
 import * as failures from '@okikio/result/failure';
 import { elapsed } from '@okikio/duration';
 import { temporal } from '@okikio/duration/temporal';
+import { AsyncDisposableStack } from '@okikio/dispose';
+import type { Cursor, LiveRuns } from './replay/live.ts';
 import { Steps } from './replay/steps.ts';
 import { replay } from './replay/rebuild.ts';
 import { address, decode, encode, ExecutionError, fingerprint, identity } from './execution.ts';
@@ -32,8 +34,10 @@ async function advanceWork(
 	store: ExecutionStore,
 	instrument: telemetry.Instrument,
 	observation: telemetry.Observation,
+	live?: LiveRuns,
 ): Promise<void> {
-	if (!policies.has(await fingerprint(activation.policy))) {
+	const policy = await fingerprint(activation.policy);
+	if (!policies.has(policy)) {
 		await store.block(activation, 'policy_binding');
 		return;
 	}
@@ -49,16 +53,6 @@ async function advanceWork(
 		await store.block(activation, 'capability_binding');
 		return;
 	}
-	await using parent = context.create({ id: activation.ref.id, instrument });
-	await using ctx = await workflowContext({
-		definition: implementation.definition,
-		input: decode(activation.input),
-		runId: activation.ref.id,
-		ctx: parent,
-	});
-	const program = implementation.program(ctx);
-	const iterator = (activation.location === undefined ? program : placement.scope(activation.location, program))
-		[Symbol.iterator]();
 	// Only this activation can produce this sentinel, after its continuation has durably committed.
 	const continued = new Error('The root workflow segment continued.');
 	let count = 0;
@@ -77,9 +71,32 @@ async function advanceWork(
 	try {
 		// A saved prefix costs one guarded read. The generator and input codecs run
 		// outside the lock. Stores without a snapshot retain their single-step contract.
-		let steps: Steps | undefined;
-		if (store.readSteps && store.publish) steps = new Steps(await store.readSteps(activation));
-		const result = await replay(iterator, {
+		const rows = store.publish ? await store.readSteps?.(activation) : undefined;
+		const savedRun = rows ? await live?.take(activation, implementation, policy, rows) : undefined;
+		await using lifetime = savedRun?.lifetime ?? new AsyncDisposableStack();
+		let cursor = savedRun?.cursor;
+		if (!cursor) {
+			const parent = lifetime.use(context.create({ id: activation.ref.id, instrument }));
+			const ctx = lifetime.use(
+				await workflowContext({
+					definition: implementation.definition,
+					input: decode(activation.input),
+					runId: activation.ref.id,
+					ctx: parent,
+				}),
+			);
+			const program = implementation.program(ctx);
+			const iterator = (activation.location === undefined ? program : placement.scope(activation.location, program))
+				[Symbol.iterator]();
+			cursor = { iterator, keys: new Set(), roots: new Map() };
+		}
+		// Include the suspended root in this turn. Repeating it must still check
+		// its identity and consume its newly committed answer exactly once.
+		count = savedRun ? savedRun.cursor.roots.size - 1 : 0;
+		const steps = rows && new Steps(rows, count, savedRun?.cursor.batch);
+		const enabled = rows !== undefined && live !== undefined;
+		const retained: Cursor | undefined = enabled ? cursor : undefined;
+		const result = await replay(cursor.iterator, {
 			/**
 			 * Save or reuse this instruction under the current activation claim. A missing completion leaves a
 			 * saved wait for a later worker turn.
@@ -112,6 +129,7 @@ async function advanceWork(
 					...await plan(command, path, activation, implementation),
 					...(parent === undefined ? {} : { parent }),
 				};
+				if (retained && parent === undefined) retained.roots.set(path, intent.fingerprint);
 				const saved = steps?.visit(intent);
 				if (saved) return saved.outcome === null ? undefined : await completion(command, saved.outcome);
 				if (steps && (intent.type === 'activity' || (intent.type === 'child-workflow' && !intent.discard))) {
@@ -136,10 +154,13 @@ async function advanceWork(
 				if (!store.choose) throw new ExecutionError('unsupported_instruction');
 				return await store.choose(activation, path, key);
 			},
-		});
+		}, retained);
 		if (!result.done) {
 			if (steps && store.publish) {
 				await store.publish(activation, result.pending, steps.requests(result.pending));
+				if (retained && live && lost === undefined) {
+					await live.park(activation, implementation, policy, retained, lifetime);
+				}
 				return;
 			}
 			if (!store.park) throw new ExecutionError('unsupported_instruction');
@@ -300,11 +321,12 @@ export async function advance(
 	policies: ReadonlySet<string>,
 	store: ExecutionStore,
 	instrument: telemetry.Instrument,
+	live?: LiveRuns,
 ): Promise<void> {
 	await instrument.span(
 		'workflow.advance',
 		{ run_id: activation.ref.id, definition: activation.ref.definition.id },
-		(observation) => advanceWork(activation, workflows, capabilities, policies, store, instrument, observation),
+		(observation) => advanceWork(activation, workflows, capabilities, policies, store, instrument, observation, live),
 		activation.trace,
 	);
 }

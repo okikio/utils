@@ -3,11 +3,12 @@
  *
  * A generator describes the next operation; it must not perform an external write
  * while being rebuilt. When a requested answer is absent, storage retains the wait
- * and this replay turn returns. A later turn starts the generator again and reuses
- * the earlier answers instead of retaining its JavaScript stack.
+ * and this turn returns. A validated live cursor can resume the suspended root.
+ * After eviction or handoff the generator starts again and reuses saved answers.
  * @module
  */
 
+import type { Batch, Cursor } from './live.ts';
 import * as result from '@okikio/result';
 import { CancelledError, FaultError } from '../errors.ts';
 import { sleep } from '../instructions.ts';
@@ -41,6 +42,7 @@ interface Steps {
 export async function replay(
 	iterator: Generator<WorkflowInstruction, unknown, WorkflowCompletionAny>,
 	steps: Steps,
+	cursor?: Cursor,
 ): Promise<Turn> {
 	/** Walk one sequential branch. Root positions retain the existing stored path format. */
 	async function walk(
@@ -49,15 +51,22 @@ export async function replay(
 	): Promise<Turn> {
 		let resume: WorkflowCompletionAny | undefined;
 		// The authored position forms part of the saved instruction path. Reordering changes replay identity.
+		const root = parent === undefined ? cursor : undefined;
+		let waiting = root?.command;
 		let index = 0;
-		const keys = new Set<string>();
+		if (waiting && root) index = root.roots.size - 1;
+		const keys = root?.keys ?? new Set<string>();
 		try {
 			for (;;) {
 				if (resume?.type === 'fault') throw new FaultError(resume.fault);
 				if (resume?.type === 'cancelled') throw new CancelledError(resume.reason);
 				// Resume authored code only with the recorded completion for its prior request.
 				// The generator may calculate local values, then yields the next operation to save.
-				const next = resume === undefined ? program.next() : program.next(resume);
+				// A parked yield has already called next(). Revisit its instruction to
+				// retrieve the answer before sending anything into the generator.
+				let next: IteratorResult<WorkflowInstruction, unknown>;
+				if (waiting) next = { done: false, value: waiting };
+				else next = resume === undefined ? program.next() : program.next(resume);
 				if (next.done) {
 					if (parent !== undefined) {
 						await steps.verify(parent, index);
@@ -66,20 +75,24 @@ export async function replay(
 					return { done: true, value: next.value };
 				}
 				const command = next.value;
-				if (command.key !== undefined) {
+				if (!waiting && command.key !== undefined) {
 					if (keys.has(command.key)) throw new ExecutionError('duplicate_instruction');
 					keys.add(command.key);
 				}
+				waiting = undefined;
+				if (root) root.command = command;
 				const position = `${index++}:${command.key ?? ''}`;
 				const path = parent === undefined ? position : `${parent}/${position}`;
 				if (command.category === 'control') {
 					const saved = await steps.step(command, path, parent);
 					try {
-						const turn = await control(command, path, saved);
+						const turn = await control(command, path, saved, root);
 						if (!turn.done) return turn;
+						if (root) delete root.batch;
 						resume = { type: 'success', value: turn.value };
 					} catch (failure) {
 						if (terminal(failure)) throw failure;
+						if (root) delete root.batch;
 						resume = { type: 'failure', failure };
 					}
 				} else {
@@ -111,6 +124,7 @@ export async function replay(
 		command: WorkflowControlInstruction,
 		path: string,
 		saved?: WorkflowCompletionAny,
+		root?: Cursor,
 	): Promise<Turn> {
 		if (command.type === 'retry') {
 			for (let attempt = 1;; attempt++) {
@@ -175,36 +189,40 @@ export async function replay(
 			return { done: true, value: { key: first.key, value: first.value } };
 		}
 		const entries = command.type === 'map'
-			? command.entries.map((entry) => [entry.key, entry.operation] as const)
-			: Object.entries(command.operations);
+			? command.entries
+			: Object.entries(command.operations).map(([key, operation]) => ({ key, operation }));
 		const concurrency = command.concurrency ?? entries.length;
-		const values: unknown[] = [];
+		const batch: Batch = root?.batch ?? { path, active: [], next: 0, completed: new Set(), values: [] };
+		if (root) root.batch = batch;
+		// Unfinished branches get their turn before a new branch can start.
+		// Each completed branch frees a slot immediately. A skipped branch cannot
+		// move an answer ahead of another one because values retain input indices.
+		const previous = batch.active;
+		batch.active = [];
 		const pending: string[] = [];
-		let active = 0;
-		let queued = false;
-		// Visit each branch until its next saved wait. Unfinished branches consume the
-		// declared branch budget; replayed completed branches can make room immediately.
-		for (const [key, operation] of entries) {
-			if (active >= concurrency) {
-				queued = true;
-				continue;
-			}
+		let priority = 0;
+		while (batch.active.length < concurrency && (priority < previous.length || batch.next < entries.length)) {
+			const index = priority < previous.length ? previous[priority++]! : batch.next++;
+			const { key, operation } = entries[index]!;
 			try {
 				const turn = await branch(operation, path, key);
 				if (!turn.done) {
-					active++;
+					batch.active.push(index);
 					pending.push(...turn.pending);
-				} else values.push(command.failure === 'settle' ? result.ok(turn.value) : turn.value);
+					continue;
+				}
+				batch.values[index] = command.failure === 'settle' ? result.ok(turn.value) : turn.value;
 			} catch (failure) {
 				if (terminal(failure) || command.failure !== 'settle') throw failure;
-				values.push(result.fail(failure));
+				batch.values[index] = result.fail(failure);
 			}
+			if (root) batch.completed.add(path + '/' + encodeURIComponent(key));
 		}
-		if (pending.length || queued) return { done: false, pending };
-		return {
-			done: true,
-			value: command.type === 'map' ? values : Object.fromEntries(entries.map(([key], index) => [key, values[index]])),
-		};
+		if (pending.length) return { done: false, pending };
+		const value = command.type === 'map'
+			? batch.values
+			: Object.fromEntries(entries.map(({ key }, index) => [key, batch.values[index]]));
+		return { done: true, value };
 	}
 	return await walk(iterator);
 }
