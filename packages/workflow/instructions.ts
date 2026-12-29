@@ -318,7 +318,8 @@ export function continueRun<WorkflowInput>(
 	return operation(command);
 }
 
-/** Coordinate keyed child operations in parallel. */
+/** Coordinate keyed children. Direct local steps share the activation, up to
+ * the specified concurrency or the scope limit. Each step commits independently. */
 export function parallel<Values extends WorkflowOperations>(
 	operations: Values,
 	options?: WorkflowParallelOptions & Readonly<{ readonly failure?: 'fail-fast' }>,
@@ -373,7 +374,9 @@ export function race<Values extends WorkflowOperations>(
 	return operation(instruction);
 }
 
-/** Create and coordinate one bounded keyed operation for every input item. */
+/** Create a keyed operation for each input. Direct local steps overlap up to
+ * concurrency, including their checkpoint writes. Values keep input order.
+ * For example, yield* map(ids, id => step(Read, id), { key: String, concurrency: 2 }). */
 export function map<Item, Value, Failure>(
 	items: readonly Item[],
 	createOperation: (item: Item, index: number) => WorkflowOperation<Value, Failure>,

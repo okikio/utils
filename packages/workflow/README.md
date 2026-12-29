@@ -604,5 +604,28 @@ changing the meaning of a result. The stored answer survives worker replacement.
 If the process dies after the GET and before commit, another worker can repeat that GET.
 If only the commit reply is lost, the next activation checks for the saved answer first.
 An exception faults the run. Set an I/O timeout because a slow call occupies the worker.
-Use an activity for independent retries, placement, quotas, concurrency or side effects.
-Local steps in a saved map run serially. Keep large payloads outside workflow history.
+Use an activity for independent retries, placement, quotas or external writes.
+
+### Fetch two pages at a time
+
+Use direct steps in `map` or `parallel` to overlap bounded reads in one activation.
+
+```ts
+function* titles(urls: string[]) {
+  // Each URL must be unique in this small, trusted batch.
+  return yield* workflow.map(
+    urls,
+    (url) => workflow.step(Title, url),
+    { key: String, concurrency: 2 },
+  );
+}
+```
+
+A free slot takes the next URL as soon as its answer commits. The returned titles keep input
+order even if the second page finishes first. Each answer has its own checkpoint. A replacement
+worker reruns only unfinished reads. A fault stops new admissions and the worker joins the
+other active reads before leaving the group. Give each call a timeout.
+
+The bound is per group, per activation. Use explicit concurrency for parallel groups as well.
+Mixed operations, generator branches and races keep their existing scheduling rules.
+Keep large payloads outside workflow history.

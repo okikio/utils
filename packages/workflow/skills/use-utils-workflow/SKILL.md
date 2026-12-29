@@ -90,4 +90,6 @@ restart too. The worker can evict any generator, so never depend on its local st
 Use `yield* workflow.step(Title, url, { key: 'home' })` for a bounded, repeatable read.
 Supply `id`, `version`, input and result schemas, and `run` on Title. Require `workflow.steps`
 in the workflow policy. Test a restart just after a saved result and allow repeats before
-commit. Use an activity for quotas, independent retries and concurrent downloads.
+commit. For bounded reads, use `workflow.map(urls, url => workflow.step(Title, url), { key: String, concurrency: 2 })`
+on unique URLs. Each answer commits independently and results keep input order. Use an activity
+for quotas, worker placement and independent retries.
