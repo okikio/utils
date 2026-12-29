@@ -20,6 +20,19 @@ budgets. Store large page bodies separately. Timers, event delivery, detached ch
 cleanup registrations keep their own guarded writes. Remote effects still require receipts or a way to
 check the provider's outcome. No schema migration is needed for this change.
 
+## How a local read commits
+
+The worker releases the database connection before running the read. On return, a worker
+without compute ancestors can lock its live registration and the workflow run in one query.
+A worker with ancestors locks them from the root down first. Both paths recheck the claim
+against the database clock after acquiring the run lock.
+
+For a host without ancestors, the next query checks for a duplicate path, counts instructions
+and sums their bytes in one scan. Events and progress reports also count toward the limit.
+This query needs a fresh snapshot after the lock. Otherwise the budget could miss a sibling
+that committed while this worker waited. The worker records one answer per transaction.
+An interrupted batch can keep its completed pages without waiting for the slowest page.
+
 ## Save a job with a record
 
 If the worker can do all the work, just queue it. Open the store once at service

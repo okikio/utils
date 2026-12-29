@@ -12,7 +12,7 @@ import type {
 } from '@okikio/workflow';
 import { cleanups, history, jobs, maintenance, runs } from './statements/mod.ts';
 import * as continuation from './continuation.ts';
-import { exec, iso, on, one, rows, RunSchema, terminal } from './queries.ts';
+import { exec, iso, on, one, rows, RunSchema, type RunType, terminal } from './queries.ts';
 import { readRun, referenceOf } from './admission.ts';
 import { applyOutcome, exitRun, finishCleanup, recordOutcome, settleRun, startCleanup } from './finish.ts';
 import { saveInstruction } from './instructions.ts';
@@ -35,6 +35,11 @@ async function runRenew(session: StoreSession, claim: Claim): Promise<void> {
 	});
 }
 
+/** Keep the privately validated row only for this exact claim. Application
+ * code can change its activation object, so it must never supply the policy
+ * used to authorize the next checkpoint. The weak key ends reuse on handoff. */
+const snapshots = new WeakMap<Claim, RunType>();
+
 /**
  * Return a completed step during replay, or save its requested work and waiting state together.
  * A job cannot become visible without its instruction. A worker result cannot be lost to a later waiting update.
@@ -47,7 +52,33 @@ async function runInstruction(
 	options = { park: true },
 ): Promise<OutcomeType | undefined> {
 	return await session.transaction(async (transaction) => {
-		const { run } = await session.guard(transaction, activation.claim, true);
+		// The permission token must have been issued by this exact store view.
+		// Keep all other command kinds on their existing admission path.
+		const claim = activation.claim;
+		const snapshot = session.claims.has(claim) ? snapshots.get(claim) : undefined;
+		if (snapshot && (intent.type === 'step' || intent.type === 'control')) {
+			const host = { id: claim.hostId, generation: claim.hostGeneration };
+			const locked = await one(transaction, runs.lockLocal(session.namespace, claim.runId, host));
+			if (locked) {
+				const run = snapshot;
+				if (locked.epoch !== claim.epoch || locked.policyhash !== run.policyhash) {
+					throw new ExecutionError('stale_claim');
+				}
+				// Start a fresh snapshot AFTER acquiring the lock. This must see all writes
+				// that finished while this transaction waited for the previous checkpoint.
+				const state = await one(
+					transaction,
+					history.checkpoint(session.namespace, run.id, intent.path, {
+						generation: claim.generation,
+						host: claim.hostId,
+						hostGeneration: claim.hostGeneration,
+					}),
+				);
+				if (!state?.valid) throw new ExecutionError('stale_claim');
+				return await saveInstruction(session.scope, transaction, run, intent, options, state.found ? undefined : state);
+			}
+		}
+		const { run } = await session.guard(transaction, claim, true);
 		return await saveInstruction(session.scope, transaction, run, intent, options);
 	});
 }
@@ -55,8 +86,10 @@ async function runInstruction(
 /** Keep the run lock only for the read. User code and codecs run after the transaction returns. */
 async function readSteps(session: StoreSession, activation: ActivationType): Promise<readonly SavedStep[]> {
 	return await session.transaction(async (transaction) => {
-		const { run } = await session.guard(transaction, activation.claim, true);
+		const claim = activation.claim;
+		const { run } = await session.guard(transaction, claim, true);
 		const entries = await rows(transaction, history.steps(session.namespace, run.id));
+		if (claim.jobId === claim.runId) snapshots.set(claim, run);
 		return entries.map((entry) => ({
 			...entry,
 			outcome: entry.outcome === null ? null : OutcomeSchema.parse(entry.outcome),

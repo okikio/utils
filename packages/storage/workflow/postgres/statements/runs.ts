@@ -9,6 +9,7 @@
 import * as sql from '@okikio/sql/postgres';
 import { fn, json, types } from '@okikio/sql/postgres';
 import { hosts, runs, terminal } from '../schema/mod.ts';
+import { guard } from './hosts.ts';
 import { after, clock, policyFilter } from './shared.ts';
 
 const r = runs.c;
@@ -31,6 +32,16 @@ export function remember(namespace: string, id: string, fingerprint: string, val
 /** The run with this ID in the namespace. */
 function owned(namespace: string, id: string): sql.Expr<boolean, typeof runs.key> {
 	return sql.and(r.namespace.eq(namespace), r.id.eq(id));
+}
+
+/** The host must pass the locking subquery before the outer row can be
+ * locked. A compute path requires the ordinary ancestor-first guard instead.
+ * Check lease expiry in a fresh statement after waiting for these locks. */
+export function lockLocal(namespace: string, id: string, host: { id: string; generation: number }) {
+	return sql.select({ epoch: r.epoch, policyhash: r.policyhash }).from(runs).where(
+		owned(namespace, id),
+		sql.exists(guard(namespace, host, 'share', true)),
+	).for();
 }
 
 /** Every column of a run. */
