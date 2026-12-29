@@ -107,6 +107,52 @@ function localProgram(origin: string) {
 	});
 }
 
+/**
+ * Time local instruction calls only in the diagnostic run. A pair of pages
+ * can be committing together. Start the clock on the first entry and stop
+ * when the last writer returns so their shared wall time counts once.
+ */
+class Checkpoints {
+	first = 0;
+	last = 0;
+	active = 0;
+	start = 0;
+	elapsed = 0;
+	count = 0;
+
+	/** Wrap this benchmark's store before starting its one worker. */
+	constructor(store: storage.JobStore) {
+		const write = store.instruction;
+		store.instruction = async (...args) => {
+			if (this.active++ === 0) this.start = performance.now();
+			if (this.count++ === 0) this.first = this.start;
+			try {
+				return await write.apply(store, args);
+			} finally {
+				if (--this.active === 0) {
+					this.last = performance.now();
+					this.elapsed += this.last - this.start;
+				}
+			}
+		};
+	}
+
+	/** Jobs run one after the other. Reset only after the client observes completion. */
+	report(submitted: number) {
+		const end = performance.now();
+		const result = {
+			checkpoints: this.count,
+			beforeMs: this.first - submitted,
+			writingMs: this.elapsed,
+			betweenMs: this.last - this.first - this.elapsed,
+			afterMs: end - this.last,
+		};
+		this.count = 0;
+		this.elapsed = 0;
+		return result;
+	}
+}
+
 /** Keep worker setup, migrations and pool teardown outside observation. */
 export async function utils(
 	url: string,
@@ -128,6 +174,8 @@ export async function utils(
 	resources.defer(() => database.end());
 	await storage.migrate({ database });
 	const store = resources.use(storage.open({ database, namespace: crypto.randomUUID() }));
+	let checkpoints: Checkpoints | undefined;
+	if (profile && adapter === 'local') checkpoints = new Checkpoints(store);
 	const client = store.jobs(Policy);
 	const reader = activity.handler(Read, (ctx) => visit(origin, ctx.input.mode, ctx.input.id));
 	resources.use(
@@ -146,9 +194,10 @@ export async function utils(
 	);
 	return async function run(mode: Workload) {
 		statements = 0;
+		const submitted = profile ? performance.now() : 0;
 		const ref = await client.submit(Job, mode, { scope: 'profile', key: crypto.randomUUID() });
 		const results = await client.wait(Job, ref, { signal: AbortSignal.timeout(60000), intervalMs: 10 });
-		if (profile) console.error({ mode, adapter, statements });
+		if (profile) console.error({ mode, adapter, statements, ...checkpoints?.report(submitted) });
 		return results;
 	};
 }
