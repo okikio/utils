@@ -8,3 +8,23 @@ Portable workflow storage contracts. Select /postgres for the SQL implementation
 
 - [`ClientStore`](overview.md#clientstore)
 - [`ExecutionStore`](overview.md#executionstore)
+
+### `SavedStep`
+
+```ts
+interface SavedStep {
+  readonly path: string;
+  readonly parent: string | null;
+  readonly fingerprint: string;
+  readonly type: string;
+  readonly outcome: OutcomeType | null;
+}
+```
+
+A single immutable step identity and its answer at the start of one activation.
+
+- `path` — Stable instruction path including the ordinal and the optional key.
+- `parent` — Enclosing branch path, or null at the root of the workflow.
+- `fingerprint` — Digest of the recorded request. A mismatch stops replay before publication.
+- `type` — Recorded operation kind, such as activity or child-workflow.
+- `outcome` — Recorded answer, or null if the operation has no answer in this snapshot.
