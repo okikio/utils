@@ -85,7 +85,7 @@ const workflows = {
 	'Clients and serving': page('serving', 'client', 'serve', 'serving'),
 	'Saved state and execution policies': page('state', 'execution', 'identity', 'policies'),
 	'Persistence and continuation': page('continuation', 'persistence'),
-	'Steps and event waits': page('steps', 'instructions', 'trigger', 'events'),
+	'Steps and event waits': page('steps', 'step', 'instructions', 'trigger', 'events'),
 	'Outcomes and errors': page('errors', 'outcomes', 'errors'),
 	'Defining and running workflows': page(
 		'running',

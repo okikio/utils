@@ -233,10 +233,12 @@ export type {
 	HistoryOptions,
 	HistorySnapshotType,
 	HistoryValueType,
+	LocalStep,
 	MemoryDispatchOptions,
 	MemoryHistory,
 	Scheduler,
 	SchedulerOptions,
+	StepCommand,
 	WorkflowAnnotations,
 	WorkflowCancelled,
 	WorkflowCatalog,
@@ -341,6 +343,7 @@ export type { DurationWaitType, EventResult, EventWaitType, UntilWaitType, Workf
 
 export type { ProgressType } from './execution.ts';
 
+export { step } from './step.ts';
 export { events } from './events.ts';
 export type { EventInbox } from './events.ts';
 

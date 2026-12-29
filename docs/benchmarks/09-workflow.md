@@ -28,7 +28,7 @@ a cached cursor against a snapshot. A large speedup here can coexist with a smal
 ## Compare complete jobs on PostgreSQL
 
 Run from the prepared checkout with Node 26. Keep DBOS in the disposable workspace. The SDK is
-only used by this comparison. Use the same database server for all three modes.
+only used by this comparison. Use the same database server for all four modes.
 
 ```sh
 mkdir -p .tmp/live
@@ -46,7 +46,7 @@ found in responses, skips duplicates and cycles, and keeps at most two requests 
 has a title and about 8 KiB of text. Both return titles in discovery order. The site is a fixture for
 Utils, independent of the deployed crawler.
 
-The task rotates through all six adapter orders for each workload. Each fresh process runs two jobs.
+The task rotates through eight balanced adapter orders for each workload. Each fresh process runs two jobs.
 The report verifies every title and operation count outside timing and takes the median of the second
 jobs. Raw JSON lines include first jobs too. The timer starts before submission and ends after the
 result returns. Worker startup and migration are excluded. CPU includes the local HTTP server and the
@@ -55,9 +55,12 @@ Node client, excluding PostgreSQL. RSS is a process snapshot after a job, not a 
 - `cold` rebuilds on each advance. `live` retains at most one parked root per worker. Both use
   `workflow.serve`, independently leased activities, two activity slots, notifications and a 10 ms
   polling fallback. The client waits for completion with a 10 ms observation interval.
+- `local` runs `workflow.step` inside a PostgreSQL activation. It saves each read before
+  continuing and never leases an activity. The local map visits its pages serially. DBOS uses
+  Promise.all within a batch, so use the sequential workload to remove that scheduling difference.
 - `dbos` uses [DBOS.runStep](https://docs.dbos.dev/typescript/reference/workflows-steps) inside a
   registered workflow. These steps run locally. This compares application completion times with
-  different delivery guarantees. Only the comparison between the two Utils modes isolates reuse.
+  different delivery guarantees. Only the comparison between cold and live isolates reuse.
 
 For a separate SQL profile, run the following with the test URL set. The Postgres.js debug hook counts
 client statements including transaction control, background work and polling during each job. The count
@@ -66,6 +69,7 @@ can vary across runs. It cannot tell you the number of network round trips.
 ```sh
 node bench/workflow/comparison/run.ts cold crawl --statements
 node bench/workflow/comparison/run.ts live crawl --statements
+node bench/workflow/comparison/run.ts local crawl --statements
 ```
 
 ## Decide whether to move a scan to a worker
@@ -87,24 +91,30 @@ experiment cannot measure HTML parsing, page fetches or workflow latency.
 ## Local results
 
 Apple M1 Pro, Node 26.15.1, PostgreSQL 17.9 on loopback, DBOS SDK 5.9.0.
-The [worker implementation](https://github.com/okikio/utils/pull/195) uses the same PostgreSQL schema in both modes. All 72 jobs returned the expected titles
-with one handler call per item. For each mode, take the second job from each of six processes and report their median.
+All 128 jobs returned the expected titles with one handler call per item.
+Each row reports the second job from each of eight fresh processes.
 
 | Workload | Mode | Generator starts | Wall ms (range) | Node CPU ms | RSS MiB |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 32 sequential operations | Rebuild | 33 | 632.5 (615.0–672.2) | 471.7 | 170.0 |
-| 32 sequential operations | Resume | 1 | 466.2 (445.9–513.2) | 418.8 | 151.0 |
-| 32 sequential operations | DBOS local steps | 1 | 13.7 (13.5–14.6) | 10.4 | 132.6 |
-| 25 HTTP pages | Rebuild | 14 | 362.4 (347.0–375.5) | 293.7 | 159.6 |
-| 25 HTTP pages | Resume | 1 | 354.1 (332.1–386.7) | 277.9 | 158.8 |
-| 25 HTTP pages | DBOS local steps | 1 | 18.9 (17.6–19.9) | 24.1 | 149.0 |
+| 32 sequential operations | Rebuild | 33 | 505.5 (488.5–542.5) | 438.7 | 152.4 |
+| 32 sequential operations | Resume | 1 | 407.1 (389.8–471.5) | 356.7 | 149.1 |
+| 32 sequential operations | Utils local steps | 1 | 78.2 (67.2–89.5) | 71.4 | 137.4 |
+| 32 sequential operations | DBOS local steps | 1 | 13.9 (13.0–14.9) | 9.9 | 131.5 |
+| 25 HTTP pages | Rebuild | 14 | 408.1 (372.8–421.5) | 317.3 | 160.2 |
+| 25 HTTP pages | Resume | 1 | 368.5 (352.0–377.1) | 284.5 | 159.3 |
+| 25 HTTP pages | Utils local steps | 1 | 111.0 (108.5–120.2) | 95.3 | 152.7 |
+| 25 HTTP pages | DBOS local steps | 1 | 18.9 (17.1–20.0) | 23.3 | 148.8 |
 
-Sequential jobs took about 26% less elapsed time with reuse. Crawl samples overlap. A previous run
-measured 355.3 ms rebuilding and 356.3 ms resuming, so do not assume a crawl speedup.
-A separate instrumented run counted 2,468–2,585 Utils client statements per crawl and 4,776–4,808
-per chain across both modes. The main remaining question is how much of that work a local durable
-operation can avoid when it does not need an independent lease. Replacing the delivery contract
-for browser launches or externally visible writes would require separate recovery tests.
+Automatic resume eliminated repeated root starts on both workloads. The crawler ranges overlap.
+Local steps reduced the time spent scheduling each page, though DBOS still finished sooner.
+A separate instrumented second job counted 4,251 client statements for a rebuilt chain, 3,579
+with resume and 521 with local steps. The corresponding crawl counts were 2,595, 2,604 and 672.
+A local step still needs a claim check, history accounting and a guarded transaction per answer.
+These counts include polling. They do not isolate server CPU or network cost.
+
+Choose local steps for bounded repeatable work. Keep independently leased activities when a
+browser, a remote worker, a retry policy or a resource quota must outlive the current activation.
+A local callback that performs an external write can repeat that write after a crash.
 
 The isolated interpreter showed a larger difference. Mitata mean times for all turns combined were
 940 µs rebuilding and 73 µs resuming at 32 steps. At 128 steps those times were 14,351 µs and 278 µs.

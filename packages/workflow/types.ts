@@ -86,6 +86,8 @@ export type {
 	DurationWaitType,
 	EventResult,
 	EventWaitType,
+	LocalStep,
+	StepCommand,
 	UntilWaitType,
 	WorkflowCancelled,
 	WorkflowCommand,

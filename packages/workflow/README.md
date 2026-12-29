@@ -569,3 +569,40 @@ one parked generator per activation slot. Use `resume: 'replay'` in `workflow.se
 waits or large local variables when releasing memory matters more than repeating computation.
 The worker rechecks the saved history under a new claim and can always recover from PostgreSQL
 after eviction or restart. Keep the generator deterministic and put I/O in activities.
+
+## Save a short read without queueing a job
+
+For a small, repeatable read, use `yield* workflow.step` inside a workflow handler. The
+worker runs it in its activation slot and commits the answer before the next yield.
+Declare `'workflow.steps'` in the workflow policy's `requires` list and use a PostgreSQL
+worker that supports it. The in-memory scheduler can also run the same operation.
+
+```ts
+import * as workflow from '@okikio/workflow';
+import * as schema from '@okikio/schema';
+
+const Title = {
+  id: 'page.title',
+  version: '1',
+  input: schema.string(),
+  result: schema.string(),
+  async run(url: string) {
+    // In this example the application supplies a trusted fixture URL.
+    const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
+    if (!response.ok) throw new Error('Page unavailable');
+    return (await response.text()).match(/<title>(.*?)<\/title>/iu)?.[1] ?? '';
+  },
+};
+
+function* readTitle() {
+  return yield* workflow.step(Title, 'https://example.org/', { key: 'home' });
+}
+```
+
+Recovery checks the path, key, definition version and input. Change the version when
+changing the meaning of a result. The stored answer survives worker replacement.
+If the process dies after the GET and before commit, another worker can repeat that GET.
+If only the commit reply is lost, the next activation checks for the saved answer first.
+An exception faults the run. Set an I/O timeout because a slow call occupies the worker.
+Use an activity for independent retries, placement, quotas, concurrency or side effects.
+Local steps in a saved map run serially. Keep large payloads outside workflow history.

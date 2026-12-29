@@ -28,13 +28,13 @@ for (const line of (await readFile(argv[2]!, 'utf8')).trim().split('\n')) {
 	strictEqual(row.calls, expected.length);
 	samples.push(row);
 }
-strictEqual(samples.length, 72);
+strictEqual(samples.length, 128);
 for (const mode of ['chain', 'crawl']) {
-	for (const adapter of ['cold', 'live', 'dbos']) {
+	for (const adapter of ['cold', 'live', 'local', 'dbos']) {
 		const group = samples.filter((sample) => sample.mode === mode && sample.adapter === adapter);
-		strictEqual(group.filter((sample) => sample.phase === 'first').length, 6);
+		strictEqual(group.filter((sample) => sample.phase === 'first').length, 8);
 		const rows = group.filter((sample) => sample.phase === 'repeat');
-		strictEqual(rows.length, 6);
+		strictEqual(rows.length, 8);
 		console.log({
 			mode,
 			adapter,

@@ -221,6 +221,18 @@ declare function sleepUntil(
 
 Wait until a pinned absolute UTC instant.
 
+### `step`
+
+```ts
+declare function step<Input, Value>(
+  definition: LocalStep<Input, Value>,
+  input: NoInfer<Input>,
+  options?: WorkflowCommandOptions,
+): WorkflowOperation<Value>;
+```
+
+Request a short, repeatable calculation or read. For example, yield* step(Title, url). On PostgreSQL declare workflow.steps in the workflow policy. The callback runs outside the store lock. Its result commits before the generator continues. A crash before commit can repeat the call. Use bounded I/O and JSON values with validation-only schemas. Use an activity for retries, placement, external writes or independent resource limits.
+
 ### `wait`
 
 Wait for an event or a timer with `yield*`. Event waits return received data or a timeout. Timer waits return the instant supplied by the timer host. A saved timer returns its stored deadline, even if a replacement resumes it later.

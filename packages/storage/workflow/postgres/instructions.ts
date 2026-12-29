@@ -30,7 +30,8 @@ export async function saveInstruction(
 	);
 	const count = (await one(transaction, history.count(store.namespace, run.id)))!.count;
 	if (rule && count >= rule.maxInstructions) throw new ExecutionError('instruction_limit');
-	let bytes = new TextEncoder().encode(JSON.stringify(intent)).byteLength;
+	// The answer is counted once below as the persisted outcome.
+	let bytes = new TextEncoder().encode(JSON.stringify({ ...intent, answer: undefined })).byteLength;
 	const used = (await one(transaction, shared.history(store.namespace, run.id)))!.bytes;
 	if (used + bytes > run.policy.limits.historyBytes) throw new ExecutionError('history_limit');
 	// A sleep's due time comes from the database clock; other timers carry a saved ISO time.
@@ -38,7 +39,15 @@ export async function saveInstruction(
 	let job: string | null = null;
 	let child: string | null = null;
 	let outcome: OutcomeType | null = null;
-	if (intent.type === 'defer') {
+	if (intent.type === 'step') {
+		if (!rule?.requires.includes('workflow.steps') || !intent.answer || !intent.input) {
+			throw new ExecutionError('step_binding');
+		}
+		encode(decode(intent.input), run.policy.limits.inputBytes);
+		outcome = OutcomeSchema.parse(intent.answer);
+		if (outcome.type === 'success') encode(decode(outcome.value), run.policy.limits.resultBytes);
+		else if (outcome.type !== 'fault') throw new ExecutionError('step_binding');
+	} else if (intent.type === 'defer') {
 		if (!intent.cleanup || !['activity', 'child-workflow'].includes(intent.cleanup.type)) {
 			throw new ExecutionError('cleanup_binding');
 		}

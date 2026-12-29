@@ -430,7 +430,9 @@ A worker keeps the root generator only after the store commits its wait. It rele
 On the next claim it reads the saved steps and checks the worker registration, consecutive claim generation,
 repair epoch, policy, input, placement, implementation and saved instruction identities. It can then deliver
 the saved answer directly to the suspended yield. A root map or parallel group rebuilds only its active branches and fills open slots. It keeps completed
-answers in input order. Nested branches still replay from the snapshot. Older completed rounds no
+answers in input order. Nested branches still replay from the snapshot. If a parallel branch is a generator object,
+the worker reconstructs the parent on the next claim. That object has already advanced
+and cannot restart at its first yield. Older completed rounds no
 longer run their generator code or result codecs. The snapshot still reads the full history.
 
 Eviction, a worker handoff, repair or restart uses ordinary replay. The oldest parked entry leaves first.
@@ -442,3 +444,13 @@ no permission to publish. The store must check the new claim at commit even on a
 Stores must advertise `workflow.resume` only if they provide `readSteps` and `publish`,
 keep completed answers immutable within an epoch and increment the claim generation on every advance.
 Other stores without the snapshot hooks continue to rebuild.
+
+## Keep a small operation on the worker
+
+[Define a local step](../../packages/workflow/README.md#save-a-short-read-without-queueing-a-job)
+when the work is short and safe to repeat. Add `workflow.steps` to the workflow's required
+capabilities. The worker checks history before calling the operation. It runs the callback
+outside the database transaction, then saves the validated answer under the current claim.
+A stale claim cannot publish. A crash in that gap can repeat the callback. After commit,
+a replacement generator sees the saved result even if the original process never resumed.
+Use a queue when another host needs to own the work or when waiting should free the slot.

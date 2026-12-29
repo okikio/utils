@@ -119,6 +119,10 @@ function describeInstructionPayload(instruction: WorkflowInstruction): WorkflowD
 		}, 'retry instruction');
 	}
 
+	if (instruction.type === 'step') {
+		const { id, version } = instruction.step;
+		return durable.snapshot({ id, version, input: instruction.input }, 'local step');
+	}
 	if (instruction.type === 'activity') {
 		return durable.snapshot({
 			activity: { id: instruction.activity.id, version: instruction.activity.version },

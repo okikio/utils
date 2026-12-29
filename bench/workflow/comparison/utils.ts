@@ -49,7 +49,7 @@ const Policy = workflow.PolicySchema.parse({
 		recovery: 'retry',
 		requires: [],
 	}],
-	workflows: [{ definition: Job, maxInstructions: 100, requires: ['workflow.controls'] }],
+	workflows: [{ definition: Job, maxInstructions: 100, requires: ['workflow.controls', 'workflow.steps'] }],
 	successors: [],
 	finalizers: [],
 	retention: { dedupeMs: 3600000, resultsMs: 3600000, auditMs: 3600000 },
@@ -73,8 +73,47 @@ const Program = workflow.handler(Job, function* (ctx) {
 	return next.value;
 });
 
+/** Reuse the same frontier, page parser and batch sizes. Saved local steps
+ * occupy the activation slot and currently run serially within a map. */
+function localProgram(origin: string) {
+	const Visit = {
+		id: 'compare.visit',
+		version: '1',
+		input: schema.object({ mode: ModeSchema, id: schema.number() }),
+		result: schema.object({ id: schema.number(), title: schema.string(), links: schema.array(schema.number()) }),
+		run(input: { mode: Workload; id: number }) {
+			return visit(origin, input.mode, input.id);
+		},
+	};
+	return workflow.handler(Job, function* (ctx) {
+		const work = plan(ctx.input);
+		let next = work.next();
+		while (!next.done) {
+			let pages: Page[];
+			if (ctx.input === 'chain') {
+				const id = next.value[0]!;
+				pages = [yield* workflow.step(Visit, { mode: 'chain', id }, { key: String(id) })];
+			} else {
+				pages = [
+					...yield* workflow.map(next.value, (id) => workflow.step(Visit, { mode: 'crawl', id }), {
+						key: String,
+						concurrency: 2,
+					}),
+				];
+			}
+			next = work.next(pages);
+		}
+		return next.value;
+	});
+}
+
 /** Keep worker setup, migrations and pool teardown outside observation. */
-export async function utils(url: string, origin: string, resume: 'auto' | 'replay', resources: AsyncDisposableStack) {
+export async function utils(
+	url: string,
+	origin: string,
+	adapter: 'cold' | 'live' | 'local',
+	resources: AsyncDisposableStack,
+) {
 	const profile = argv.includes('--statements');
 	let statements = 0;
 	const database = postgres(url, {
@@ -97,9 +136,9 @@ export async function utils(url: string, origin: string, resume: 'auto' | 'repla
 			engine: Local,
 			hostId: 'compare',
 			policies: [Policy],
-			workflows: [Program],
+			workflows: [adapter === 'local' ? localProgram(origin) : Program],
 			activities: [reader],
-			resume,
+			resume: adapter === 'cold' ? 'replay' : 'auto',
 			pollIntervalMs: 10,
 			capacity: { activations: 1, activities: 2, finalizers: 1, control: 1 },
 			shutdown: new AbortController().signal,
@@ -109,7 +148,7 @@ export async function utils(url: string, origin: string, resume: 'auto' | 'repla
 		statements = 0;
 		const ref = await client.submit(Job, mode, { scope: 'profile', key: crypto.randomUUID() });
 		const results = await client.wait(Job, ref, { signal: AbortSignal.timeout(60000), intervalMs: 10 });
-		if (profile) console.error({ mode, resume, statements });
+		if (profile) console.error({ mode, adapter, statements });
 		return results;
 	};
 }

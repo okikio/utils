@@ -1,4 +1,5 @@
 /** The workflow interpreter: it drives a workflow program and runs retry, map, race and parallel instructions. @module */
+import { perform } from './step.ts';
 import * as codec from '@okikio/schema/codec';
 import { TriggerEffect, TriggerSchema } from './trigger.ts';
 import * as contextCore from '@okikio/context';
@@ -155,6 +156,7 @@ export function scheduler(input: SchedulerOptions = {}): Scheduler {
 					if (instruction.type === 'defer') return success(undefined);
 					if (instruction.type === 'continue') throw new ContinueAsNewError(instruction.input);
 					try {
+						if (instruction.type === 'step') return success((await perform(instruction)).value);
 						if (instruction.type === 'activity') {
 							// Admission requirements run before provider placement. This prevents an
 							// unauthorized request from consuming engine capacity. Target-bearing
