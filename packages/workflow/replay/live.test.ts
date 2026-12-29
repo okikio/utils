@@ -1,7 +1,7 @@
 /** A slow first page must not stop later pages from using free slots. */
 import { it } from 'node:test';
 import { expect } from '@std/expect';
-import { map, sleep } from '../instructions.ts';
+import { map, parallel, sleep } from '../instructions.ts';
 import type { WorkflowCompletionAny, WorkflowInstruction } from '../types.ts';
 import { replay } from './rebuild.ts';
 import type { Cursor } from './live.ts';
@@ -43,4 +43,25 @@ it('admits a new page per completion without revisiting finished branches and re
 		else if (!turn.done) expect(turn.pending).toHaveLength(Math.min(16, pages.length - done.size));
 		else throw new Error('Returned before the oldest request completed.');
 	}
+});
+
+it('rebuilds a suspended parallel group containing a single-use generator', async () => {
+	function* child() {
+		return yield* sleep('PT1S');
+	}
+	function* parent() {
+		return yield* parallel({ child: child() });
+	}
+	const cursor: Cursor = { iterator: parent(), roots: new Map(), keys: new Set() };
+	const turn = await replay(cursor.iterator, {
+		async step() {
+			return undefined;
+		},
+		async verify() {},
+		async choose(_path, key) {
+			return key;
+		},
+	}, cursor);
+	expect(turn.done).toBe(false);
+	expect(cursor.rebuild).toBe(true);
 });

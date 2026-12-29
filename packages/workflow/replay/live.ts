@@ -9,6 +9,8 @@ export interface Cursor {
 	readonly keys: Set<string>;
 	readonly roots: Map<string, string>;
 	command?: WorkflowInstruction;
+	/** A custom branch may already be exhausted. Replay the parent to construct it again. */
+	rebuild?: boolean;
 	batch?: Batch;
 }
 
@@ -95,6 +97,7 @@ export class LiveRuns implements AsyncDisposable {
 		cursor: Cursor,
 		lifetime: AsyncDisposableStack,
 	): Promise<void> {
+		if (cursor.rebuild) return;
 		const id = activation.ref.id;
 		const prior = this.#waiting.get(id);
 		if (prior && prior.claim.generation >= activation.claim.generation) return;
