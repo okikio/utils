@@ -8,7 +8,8 @@ import * as sql from '@okikio/sql/postgres';
 import { fn, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { events, instructions, jobs, progress, runs } from '../schema/mod.ts';
-import { clock, keyed } from './shared.ts';
+import { activation } from './runs.ts';
+import { clock, keyed, reportedBytes } from './shared.ts';
 
 const i = instructions.c;
 const e = events.c;
@@ -38,6 +39,23 @@ export function race(namespace: string, run: string, path: string) {
 export function count(namespace: string, run: string, parent?: string | null) {
 	const nested = parent === undefined ? [] : [parent === null ? i.parent.isNull() : i.parent.eq(parent)];
 	return sql.select({ count: fn.count() }).from(instructions).where(...step(namespace, run), ...nested);
+}
+
+/** Read under the run lock so concurrently completed siblings share one
+ * authoritative budget. A duplicate takes the existing answer path. */
+export function checkpoint(
+	namespace: string,
+	run: string,
+	path: string,
+	claim: { generation: number; host: string; hostGeneration: number },
+) {
+	return sql.select({
+		valid: sql.exists(activation(namespace, run, claim)),
+		// One pass over this run's instructions, including the empty first checkpoint.
+		found: fn.count(i.path.eq(path)).gt(0),
+		count: fn.count(),
+		bytes: sql.add(sql.coalesce(fn.sum(i.bytes), 0), reportedBytes(namespace, run)),
+	}).from(instructions).where(...step(namespace, run));
 }
 
 /** Save a requested instruction, with its result when it already has one. */

@@ -1,3 +1,4 @@
+import { toQuery } from '@okikio/sql/postgres';
 import * as telemetry from '@okikio/telemetry/instrument';
 import * as codec from '@okikio/schema/codec';
 import { ExecutionError, placement } from '@okikio/workflow';
@@ -28,6 +29,7 @@ import { type FairnessOptionsType, type Receipt, type ReceiptType, type WriteOpt
 import {
 	exec,
 	type GuardType,
+	on,
 	one,
 	RunSchema,
 	type RunType,
@@ -47,6 +49,10 @@ import {
 } from './admission.ts';
 import { exitRun } from './finish.ts';
 import { type CandidateType } from './claim.ts';
+
+// Only the SQL and its constant timeout values are shared. Each connection
+// still runs this statement inside every transaction before taking a lock.
+const timeouts = toQuery(shared.limits());
 
 /** One private authority for database access, issued claims and transaction guards. */
 class StoreSession {
@@ -103,7 +109,7 @@ class StoreSession {
 		this.assert();
 		return transact(this.database, mode, async (transaction) => {
 			// Locks and transactions are bounded even if a caller waits inside its callback.
-			await exec(transaction, shared.limits());
+			await on(transaction).run(timeouts);
 			return await callback(transaction);
 		});
 	}

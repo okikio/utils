@@ -1,6 +1,6 @@
 /** Measure a finite workload in a fresh Node process. Inspect returned titles separately. @module */
 import { argv, cpuUsage, env, memoryUsage } from 'node:process';
-import { counts, site } from './site.ts';
+import { beginSample, counts, site } from './site.ts';
 import { dbos } from './dbos.ts';
 import { utils } from './utils.ts';
 
@@ -19,6 +19,7 @@ const run = adapter === 'dbos'
 	? await dbos(url, server.origin, resources)
 	: await utils(url, server.origin, adapter, resources);
 for (const phase of ['first', 'repeat']) {
+	beginSample();
 	const before = counts();
 	const cpu = cpuUsage();
 	const start = performance.now();
@@ -33,6 +34,7 @@ for (const phase of ['first', 'repeat']) {
 			phase,
 			starts: after.starts - before.starts,
 			calls: after.calls - before.calls,
+			peak: after.peak,
 			ms,
 			cpuMs: (used.user + used.system) / 1000,
 			rss: memoryUsage.rss(),

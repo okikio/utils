@@ -17,8 +17,9 @@ export async function saveInstruction(
 	run: RunType,
 	intent: IntentType,
 	options: { readonly park: boolean },
+	budget?: { readonly count: number; readonly bytes: number },
 ): Promise<OutcomeType | undefined> {
-	const found = await one(transaction, history.instruction(store.namespace, run.id, intent.path));
+	const found = budget ? undefined : await one(transaction, history.instruction(store.namespace, run.id, intent.path));
 	if (found) {
 		if (found.fingerprint !== intent.fingerprint) throw new ExecutionError('replay_conflict');
 		if (found.outcome !== null) return OutcomeSchema.parse(found.outcome);
@@ -28,11 +29,11 @@ export async function saveInstruction(
 	const rule = run.policy.workflows.find((entry) =>
 		address(entry.definition) === address(referenceOf(store, run).definition)
 	);
-	const count = (await one(transaction, history.count(store.namespace, run.id)))!.count;
+	const count = budget?.count ?? (await one(transaction, history.count(store.namespace, run.id)))!.count;
 	if (rule && count >= rule.maxInstructions) throw new ExecutionError('instruction_limit');
 	// The answer is counted once below as the persisted outcome.
 	let bytes = new TextEncoder().encode(JSON.stringify({ ...intent, answer: undefined })).byteLength;
-	const used = (await one(transaction, shared.history(store.namespace, run.id)))!.bytes;
+	const used = budget?.bytes ?? (await one(transaction, shared.history(store.namespace, run.id)))!.bytes;
 	if (used + bytes > run.policy.limits.historyBytes) throw new ExecutionError('history_limit');
 	// A sleep's due time comes from the database clock; other timers carry a saved ISO time.
 	const due = intent.type === 'sleep' ? iso((await one(transaction, shared.later(intent.delay!)))!.at) : intent.due;

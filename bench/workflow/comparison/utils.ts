@@ -74,7 +74,7 @@ const Program = workflow.handler(Job, function* (ctx) {
 });
 
 /** Reuse the same frontier, page parser and batch sizes. Saved local steps
- * occupy the activation slot and currently run serially within a map. */
+ * share the activation and allow two reads in flight, matching the DBOS page batches. */
 function localProgram(origin: string) {
 	const Visit = {
 		id: 'compare.visit',

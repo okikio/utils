@@ -64,16 +64,25 @@ export function named(name: string, key: bigint): sql.Statement<{ locked: undefi
 	return sql.select({ locked: lock(hash(name, key)) });
 }
 
+/** Sum one source separately. Joining these tables would count each instruction
+ * once per matching event or progress report. */
+function total(table: typeof instructions | typeof events | typeof progress, namespace: string, run: string) {
+	return sql.aggregate(
+		sql.select({ bytes: sql.coalesce(fn.sum(table.c.bytes), 0) }).from(table).where(
+			table.c.namespace.eq(namespace),
+			table.c.run.eq(run),
+		),
+	);
+}
+
+/** Add the two history sources that are independent of the instruction scan. */
+export function reportedBytes(namespace: string, run: string) {
+	return sql.add(total(events, namespace, run), total(progress, namespace, run));
+}
+
 /** Bytes of retained history for a run: instructions, events and progress reports share one budget. */
 export function history(namespace: string, run: string): sql.Statement<{ bytes: number }> {
-	const total = (table: typeof instructions | typeof events | typeof progress) =>
-		sql.aggregate(
-			sql.select({ bytes: sql.coalesce(fn.sum(table.c.bytes), 0) }).from(table).where(
-				table.c.namespace.eq(namespace),
-				table.c.run.eq(run),
-			),
-		);
-	return sql.select({ bytes: sql.add(sql.add(total(instructions), total(events)), total(progress)) });
+	return sql.select({ bytes: sql.add(total(instructions, namespace, run), reportedBytes(namespace, run)) });
 }
 
 /** Whether a saved time has passed, by the database clock. */

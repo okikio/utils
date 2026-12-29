@@ -39,21 +39,35 @@ export async function site() {
 export async function visit(origin: string, mode: Workload, id: number): Promise<Page> {
 	calls++;
 	if (mode === 'chain') return { id, title: String(id), links: [] };
-	const response = await fetch(origin + '/' + id, { signal: AbortSignal.timeout(5000) });
-	const html = await response.text();
-	return {
-		id,
-		title: html.match(/<title>([^<]+)<\/title>/u)![1]!,
-		links: Array.from(html.matchAll(/href="\/(\d+)"/gu), (m) => Number(m[1])),
-	};
+	active++;
+	peak = Math.max(peak, active);
+	try {
+		const response = await fetch(origin + '/' + id, { signal: AbortSignal.timeout(5000) });
+		const html = await response.text();
+		return {
+			id,
+			title: html.match(/<title>([^<]+)<\/title>/u)![1]!,
+			links: Array.from(html.matchAll(/href="\/(\d+)"/gu), (m) => Number(m[1])),
+		};
+	} finally {
+		active--;
+	}
 }
 
 // Diagnostic counters never affect scheduling. A fresh process owns each pair of samples.
 let starts = 0;
 let calls = 0;
+let active = 0;
+let peak = 0;
+
+/** Reset only the per-job high water mark outside the measured interval. */
+export function beginSample(): void {
+	peak = active;
+}
+
 /** Return how often the deterministic plan started and the external handler ran. */
 export function counts() {
-	return { starts, calls };
+	return { starts, calls, peak };
 }
 
 /** Both adapters drive the same deterministic schedule. Only the engine decides how to wait. */

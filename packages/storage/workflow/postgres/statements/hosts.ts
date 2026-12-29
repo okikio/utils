@@ -94,12 +94,18 @@ export function lineage(namespace: string, host: { id: string; generation: numbe
  * A live, non-draining host lifetime, locked. `share` lets independent attempts of the host run together; renewal
  * takes `update` at once, because two shared locks cannot both upgrade.
  */
-export function guard(namespace: string, host: { id: string; generation: number }, mode: 'share' | 'update') {
+export function guard(
+	namespace: string,
+	host: { id: string; generation: number },
+	mode: 'share' | 'update',
+	withoutAncestors = false,
+) {
 	return sql.select({ id: h.id }).from(hosts).where(
 		h.namespace.eq(namespace),
 		h.id.eq(host.id),
 		h.generation.eq(host.generation),
 		h.expires.gt(clock),
+		...(withoutAncestors ? [h.compute.eq(sql.value([], sql.types.jsonb()))] : []),
 		sql.not(h.draining),
 	).for({ mode });
 }
