@@ -97,9 +97,9 @@ Ordinary imports install no globals or timers.
 ## Add fields to the same request
 
 `context.extend(request, fields)` returns a new, shallowly frozen object. The
-request stays unchanged. Both objects use the same signal, clock and cleanup
-stack. Dispose the original owner once. Use `context.child` for a separate
-lifetime. `context.with` and `context.view` are aliases of `context.extend`.
+request stays unchanged. Each extension borrows the same signal, clock and cleanup
+methods. Even a detached `const wrap = email.wrap` registers with the original owner.
+Use `context.clone` for a separate lifetime. `context.with` and `context.view` are aliases of `context.extend`.
 
 **Use `const` for extensions.** If you write `await using email = context.extend(request, fields)`,
 leaving that block disposes the original request. Its signal aborts, and its cleanup runs once,

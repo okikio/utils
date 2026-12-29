@@ -27,8 +27,9 @@ const lifetimeKeys = new Set<PropertyKey>([
 	asyncDispose,
 ]);
 
-// A view shares the controller directly. Keeping its parent here would also retain every field it has replaced.
-const controllers = new WeakMap<object, AbortController>();
+// Every extension points directly to the original owner. An intermediate
+// view can then be collected as soon as its replaced fields are no longer used.
+const lifetimes = new WeakMap<object, { owner: Owner; controller: AbortController }>();
 
 /** Error raised when a context has been cancelled. */
 export class ContextCancelledError extends Error {
@@ -165,7 +166,7 @@ export function create(options: CreateOptions): Owner {
 			},
 		} satisfies Owner,
 	);
-	controllers.set(owned, controller);
+	lifetimes.set(owned, { owner: owned, controller });
 	return owned;
 }
 
@@ -286,7 +287,7 @@ function addFields<Base extends Context, Extra extends object>(
  * Context identity and lifetime operations cannot be replaced. Additional
  * capability fields use explicit shallow overrides, so a permission view can
  * narrow an earlier permission set without mutating its source. The result type
- * removes overridden fields before applying the replacement types. Use child()
+ * removes overridden fields before applying the replacement types. Use clone()
  * when work needs a new independently owned cancellation and cleanup lifetime.
  */
 export function view<Base extends Context, Extension extends object>(
@@ -302,19 +303,22 @@ export function view<Base extends Context, Extension extends object>(
 			if (lifetimeKeys.has(key)) throw new TypeError(`Context view cannot replace lifetime property ${String(key)}.`);
 		}
 	}
-	const value = Object.create(Object.getPrototypeOf(base)) as Omit<Base, keyof Extension> & Readonly<Extension>;
+	// create() produces a frozen record of data and cleanup functions that
+	// already close over their stack. Copy those fields directly. A foreign
+	// context may have getters or private fields, so it still needs delegation.
+	const lifetime = lifetimes.get(base);
+	const value: object = lifetime ? { ...lifetime.owner } : Object.create(Object.getPrototypeOf(base));
 	delegateProperties(value, extension);
-	delegateProperties(value, base, addFields);
+	if (!Object.is(base, lifetime?.owner)) delegateProperties(value, base, addFields);
 	Object.freeze(value);
-	const controller = controllers.get(base);
-	if (controller) controllers.set(value, controller);
-	return value;
+	if (lifetime) lifetimes.set(value, lifetime);
+	return value as Extended<Base, Extension>;
 }
 
 /**
  * Add or replace local fields without changing the original context.
  * The returned object is shallowly frozen. It shares the owner's signal, clock
- * and cleanup stack. Dispose the original owner once. Use child for a new lifetime.
+ * and cleanup stack. Dispose the original owner once. Use clone for a new lifetime.
  *
  * TypeScript keeps omitted fields and uses the new types for overridden fields.
  * Keep replacements compatible with any inherited operations that read them.
@@ -332,7 +336,7 @@ export const extend: typeof view = view;
 
 /** Cancel an owned context or a view of that owned context. Repeated cancellation is harmless. */
 export function cancel(value: Owned, reason: unknown = new ContextCancelledError()): void {
-	const controller = controllers.get(value);
+	const controller = lifetimes.get(value)?.controller;
 	if (controller === undefined) throw new TypeError('Context is not owned by @okikio/context.');
 	if (!controller.signal.aborted) controller.abort(reason);
 }
