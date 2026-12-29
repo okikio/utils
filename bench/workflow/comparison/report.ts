@@ -12,6 +12,7 @@ interface Sample {
 	rss: number;
 	starts: number;
 	calls: number;
+	peak: number;
 }
 
 function median(values: number[]): number {
@@ -42,6 +43,7 @@ for (const mode of ['chain', 'crawl']) {
 			cpuMs: median(rows.map((r) => r.cpuMs)),
 			rssMiB: median(rows.map((r) => r.rss / 1048576)),
 			starts: rows.map((r) => r.starts),
+			peakReads: rows.map((r) => r.peak),
 		});
 	}
 }
