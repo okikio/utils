@@ -10,13 +10,14 @@ if (!url || !new URL(url).pathname.endsWith('_test')) {
 	throw new Error('Use a disposable UTILS_TEST_DATABASE_URL ending in _test.');
 }
 if (mode !== 'chain' && mode !== 'crawl') throw new Error('Choose chain or crawl.');
-if (adapter !== 'live' && adapter !== 'cold' && adapter !== 'dbos') throw new Error('Choose live, cold or dbos.');
+if (adapter !== 'live' && adapter !== 'cold' && adapter !== 'local' && adapter !== 'dbos') {
+	throw new Error('Choose live, cold, local or dbos.');
+}
 await using server = await site();
 await using resources = new AsyncDisposableStack();
-const resume = adapter === 'live' ? 'auto' : 'replay';
 const run = adapter === 'dbos'
 	? await dbos(url, server.origin, resources)
-	: await utils(url, server.origin, resume, resources);
+	: await utils(url, server.origin, adapter, resources);
 for (const phase of ['first', 'repeat']) {
 	const before = counts();
 	const cpu = cpuUsage();
