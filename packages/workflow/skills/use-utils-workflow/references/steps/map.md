@@ -25,4 +25,4 @@ declare function map<Item, Value, Failure>(
 ): WorkflowOperation<readonly result.Result<Value, Failure>[], never>;
 ```
 
-Create and coordinate one bounded keyed operation for every input item. Create bounded mapped operations and return explicit results for every item. Create either fail-fast or settled bounded mapping after overload resolution.
+Create a keyed operation for each input. Direct local steps overlap up to concurrency, including their checkpoint writes. Values keep input order. For example, yield* map(ids, id => step(Read, id), { key: String, concurrency: 2 }). Create bounded mapped operations and return explicit results for every item. Create either fail-fast or settled bounded mapping after overload resolution.

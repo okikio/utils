@@ -454,3 +454,9 @@ outside the database transaction, then saves the validated answer under the curr
 A stale claim cannot publish. A crash in that gap can repeat the callback. After commit,
 a replacement generator sees the saved result even if the original process never resumed.
 Use a queue when another host needs to own the work or when waiting should free the slot.
+
+For a batch of independent reads, return `workflow.step` directly from the map callback.
+With `concurrency: 2`, a slow first page can overlap the second and third pages. Each slot
+covers the read and its commit. Results occupy their input positions. The limit applies
+to one activation, so two active jobs can run four reads. A local fault stops admission
+and the worker joins already started siblings. See the [bounded example](../../packages/workflow/README.md#fetch-two-pages-at-a-time).

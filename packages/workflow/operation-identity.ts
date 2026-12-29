@@ -52,3 +52,9 @@ export function instructionOf(value: WorkflowOperation<unknown, unknown>, label:
 export function repeatable(operation: WorkflowOperation<unknown, unknown>): boolean {
 	return operationInstructions.has(operation);
 }
+
+/** Only built-in, single-step operations can finish without parking a branch.
+ * Inspect the existing description without starting a user generator. */
+export function local(operation: WorkflowOperation<unknown, unknown>): boolean {
+	return operationInstructions.get(operation)?.type === 'step';
+}

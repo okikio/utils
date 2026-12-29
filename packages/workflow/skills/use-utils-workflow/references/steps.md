@@ -150,29 +150,15 @@ Create an inbox without starting a worker. Early events remain available. Capaci
 
 ### `map`
 
-Create and coordinate one bounded keyed operation for every input item. Create bounded mapped operations and return explicit results for every item. Create either fail-fast or settled bounded mapping after overload resolution.
+Create a keyed operation for each input. Direct local steps overlap up to concurrency, including their checkpoint writes. Values keep input order. For example, yield* map(ids, id => step(Read, id), { key: String, concurrency: 2 }). Create bounded mapped operations and return explicit results for every item. Create either fail-fast or settled bounded mapping after overload resolution.
 
 [Full declaration](steps/map.md)
 
 ### `parallel`
 
-```ts
-declare function parallel<Values extends WorkflowOperations>(
-  operations: Values,
-  options?:
-    & WorkflowParallelOptions
-    & Readonly<{ readonly failure?: 'fail-fast' }>,
-): WorkflowOperation<
-  WorkflowOperationValues<Values>,
-  WorkflowOperationFailures<Values>
->;
-declare function parallel<Values extends WorkflowOperations>(
-  operations: Values,
-  options: WorkflowParallelOptions & Readonly<{ readonly failure: 'settle' }>,
-): WorkflowOperation<WorkflowSettledValues<Values>, never>;
-```
+Coordinate keyed children. Direct local steps share the activation, up to the specified concurrency or the scope limit. Each step commits independently. Coordinate keyed child operations and return explicit results for every branch. Create either fail-fast or settled parallel coordination after overload resolution.
 
-Coordinate keyed child operations in parallel. Coordinate keyed child operations and return explicit results for every branch. Create either fail-fast or settled parallel coordination after overload resolution.
+[Full declaration](steps/parallel.md)
 
 ### `race`
 

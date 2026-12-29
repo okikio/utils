@@ -11,7 +11,8 @@
 import type { Batch, Cursor } from './live.ts';
 import * as result from '@okikio/result';
 import { CancelledError, FaultError } from '../errors.ts';
-import { repeatable } from '../operation-identity.ts';
+import { localValues } from './local.ts';
+import { local, repeatable } from '../operation-identity.ts';
 import { sleep } from '../instructions.ts';
 import { ExecutionError } from '../execution.ts';
 import * as retry from '../retry.ts';
@@ -200,6 +201,15 @@ export async function replay(
 			? command.entries
 			: Object.entries(command.operations).map(([key, operation]) => ({ key, operation }));
 		const concurrency = command.concurrency ?? entries.length;
+		// Only direct reads are independent. Mixed branches can share a saved
+		// wait, cleanup stack or race decision and must retain their admission order.
+		if (concurrency > 1 && entries.length > 1 && entries.every((entry) => local(entry.operation))) {
+			const values = await localValues(entries, path, concurrency, command.failure === 'settle', branch);
+			const value = command.type === 'map'
+				? values
+				: Object.fromEntries(entries.map(({ key }, index) => [key, values[index]]));
+			return { done: true, value };
+		}
 		const batch: Batch = root?.batch ?? { path, active: [], next: 0, completed: new Set(), values: [] };
 		if (root) root.batch = batch;
 		// Unfinished branches get their turn before a new branch can start.
