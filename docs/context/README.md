@@ -158,7 +158,7 @@ Callback subscriber failures cannot veto a committed state update. `observerErro
 work started by a subscriber remains that subscriber's responsibility.
 
 `state.open` lends the same reader while owning asynchronous saved changes. Register that owner with
-`ctx.use(await state.open({ ..., signal: ctx.signal }))` when the context controls the writes. Await each mutation to
+`ctx.wrap(await state.open({ ..., signal: ctx.signal }))` when the context controls the writes. Await each mutation to
 learn its storage outcome. A separate screen can observe the reader with its own signal and leave without closing the
 writer. The [stored-state guide](./state.md) explains representation, conflict recovery, and disposal during
 I/O.
@@ -229,7 +229,8 @@ await written;
 writer.releaseLock();
 ```
 
-`get()` reads the current value. The first `subscribe` or `changes` access creates the event bus.
+The first `cell.reader` access creates a read-only view. Reuse it or pass it to the screen.
+Reading `get()` needs no stream. The first `subscribe` or `changes` access creates the event bus.
 Only `changes` creates the cached Observable. Use `for await (const count of counts)` to receive
 future updates. Start that loop before the producer and break or close the cell to finish it.
 A loop that waits for disposal at the end of its own scope can wait forever.
@@ -239,10 +240,9 @@ with a revision jump of three. A write past `Number.MAX_SAFE_INTEGER` throws bef
 value. A cell holds the latest value by reference, including after close. Release the reader
 too when you no longer need that value.
 
-`request.use(value)` registers a disposable on the request's cleanup stack and returns that very
-value. No field is added. `context.with(request, fields)` returns a frozen view with fields and
-shares the same lifetime. It never registers the fields for disposal. Close the owner once.
-There is no separate `context.use(request, value)` function.
+`request.wrap(value)` (also called `use`) registers a disposable on the request's cleanup stack
+and returns the same value. Adding a field with `request.with` borrows it. Register a cell once
+even when several views share it. Close the owner once.
 
 If all you need is a stream of events, subscribe to an Observable directly. Keep a cell when you
 also need a synchronous answer to “where are we now?” before anyone subscribed, inside a batch,

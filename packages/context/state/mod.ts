@@ -7,7 +7,7 @@
  * can borrow state without receiving write, storage, or disposal authority.
  *
  * A Context can carry either reader through context.extend(); it does not discover the
- * store or own it implicitly. Use const count = owner.use(state.create(0)) and then
+ * store or own it implicitly. Use const count = owner.wrap(state.create(0)) and then
  * const request = context.with(owner, { progress: count.reader }). The owner
  * closes the cell and completes its changes stream. Store adapters live in @okikio/storage/state and are borrowed by open().
  * @module

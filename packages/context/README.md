@@ -212,7 +212,8 @@ await written;
 writer.releaseLock();
 ```
 
-`get()` reads the current value. The first `subscribe` or `changes` access creates the event bus.
+The first `cell.reader` access creates a read-only view. Reuse it or pass it to the screen.
+Reading `get()` needs no stream. The first `subscribe` or `changes` access creates the event bus.
 Only `changes` creates the cached Observable. Use `for await (const count of counts)` to receive
 future updates. Start that loop before the producer and break or close the cell to finish it.
 A loop that waits for disposal at the end of its own scope can wait forever.
