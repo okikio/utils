@@ -105,6 +105,11 @@ export async function create<Effect extends EffectDefinition>(
 	return Object.freeze(occurrence);
 }
 
+// Share only the marker. Each view still resolves its own recipient.
+// TypeScript infers only the last overload through a higher-order function.
+const deliver = contextCore.method(emit);
+const emitBoth = deliver as typeof deliver & EffectContext['emit'];
+
 /**
  * Create an unowned effect-aware view of an existing execution context.
  *
@@ -129,9 +134,6 @@ export function scope(ctx: import('@okikio/context').Context, options?: EffectSc
 			effects,
 		} satisfies EffectRuntime,
 	);
-	// TypeScript infers only the last overload through a higher-order function.
-	const deliver = contextCore.method(emit);
-	const emitBoth = deliver as typeof deliver & EffectContext['emit'];
 	return contextCore.view(ctx, { effects: runtime, emit: emitBoth });
 }
 

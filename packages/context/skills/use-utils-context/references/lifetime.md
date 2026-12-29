@@ -264,7 +264,7 @@ Derive a child with an absolute deadline that cannot exceed its parent's deadlin
 declare const extend: typeof view;
 ```
 
-Add or replace local fields without changing the original context. The returned object is shallowly frozen. It shares the owner's signal, clock and cleanup stack. Dispose the original owner once. Use child for a new lifetime.
+Add or replace local fields without changing the original context. The returned object is shallowly frozen. It shares the owner's signal, clock and cleanup stack. Dispose the original owner once. Use clone for a new lifetime.
 
 ### `method`
 

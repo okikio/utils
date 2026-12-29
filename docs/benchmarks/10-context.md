@@ -85,3 +85,22 @@ A separate check repeated five batches of 50,000 subscribed cells in each build.
 weak references to the first 100 writers, readers and subscriptions per batch. After closing
 the cells, yielding to the next turn and collecting twice, none of those sampled objects
 remained reachable. The residual heap stayed below 11 MiB across the five batches.
+
+## Attach permissions and effects to a request
+
+Run `node packages/capability/execution.bench.ts` to measure building a view with
+preconfigured handlers. This excludes checking a permission, sending an effect and
+creating the original request. The table uses the same host, Node and Mitata versions
+as the cell measurements. It reports the median of three process means in microseconds,
+with the range in parentheses. All three baseline runs preceded the three changed runs.
+
+| Borrowed view | Before | After |
+| --- | ---: | ---: |
+| Requirement only | 4.85 (4.59–4.96) | 1.21 (1.20–1.24) |
+| Effect only | 5.33 (5.30–6.89) | 1.64 (1.64–1.69) |
+| Both in one scope | 15.86 (15.29–15.88) | 7.38 (7.05–7.41) |
+| Add a requirement and then an effect | 9.60 (9.59–10.59) | 4.33 (4.28–4.33) |
+
+The changed version copies the original request's lifetime fields directly. It also
+reuses the unbound descriptions of `check` and `emit`. Each attached method still
+belongs to one request. These measurements include both changes together.

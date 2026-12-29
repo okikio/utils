@@ -144,6 +144,10 @@ export function add<Base extends context.Context>(
 	return scope(ctx, { interpreters: { ...state.interpreters, ...added.interpreters }, unknown: state.unknown });
 }
 
+// The marker describes the operation only. Attaching it to a view supplies
+// that request's interpreters, including overrides made by later extensions.
+const checkMethod = context.method(check);
+
 /**
  * Create a borrowed requirement-aware view of an existing execution context.
  *
@@ -163,7 +167,7 @@ export function scope(ctx: import('@okikio/context').Context, options?: Requirem
 		interpreters: Object.freeze({ ...(selected.interpreters ?? {}) }),
 		unknown: selected.unknown ?? 'reject',
 	});
-	const capabilities = { requirements: configured, check: context.method(check) };
+	const capabilities = { requirements: configured, check: checkMethod };
 	return context.view(ctx, capabilities);
 }
 

@@ -252,3 +252,22 @@ it('resolves inherited operations on the latest receiver and keeps borrowed cell
 	expect(owned.closed).toBe(true);
 	expect(borrowed.closed).toBe(false);
 });
+
+it('shares original cleanup functions across extensions while clones own their cleanup', async () => {
+	await using owner = context.create({ id: 'upload' });
+	const step = owner.with({ page: 1 }).extend({ page: 2 });
+	expect(step.wrap).toBe(owner.wrap);
+	expect(step.use).toBe(step.wrap);
+	expect(step.defer).toBe(owner.defer);
+	expect(step.adopt).toBe(owner.adopt);
+	expect(step[Symbol.asyncDispose]).toBe(owner[Symbol.asyncDispose]);
+	const { wrap } = step;
+	const count = wrap(context.state.create(0));
+	{
+		await using clone = context.clone(step);
+		expect(clone.wrap).not.toBe(wrap);
+	}
+	expect(count.closed).toBe(false);
+	await owner[Symbol.asyncDispose]();
+	expect(count.closed).toBe(true);
+});
