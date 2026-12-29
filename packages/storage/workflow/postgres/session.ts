@@ -50,9 +50,9 @@ import {
 import { exitRun } from './finish.ts';
 import { type CandidateType } from './claim.ts';
 
-// Only the SQL and its constant timeout values are shared. Each connection
-// still runs this statement inside every transaction before taking a lock.
-const timeouts = toQuery(shared.limits());
+/** Apply the same transaction-local timeouts before either path takes a lock.
+ * Only the compiled statement is shared. Each transaction runs it again. */
+export const timeouts = toQuery(shared.limits());
 
 /** One private authority for database access, issued claims and transaction guards. */
 class StoreSession {

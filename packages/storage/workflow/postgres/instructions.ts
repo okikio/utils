@@ -7,6 +7,25 @@ import { cleanups, history, runs, shared } from './statements/mod.ts';
 import { exec, iso, one, type RunType, type Tx } from './queries.ts';
 import { acceptQueued, referenceOf, saveJob, type StoreScopeType } from './admission.ts';
 
+const encoder = new TextEncoder();
+
+/** Charge each stored answer once, separately from the request that produced it. */
+export function size(value: unknown): number {
+	return encoder.encode(JSON.stringify(value)).byteLength;
+}
+
+/** Apply the same binding, input and result limits to both checkpoint paths. */
+export function stepAnswer(run: RunType, intent: IntentType, enabled = false): OutcomeType {
+	if (!enabled || !intent.answer || !intent.input) {
+		throw new ExecutionError('step_binding');
+	}
+	encode(decode(intent.input), run.policy.limits.inputBytes);
+	const outcome = OutcomeSchema.parse(intent.answer);
+	if (outcome.type === 'success') encode(decode(outcome.value), run.policy.limits.resultBytes);
+	else if (outcome.type !== 'fault') throw new ExecutionError('step_binding');
+	return outcome;
+}
+
 /**
  * Return a completed step during replay, or save its requested work and waiting state together. The caller holds
  * the run lock through its claim guard, so a job cannot become visible without its instruction.
@@ -32,7 +51,7 @@ export async function saveInstruction(
 	const count = budget?.count ?? (await one(transaction, history.count(store.namespace, run.id)))!.count;
 	if (rule && count >= rule.maxInstructions) throw new ExecutionError('instruction_limit');
 	// The answer is counted once below as the persisted outcome.
-	let bytes = new TextEncoder().encode(JSON.stringify({ ...intent, answer: undefined })).byteLength;
+	let bytes = size({ ...intent, answer: undefined });
 	const used = budget?.bytes ?? (await one(transaction, shared.history(store.namespace, run.id)))!.bytes;
 	if (used + bytes > run.policy.limits.historyBytes) throw new ExecutionError('history_limit');
 	// A sleep's due time comes from the database clock; other timers carry a saved ISO time.
@@ -41,13 +60,7 @@ export async function saveInstruction(
 	let child: string | null = null;
 	let outcome: OutcomeType | null = null;
 	if (intent.type === 'step') {
-		if (!rule?.requires.includes('workflow.steps') || !intent.answer || !intent.input) {
-			throw new ExecutionError('step_binding');
-		}
-		encode(decode(intent.input), run.policy.limits.inputBytes);
-		outcome = OutcomeSchema.parse(intent.answer);
-		if (outcome.type === 'success') encode(decode(outcome.value), run.policy.limits.resultBytes);
-		else if (outcome.type !== 'fault') throw new ExecutionError('step_binding');
+		outcome = stepAnswer(run, intent, rule?.requires.includes('workflow.steps'));
 	} else if (intent.type === 'defer') {
 		if (!intent.cleanup || !['activity', 'child-workflow'].includes(intent.cleanup.type)) {
 			throw new ExecutionError('cleanup_binding');
@@ -127,7 +140,7 @@ export async function saveInstruction(
 			outcome = { type: 'success', value: encode(due, run.policy.limits.resultBytes) };
 		}
 	}
-	if (outcome !== null) bytes += new TextEncoder().encode(JSON.stringify(outcome)).byteLength;
+	if (outcome !== null) bytes += size(outcome);
 	if (used + bytes > run.policy.limits.historyBytes) throw new ExecutionError('history_limit');
 	await exec(
 		transaction,

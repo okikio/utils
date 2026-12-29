@@ -41,6 +41,27 @@ export function count(namespace: string, run: string, parent?: string | null) {
 	return sql.select({ count: fn.count() }).from(instructions).where(...step(namespace, run), ...nested);
 }
 
+/**
+ * Both checkpoint paths charge all history sources under the same lease.
+ */
+function usage(namespace: string, run: string) {
+	return {
+		count: fn.count(),
+		bytes: sql.add(sql.coalesce(fn.sum(i.bytes), 0), reportedBytes(namespace, run)),
+	};
+}
+
+/** Build the fixed query once per claim. PostgreSQL reads fresh totals for every answer. */
+export function allowance(
+	namespace: string,
+	run: string,
+	claim: { generation: number; host: string; hostGeneration: number },
+) {
+	return sql.select({ valid: sql.exists(activation(namespace, run, claim)), ...usage(namespace, run) }).from(
+		instructions,
+	).where(...step(namespace, run));
+}
+
 /** Read under the run lock so concurrently completed siblings share one
  * authoritative budget. A duplicate takes the existing answer path. */
 export function checkpoint(
@@ -51,10 +72,8 @@ export function checkpoint(
 ) {
 	return sql.select({
 		valid: sql.exists(activation(namespace, run, claim)),
-		// One pass over this run's instructions, including the empty first checkpoint.
 		found: fn.count(i.path.eq(path)).gt(0),
-		count: fn.count(),
-		bytes: sql.add(sql.coalesce(fn.sum(i.bytes), 0), reportedBytes(namespace, run)),
+		...usage(namespace, run),
 	}).from(instructions).where(...step(namespace, run));
 }
 
@@ -211,4 +230,53 @@ export function reports(namespace: string, run: { id: string; scope: string }, c
 		.join(runs, sql.and(r.namespace.eq(p.namespace), r.id.eq(p.run)))
 		.join(jobs, sql.and(j.namespace.eq(p.namespace), j.id.eq(p.job)))
 		.orderBy(p.job, p.effect).limit(1001);
+}
+
+const setting = sql.declare('current_setting', [types.text()], types.text());
+
+/**
+ * Insert one already validated answer or control path. Read Committed takes
+ * a new snapshot here, after lockCheckpoint has finished waiting. The count,
+ * existing bytes and lease must all allow the insert. A zero-row result sends
+ * the caller through normal replay and error handling.
+ */
+export function commitLocal(
+	namespace: string,
+	run: string,
+	budget: sql.CteType<{ valid: boolean; count: number; bytes: number }, 'budget'>,
+	entry: {
+		type: string;
+		path: string;
+		fingerprint: string;
+		parent?: string;
+		branches?: readonly string[];
+		outcome: unknown;
+		bytes: number;
+		maxInstructions: number;
+		remainingBytes: number;
+	},
+) {
+	return sql.insert(
+		instructions,
+		sql.select({
+			namespace: sql.value(namespace, i.namespace.type),
+			run: sql.value(run, i.run.type),
+			path: sql.value(entry.path, i.path.type),
+			fingerprint: sql.value(entry.fingerprint, i.fingerprint.type),
+			type: sql.value(entry.type, i.type.type),
+			parent: sql.value(entry.parent ?? null, i.parent.type),
+			branches: sql.value(entry.branches ?? null, i.branches.type),
+			outcome: sql.value(entry.outcome, i.outcome.type),
+			bytes: sql.value(entry.bytes, i.bytes.type),
+		}).with(budget).from(budget).where(
+			setting('utils.checkpoint').eq('locked'),
+			setting('transaction_isolation').eq('read committed'),
+			budget.c.valid,
+			budget.c.count.lt(entry.maxInstructions),
+			budget.c.bytes.lte(entry.remainingBytes),
+		),
+	).onConflict({
+		target: [i.namespace, i.run, i.path],
+		action: 'nothing',
+	}).returning({ path: i.path });
 }

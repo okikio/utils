@@ -36,10 +36,12 @@ for (const mode of ['chain', 'crawl']) {
 		strictEqual(group.filter((sample) => sample.phase === 'first').length, 8);
 		const rows = group.filter((sample) => sample.phase === 'repeat');
 		strictEqual(rows.length, 8);
+		const times = rows.map((row) => row.ms);
 		console.log({
 			mode,
 			adapter,
-			wallMs: median(rows.map((r) => r.ms)),
+			wallMs: median(times),
+			rangeMs: [Math.min(...times), Math.max(...times)].map((ms) => Math.round(ms * 10) / 10),
 			cpuMs: median(rows.map((r) => r.cpuMs)),
 			rssMiB: median(rows.map((r) => r.rss / 1048576)),
 			starts: rows.map((r) => r.starts),
