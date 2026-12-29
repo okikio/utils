@@ -1,4 +1,5 @@
 /** Index a bounded history for one activation. No store or generator is retained between turns. @module */
+import type { Batch } from './live.ts';
 import { ExecutionError } from '../execution.ts';
 import type { IntentType, SavedStep } from '../persistence.ts';
 
@@ -18,8 +19,18 @@ export class Steps {
 	readonly #counts = new Map<string, number>();
 	readonly #cleanups = new Set<string>();
 	readonly #requests: IntentType[] = [];
-	constructor(rows: readonly SavedStep[]) {
+	constructor(rows: readonly SavedStep[], completedRoots = 0, batch?: Batch) {
 		for (const row of rows) {
+			// Nested paths start with the root ordinal too. An accepted cursor
+			// has already consumed these answers in the same immutable epoch.
+			if (completedRoots && Number(row.path.slice(0, row.path.indexOf(':'))) < completedRoots) continue;
+			// Only a finished branch, including its cleanup, can supply a cached
+			// value. Branch keys are URI-encoded, so a slash starts a nested scope.
+			if (batch && row.parent?.startsWith(batch.path + '/')) {
+				const end = row.parent.indexOf('/', batch.path.length + 1);
+				const scope = end < 0 ? row.parent : row.parent.slice(0, end);
+				if (batch.completed.has(scope)) continue;
+			}
 			const slot = position(row.path, row.parent);
 			if (this.#saved.has(slot)) throw new ExecutionError('replay_conflict');
 			this.#saved.set(slot, row);

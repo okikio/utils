@@ -561,3 +561,10 @@ progress effects and `client.watch()`.
 
 For bounded host sharing and inherited required locations, read [Placement](https://github.com/okikio/utils/blob/main/docs/workflows/17-placement.md). It
 connects registration, ancestor capacity, durable claims, replacement fences, and cooperative host turns.
+
+## Avoid repeating completed work in a busy worker
+
+A worker can retain suspended root generators across short waits with `liveRuns: 16` in
+`workflow.serve`. The default is zero. Budget for local variables held by each suspended run.
+The worker rechecks the saved history under a new claim and can always recover from PostgreSQL
+after eviction or restart. Keep the generator deterministic and put I/O in activities.

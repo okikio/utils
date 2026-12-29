@@ -418,3 +418,27 @@ from replacement after expiry. Renew the host before its claims, and never reviv
 write. The opt-in two-hour test checks exact receipts while renewal and bounded recovery scans continue through one
 physical promotion. It exercises an explicit store-level renewal loop; `workflow.serve()` cancels an attempt when
 automatic renewal fails. Read the guide before applying the test's retry policy to a service.
+
+## Resume a suspended generator on the same worker
+
+For a deterministic workflow with many short waits, add `liveRuns: 16` to the options you already pass
+to `workflow.serve`. Start small. The limit counts parked generators, not bytes. Each generator can keep
+its inputs, local variables and the current batch alive. Zero (the default) always rebuilds from history.
+A worker that mostly waits hours for approvals usually benefits more from freeing the memory.
+
+A worker keeps the root generator only after the store commits its wait. It releases the activation slot.
+On the next claim it reads the saved steps and checks the worker registration, consecutive claim generation,
+repair epoch, policy, input, placement, implementation and saved instruction identities. It can then deliver
+the saved answer directly to the suspended yield. A root map or parallel group rebuilds only its active branches and fills open slots. It keeps completed
+answers in input order. Nested branches still replay from the snapshot. Older completed rounds no
+longer run their generator code or result codecs. The snapshot still reads the full history.
+
+Eviction, a worker handoff, repair or restart uses ordinary replay. The oldest parked entry leaves first.
+Draining releases the retained contexts. Discarding an iterator does not invoke its `finally` block.
+Keep file handles, application writes, live clocks and randomness out of the generator. Put external work in
+activities and use durable cleanup for obligations that must survive process loss. A cached iterator has
+no permission to publish. The store must check the new claim at commit even on a cache hit.
+
+Use this option only with stores such as the PostgreSQL adapter that provide `readSteps` and `publish`,
+keep completed answers immutable within an epoch and increment the claim generation on every advance.
+Other stores without the snapshot hooks continue to rebuild.
