@@ -136,6 +136,8 @@ function listen<Value>(
 	next: (change: Change<Value>) => void,
 	releases: () => DisposableStack | undefined,
 ): Subscription {
+	// A borrowed getter can throw. Check before attaching anything to the bus.
+	const aborted = signal.aborted;
 	let linked = false;
 	const source = bus.subscribe({
 		next,
@@ -159,7 +161,7 @@ function listen<Value>(
 		unsubscribe,
 		[dispose]: unsubscribe,
 	});
-	if (signal.aborted) source.unsubscribe();
+	if (aborted) source.unsubscribe();
 	if (!source.closed) {
 		attach(signal, subscription);
 		linked = !source.closed;
