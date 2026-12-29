@@ -186,6 +186,11 @@ function changesOf<Value>(bus: EventBus<Change<Value>>, reader: Reader<Value>): 
 /**
  * Create one state cell without installing listeners or timers elsewhere.
  *
+ * The reader exposes get and observation without exposing set or disposal.
+ * A revision lets observers skip changes committed before they joined, including
+ * subscriptions added while EventBus is delivering a batch. Each accepted write
+ * advances it once. Exhaustion throws before committing an imprecise number.
+ *
  * During batching and reentrant notifications, only one pending change is
  * retained. Nested updates preserve the first previous value and latest value.
  * A feedback loop is stopped after notificationLimit passes; the latest state
@@ -233,13 +238,15 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 	let pending: Change<Value> | undefined;
 	let observerError: unknown;
 
-	const remember = (error: unknown): void => {
+	function remember(error: unknown): void {
 		observerError = error;
-	};
-	const report = (error: unknown): void => reportFailure(options, error, remember);
+	}
+	function report(error: unknown): void {
+		reportFailure(options, error, remember);
+	}
 
 	/** Deliver bounded synchronous feedback with at most one pending aggregate. */
-	const flush = (): void => {
+	function flush(): void {
 		if (closed || notifying || depth > 0) return;
 		notifying = true;
 		let passes = 0;
@@ -257,24 +264,27 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 		} finally {
 			notifying = false;
 		}
-	};
+	}
 
 	/** Reject writes after disposal before evaluating caller-owned update functions. */
-	const assertOpen = (): void => {
+	function assertOpen(): void {
 		if (closed) throw new ReferenceError('State cell is closed.');
-	};
+	}
 
 	/** Commit before announcing, so every observer can read the accepted latest value. */
-	const set = (value: Value): void => {
+	function set(value: Value): void {
 		assertOpen();
 		if (equal(current, value)) return;
 		if (!Number.isSafeInteger(revision + 1)) throw new RangeError('State revision exceeded safe integer precision.');
 		const previous = pending === undefined ? current : pending.previous;
 		current = value;
 		revision++;
+		// A future subscriber starts at this revision. Preserve a batch's first
+		// previous value in case the first listener joins before the batch ends.
+		if (!bus && depth === 0) return;
 		pending = Object.freeze({ previous, value, revision });
 		flush();
-	};
+	}
 
 	const reader: Reader<Value> = Object.freeze({
 		get revision() {
@@ -289,11 +299,11 @@ export function create<Value>(initial: Value, options: Options<Value> = {}): Cel
 			{ signal, immediate = false }: SubscribeOptions = {},
 		): Subscription {
 			const after = revision;
-			const next = (change: Change<Value>): void => {
+			function next(change: Change<Value>): void {
 				// EventBus iterates a live set. A subscriber added by another subscriber
 				// has already seen the current revision through get() or immediate.
 				if (change.revision > after) notify(observer, change, report);
-			};
+			}
 			const subscription = signal ? listen(events(), signal, next, () => closing) : events().subscribe(next);
 			if (immediate && !subscription.closed) {
 				notify(observer, Object.freeze({ previous: current, value: current, revision }), report);

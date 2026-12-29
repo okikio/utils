@@ -250,6 +250,6 @@ Type-only shape identity keeps extension inference exact without exposing a muta
 
 ## Related
 
-- [State and snapshots](snapshots.md)
 - [Creating and closing contexts](lifetime.md)
+- [State and snapshots](snapshots.md)
 - [Clocks and cancellation](cancellation.md)

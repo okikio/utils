@@ -1,7 +1,7 @@
 import { delegateProperties, operations } from './fields.ts';
 import { AsyncDisposableStack, asyncDispose, DisposableStack } from '@okikio/dispose';
 import { type Temporal, temporal } from '@okikio/duration/temporal';
-import type { ChildOptions, Clock, Context, CreateOptions, Owned } from './types.ts';
+import type { ChildOptions, Clock, Context, CreateOptions, Fields, Owned, Owner } from './types.ts';
 import { SystemClock } from './clock.ts';
 import { combineSignals, linkSignal } from './signal.ts';
 import { elapsedTarget } from './time.ts';
@@ -17,6 +17,9 @@ const lifetimeKeys = new Set<PropertyKey>([
 	'signal',
 	'clock',
 	'closed',
+	'with',
+	'extend',
+	'disposeOnClose',
 	'use',
 	'adopt',
 	'defer',
@@ -66,14 +69,14 @@ export function cancelled(value: unknown): boolean {
  *
  * A supplied signal is borrowed and linked until disposal. Clock and instrument
  * are also borrowed. The owner disposes only values explicitly registered with
- * use/adopt/defer; aborting its signal alone does not run that cleanup stack.
+ * disposeOnClose (use), adopt or defer; aborting its signal alone does not run that cleanup stack.
  * Every disposal call joins the same completion, including calls from an abort
  * observer or a cleanup callback. The closed observation settles after cleanup
  * and deadline retirement even when disposal rejects with a cleanup failure.
  * Cleanup callbacks must not await this same disposal completion: the completion
  * is waiting for those callbacks, so doing so creates a dependency cycle.
  */
-export function create(options: CreateOptions): Owned {
+export function create(options: CreateOptions): Owner {
 	assertIdentifier(options.id, 'id');
 	if (options.traceId !== undefined) assertIdentifier(options.traceId, 'traceId');
 	if (options.deploymentId !== undefined) assertIdentifier(options.deploymentId, 'deploymentId');
@@ -98,7 +101,7 @@ export function create(options: CreateOptions): Owned {
 	 * Cancel once, then join resources, the deadline wait, and the final closed notification.
 	 * Publish the shared promise before cleanup can call back into disposal.
 	 */
-	const dispose = (): Promise<void> => {
+	function dispose(): Promise<void> {
 		if (disposal !== undefined) return disposal;
 		const completion = Promise.withResolvers<void>();
 		disposal = completion.promise;
@@ -129,7 +132,11 @@ export function create(options: CreateOptions): Owned {
 		}
 		void closing.disposeAsync().then(completion.resolve, completion.reject);
 		return disposal;
-	};
+	}
+
+	function disposeOnClose<Value extends Disposable | AsyncDisposable | null | undefined>(value: Value): Value {
+		return resources.use(value);
+	}
 
 	const owned = Object.freeze(
 		{
@@ -143,9 +150,10 @@ export function create(options: CreateOptions): Owned {
 			clock,
 			...(options.instrument === undefined ? {} : { instrument: options.instrument }),
 			closed,
-			use<Value extends Disposable | AsyncDisposable | null | undefined>(value: Value): Value {
-				return resources.use(value);
-			},
+			with: addFields,
+			extend: addFields,
+			disposeOnClose,
+			use: disposeOnClose,
 			adopt<Value>(value: Value, disposer: (value: Value) => void | PromiseLike<void>): Value {
 				return resources.adopt(value, disposer);
 			},
@@ -155,18 +163,18 @@ export function create(options: CreateOptions): Owned {
 			[asyncDispose]() {
 				return dispose();
 			},
-		} satisfies Owned,
+		} satisfies Owner,
 	);
 	controllers.set(owned, controller);
 	return owned;
 }
 
 /**
- * Derive a separately owned child that inherits identity, cancellation, and the
+ * Fork a separate cleanup stack (context.fork or context.child) for work that inherits identity, cancellation, and the
  * earlier of the two deadlines. Parent cancellation reaches the child signal;
  * it does not join the child cleanup. Dispose each returned child at its owner.
  */
-export function child(parent: Context, options: ChildOptions = {}): Owned {
+export function child(parent: Context, options: ChildOptions = {}): Owner {
 	const resolvedDeadline = earlier(parent.deadline, options.deadline);
 	const id = options.id ?? parent.id;
 	const traceId = options.traceId ?? parent.traceId;
@@ -190,7 +198,7 @@ export function child(parent: Context, options: ChildOptions = {}): Owned {
 }
 
 /** Derive a child with an absolute deadline that cannot exceed its parent's deadline. */
-export function deadline(parent: Context, value: Temporal.Instant): Owned {
+export function deadline(parent: Context, value: Temporal.Instant): Owner {
 	return child(parent, { deadline: value });
 }
 
@@ -211,7 +219,7 @@ export function deadline(parent: Context, value: Temporal.Instant): Owned {
  *
  * @returns A child context immediately, not a Promise for the operation's value.
  */
-export function timeout(parent: Context, duration: Temporal.DurationLike | string): Owned {
+export function timeout(parent: Context, duration: Temporal.DurationLike | string): Owner {
 	const value = elapsedTarget(parent.clock.now(), duration);
 	return deadline(parent, value);
 }
@@ -239,17 +247,32 @@ export type { receiver };
  * TypeScript checks the receiver fields when extending a context and the remaining
  * arguments when calling the method. Keep the inferred type to retain this check.
  *
+ * For example, request.with({ locale: 'en', label: context.method(label) })
+ * can later override locale. Each view calls label(view, ...args) with its own locale.
+ * The marker must be distinct from label so an ordinary field can still call label
+ * unchanged. A plain object cannot be called. A fresh function gives us both a
+ * callable type and a unique key. The weak map releases the entry with the marker.
+ * Keeping a detached bound method alive deliberately keeps its view alive too.
+ *
  * Call the original function directly for a single use. The placeholder returned
  * here throws until read from a view. A detached method retains that exact view.
  */
 export function method<View extends Context, Args extends unknown[], Result>(
 	operation: (view: View, ...args: Args) => Result,
 ): Method<View, Args, Result> {
-	const unbound: (...args: Args) => Result = () => {
+	function unbound(..._args: Args): Result {
 		throw new TypeError('Read the method from a context view before calling it.');
-	};
+	}
 	operations.set(unbound, operation);
 	return unbound as Method<View, Args, Result>;
+}
+
+/** Use the receiver at call time so the next link sees every prior override. */
+function addFields<Base extends Context, Extra extends object>(
+	this: Base,
+	fields: Fields<Base, Extra>,
+): Extended<Base, Extra> {
+	return view<Base, Extra>(this, fields);
 }
 
 /**
@@ -268,10 +291,7 @@ export function method<View extends Context, Args extends unknown[], Result>(
  */
 export function view<Base extends Context, Extension extends object>(
 	base: Base,
-	extension:
-		& Extension
-		& { readonly [Key in Extract<keyof Extension, keyof Owned>]: never }
-		& ([InvalidMethods<Extended<Base, NoInfer<Extension>>>] extends [never] ? unknown : never),
+	extension: Fields<Base, Extension>,
 ): Extended<Base, Extension> {
 	for (
 		let owner: object | null = extension;
@@ -284,7 +304,7 @@ export function view<Base extends Context, Extension extends object>(
 	}
 	const value = Object.create(Object.getPrototypeOf(base)) as Omit<Base, keyof Extension> & Readonly<Extension>;
 	delegateProperties(value, extension);
-	delegateProperties(value, base);
+	delegateProperties(value, base, addFields);
 	Object.freeze(value);
 	const controller = controllers.get(base);
 	if (controller) controllers.set(value, controller);

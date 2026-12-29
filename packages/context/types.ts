@@ -1,3 +1,4 @@
+import type { Extended, InvalidMethods } from './core.ts';
 import type { Temporal } from '@okikio/duration/temporal';
 import type { Instrument } from '@okikio/telemetry/instrument';
 
@@ -69,12 +70,28 @@ export interface Resources {
 	defer(dispose: () => void | PromiseLike<void>): void;
 }
 
+/** Reject lifetime overrides and replacements that break an inherited method. */
+export type Fields<Base, Extra extends object> =
+	& Extra
+	& { readonly [Key in Extract<keyof Extra, keyof Owner>]: never }
+	& ([InvalidMethods<Extended<Base, NoInfer<Extra>>>] extends [never] ? unknown : never);
+
 /** Independently owned context with deterministic cancellation and resource cleanup. */
 export interface Owned extends Context, Resources, AsyncDisposable {
 	/** Resolves after every owned cleanup is attempted, even when disposal rejects with a cleanup failure. */
 	readonly closed: Promise<void>;
 	/** Cancel admission and join cleanup. Repeated and reentrant calls receive this owner's same completion Promise. */
 	[Symbol.asyncDispose](): Promise<void>;
+}
+
+/** A request created here can chain extensions. Structural Owned implementations only need the lifetime API. */
+export interface Owner extends Owned {
+	/** Borrow fields on this lifetime. Chain calls to override a field without changing earlier views. */
+	with<Base extends Context, Extra extends object>(this: Base, fields: Fields<Base, Extra>): Extended<Base, Extra>;
+	/** Alias for with. Use const because disposing the result closes this owner too. */
+	extend<Base extends Context, Extra extends object>(this: Base, fields: Fields<Base, Extra>): Extended<Base, Extra>;
+	/** Register a disposable once and return it. Adding it as a field alone would only borrow it. */
+	disposeOnClose<Value extends Disposable | AsyncDisposable | null | undefined>(value: Value): Value;
 }
 
 /** Inputs accepted while creating one owned operation context. */

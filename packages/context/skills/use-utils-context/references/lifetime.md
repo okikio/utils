@@ -94,6 +94,18 @@ type Extended<Base, Extra> = Omit<Base, keyof Extra> & Readonly<Extra>;
 
 The fields visible after local replacements. An overridden method no longer constrains the view.
 
+### `Fields`
+
+```ts
+type Fields<Base, Extra extends object> =
+  & Extra
+  & { readonly [Key in Extract<keyof Extra, keyof Owner>]: never }
+  & ([InvalidMethods<Extended<Base, NoInfer<Extra>>>] extends [never] ? unknown
+    : never);
+```
+
+Reject lifetime overrides and replacements that break an inherited method.
+
 ### `InvalidMethods`
 
 ```ts
@@ -129,6 +141,12 @@ Independently owned context with deterministic cancellation and resource cleanup
 
 - `closed` — Resolves after every owned cleanup is attempted, even when disposal rejects with a cleanup failure.
 - `[Symbol.asyncDispose]` — Cancel admission and join cleanup. Repeated and reentrant calls receive this owner's same completion Promise.
+
+### `Owner`
+
+A request created here can chain extensions. Structural Owned implementations only need the lifetime API.
+
+[Full declaration](lifetime/owner.md)
 
 ### `Resources`
 
@@ -210,15 +228,15 @@ Check the current clock before cancellation, so an elapsed deadline wins even be
 ### `child`
 
 ```ts
-declare function child(parent: Context, options?: ChildOptions): Owned;
+declare function child(parent: Context, options?: ChildOptions): Owner;
 ```
 
-Derive a separately owned child that inherits identity, cancellation, and the earlier of the two deadlines. Parent cancellation reaches the child signal; it does not join the child cleanup. Dispose each returned child at its owner.
+Fork a separate cleanup stack (context.fork or context.child) for work that inherits identity, cancellation, and the earlier of the two deadlines. Parent cancellation reaches the child signal; it does not join the child cleanup. Dispose each returned child at its owner.
 
 ### `create`
 
 ```ts
-declare function create(options: CreateOptions): Owned;
+declare function create(options: CreateOptions): Owner;
 ```
 
 Create an operation owner with its own cancellation and cleanup stack.
@@ -226,7 +244,7 @@ Create an operation owner with its own cancellation and cleanup stack.
 ### `deadline`
 
 ```ts
-declare function deadline(parent: Context, value: Temporal.Instant): Owned;
+declare function deadline(parent: Context, value: Temporal.Instant): Owner;
 ```
 
 Derive a child with an absolute deadline that cannot exceed its parent's deadline.
@@ -238,6 +256,15 @@ declare const extend: typeof view;
 ```
 
 Add or replace local fields without changing the original context. The returned object is shallowly frozen. It shares the owner's signal, clock and cleanup stack. Dispose the original owner once. Use child for a new lifetime.
+
+### `fork`
+
+```ts
+declare function child(parent: Context, options?: ChildOptions): Owner;
+export { child as fork };
+```
+
+Fork a separate cleanup stack (context.fork or context.child) for work that inherits identity, cancellation, and the earlier of the two deadlines. Parent cancellation reaches the child signal; it does not join the child cleanup. Dispose each returned child at its owner.
 
 ### `method`
 
@@ -273,7 +300,7 @@ Return the exact non-negative time remaining, without timer rounding or timer-le
 declare function timeout(
   parent: Context,
   duration: Temporal.DurationLike | string,
-): Owned;
+): Owner;
 ```
 
 Start a deadline wait and return the owner of a child operation.
@@ -283,12 +310,7 @@ Start a deadline wait and return the owner of a child operation.
 ```ts
 declare function view<Base extends Context, Extension extends object>(
   base: Base,
-  extension:
-    & Extension
-    & { readonly [Key in Extract<keyof Extension, keyof Owned>]: never }
-    & ([InvalidMethods<Extended<Base, NoInfer<Extension>>>] extends [never]
-      ? unknown
-      : never),
+  extension: Fields<Base, Extension>,
 ): Extended<Base, Extension>;
 ```
 
@@ -299,12 +321,7 @@ Add local fields to the same operation. Also available as context.extend.
 ```ts
 declare function view<Base extends Context, Extension extends object>(
   base: Base,
-  extension:
-    & Extension
-    & { readonly [Key in Extract<keyof Extension, keyof Owned>]: never }
-    & ([InvalidMethods<Extended<Base, NoInfer<Extension>>>] extends [never]
-      ? unknown
-      : never),
+  extension: Fields<Base, Extension>,
 ): Extended<Base, Extension>;
 export { view as with };
 ```

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import { expect } from '@std/expect';
-import { isObservableError, map, pipe } from '@okikio/observables';
+import { isObservableError, map, Observable, pipe } from '@okikio/observables';
 import { SuppressedError } from '@okikio/dispose';
 import * as context from '../mod.ts';
 import * as state from './mod.ts';
@@ -365,4 +365,28 @@ it('does not retain a callback if the initial abort check throws', () => {
 	expect(() => cell.reader.subscribe(() => deliveries++, { signal })).toThrow('cannot read cancellation');
 	cell.set(1);
 	expect(deliveries).toBe(0);
+});
+
+it('pipes transformed input into a cell and consumes only future revisions', async () => {
+	using cell = state.create(0);
+	cell.set(1);
+	const counts = pipe(cell.reader.changes, map((event) => event.value));
+	const iterator = counts[Symbol.asyncIterator]();
+	const first = iterator.next();
+	const stream = new TransformStream<number, number>({
+		transform(value, controller) {
+			controller.enqueue(value * 2);
+		},
+	});
+	const writer = stream.writable.getWriter();
+	const written = writer.write(3);
+	for await (const count of Observable.from(stream.readable)) {
+		cell.set(count);
+		break;
+	}
+	await written;
+	writer.releaseLock();
+	expect((await first).value).toBe(6);
+	expect(cell.reader.revision).toBe(2);
+	await iterator.return?.();
 });
