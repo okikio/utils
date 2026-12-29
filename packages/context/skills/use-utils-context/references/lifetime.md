@@ -231,7 +231,16 @@ Check the current clock before cancellation, so an elapsed deadline wins even be
 declare function child(parent: Context, options?: ChildOptions): Owner;
 ```
 
-Fork a separate cleanup stack (context.fork or context.child) for work that inherits identity, cancellation, and the earlier of the two deadlines. Parent cancellation reaches the child signal; it does not join the child cleanup. Dispose each returned child at its owner.
+Clone the standard request fields with a separate cleanup stack. The clone inherits cancellation and the earlier of the two deadlines. Parent cancellation reaches the child signal; it does not join the child cleanup. Dispose each returned child at its owner.
+
+### `clone`
+
+```ts
+declare function child(parent: Context, options?: ChildOptions): Owner;
+export { child as clone };
+```
+
+Clone the standard request fields with a separate cleanup stack. The clone inherits cancellation and the earlier of the two deadlines. Parent cancellation reaches the child signal; it does not join the child cleanup. Dispose each returned child at its owner.
 
 ### `create`
 
@@ -256,15 +265,6 @@ declare const extend: typeof view;
 ```
 
 Add or replace local fields without changing the original context. The returned object is shallowly frozen. It shares the owner's signal, clock and cleanup stack. Dispose the original owner once. Use child for a new lifetime.
-
-### `fork`
-
-```ts
-declare function child(parent: Context, options?: ChildOptions): Owner;
-export { child as fork };
-```
-
-Fork a separate cleanup stack (context.fork or context.child) for work that inherits identity, cancellation, and the earlier of the two deadlines. Parent cancellation reaches the child signal; it does not join the child cleanup. Dispose each returned child at its owner.
 
 ### `method`
 

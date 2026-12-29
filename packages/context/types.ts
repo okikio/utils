@@ -90,8 +90,8 @@ export interface Owner extends Owned {
 	with<Base extends Context, Extra extends object>(this: Base, fields: Fields<Base, Extra>): Extended<Base, Extra>;
 	/** Alias for with. Use const because disposing the result closes this owner too. */
 	extend<Base extends Context, Extra extends object>(this: Base, fields: Fields<Base, Extra>): Extended<Base, Extra>;
-	/** Register a disposable once and return it. Adding it as a field alone would only borrow it. */
-	disposeOnClose<Value extends Disposable | AsyncDisposable | null | undefined>(value: Value): Value;
+	/** Return this disposable and close it with the request. Use defer for a cleanup callback. */
+	wrap<Value extends Disposable | AsyncDisposable | null | undefined>(value: Value): Value;
 }
 
 /** Inputs accepted while creating one owned operation context. */

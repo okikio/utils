@@ -221,12 +221,14 @@ function label(view: context.Context & { locale: string }, name: string): string
 }
 
 it('resolves inherited operations on the latest receiver and keeps borrowed cells open', async () => {
+	expect(context.clone).toBe(context.child);
 	using borrowed = context.state.create(0);
 	const owned = context.state.create(0);
 	{
 		await using request = context.create({ id: 'request' });
+		expect(request.wrap).toBe(request.use);
 		const first = request.with({ locale: 'en', label: context.method(label), plain: label });
-		const second = first.extend({ pages: request.disposeOnClose(owned) }).with({ locale: 'fr' as const, borrowed });
+		const second = first.extend({ pages: request.wrap(owned) }).with({ locale: 'fr' as const, borrowed });
 		const locale: 'fr' = second.locale;
 		expect(second.label('home')).toBe(locale + '/home');
 		expect(second.plain(first, 'home')).toBe('en/home');
@@ -234,7 +236,7 @@ it('resolves inherited operations on the latest receiver and keeps borrowed cell
 		second.pages.set(3);
 		second.borrowed.set(1);
 		{
-			await using subtask = context.fork(second);
+			await using subtask = context.clone(second);
 			expect('pages' in subtask).toBe(false);
 			expect(subtask.signal).not.toBe(second.signal);
 		}
@@ -244,7 +246,7 @@ it('resolves inherited operations on the latest receiver and keeps borrowed cell
 			// @ts-expect-error inherited label requires a string
 			second.with({ locale: 42 });
 			// @ts-expect-error lifetime methods cannot be replaced
-			second.extend({ disposeOnClose: 0 });
+			second.extend({ wrap: 0 });
 		}
 	}
 	expect(owned.closed).toBe(true);

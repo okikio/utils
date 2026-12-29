@@ -58,7 +58,7 @@ export {
 	cause,
 	check,
 	child,
-	child as fork,
+	child as clone,
 	ContextCancelledError,
 	ContextDeadlineExceededError,
 	create,

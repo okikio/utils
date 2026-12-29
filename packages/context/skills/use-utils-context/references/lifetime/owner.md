@@ -14,7 +14,7 @@ interface Owner extends Owned {
     this: Base,
     fields: Fields<Base, Extra>,
   ): Extended<Base, Extra>;
-  disposeOnClose<Value extends Disposable | AsyncDisposable | null | undefined>(
+  wrap<Value extends Disposable | AsyncDisposable | null | undefined>(
     value: Value,
   ): Value;
 }
@@ -24,4 +24,4 @@ A request created here can chain extensions. Structural Owned implementations on
 
 - `with` — Borrow fields on this lifetime. Chain calls to override a field without changing earlier views.
 - `extend` — Alias for with. Use const because disposing the result closes this owner too.
-- `disposeOnClose` — Register a disposable once and return it. Adding it as a field alone would only borrow it.
+- `wrap` — Return this disposable and close it with the request. Use defer for a cleanup callback.
