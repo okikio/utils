@@ -287,6 +287,7 @@ export function scope<Value, Failure>(
 
 /** Controls carry live generators; transform them lazily instead of serializing closures. */
 function constrain(selection: SelectionType, instruction: WorkflowInstruction): WorkflowInstruction {
+	if (instruction.type === 'step') throw new TypeError('A local step cannot honor remote placement. Use an activity.');
 	if (instruction.type === 'activity' || instruction.type === 'child-workflow') {
 		return Object.freeze({
 			...instruction,

@@ -73,6 +73,42 @@ type EventWaitType<Value = unknown> = WorkflowCommandOptions & {
 
 Wait for one event addressed to this run and key. The deadline must remain the same on replay.
 
+### `LocalStep`
+
+```ts
+interface LocalStep<Input, Value> {
+  readonly id: string;
+  readonly version: string;
+  readonly input: Reader<Input>;
+  readonly result: Reader<Value>;
+  run(input: Input): Value | PromiseLike<Value>;
+}
+```
+
+Versioned, repeatable work executed by the workflow worker.
+
+- `id` — Stable name of the operation.
+- `version` — Change when a saved answer would have a different meaning.
+- `input` — Validate the JSON input before invoking run.
+- `result` — Validate the JSON answer before commit and on recovery.
+- `run` — Bound the duration of this call. Losing a claim can cause a repeat before commit.
+
+### `StepCommand`
+
+```ts
+interface StepCommand extends WorkflowCommandBase {
+  readonly type: 'step';
+  readonly step: LocalStep<unknown, unknown>;
+  readonly input: unknown;
+}
+```
+
+Local code stays on the worker. Only the identity, input digest and answer are durable.
+
+- `type` — Select the local path without activity dispatch.
+- `step` — Worker-owned implementation for this version.
+- `input` — Immutable JSON input included in the fingerprint.
+
 ### `UntilWaitType`
 
 ```ts
@@ -103,6 +139,7 @@ Cancelled instruction completion.
 
 ```ts
 type WorkflowCommand =
+  | StepCommand
   | ActivityCommand
   | WorkflowSleepCommand
   | WorkflowTimerCommand

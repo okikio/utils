@@ -19,7 +19,9 @@ interface IntentType {
   readonly delay?: number;
   readonly discard?: boolean;
   readonly cancellation?: 'follow-parent' | 'request' | 'independent';
+  readonly answer?: Extract<OutcomeType, { type: 'success' | 'fault' }>;
   readonly type:
+    | 'step'
     | 'activity'
     | 'child-workflow'
     | 'sleep'
@@ -50,7 +52,8 @@ Saved request for a workflow step. Its digest detects changed work at the same p
 - `delay` — Relative delay measured once by the storage clock, then saved as an absolute deadline.
 - `discard` — Save the child run without waiting for its result. The child still has its own completion obligation.
 - `cancellation` — Choose whether parent cancellation follows the child. An independent child keeps running.
-- `type` — Saved step kind. The store does not inspect a program function to decide what this means.
+- `answer` — Validated local answer carried to the store only on the first commit.
+- `type` — The local step stores an answer directly without creating a job.
 - `cleanup` — Saved cleanup request, registered before the generator continues.
 - `event` — Declared event ID for a saved wait instruction.
 - `eventKey` — Address within the event ID; two waits can use the same event with different keys.

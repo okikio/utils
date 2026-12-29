@@ -86,3 +86,8 @@ Set `capacity` to change the limits.
 PostgreSQL workers resume automatically with one parked root per activation slot.
 Compare retained memory with `resume: 'replay'` in `workflow.serve`. Test a cold
 restart too. The worker can evict any generator, so never depend on its local state surviving.
+
+Use `yield* workflow.step(Title, url, { key: 'home' })` for a bounded, repeatable read.
+Supply `id`, `version`, input and result schemas, and `run` on Title. Require `workflow.steps`
+in the workflow policy. Test a restart just after a saved result and allow repeats before
+commit. Use an activity for quotas, independent retries and concurrent downloads.

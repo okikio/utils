@@ -3,6 +3,7 @@
  *
  * @module
  */
+import { perform, readAnswer } from './step.ts';
 import * as placement from './placement.ts';
 import * as codec from '@okikio/schema/codec';
 import { TriggerEffect, TriggerSchema } from './trigger.ts';
@@ -21,9 +22,25 @@ import { context as workflowContext } from './context.ts';
 import { identify } from './instructions.ts';
 import type { WorkflowCompletionAny, WorkflowImplementation, WorkflowInstruction } from './types.ts';
 import { failure } from './attempt.ts';
+/** A failed connection can hide a successful commit. Keep the cause for the host
+ * and bypass workflow failure handling until a fresh snapshot resolves the gap. */
+class UnconfirmedStep extends ExecutionError {
+	constructor(cause: unknown) {
+		super('step_commit_unknown');
+		this.cause = cause;
+	}
+}
+
+/** A renewal can fail while application code is awaiting I/O. Storage failures
+ * must leave recovery to a fresh claimant, even if the callback has returned. */
+function checkRenewal(error: unknown): void {
+	if (error instanceof ExecutionError) throw error;
+	if (error !== undefined) throw new UnconfirmedStep(error);
+}
+
 /**
  * Rebuild one workflow from saved step results, then stop at its first unfinished step.
- * Only activities perform external work. The generator must request the same steps during replay.
+ * Local steps may repeat reads before commit. Put external writes in activities. The generator must request the same steps during replay.
  * A saved wait releases this local advance without calling generator return/catch/finally.
  */
 async function advanceWork(
@@ -102,7 +119,7 @@ async function advanceWork(
 			 * saved wait for a later worker turn.
 			 */
 			async step(command, path, parent) {
-				if (lost !== undefined) throw lost;
+				checkRenewal(lost);
 				if (parent === undefined && ++count > rules.maxInstructions) throw new ExecutionError('instruction_limit');
 				if (command.type === 'continue') {
 					if (parent !== undefined) {
@@ -132,6 +149,24 @@ async function advanceWork(
 				if (retained && parent === undefined) retained.roots.set(path, intent.fingerprint);
 				const saved = steps?.visit(intent);
 				if (saved) return saved.outcome === null ? undefined : await completion(command, saved.outcome);
+				if (command.type === 'step') {
+					// Never run application code until the claimed snapshot has ruled out a
+					// prior answer. The store checks the claim again when committing the result.
+					if (!steps || !store.capabilities.includes('workflow.steps') || !rules.requires.includes('workflow.steps')) {
+						throw new ExecutionError('step_binding');
+					}
+					const answer = await localAnswer(command, activation.policy.limits.resultBytes);
+					checkRenewal(lost);
+					let committed: OutcomeType | undefined;
+					try {
+						committed = await store.instruction(activation, { ...intent, answer }, { park: false });
+					} catch (error) {
+						if (error instanceof ExecutionError) throw error;
+						throw new UnconfirmedStep(error);
+					}
+					if (!committed) throw new ExecutionError('step_commit');
+					return await completion(command, committed);
+				}
 				if (steps && (intent.type === 'activity' || (intent.type === 'child-workflow' && !intent.discard))) {
 					steps.stage(intent);
 					return;
@@ -175,6 +210,7 @@ async function advanceWork(
 		);
 	} catch (error) {
 		if (error === continued) return;
+		if (error instanceof UnconfirmedStep) throw error.cause;
 		observation.fail(error);
 		if (error instanceof ExecutionError && error.code === 'stale_claim') return;
 		if (error instanceof ExecutionError) {
@@ -187,13 +223,26 @@ async function advanceWork(
 		await renewal;
 	}
 }
-/**
+/** Faults need the same durable position as successes. Catch only application
+ * and schema errors here. A rejected commit cannot be reported as a saved fault. */
+async function localAnswer(
+	command: Extract<WorkflowInstruction, { type: 'step' }>,
+	maximum: number,
+): Promise<NonNullable<IntentType['answer']>> {
+	let value: unknown;
+	try {
+		value = (await perform(command)).raw;
+	} catch (error) {
+		return {
+			type: 'fault',
+			code: 'step_fault',
+			message: error instanceof Error ? error.message.slice(0, 2048) : 'Local step failed.',
+		};
+	}
+	return { type: 'success', value: encode(value, maximum) };
+}
 
- * Restore checked values and declared failures through the same public operation protocol as local
-
- * execution.
-
- */
+/** Revalidate a stored result before returning control to the generator. */
 async function completion(command: WorkflowInstruction, outcome: OutcomeType): Promise<WorkflowCompletionAny> {
 	if (outcome.type === 'fault') return { type: 'fault', fault: outcome };
 	if (outcome.type === 'cancelled') return { type: 'cancelled', reason: outcome.reason };
@@ -208,6 +257,7 @@ async function completion(command: WorkflowInstruction, outcome: OutcomeType): P
 		};
 	}
 	let value = decode(outcome.value);
+	if (command.type === 'step') value = readAnswer(command, value);
 	if (command.type === 'activity') value = await codec.read(command.activity.result, value);
 	if (command.type === 'child-workflow' && command.options.result !== 'discard') {
 		value = await codec.read(command.workflow.result, value);
@@ -229,6 +279,9 @@ async function plan(
 	owner: WorkflowImplementation,
 ): Promise<IntentType> {
 	const base = { path, fingerprint: (await identify(command, path)).fingerprint };
+	if (command.type === 'step') {
+		return { ...base, type: 'step', input: encode(command.input, run.policy.limits.inputBytes) };
+	}
 	if (command.category === 'control') {
 		return {
 			...base,

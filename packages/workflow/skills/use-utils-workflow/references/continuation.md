@@ -137,6 +137,6 @@ A single immutable step identity and its answer at the start of one activation.
 
 ## Related
 
-- [Saved state and execution policies](state.md)
 - [Steps and event waits](steps.md)
+- [Saved state and execution policies](state.md)
 - [Definitions and placement](placement.md)

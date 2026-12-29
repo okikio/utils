@@ -1,4 +1,5 @@
 /** Types for the commands a workflow gives and for the ways a workflow completes. @module */
+import type { Reader } from '@okikio/schema';
 import type { SelectionType } from '../placement.ts';
 import type { CatalogEntryIdentity } from '@okikio/collection/catalog';
 import type { EffectDefinition } from '@okikio/capability/effect';
@@ -211,8 +212,33 @@ export interface WorkflowParallelOptions extends WorkflowCommandOptions {
 	readonly failure?: 'fail-fast' | 'settle';
 }
 
+/** Versioned, repeatable work executed by the workflow worker. */
+export interface LocalStep<Input, Value> {
+	/** Stable name of the operation. */
+	readonly id: string;
+	/** Change when a saved answer would have a different meaning. */
+	readonly version: string;
+	/** Validate the JSON input before invoking run. */
+	readonly input: Reader<Input>;
+	/** Validate the JSON answer before commit and on recovery. */
+	readonly result: Reader<Value>;
+	/** Bound the duration of this call. Losing a claim can cause a repeat before commit. */
+	run(input: Input): Value | PromiseLike<Value>;
+}
+
+/** Local code stays on the worker. Only the identity, input digest and answer are durable. */
+export interface StepCommand extends WorkflowCommandBase {
+	/** Select the local path without activity dispatch. */
+	readonly type: 'step';
+	/** Worker-owned implementation for this version. */
+	readonly step: LocalStep<unknown, unknown>;
+	/** Immutable JSON input included in the fingerprint. */
+	readonly input: unknown;
+}
+
 /** Leaf instructions requesting one interpreter-owned action. */
 export type WorkflowCommand =
+	| StepCommand
 	| ActivityCommand
 	| WorkflowSleepCommand
 	| WorkflowTimerCommand

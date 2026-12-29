@@ -96,8 +96,10 @@ export interface IntentType {
 	readonly discard?: boolean;
 	/** Choose whether parent cancellation follows the child. An independent child keeps running. */
 	readonly cancellation?: 'follow-parent' | 'request' | 'independent';
-	/** Saved step kind. The store does not inspect a program function to decide what this means. */
-	readonly type: 'activity' | 'child-workflow' | 'sleep' | 'sleep-until' | 'wait-event' | 'control' | 'defer';
+	/** Validated local answer carried to the store only on the first commit. */
+	readonly answer?: Extract<OutcomeType, { type: 'success' | 'fault' }>;
+	/** The local step stores an answer directly without creating a job. */
+	readonly type: 'step' | 'activity' | 'child-workflow' | 'sleep' | 'sleep-until' | 'wait-event' | 'control' | 'defer';
 	/** Saved cleanup request, registered before the generator continues. */
 	readonly cleanup?: IntentType;
 	/** Declared event ID for a saved wait instruction. */

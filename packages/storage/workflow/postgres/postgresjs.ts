@@ -160,6 +160,7 @@ class PostgresStore implements JobStore<Tx> {
 		'workflow.events',
 		'workflow.controls',
 		'workflow.resume',
+		'workflow.steps',
 		'workflow.cleanup',
 		'workflow.continue',
 		'effects.progress',

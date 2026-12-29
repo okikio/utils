@@ -11,6 +11,8 @@
 - [`DurationWaitType`](../commands.md#durationwaittype)
 - [`EventResult`](../commands.md#eventresult)
 - [`EventWaitType`](../commands.md#eventwaittype)
+- [`LocalStep`](../commands.md#localstep)
+- [`StepCommand`](../commands.md#stepcommand)
 - [`UntilWaitType`](../commands.md#untilwaittype)
 - [`WorkflowCancelled`](../commands.md#workflowcancelled)
 - [`WorkflowCommand`](../commands.md#workflowcommand)
