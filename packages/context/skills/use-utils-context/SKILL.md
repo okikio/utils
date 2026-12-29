@@ -81,3 +81,8 @@ Progress can be dropped. Await the operation for its result.
 ## Look up an API
 
 [Creating and closing contexts](references/lifetime.md) · [Clocks and cancellation](references/cancellation.md) · [All imports](references/imports.md)
+
+Use `const count = request.use(state.create(0))` to close a counter with a request.
+Pass `context.with(request, { count: count.reader })` to a display. The view borrows fields,
+so attaching a disposable without `use` leaves cleanup to its original owner. A pure stream
+needs only an Observable. A cell also answers `get()` between events.

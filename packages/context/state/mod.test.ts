@@ -339,3 +339,16 @@ it('keeps one read-only stream even when first requested after closing the cell'
 	});
 	expect(completed).toBe(1);
 });
+
+it('keeps an inspectable value without a stream and finishes late subscriptions', () => {
+	const cell = state.create(0);
+	cell.set(1);
+	expect(cell.reader.get()).toBe(1);
+	expect(cell.reader.revision).toBe(1);
+	cell[Symbol.dispose]();
+	const seen: number[] = [];
+	const late = cell.reader.subscribe(({ value }) => seen.push(value), { immediate: true });
+	expect(late.closed).toBe(true);
+	expect(seen).toEqual([]);
+	expect(cell.reader.get()).toBe(1);
+});
