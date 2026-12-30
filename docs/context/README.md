@@ -131,6 +131,60 @@ Use `delay(number, signal)` to wait from 0 to 2,147,483,647 milliseconds. Use `w
 waits, for other elapsed units, or to use the Context's clock. In tests, use `TestClock` to advance time yourself
 without waiting for the real clock.
 
+## Wait for a slot or follow many events
+
+A worker might need one free slot before it starts a page, then a sequence of progress
+events as the page loads. A promise settles once. An async generator can await that
+promise and yield many values. The browser already dispatches to every listener.
+Adding another event bus here would require another subscription and a shutdown policy.
+
+```ts
+import * as context from '@okikio/context';
+import * as events from '@okikio/context/events';
+
+await using request = context.create({ id: 'page' });
+const queue = new EventTarget();
+
+const slot = context.waitFor(request, (resume) => {
+  queue.addEventListener('free', resume);
+  return () => queue.removeEventListener('free', resume);
+});
+queue.dispatchEvent(new Event('free'));
+await slot;
+
+async function* updates(target: EventTarget, signal: AbortSignal) {
+  yield* events.from(target, 'progress', { signal });
+}
+
+const pages = updates(queue, request.signal);
+const first = pages.next();
+queue.dispatchEvent(new Event('progress'));
+console.log((await first).value?.type); // progress
+await pages.return();
+```
+
+The queue must check availability when registering if it can become ready before a listener joins.
+`waitFor` records the first resume or abort. A queue may resume immediately, before returning its cleanup.
+The promise settles after registration and removal. A cleanup failure rejects it. `Promise.withResolvers`
+lets those callbacks settle one promise. `Promise.all` would wait for every input, including a cancellation
+that might never happen.
+
+Use `for await` and `break` for repeated events. If already blocked in `next()`, abort the supplied
+signal to complete the source. A queued `return()` alone can wait behind that pending read.
+Omit the signal when the subscriber owns the whole lifetime. Iteration and live timers reside in
+this process. Store a durable workflow timer or step when a replacement worker must resume it.
+
+| What should finish? | Use | What happens on cancellation or timeout? |
+| --- | --- | --- |
+| A duration | `wait(request, duration)` | Checks before suspension and on wake, even if the timer and cancellation raced. |
+| A queue registration | `waitFor(request, register)` | Unlinks the callback. The queue owns the work. |
+| My interest in a shared promise | `observe(signal, promise)` | Rejects with the signal reason. A later rejection is consumed. |
+| A shutdown grace period | `settles(promise, ms)` | Returns false on timeout. Either fulfillment or rejection counts as settled. |
+
+`SystemClock` reads real instants and sleeps on the host. `TestClock` implements the same two operations
+under manual control. `msUntil(target, now)` rounds up the next slice. `check(request)` also compares
+the deadline with the clock because synchronous work can cross the deadline before timers run.
+
 ## Cancel, then release what is owned
 
 Pass `ctx.signal` into Fetch and other cooperative I/O. Use `check(ctx)` between synchronous steps. It reports deadline
@@ -276,3 +330,20 @@ Object spread drops prototype methods and getters. Simply copying the method wou
 forwards normal and detached calls to it. An explicit `read.call(otherCounter)` uses the other
 counter. Use `context.method` only for an operation that needs to see the latest view's fields,
 for example a formatter which should use the replacement locale after another extension.
+
+
+## How a later view finds the right operation
+
+`request.with({ page: 1 }).with({ page: 2 })` shares the original frozen owner's signal,
+cleanup functions and deadline. `...lifetime.owner` copies those references once per view.
+Inheriting from the first view would keep its old page alive. `delegateProperties` checks
+descriptors to copy ordinary fields, skip overridden ones and forward getters without running
+them during setup. Reading a getter later still uses its original instance.
+
+`context.method(format)` gives the callback a separate callable identity. Passing `format`
+unchanged elsewhere must still work. `operations.get(fn)` in
+[fields.ts](../../packages/context/fields.ts) distinguishes these marked functions. When it
+finds one, it passes the current view as the first argument. Each later extension gets a new
+callable so an already detached callback still refers to the page it came from. An object with
+a null prototype can be a weak key, but it cannot be called or fail with the targeted unbound
+method error. See [which references keep a view alive](./retention.md).

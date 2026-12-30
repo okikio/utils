@@ -13,7 +13,7 @@ The result shares the request's lifetime and leaves the original fields intact.
 TypeScript keeps existing fields and uses the new type for each override.
 `context.with` and `context.view` are the same function. Use `const` for the result.
 `await using` on an extension of an owner closes that owner too. For separate cleanup,
-create a child with `context.child`.
+create a child with `context.clone`.
 
 Use ordinary fields for fixed settings such as a site name. Use state only when readers
 need a current value that changes, such as pages completed. A reader can subscribe to future
@@ -32,6 +32,12 @@ console.log(worker.progress.get());
 
 Use `worker.progress.changes` for future changes. Closing the request completes the stream.
 Keep a plain Observable when there is no current value to read.
+
+For one delay use `await context.wait(request, { milliseconds: 50 })`. For a queue use
+`await context.waitFor(request, register)` and return a synchronous unsubscribe from `register`.
+For multiple events use `context.fromEvents(target, 'change', { signal: request.signal })`
+with `for await`. Abort the signal to end an outstanding read. Omit the signal for a manually
+owned subscription. Use `context.msUntil(targetTime, request.clock.now())` for one timer slice.
 
 For one call, pass the context directly, as in `progress.report(request, { done: 3, total: 10 })`.
 Use `context.method` inside `context.extend` when a helper must see fields on a
@@ -83,9 +89,9 @@ Progress can be dropped. Await the operation for its result.
 
 ## Look up an API
 
-[Creating and closing contexts](references/lifetime.md) · [Clocks and cancellation](references/cancellation.md) · [All imports](references/imports.md)
+[Creating and closing contexts](references/lifetime.md) · [Clocks and cancellation](references/cancellation.md) · [Events](references/events.md) · [State](references/state.md) · [All imports](references/imports.md)
 
 Use `const count = request.wrap(state.create(0))` to close a counter with a request.
 Pass `context.with(request, { count: count.reader })` to a display. The view borrows fields,
-so attaching a disposable without `use` leaves cleanup to its original owner. A pure stream
+so attaching a disposable without `wrap` leaves cleanup to its original owner. A pure stream
 needs only an Observable. A cell also answers `get()` between events.
