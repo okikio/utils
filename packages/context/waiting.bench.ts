@@ -18,11 +18,18 @@ function queued(resume: () => void): () => void {
 	return release;
 }
 
-bench('waitFor: register, resume immediately and detach', async () => await context.waitFor(request, ready));
-bench('waitFor: register, resume in a microtask and detach', async () => await context.waitFor(request, queued));
-bench('wait: yield on the test clock', async () => await context.wait(request, zero));
-bench('wait: register, advance the test clock and wake', async () => {
-	const done = context.wait(request, tick);
+bench('waitForCallback: resume without a signal', async () => await context.waitForCallback(ready));
+bench(
+	'waitForCallback: register, resume immediately and detach',
+	async () => await context.waitForCallback(request, ready),
+);
+bench(
+	'waitForCallback: register, resume in a microtask and detach',
+	async () => await context.waitForCallback(request, queued),
+);
+bench('sleep: yield on the test clock', async () => await context.sleep(request, zero));
+bench('sleep: register, advance the test clock and wake', async () => {
+	const done = context.sleep(request, tick);
 	clock.advance(tick);
 	await done;
 });

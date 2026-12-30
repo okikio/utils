@@ -425,7 +425,7 @@ async function waitForDeadline(deadline: Temporal.Instant, clock: Clock, control
 
 /**
  * Return the next timer delay in milliseconds. Round a positive fraction up, return zero
- * for a past target and cap one sleep at 2,147,483,647 ms. For longer waits use wait().
+ * for a past target and cap one sleep at 2,147,483,647 ms. For longer waits use sleep().
  * For example, `msUntil(nextRun, request.clock.now())` gives the next scheduler delay.
  */
 function msUntil(deadline: Temporal.Instant, now: Temporal.Instant): number {

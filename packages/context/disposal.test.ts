@@ -203,3 +203,34 @@ describe('Context gate cleanup', () => {
 		})).rejects.toBe(failure);
 	});
 });
+
+describe('time and callback waits', () => {
+	it('sleeps without an owner or on the supplied clock', async () => {
+		expect(context.sleep).toBe(context.wait);
+		await context.sleep({ milliseconds: 0 });
+		const clock = new context.TestClock();
+		await using request = context.create({ id: 'test', clock });
+		const paused = context.sleep(request, { seconds: 1 });
+		clock.advance({ seconds: 1 });
+		await paused;
+	});
+
+	it('waits for the chosen event without a request and removes the listener once', async () => {
+		expect(context.waitForCallback).toBe(context.waitFor);
+		const queue = new EventTarget();
+		let releases = 0;
+		const ready = context.waitForCallback((resume) => {
+			queue.addEventListener('free', resume);
+			return () => {
+				queue.removeEventListener('free', resume);
+				releases++;
+			};
+		});
+		queue.dispatchEvent(new Event('busy'));
+		expect(releases).toBe(0);
+		queue.dispatchEvent(new Event('free'));
+		await ready;
+		queue.dispatchEvent(new Event('free'));
+		expect(releases).toBe(1);
+	});
+});
