@@ -30,8 +30,9 @@ against the database clock after acquiring the run lock.
 With Postgres.js and the default Read Committed isolation, a local checkpoint can
 send three statements in one round trip. PostgreSQL sets the timeouts, locks the host
 and run, then conditionally inserts the answer. The last statement sees what committed
-while the lock was busy. It counts instructions and charges their bytes together with
-events and progress. A duplicate returns the saved answer or reports a replay conflict.
+while the lock was busy. It reads two counters on the locked run. PostgreSQL updates them in the same
+transaction as each changed instruction, event or progress report. Even a rejected or
+rolled-back checkpoint leaves the previous totals intact. A duplicate returns the saved answer or reports a replay conflict.
 
 Each page still commits separately. If the worker stops after page A commits while page B
 is loading, a replacement reuses A and can repeat B. A lost reply also leaves the outcome
@@ -108,7 +109,7 @@ The adapter uses PostgreSQL `transaction_timeout` for its owned transactions. Ru
 PostgreSQL 18.3, which matches CI; a server without that setting rejects this workflow path. The separate state and
 queue adapters have their own contracts and do not imply compatibility for this one.
 
-[Drain workers before upgrading to schema revision 9](../../../../docs/workflows/16-operations.md#upgrade-the-schema-deliberately).
+[Drain workers before upgrading to schema revision 10](../../../../docs/workflows/16-operations.md#upgrade-the-schema-deliberately).
 The normal `workflow.serve()` path registers the accepted policy fingerprints automatically. If you register hosts
 directly, pass `policyHashes` in the last argument to `register()` and use the same list in `next()`. Omitting the
 list keeps the old unrestricted behavior. An empty list accepts no jobs or workflow turns. Reusing a host ID

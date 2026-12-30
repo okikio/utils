@@ -27,6 +27,10 @@ export const runs = space.table('runs', {
 	policy: sql.column(types.jsonb()),
 	policyhash: sql.column(types.text()),
 	state: sql.column(types.text(runStates)),
+	/** All instruction paths, including nested commands. The replay rows own the contents. */
+	instruction_count: sql.column(types.integer).default(0),
+	/** Retained bytes for instructions, events and the latest progress reports. */
+	history_bytes: sql.column(types.integer).default(0),
 	epoch: sql.column(types.integer).default(1),
 	generation: sql.column(types.integer).default(0),
 	host: sql.column(types.text()).nullable(),

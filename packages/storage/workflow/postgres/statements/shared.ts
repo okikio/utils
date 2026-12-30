@@ -6,7 +6,7 @@
 import * as sql from '@okikio/sql/postgres';
 import { fn, json, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
-import { events, instructions, progress, runs } from '../schema/mod.ts';
+import { runs } from '../schema/mod.ts';
 
 /** Filter ready work before sorting, limiting or charging a tenant. Unrestricted registrations omit the predicate. */
 export function policyFilter(hashes?: readonly string[]) {
@@ -64,25 +64,12 @@ export function named(name: string, key: bigint): sql.Statement<{ locked: undefi
 	return sql.select({ locked: lock(hash(name, key)) });
 }
 
-/** Sum one source separately. Joining these tables would count each instruction
- * once per matching event or progress report. */
-function total(table: typeof instructions | typeof events | typeof progress, namespace: string, run: string) {
-	return sql.aggregate(
-		sql.select({ bytes: sql.coalesce(fn.sum(table.c.bytes), 0) }).from(table).where(
-			table.c.namespace.eq(namespace),
-			table.c.run.eq(run),
-		),
-	);
-}
-
-/** Add the two history sources that are independent of the instruction scan. */
-export function reportedBytes(namespace: string, run: string) {
-	return sql.add(total(events, namespace, run), total(progress, namespace, run));
-}
-
-/** Bytes of retained history for a run: instructions, events and progress reports share one budget. */
+/** Read the committed budget under the caller's run lock, including earlier writes in this transaction. */
 export function history(namespace: string, run: string): sql.Statement<{ bytes: number }> {
-	return sql.select({ bytes: sql.add(total(instructions, namespace, run), reportedBytes(namespace, run)) });
+	return sql.select({ bytes: runs.c.history_bytes }).from(runs).where(
+		runs.c.namespace.eq(namespace),
+		runs.c.id.eq(run),
+	);
 }
 
 /** Whether a saved time has passed, by the database clock. */

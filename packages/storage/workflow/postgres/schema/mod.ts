@@ -9,6 +9,7 @@
  * operator controls. Revision 7 records which policies each host accepts and copies each immutable policy
  * fingerprint to its pending jobs. Revision 8 keeps compute units reserved until external work stops.
  * Revision 9 stores one transaction result per scoped request until the run is pruned.
+ * Revision 10 backfills replay budgets and wakes clients on committed results.
  * Every statement is idempotent. To upgrade, run {@link install} again in this order.
  *
  * ```text
@@ -30,6 +31,7 @@ import { fn, json, trigger, types } from '@okikio/sql/postgres';
 import { routines, triggers } from './triggers.ts';
 import {
 	capacity,
+	events,
 	hosts,
 	instructions,
 	jobs,
@@ -47,7 +49,7 @@ import {
 export * from './tables/mod.ts';
 
 /** The revision this module installs. */
-export const revision = 9;
+export const revision = 10;
 
 const lock = sql.declare('pg_advisory_xact_lock', [types.bigint], types.empty);
 const share = sql.declare('pg_advisory_xact_lock_shared', [types.bigint], types.empty);
@@ -109,6 +111,8 @@ const added: readonly [sql.Table<sql.Columns>, string, sql.AddColumnOptions?][] 
 	[runs, 'priority'],
 	[runs, 'request_hash'],
 	[runs, 'request_result'],
+	[runs, 'instruction_count'],
+	[runs, 'history_bytes'],
 	[jobs, 'leaf'],
 	[jobs, 'lane'],
 	[jobs, 'policyhash'],
@@ -156,10 +160,26 @@ export const prepare: readonly (sql.Ddl | sql.Statement<unknown>)[] = [
 	sql.insert(versions, { id: true, version: 1 }).onConflict({ action: 'nothing' }),
 ];
 
+// Backfill each source separately. Joining the three tables would multiply bytes
+// whenever the same run has both events and instructions.
+function retained(table: typeof instructions | typeof events | typeof progress) {
+	return sql.aggregate(
+		sql.select({ bytes: sql.coalesce(fn.sum(table.c.bytes), 0) }).from(table)
+			.where(table.c.namespace.eq(r.namespace), table.c.run.eq(r.id)),
+	);
+}
+
 /** Creates or completes every table, index, function and trigger of {@link revision}, then records it. */
 export const install: readonly (sql.Ddl | sql.Statement<unknown>)[] = [
 	...tables.filter((table) => table !== versions).map((table) => sql.createTable(table)),
 	...added.map(([table, column, options]) => sql.addColumn(table, column, options)),
+	sql.update(runs, {
+		instruction_count: sql.aggregate(
+			sql.select({ count: fn.count() }).from(instructions)
+				.where(instructions.c.namespace.eq(r.namespace), instructions.c.run.eq(r.id)),
+		),
+		history_bytes: sql.add(retained(instructions), sql.add(retained(events), retained(progress))),
+	}),
 	sql.update(runs, { chain_root: r.id }).where(r.chain_root.isNull()),
 	sql.setNotNull(runs, 'chain_root'),
 	...sql.replaceCheck(runs, 'runs_state_check', r.state.in(runStates)),

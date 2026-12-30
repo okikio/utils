@@ -203,6 +203,17 @@ has no automatic receipt expiry, since a late request must never reopen a stoppe
 
 ## Upgrade the schema deliberately
 
+Schema revision 10 keeps each run's instruction count and retained history bytes beside its lease.
+Stop writers, drain workers and run `migrate` before restarting them. Allow time for one pass over
+existing instructions, events and current progress reports. The migration fills both counters and
+installs the triggers in one transaction. A failure rolls back the upgrade. Fix the cause and retry.
+
+Each inserted instruction adds one to the count. Replacing a progress report charges only its change
+in bytes. Deleting a row releases its charge. The saved rows still own replay. Keep the triggers
+enabled and avoid truncating individual history tables. A committed terminal state or continuation
+also sends a wake-up to clients waiting for that run. A dropped notice delays observation until the
+next poll and cannot change the result.
+
 Schema revision 9 adds `request_hash` and `request_result` to each run. They record the input and policy fingerprint and the callback result for
 `jobs.transaction`. Drain workers and migrate before deploying the new clients. A deployment cannot
 reconstruct answers for writes made with the former fourth argument to `jobs.submit`. Keep the

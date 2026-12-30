@@ -9,7 +9,7 @@ import { fn, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { events, instructions, jobs, progress, runs } from '../schema/mod.ts';
 import { activation } from './runs.ts';
-import { clock, keyed, reportedBytes } from './shared.ts';
+import { clock, keyed } from './shared.ts';
 
 const i = instructions.c;
 const e = events.c;
@@ -37,44 +37,39 @@ export function race(namespace: string, run: string, path: string) {
 
 /** How many instructions a run saved: all, the root ones, or the ones nested under one control step. */
 export function count(namespace: string, run: string, parent?: string | null) {
-	const nested = parent === undefined ? [] : [parent === null ? i.parent.isNull() : i.parent.eq(parent)];
-	return sql.select({ count: fn.count() }).from(instructions).where(...step(namespace, run), ...nested);
+	if (parent === undefined) {
+		return sql.select({ count: runs.c.instruction_count }).from(runs)
+			.where(runs.c.namespace.eq(namespace), runs.c.id.eq(run));
+	}
+	const nested = parent === null ? i.parent.isNull() : i.parent.eq(parent);
+	return sql.select({ count: fn.count() }).from(instructions).where(...step(namespace, run), nested);
 }
 
-/**
- * Both checkpoint paths charge all history sources under the same lease.
- */
-function usage(namespace: string, run: string) {
-	return {
-		count: fn.count(),
-		bytes: sql.add(sql.coalesce(fn.sum(i.bytes), 0), reportedBytes(namespace, run)),
-	};
-}
-
-/** Build the fixed query once per claim. PostgreSQL reads fresh totals for every answer. */
+/** Read current totals after acquiring the lock. The cached query contains no previous balance. */
 export function allowance(
 	namespace: string,
 	run: string,
 	claim: { generation: number; host: string; hostGeneration: number },
 ) {
-	return sql.select({ valid: sql.exists(activation(namespace, run, claim)), ...usage(namespace, run) }).from(
-		instructions,
-	).where(...step(namespace, run));
+	return sql.select({
+		valid: sql.exists(activation(namespace, run, claim)),
+		count: runs.c.instruction_count,
+		bytes: runs.c.history_bytes,
+	}).from(runs).where(runs.c.namespace.eq(namespace), runs.c.id.eq(run));
 }
 
-/** Read under the run lock so concurrently completed siblings share one
- * authoritative budget. A duplicate takes the existing answer path. */
+/** The explicit transaction must check the saved path before rejecting a duplicate at a full budget. */
 export function checkpoint(
 	namespace: string,
 	run: string,
 	path: string,
 	claim: { generation: number; host: string; hostGeneration: number },
 ) {
+	const budget = sql.cte('budget', allowance(namespace, run, claim));
 	return sql.select({
-		valid: sql.exists(activation(namespace, run, claim)),
-		found: fn.count(i.path.eq(path)).gt(0),
-		...usage(namespace, run),
-	}).from(instructions).where(...step(namespace, run));
+		...budget.c,
+		found: sql.exists(instruction(namespace, run, path)),
+	}).with(budget).from(budget);
 }
 
 /** Save a requested instruction, with its result when it already has one. */
