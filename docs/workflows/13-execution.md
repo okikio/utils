@@ -189,7 +189,10 @@ After a failed scan the worker also waits for retry backoff, starting at 40 ms a
 The later deadline wins, even when another request arrives during the wait. A host with no policies uses
 a one-minute idle interval and only the retry backoff after failure.
 
-A notification wakes the claim loop after a further 5 ms, so a burst of inserts causes one scan. Renewing a lease and
+The first notification wakes an idle worker immediately. A second notification within 5 ms shares
+the rest of that window with later notices. A worker still scans again when work arrives during a scan.
+PostgreSQL reads the scope weights and priority limits together and charges the selected path in one
+ordered update. Even a single ready scope pays its full charge before another host can reuse the slot. Renewing a lease and
 reporting progress do not send notifications. Neither action means new work became runnable. When the store reports
 overdue work that the claim loop cannot take, the loop waits for the next recovery run instead of scanning again at
 once. This avoids spinning on an overdue backlog. Twelve failures in a row of any part stop claiming and drain the

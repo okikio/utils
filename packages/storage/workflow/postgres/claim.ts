@@ -288,7 +288,8 @@ export async function nextRun(
 	const groups = await rows(transaction, runs.readyScopes(namespace, definitions, policyHashes));
 	if (groups.length === 0) return undefined;
 	const all = new Set(groups.flatMap((group) => prefixes(group.scope)));
-	const tops = new Map((await rows(transaction, claim.bands(namespace, [...all]))).map((row) => [row.path, row.band!]));
+	const policies = await rows(transaction, claim.priorities(namespace, [...all]));
+	const tops = new Map(policies.map((row) => [row.path, row.band ?? 0]));
 	const leaves = new Map<string, { scope: string; priorities: number[]; head: number; ready: number }>();
 	for (const group of groups) {
 		const top = Math.max(...prefixes(group.scope).map((path) => tops.get(path) ?? 0));
@@ -300,12 +301,13 @@ export async function nextRun(
 		leaves.set(leaf, entry);
 	}
 	const found = paths([...leaves.keys()]);
-	const states = await rows(transaction, claim.activations(namespace, found.nodes));
-	const weights = found.scopes.length === 0 ? [] : await rows(transaction, claim.weights(namespace, found.scopes));
+	// With one leaf each parent levels to its only child's pass. Subtracting
+	// the starting pass leaves the same weighted increment for any starting value.
+	const states = leaves.size === 1 ? [] : await rows(transaction, claim.activations(namespace, found.nodes));
 	const tree = new Tree(
 		[...leaves].map(([leaf, entry]) => ({ leaf, head: entry.head, ready: entry.ready })),
 		states,
-		new Map(weights.map((row) => [row.path, row.weight])),
+		new Map(policies.map((row) => [row.path, row.weight])),
 	);
 	tree.level();
 	for (let node = tree.choose(); node !== undefined; node = tree.choose()) {
@@ -318,9 +320,8 @@ export async function nextRun(
 		// Save the leaf's nodes first: a run's first activation can come before any of its jobs saved them.
 		await exec(transaction, scopes.ensure(namespace, scopes.nodes(claim.queue(node.leaf!))));
 		tree.charge(node, 1);
-		for (const change of tree.changes()) {
-			if (change.pass !== 0) await exec(transaction, claim.activate(namespace, change.path, change.pass));
-		}
+		const charges = tree.changes().filter((change) => change.pass !== 0);
+		await exec(transaction, claim.activate(namespace, charges));
 		return run;
 	}
 	return undefined;
