@@ -138,7 +138,7 @@ export type { ObjectReader } from '@okikio/schema/types';
 export type { JsonReader } from '@okikio/schema';
 export type { Value } from '@okikio/collection/record/json';
 export type { Output } from '@okikio/schema/types';
-export type { ValuesType } from './state/projection.ts';
+export type { ValuesType } from './state/map.ts';
 export type { Attributes } from '@okikio/telemetry/instrument';
 export type { Observation } from '@okikio/telemetry/instrument';
 export type { TraceType } from '@okikio/telemetry/instrument';

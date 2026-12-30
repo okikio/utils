@@ -439,3 +439,53 @@ it('keeps the read and status fields when a consumer spreads a cell', () => {
 	expect(reader.changes).toBe(cell.reader.changes);
 	expect(reader.get()).toBe(1);
 });
+
+it('pipes current and future values through Observables and releases only that subscriber', async () => {
+	using pages = state.create(1);
+	using percent = state.map(pages.reader, (count) => count * 4);
+	const stream = state.values(percent);
+	const seen: unknown[] = [];
+	pages.set(2);
+	const delivered = Promise.withResolvers<void>();
+	using subscription = pipe(stream, map((value) => value + '%')).subscribe({
+		next(text) {
+			seen.push(text);
+			if (seen.length === 2) delivered.resolve();
+		},
+		error: delivered.reject,
+	});
+	pages.set(3);
+	await delivered.promise;
+	subscription.unsubscribe();
+	pages.set(4);
+	expect(seen).toEqual(['8%', '12%']);
+	expect(percent.get()).toBe(16);
+});
+
+it('listens before the initial value can cause a write and completes after the last value', () => {
+	using cell = state.create(1);
+	const values = state.values(cell.reader);
+	const seen: number[] = [];
+	using subscription = values.subscribe((value) => {
+		seen.push(value);
+		if (value === 1) cell.set(2);
+	});
+	cell[Symbol.dispose]();
+	expect(seen).toEqual([1, 2]);
+	expect(subscription.closed).toBe(true);
+	using late = values.subscribe((value) => seen.push(value));
+	expect(seen).toEqual([1, 2, 2]);
+	expect(late.closed).toBe(true);
+});
+
+it('allows early exit from a value stream without closing its writer', async () => {
+	using cell = state.create(5);
+	const seen: number[] = [];
+	for await (const value of state.values(cell.reader)) {
+		seen.push(value);
+		break;
+	}
+	cell.set(6);
+	expect(seen).toEqual([5]);
+	expect(cell.reader.get()).toBe(6);
+});

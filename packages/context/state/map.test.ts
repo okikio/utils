@@ -4,10 +4,10 @@ import * as state from './mod.ts';
 import { TestClock } from '../mod.ts';
 import * as testing from '../testing.ts';
 
-describe('owned read-only projections', () => {
+describe('mapped readers', () => {
 	it('filters equal values and disposes upstream subscriptions without write authority', () => {
 		using source = state.create({ count: 1, text: 'first' });
-		using selected = state.select(source.reader, (value) => value.count);
+		using selected = state.map(source.reader, (value) => value.count);
 		let notifications = 0;
 		using _subscription = selected.subscribe(() => notifications++);
 		source.set({ count: 1, text: 'second' });
@@ -21,10 +21,10 @@ describe('owned read-only projections', () => {
 		expect(notifications).toBe(1);
 		expect(selected.closed).toBe(true);
 	});
-	it('retains last projection after selector failure and stops reentrant updates after disposal', () => {
+	it('retains last mapped value after mapper failure and stops reentrant updates after disposal', () => {
 		using source = state.create(1);
-		const defect = new Error('selector');
-		using selected = state.select(source.reader, (value) => {
+		const defect = new Error('mapper');
+		using selected = state.map(source.reader, (value) => {
 			if (value === 2) throw defect;
 			return value * 2;
 		});
@@ -72,11 +72,11 @@ describe('owned read-only projections', () => {
 				throw acquisition;
 			},
 		};
-		let projections = 0;
+		let calculations = 0;
 		let observed: unknown;
 		try {
 			state.combine([first, second], ([left, right]) => {
-				projections++;
+				calculations++;
 				return left + right;
 			});
 		} catch (error) {
@@ -88,7 +88,7 @@ describe('owned read-only projections', () => {
 		expect(observed.errors).toEqual([acquisition, cleanup]);
 		// The borrowed source remains writable, but its rolled-back listener cannot project again.
 		source.set(2);
-		expect(projections).toBe(1);
+		expect(calculations).toBe(1);
 	});
 });
 
@@ -124,4 +124,8 @@ describe('bounded clock simulation', () => {
 		await work;
 		expect(testing.pending(clock)).toEqual([]);
 	});
+});
+
+it('keeps select as the same operation for existing callers', () => {
+	expect(state.select).toBe(state.map);
 });

@@ -3,11 +3,11 @@ import { DisposableStack } from '@okikio/dispose';
 import { create, reportFailure } from './cell.ts';
 import type { Options, Reader } from './cell.ts';
 
-/** A projection is a derived reader, such as the number of completed pages. Disposal disconnects upstream listeners and completes local observations. */
-export interface Projection<Value> extends Reader<Value>, Disposable {
-	/** Once closed, the projection no longer follows upstream changes. */
+/** A read-only result computed from other readers. Disposal stops updates and leaves the last value readable. */
+export interface Mapped<Value> extends Reader<Value>, Disposable {
+	/** Once closed, the reader no longer follows upstream changes. */
 	readonly closed: boolean;
-	/** Latest selector/equality/observer/reporting defect. A failed projection keeps its last accepted value. */
+	/** Latest transform/equality/observer/reporting defect. A failed calculation keeps its last accepted value. */
 	readonly error: unknown;
 }
 /** Infer each borrowed reader's current payload without granting write authority. */
@@ -15,14 +15,27 @@ export type ValuesType<Readers extends readonly Reader<unknown>[]> = {
 	readonly [Key in keyof Readers]: Readers[Key] extends Reader<infer Value> ? Value : never;
 };
 
-/** Select a read-only value; equality suppresses notifications and callback defects retain the last accepted projection. */
-export function select<Value, Next>(
+/**
+ * Compute a value now and update it whenever the input changes. Equal results
+ * do not notify subscribers. If the first calculation fails, map throws before
+ * subscribing. A later failure leaves the last good result readable.
+ *
+ * @example
+ * ```ts
+ * import * as state from '@okikio/context/state';
+ * using pages = state.create(0);
+ * using percent = state.map(pages.reader, (count) => count * 4);
+ * pages.set(5);
+ * console.log(percent.get()); // 20
+ * ```
+ */
+export function map<Value, Next>(
 	reader: Reader<Value>,
-	selector: (value: Value) => Next,
+	transform: (value: Value) => Next,
 	options: Options<Next> = {},
-): Projection<Next> {
+): Mapped<Next> {
 	// A single input does not need a tuple allocation on every update.
-	return derive([reader], () => selector(reader.get()), options);
+	return derive([reader], () => transform(reader.get()), options);
 }
 
 /**
@@ -30,7 +43,7 @@ export function select<Value, Next>(
  * Read every source when any source announces a change. Independently owned
  * cells may therefore expose intermediate combinations; this is not a transaction.
  *
- * Initial projection failure throws before listeners are acquired. Later defects
+ * An initial calculation failure throws before listeners are acquired. Later defects
  * retain the last accepted value and remain available through error, including
  * after a later successful update. Payloads remain borrowed; publish immutable values.
  */
@@ -38,32 +51,35 @@ export function combine<const Readers extends readonly Reader<unknown>[], Next>(
 	readers: Readers,
 	project: (values: ValuesType<Readers>) => Next,
 	options: Options<Next> = {},
-): Projection<Next> {
+): Mapped<Next> {
 	const owned = Object.freeze([...readers]);
 	return derive(owned, () => project(owned.map((reader) => reader.get()) as ValuesType<Readers>), options);
 }
 
 /** Subscribe only after the first calculation succeeds. Own the subscriptions, never the input cells. */
-function derive<Next>(owned: readonly Reader<unknown>[], read: () => Next, options: Options<Next>): Projection<Next> {
+function derive<Next>(owned: readonly Reader<unknown>[], read: () => Next, options: Options<Next>): Mapped<Next> {
 	const cell = create(read(), options);
 	const resources = new DisposableStack();
 	resources.use(cell);
 	let error: unknown;
 	let failed = false;
-	// A closed projection still exposes its last value. Release the selector
+	// A closed reader still exposes its last value. Release the transform
 	// as well as its subscriptions so that value need not keep all inputs alive.
 	let calculate: (() => Next) | undefined = read;
+	// A retained reader needs the last result, not callbacks that may close over
+	// a request or database. Drop the reporting hook with the calculation.
+	let report = options.onError;
 	function remember(failure: unknown): void {
 		failed = true;
 		error = failure;
 	}
-	/** Preserve the projection result and contain reporting failure independently of source state publication. */
+	/** Preserve the last result and contain reporting failure independently of source state publication. */
 	function update(): void {
 		if (!calculate) return;
 		try {
 			cell.set(calculate());
 		} catch (failure) {
-			reportFailure(options, failure, remember);
+			reportFailure({ onError: report }, failure, remember);
 		}
 	}
 	try {
@@ -73,7 +89,7 @@ function derive<Next>(owned: readonly Reader<unknown>[], read: () => Next, optio
 		try {
 			resources.dispose();
 		} catch (cleanup) {
-			throw new AggregateError([failure, cleanup], 'Projection subscription and cleanup failed.');
+			throw new AggregateError([failure, cleanup], 'Reader subscription and cleanup failed.');
 		}
 		throw failure;
 	}
@@ -95,6 +111,7 @@ function derive<Next>(owned: readonly Reader<unknown>[], read: () => Next, optio
 		[Symbol.dispose]() {
 			if (!calculate) return;
 			calculate = undefined;
+			report = undefined;
 			resources.dispose();
 		},
 	});

@@ -1,7 +1,7 @@
 /** Measure the lifetime costs that a progress producer pays before and after it has a reader. @module */
 import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
-import { create } from './mod.ts';
+import { create, values } from './mod.ts';
 
 function ignore(): void {}
 
@@ -29,5 +29,23 @@ const reader = counter.reader;
 bench('read and replace without subscribers', () => {
 	counter.set(reader.get() + 1);
 	do_not_optimize(reader.get());
+});
+
+// Consume the same initial value and one write. Include subscription setup
+// and teardown. The iterator also pays for two asynchronous next() calls.
+using source = create(0);
+const updates = values(source.reader);
+group('Read the current value and one update', () => {
+	bench('Observable callback', () => {
+		using _subscription = updates.subscribe(do_not_optimize);
+		source.set(source.reader.get() + 1);
+	});
+	bench('async iterator', async () => {
+		const iterator = updates[Symbol.asyncIterator]();
+		do_not_optimize((await iterator.next()).value);
+		source.set(source.reader.get() + 1);
+		do_not_optimize((await iterator.next()).value);
+		await iterator.return?.();
+	});
 });
 await run();

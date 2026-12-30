@@ -161,12 +161,16 @@ async function resourceCleanup(): Promise<string> {
 	}
 }
 
-/** New portable leaves must preserve native browser decoding, parser ownership and read-only projection. */
+/** New portable leaves must preserve native browser decoding, parser ownership and read-only mapping. */
 async function composedImport(): Promise<string> {
 	using source = state.create({ count: 0 });
-	using selected = state.select(source.reader, ({ count }) => count);
+	using selected = state.map(source.reader, ({ count }) => count);
+	const counts: number[] = [];
+	using listener = state.values(selected).subscribe((n) => counts.push(n));
 	source.set({ count: 2 });
-	assert(selected.get() === 2 && !('set' in selected), 'Browser projection lost its read-only boundary.');
+	listener.unsubscribe();
+	assert(counts.length === 2 && counts[0] === 0 && counts[1] === 2, 'Browser missed an initial or updated count.');
+	assert(selected.get() === 2 && !('set' in selected), 'Browser mapped reader lost its read-only boundary.');
 	const wire = new TextEncoder().encode('é::z');
 	const frames = await Array.fromAsync(split(
 		new ReadableStream({

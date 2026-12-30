@@ -29,7 +29,7 @@ test('bounded import validates once, borrows reset sessions and persists progres
 		value: schema.object({ completed: schema.number() }),
 		migrations: [state.migration('import.v1', schema.number(), (completed) => ({ completed }))],
 	});
-	using visible = state.select(progress.reader, ({ completed }) => completed);
+	using visible = state.map(progress.reader, ({ completed }) => completed);
 	let resets = 0;
 	await using sessions = await create({
 		ctx,
