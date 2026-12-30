@@ -18,7 +18,13 @@ await using resources = new AsyncDisposableStack();
 const run = adapter === 'dbos'
 	? await dbos(url, server.origin, resources)
 	: await utils(url, server.origin, adapter, resources);
-for (const phase of ['first', 'repeat']) {
+// The standard comparison times the second job. With --warm, keep the
+// same worker and pool open for four warmups and twelve observations.
+const warm = argv.includes('--warm');
+const jobs = warm ? 16 : 2;
+const warmups = warm ? 4 : 1;
+for (let index = 0; index < jobs; index++) {
+	const phase = index < warmups ? 'first' : 'repeat';
 	beginSample();
 	const before = counts();
 	const cpu = cpuUsage();
