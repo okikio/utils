@@ -148,6 +148,24 @@ Both committed 38 instructions. These intervals overlap and include scheduling a
 An earlier trial before batching the three prerequisite pairs had slower median activation
 at 29.82 versus 20.87 ms, despite faster history reads.
 
+### Check the combined workflow and Context changes
+
+A separate `mise run bench:workflow` on a fresh local PostgreSQL 17.9 database ran
+128 jobs on Node 26.15.1 with DBOS 5.9.0. Every job returned the expected titles and
+made one call per item. The 96 Utils runs all matched the byte and instruction totals
+recomputed from stored history.
+
+| Median second job, eight processes | Utils local steps | DBOS local steps | Utils / DBOS |
+| --- | ---: | ---: | ---: |
+| 32 sequential steps | 31.1 ms | 13.2 ms | 2.36× |
+| 25 pages, up to two reads at once | 41.0 ms | 17.8 ms | 2.30× |
+
+Both runtimes measured faster here. Use the paired comparison above to estimate
+the effect of the workflow changes. This run checks the combined branches without
+isolating the cost of Context. The crawler used 40.7 ms of process CPU for Utils
+and 23.3 ms for DBOS. Those values exclude PostgreSQL CPU. Profiling the client
+while binding and decoding answers would help separate CPU cost from database waits.
+
 ## Earlier local results for revision 10
 
 Apple M1 Pro, Node 26.15.1, PostgreSQL 17.9 on loopback, DBOS SDK 5.9.0.
@@ -244,7 +262,7 @@ individual commits it touched three. Avoid using one large transaction to model
 separate checkpoints. See the [upgrade check](../workflows/16-operations.md#check-history-totals-after-an-upgrade)
 to compare saved totals with the underlying rows on an existing database.
 
-### Where to measure next
+### Original breakdown before the activation changes
 
 Four separate profiles with `--statements` gave these median intervals for local
 steps. The intervals are independent medians and can overlap other work.
@@ -256,7 +274,7 @@ steps. The intervals are independent medians and can overlap other work.
 
 The crawler commits 25 reads and 13 map instructions. The first interval includes
 submission, worker activation and the first read. The last includes finalization and
-client observation. Measure those separately before changing the scheduler again.
+client observation. The [paired profiles](#paired-comparison-against-pr-207) separate submission, activation and the history read.
 The run trigger now wakes result waiters after commit, with a 10 ms fallback poll
 in this benchmark. A faster wake cannot eliminate the cost of the commits themselves.
 

@@ -1,11 +1,10 @@
-import { DisposableStack } from '@okikio/dispose';
-import { delay as standardDelay } from '@std/async/delay';
+import { SuppressedError } from '@okikio/dispose';
 import * as durationCore from '@okikio/duration';
 import { type Temporal, temporal } from '@okikio/duration/temporal';
 import type { Clock, Context } from './types.ts';
 import { SystemClock } from './clock.ts';
 import { assertDelay } from './time.ts';
-import { check, ContextCancelledError, millisecondsUntil } from './core.ts';
+import { check, ContextCancelledError, msUntil } from './core.ts';
 
 /**
  * Wait for a context-scoped duration.
@@ -23,18 +22,20 @@ export async function wait(
 	check(ctx);
 	const nanoseconds = durationCore.elapsedNanoseconds(duration);
 	if (nanoseconds < 0n) throw new RangeError('Context wait duration must not be negative.');
-	const target = new temporal.Instant(ctx.clock.now().epochNanoseconds + nanoseconds);
-	try {
-		// Retain the zero-duration scheduling opportunity while slicing longer waits.
-		do {
-			await ctx.clock.sleep(millisecondsUntil(target, ctx.clock.now()), ctx.signal);
+	let now = ctx.clock.now();
+	const target = new temporal.Instant(now.epochNanoseconds + nanoseconds);
+	// A zero duration still yields once. If a timer wakes early, sleep only the remainder.
+	do {
+		try {
+			await ctx.clock.sleep(msUntil(target, now), ctx.signal);
+		} catch (error) {
+			// Translate an abort into the context error, preserving independent clock failures.
 			check(ctx);
-		} while (temporal.Instant.compare(ctx.clock.now(), target) < 0);
-	} catch (error) {
+			throw error;
+		}
 		check(ctx);
-		throw error;
-	}
-	check(ctx);
+		now = ctx.clock.now();
+	} while (temporal.Instant.compare(now, target) < 0);
 }
 
 /**
@@ -52,55 +53,60 @@ export function waitFor(
 	ctx: Pick<Context, 'signal'>,
 	listen: (resume: () => void) => () => void,
 ): Promise<void> {
-	if (ctx.signal.aborted) return Promise.reject(new ContextCancelledError(ctx.signal.reason));
-	return new Promise<void>((resolve, reject) => {
-		const resources = new DisposableStack();
-		/** A synchronous resume is provisional until registration supplies its cleanup. */
-		let registering = true;
-		let settled = false;
-		let outcome: { readonly kind: 'resume' } | { readonly kind: 'abort'; readonly reason: unknown } | undefined;
-		/** Release both listeners once; preserve a rejection even when a cleanup also throws. */
-		const settle = (): void => {
-			if (registering || settled || outcome === undefined) return;
-			settled = true;
-			const selected = outcome;
-			if (selected.kind === 'abort') {
-				resources.defer(() => {
-					throw selected.reason;
-				});
-			}
-			try {
-				resources.dispose();
-				resolve();
-			} catch (error) {
-				reject(error);
-			}
-		};
-		const resume = (): void => {
-			outcome ??= { kind: 'resume' };
-			settle();
-		};
-		const abort = (): void => {
-			outcome ??= { kind: 'abort', reason: new ContextCancelledError(ctx.signal.reason) };
-			settle();
-		};
+	const { signal } = ctx;
+	if (signal.aborted) return Promise.reject(new ContextCancelledError(signal.reason));
+	const gate = Promise.withResolvers<void>();
+	let cleanup: (() => void) | undefined;
+	let registering = true;
+	let finished = false;
+	let failure: { reason: unknown } | undefined;
+
+	// Registration may call resume before returning its cleanup. Record the
+	// winner immediately but do not publish success until both listeners leave.
+	function finish(): void {
+		if (registering || !finished) return;
 		try {
-			resources.defer(() => ctx.signal.removeEventListener('abort', abort));
-			ctx.signal.addEventListener('abort', abort, { once: true });
-			if (ctx.signal.aborted) abort();
-			if (outcome === undefined) resources.defer(listen(resume));
+			cleanup?.();
 		} catch (error) {
-			// A registration failure remains observable even after a synchronous
-			// resume; the Promise has not yet reported successful completion.
-			resources.defer(() => {
-				throw error;
-			});
-			outcome ??= { kind: 'resume' };
-		} finally {
-			registering = false;
-			settle();
+			fail(error);
 		}
-	});
+		try {
+			signal.removeEventListener('abort', abort);
+		} catch (error) {
+			fail(error);
+		}
+		if (failure) gate.reject(failure.reason);
+		else gate.resolve();
+	}
+
+	function fail(error: unknown): void {
+		failure = { reason: failure ? new SuppressedError(error, failure.reason) : error };
+	}
+
+	function resume(): void {
+		if (finished) return;
+		finished = true;
+		finish();
+	}
+
+	function abort(): void {
+		if (finished) return;
+		fail(new ContextCancelledError(signal.reason));
+		resume();
+	}
+
+	try {
+		signal.addEventListener('abort', abort, { once: true });
+		if (signal.aborted) abort();
+		if (!finished) cleanup = listen(resume);
+	} catch (error) {
+		// A registration error still matters after a synchronous resume or abort.
+		fail(error);
+		finished = true;
+	}
+	registering = false;
+	finish();
+	return gate.promise;
 }
 
 /**
@@ -126,21 +132,4 @@ export async function settles(
 	} finally {
 		controller.abort();
 	}
-}
-
-/**
- * Delay for a bounded number of milliseconds using `@std/async/delay`.
- *
- * Passing an `AbortSignal` is equivalent to calling
- * `@std/async/delay(milliseconds, { signal })`. An `AbortController` is a
- * convenience accepted by this utility and is normalized to its signal.
- */
-export function delay(
-	milliseconds: number,
-	cancellation?: AbortSignal | AbortController,
-): Promise<void> {
-	assertDelay(milliseconds);
-	const hasSignal = cancellation !== undefined && 'signal' in cancellation;
-	const signal = hasSignal ? cancellation.signal : cancellation;
-	return signal === undefined ? standardDelay(milliseconds) : standardDelay(milliseconds, { signal });
 }

@@ -3,7 +3,7 @@ import { DisposableStack } from '@okikio/dispose';
 import { create, reportFailure } from './cell.ts';
 import type { Options, Reader } from './cell.ts';
 
-/** Owned read capability. Disposal disconnects upstream listeners and completes local observations. */
+/** A projection is a derived reader, such as the number of completed pages. Disposal disconnects upstream listeners and completes local observations. */
 export interface Projection<Value> extends Reader<Value>, Disposable {
 	/** Once closed, the projection no longer follows upstream changes. */
 	readonly closed: boolean;
@@ -21,7 +21,8 @@ export function select<Value, Next>(
 	selector: (value: Value) => Next,
 	options: Options<Next> = {},
 ): Projection<Next> {
-	return combine([reader] as const, ([value]) => selector(value), options);
+	// A single input does not need a tuple allocation on every update.
+	return derive([reader], () => selector(reader.get()), options);
 }
 
 /**
@@ -39,26 +40,32 @@ export function combine<const Readers extends readonly Reader<unknown>[], Next>(
 	options: Options<Next> = {},
 ): Projection<Next> {
 	const owned = Object.freeze([...readers]);
-	const read = (): ValuesType<Readers> => owned.map((reader) => reader.get()) as ValuesType<Readers>;
-	const cell = create(project(read()), options);
+	return derive(owned, () => project(owned.map((reader) => reader.get()) as ValuesType<Readers>), options);
+}
+
+/** Subscribe only after the first calculation succeeds. Own the subscriptions, never the input cells. */
+function derive<Next>(owned: readonly Reader<unknown>[], read: () => Next, options: Options<Next>): Projection<Next> {
+	const cell = create(read(), options);
 	const resources = new DisposableStack();
 	resources.use(cell);
 	let error: unknown;
 	let failed = false;
-	let closed = false;
-	const remember = (failure: unknown): void => {
+	// A closed projection still exposes its last value. Release the selector
+	// as well as its subscriptions so that value need not keep all inputs alive.
+	let calculate: (() => Next) | undefined = read;
+	function remember(failure: unknown): void {
 		failed = true;
 		error = failure;
-	};
+	}
 	/** Preserve the projection result and contain reporting failure independently of source state publication. */
-	const update = (): void => {
-		if (closed) return;
+	function update(): void {
+		if (!calculate) return;
 		try {
-			cell.set(project(read()));
+			cell.set(calculate());
 		} catch (failure) {
 			reportFailure(options, failure, remember);
 		}
-	};
+	}
 	try {
 		for (const reader of owned) resources.use(reader.subscribe(update));
 	} catch (failure) {
@@ -78,7 +85,7 @@ export function combine<const Readers extends readonly Reader<unknown>[], Next>(
 			return cell.reader.changes;
 		},
 		get closed() {
-			return closed;
+			return !calculate;
 		},
 		get error() {
 			return failed ? error : cell.observerError;
@@ -86,8 +93,8 @@ export function combine<const Readers extends readonly Reader<unknown>[], Next>(
 		get: () => cell.reader.get(),
 		subscribe: cell.reader.subscribe,
 		[Symbol.dispose]() {
-			if (closed) return;
-			closed = true;
+			if (!calculate) return;
+			calculate = undefined;
 			resources.dispose();
 		},
 	});

@@ -88,8 +88,8 @@ export function create(options: CreateOptions): Owner {
 	const controller = new AbortController();
 	const resources = new AsyncDisposableStack();
 	const unlinkParent = linkSignal(options.signal, controller);
-	let resolveClosed!: () => void;
-	const closed = new Promise<void>((resolve) => resolveClosed = resolve);
+	// closed signals that cleanup finished. The separate disposal promise carries any cleanup error.
+	const { promise: closed, resolve: resolveClosed } = Promise.withResolvers<void>();
 	/** Published before any callback can reenter; all callers join the entire cleanup lifetime. */
 	let disposal: Promise<void> | undefined;
 	let deadlineWait: Promise<void> | undefined;
@@ -303,9 +303,11 @@ export function view<Base extends Context, Extension extends object>(
 			if (lifetimeKeys.has(key)) throw new TypeError(`Context view cannot replace lifetime property ${String(key)}.`);
 		}
 	}
-	// create() produces a frozen record of data and cleanup functions that
-	// already close over their stack. Copy those fields directly. A foreign
-	// context may have getters or private fields, so it still needs delegation.
+	// For request.with({ page: 1 }).with({ page: 2 }), start with the original
+	// frozen owner's own fields. This copies references to one signal and one
+	// cleanup stack. It never reads page 1, and page 2 need not retain the first
+	// view. Inheriting from base would retain every replaced page. A foreign
+	// context can have private fields, so its methods need the original receiver.
 	const lifetime = lifetimes.get(base);
 	const value: object = lifetime ? { ...lifetime.owner } : Object.create(Object.getPrototypeOf(base));
 	delegateProperties(value, extension);
@@ -398,7 +400,7 @@ async function waitForDeadline(deadline: Temporal.Instant, clock: Clock, control
 	try {
 		while (!controller.signal.aborted) {
 			const now = clock.now();
-			const milliseconds = millisecondsUntil(deadline, now);
+			const milliseconds = msUntil(deadline, now);
 			if (milliseconds === 0) {
 				controller.abort(new ContextDeadlineExceededError(deadline, now));
 				return;
@@ -412,8 +414,12 @@ async function waitForDeadline(deadline: Temporal.Instant, clock: Clock, control
 	}
 }
 
-/** Round future nanoseconds up to a bounded timer delay so a fractional millisecond cannot expire early. @internal */
-function millisecondsUntil(deadline: Temporal.Instant, now: Temporal.Instant): number {
+/**
+ * Return the next timer delay in milliseconds. Round a positive fraction up, return zero
+ * for a past target and cap one sleep at 2,147,483,647 ms. For longer waits use wait().
+ * For example, `msUntil(nextRun, request.clock.now())` gives the next scheduler delay.
+ */
+function msUntil(deadline: Temporal.Instant, now: Temporal.Instant): number {
 	const difference = deadline.epochNanoseconds - now.epochNanoseconds;
 	if (difference <= 0n) return 0;
 	const milliseconds = (difference + 999_999n) / 1_000_000n;
@@ -429,4 +435,4 @@ function assertIdentifier(value: string, name: string): void {
 	if (value.trim().length === 0) throw new TypeError(`${name} must not be empty.`);
 	if (value.length > 512) throw new TypeError(`${name} must not exceed 512 characters.`);
 }
-export { millisecondsUntil };
+export { msUntil, msUntil as millisecondsUntil };

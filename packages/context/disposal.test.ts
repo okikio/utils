@@ -133,6 +133,20 @@ describe('Context cleanup ownership', () => {
 });
 
 describe('Context gate cleanup', () => {
+	it('detaches once when cancellation wins during registration', async () => {
+		const controller = new AbortController();
+		let cleanups = 0;
+		const waiting = context.waitFor(controller, (resume) => {
+			controller.abort('closed');
+			resume();
+			return () => {
+				cleanups++;
+			};
+		});
+		await expect(waiting).rejects.toBeInstanceOf(context.ContextCancelledError);
+		expect(cleanups).toBe(1);
+	});
+
 	it('waits for synchronous registration to return its cleanup before reporting success', async () => {
 		const cleanupFailure = new Error('unsubscribe failed');
 		const signal = new AbortController().signal;

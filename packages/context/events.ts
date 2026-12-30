@@ -1,13 +1,13 @@
 /**
- * Observe native or structural event targets for one context lifetime.
+ * Observe a borrowed event target with optional cancellation.
  *
  * Each subscription owns one listener. The target remains borrowed, so closing
  * the observation never closes a socket, Worker, or other event producer.
- * Compose the returned Observable with the existing @okikio/observables
- * operators; this module adds context ownership, not another operator system.
+ * Use the existing @okikio/observables operators to transform events. Pass
+ * a request signal to end observation when the request closes.
  * @module
  */
-import { Observable } from '@okikio/observables/observable';
+import { Observable, type SubscriptionObserver } from '@okikio/observables/observable';
 
 /** Small event target contract for native targets and typed test adapters. */
 export interface Source<Value> {
@@ -17,8 +17,10 @@ export interface Source<Value> {
 	removeEventListener(type: string, listener: (value: Value) => void, options?: boolean | Options): void;
 }
 
-/** Standard listener policies; context cancellation is always supplied separately. */
+/** Listener options are captured once. Passing a signal is optional. */
 export interface Options {
+	/** Complete this subscription when the signal aborts. Omit for manual unsubscribe. */
+	readonly signal?: AbortSignal;
 	/** Use the target's capture phase; defaults to false. */
 	readonly capture?: boolean;
 	/** Promise not to cancel the native default action when true. */
@@ -57,7 +59,9 @@ export type EventValue<Target, Name extends string> = `on${Name}` extends keyof 
 	: SourceValue<Target>
 	: SourceValue<Target>;
 /**
- * Create a cold Observable for one native or structural target.
+ * Listen to a borrowed target. Each subscription owns a separate listener.
+ * Use `events.from(target, 'change')` for manual unsubscribe, or pass
+ * `{ signal: request.signal }` when the request should stop it as well.
  *
  * Nothing is attached until subscribe(). A context abort completes the
  * observation; explicit unsubscribe only detaches that subscription. An
@@ -69,106 +73,131 @@ export type EventValue<Target, Name extends string> = `on${Name}` extends keyof 
  * import * as events from '@okikio/context/events';
  * const screen = new AbortController();
  * const target = new EventTarget();
- * const updates = events.from({ signal: screen.signal }, target, 'update');
+ * const updates = events.from(target, 'update', { signal: screen.signal });
  * using subscription = updates.subscribe({ next: (event) => console.log(event.type) });
  * target.dispatchEvent(new Event('update'));
  * screen.abort();
  * ```
  */
 export function from<Target extends Source<unknown>, Name extends string>(
-	ctx: { readonly signal: AbortSignal },
 	target: Target,
 	type: Name,
 	options?: Options,
 ): Observable<EventValue<Target, Name>>;
-/** Observe a structural source's declared payload and release each listener when its context ends. */
-export function from<Value>(
+/** Existing context-first calls take their cancellation signal from the context. */
+export function from<Target extends Source<unknown>, Name extends string>(
 	ctx: { readonly signal: AbortSignal },
+	target: Target,
+	type: Name,
+	options?: Omit<Options, 'signal'>,
+): Observable<EventValue<Target, Name>>;
+/** Normalize the two call forms before acquiring a listener. */
+export function from<Value>(
+	first: Source<Value> | { readonly signal: AbortSignal },
+	second: string | Source<Value>,
+	third?: Options | string,
+	last?: Options,
+): Observable<Value> {
+	// The event name distinguishes both call forms even if a target also exposes a signal.
+	if (typeof second === 'string') return observe(first as Source<Value>, second, third as Options | undefined);
+	return observe(second, third as string, { ...last, signal: (first as { signal: AbortSignal }).signal });
+}
+
+/** Snapshot options at construction. Dispatch belongs to the target, so no shared bus or listener is needed. */
+function observe<Value>(target: Source<Value>, type: string, options: Options = {}): Observable<Value> {
+	const { capture = false, passive, once = false, signal } = options;
+	const settings = { capture, passive, once, signal };
+	return new Observable<Value>((observer) => subscribe(target, type, observer, settings));
+}
+
+/** One registration owns the callbacks that remove this exact listener. */
+function subscribe<Value>(
 	target: Source<Value>,
 	type: string,
-	options: Options = {},
-): Observable<Value> {
-	const { capture = false, passive, once = false } = options;
-	const signal = ctx.signal;
-	return new Observable<Value>((observer) => {
-		if (signal.aborted) {
-			observer.complete();
+	observer: SubscriptionObserver<Value>,
+	{ capture = false, passive, once, signal }: Options,
+): (() => void) | undefined {
+	// Give each structural target its own copy. It may modify the options.
+	const listener = passive === undefined ? capture : { capture, passive };
+	if (signal?.aborted) {
+		observer.complete();
+		return;
+	}
+	// A once listener stops before calling user code. Otherwise dispatch inside
+	// the callback would deliver a second value before unsubscribe can run.
+	let stopped = false;
+	let linked = signal !== undefined;
+	let attached = false;
+	let registering = true;
+
+	/** Both removals must run, even if a borrowed signal throws while unlinking. */
+	function stop(): void {
+		stopped = true;
+		try {
+			if (linked) {
+				linked = false;
+				signal?.removeEventListener('abort', abort);
+			}
+		} finally {
+			if (attached && !registering) {
+				attached = false;
+				target.removeEventListener(type, receive, capture);
+			}
+		}
+	}
+
+	/** A structural target can emit or abort before addEventListener returns.
+	 * Wait for registration to finish so completion always follows removal. */
+	function complete(): void {
+		stopped = true;
+		if (registering) return;
+		try {
+			stop();
+		} catch (error) {
+			observer.error(error);
 			return;
 		}
-		let stopped = false;
-		let attached = false;
-		// Completion waits for registration to unwind, so a mock cannot retain a
-		// listener after a completion callback has already announced its cleanup.
-		let registering = false;
-		let completionRequested = false;
+		observer.complete();
+	}
 
-		/** Detach before notifying completion so reentrant dispatch cannot re-enter a once listener. */
-		const detach = (): void => {
-			signal.removeEventListener('abort', abort);
-			if (!attached) return;
-			attached = false;
-			target.removeEventListener(type, receive, capture);
-		};
-		const stop = (): void => {
-			stopped = true;
-			detach();
-		};
-		const complete = (): void => {
-			completionRequested = true;
-			if (registering) return;
+	function abort(): void {
+		if (!stopped) complete();
+	}
+
+	function receive(value: Value): void {
+		if (stopped || observer.closed) return;
+		if (once) {
 			try {
 				stop();
 			} catch (error) {
 				observer.error(error);
 				return;
 			}
-			observer.complete();
-		};
-		const abort = (): void => {
-			if (stopped) return;
-			stopped = true;
-			complete();
-		};
-		const receive = (value: Value): void => {
-			if (stopped || observer.closed) return;
-			if (once) {
-				try {
-					stop();
-				} catch (error) {
-					observer.error(error);
-					return;
-				}
-			}
-			observer.next(value);
-			if (once) complete();
-		};
+		}
+		observer.next(value);
+		if (once) complete();
+	}
 
-		signal.addEventListener('abort', abort, { once: true });
-		if (signal.aborted) {
-			abort();
-			return;
-		}
-		try {
-			// A structural adapter can emit or abort synchronously while registering.
-			// Mark attachment after return, then honor any stop requested during setup.
-			registering = true;
-			target.addEventListener(type, receive, passive === undefined ? capture : { capture, passive });
-		} catch (error) {
-			// A failing adapter may have registered before throwing. Try removing that
-			// exact listener, while preserving both failures if removal also fails.
-			registering = false;
+	try {
+		signal?.addEventListener('abort', abort, { once: true });
+		if (signal?.aborted) stopped = true;
+		if (!stopped) {
+			// Register removal before calling out. A host can attach and then throw.
+			// A synchronous once event marks itself stopped before notifying user code.
 			attached = true;
-			try {
-				stop();
-			} catch (cleanupError) {
-				throw new AggregateError([error, cleanupError], 'Event listener setup and cleanup failed.');
-			}
-			throw error;
+			target.addEventListener(type, receive, listener);
 		}
+	} catch (error) {
 		registering = false;
-		attached = true;
-		if (completionRequested) complete();
-		else if (stopped || observer.closed) stop();
-		return stop;
-	});
+		try {
+			stop();
+		} catch (cleanupError) {
+			throw new AggregateError([error, cleanupError], 'Event listener setup and cleanup failed.');
+		}
+		throw error;
+	}
+	registering = false;
+	if (stopped) complete();
+	else if (observer.closed) stop();
+	return stop;
 }

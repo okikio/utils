@@ -25,15 +25,20 @@ Access `events.from` through this namespace.
 
 ```ts
 declare function from<Target extends Source<unknown>, Name extends string>(
-  ctx: { readonly signal: AbortSignal },
   target: Target,
   type: Name,
   options?: Options,
 ): Observable<EventValue<Target, Name>>;
+declare function from<Target extends Source<unknown>, Name extends string>(
+  ctx: { readonly signal: AbortSignal },
+  target: Target,
+  type: Name,
+  options?: Omit<Options, 'signal'>,
+): Observable<EventValue<Target, Name>>;
 export { from as fromEvents };
 ```
 
-Create a cold Observable for one native or structural target.
+Listen to a borrowed target. Each subscription owns a separate listener. Use `events.from(target, 'change')` for manual unsubscribe, or pass `{ signal: request.signal }` when the request should stop it as well.
 
 ### `isSnapshot`
 

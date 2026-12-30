@@ -57,7 +57,9 @@ function forward(target: object, source: object, fn: Callable): Callable {
  */
 export function delegateProperties(target: object, source: object, chain?: Callable): void {
 	views.add(target);
-	let methods: WeakMap<Callable, Callable> | undefined;
+	// This alias table dies when one copy finishes. Only the cache used by a
+	// live getter below needs weak keys for functions returned over time.
+	let methods: Map<Callable, Callable> | undefined;
 	for (
 		let owner: object | null = source;
 		owner !== null && owner !== Object.prototype;
@@ -65,6 +67,8 @@ export function delegateProperties(target: object, source: object, chain?: Calla
 	) {
 		for (const key of Reflect.ownKeys(owner)) {
 			if (Object.hasOwn(target, key)) continue;
+			// A descriptor tells us whether this is data or executable code without
+			// running a getter. Skip shadowed fields before inspecting their descriptors.
 			const descriptor = Object.getOwnPropertyDescriptor(owner, key)!;
 			const enumerable = descriptor.enumerable;
 			if ('value' in descriptor) {
@@ -75,7 +79,7 @@ export function delegateProperties(target: object, source: object, chain?: Calla
 					Object.defineProperty(target, key, { enumerable, value });
 					continue;
 				}
-				methods ??= new WeakMap();
+				methods ??= new Map();
 				Object.defineProperty(target, key, {
 					enumerable,
 					value: methodFor(methods, target, source, value as Callable),
@@ -110,7 +114,12 @@ function getterFor(target: object, original: object, key: PropertyKey): () => un
 }
 
 /** Preserve method identity across aliases and repeated getter reads. */
-function methodFor(methods: WeakMap<Callable, Callable>, target: object, source: object, fn: Callable): Callable {
+function methodFor(
+	methods: WeakMap<Callable, Callable> | Map<Callable, Callable>,
+	target: object,
+	source: object,
+	fn: Callable,
+): Callable {
 	const known = methods.get(fn);
 	if (known) return known;
 	const result = forward(target, source, fn);

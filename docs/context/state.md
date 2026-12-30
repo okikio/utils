@@ -12,6 +12,38 @@ can outlive the cell that opened it, but it cannot outlive the process.
 fail. Its `set`, `update`, and `reload` operations must be awaited. There is no asynchronous `batch`; the local cell's
 notification grouping does not imply a storage transaction.
 
+## Start with a count
+
+A cell holds one replaceable value. A dashboard can ask for the current count even
+before the first event or after the producer closes. A projection is a reader calculated
+from another reader. For example, turn a count into a percentage without giving the screen
+permission to change the count.
+
+```ts
+import * as context from '@okikio/context';
+import * as state from '@okikio/context/state';
+
+await using request = context.create({ id: 'crawl' });
+const worker = request.with({ pages: request.wrap(state.create(0)) });
+using percent = state.select(worker.pages.reader, (count) => count * 100 / 25);
+worker.pages.set(5);
+console.log(percent.get()); // 20
+```
+
+`with` shares the writer. `wrap` registers its disposal. The percentage owns only
+its subscription and last result. Use `state.combine` to read multiple sources and
+expect intermediate combinations when they change independently.
+
+A cell uses EventBus for delivery on first observation. The reader hides the bus's emit
+and close operations. The revision tells a listener which writes already happened when it
+joined. A local revision starts at zero on reopen. The saved version instead identifies the
+exact record a conditional write may replace.
+
+[The stored owner](../../packages/context/state/persistent.ts) serializes writes. It
+starts a lone write without a queue listener. Only callers waiting behind another write
+need a removable slot. Once a save starts, closing the owner waits for its outcome. A lost
+acknowledgment can mean the write succeeded. Reload before deciding whether to retry.
+
 ## Save a cursor, close it, then reopen it
 
 From this experimental checkout, run `mise trust`, `mise install`, and `mise run prepare`. Save this as `cursor.ts` and run `mise exec -- deno run cursor.ts`.

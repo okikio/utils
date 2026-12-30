@@ -51,7 +51,8 @@ export { SystemClock, TestClock } from './clock.ts';
 export { isSnapshot, observe, restore, snapshot } from './snapshot.ts';
 
 export { combineSignals } from './signal.ts';
-export { delay, settles, wait, waitFor } from './waiting.ts';
+export { delay } from './delay.ts';
+export { settles, wait, waitFor } from './waiting.ts';
 export {
 	cancel,
 	cancelled,
@@ -65,6 +66,7 @@ export {
 	deadline,
 	extend,
 	method,
+	msUntil,
 	remaining,
 	timeout,
 	view,

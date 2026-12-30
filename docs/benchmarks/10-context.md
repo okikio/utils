@@ -104,3 +104,44 @@ with the range in parentheses. All three baseline runs preceded the three change
 The changed version copies the original request's lifetime fields directly. It also
 reuses the unbound descriptions of `check` and `emit`. Each attached method still
 belongs to one request. These measurements include both changes together.
+
+## Separate clock work from listener work
+
+Run `node packages/context/waiting.bench.ts`. A queue signals readiness once and returns
+a synchronous unsubscribe. The clock cases advance simulated time, so the results include
+registration, wake and cleanup without measuring operating system timer accuracy.
+
+On Node 26.15.1, three pairs of fresh Mitata processes alternated which build ran first.
+Each row shows the median of three process means using the same awaited callback on
+`80e4480e` and on the Context changes.
+
+| Operation | Parent | Current |
+| --- | ---: | ---: |
+| `waitFor`, ready immediately | 298 ns | 282 ns |
+| `waitFor`, ready in a microtask | 316 ns | 303 ns |
+| `wait`, zero time | 1.45 µs | 1.39 µs |
+| `wait`, advance one millisecond | 3.73 µs | 3.43 µs |
+
+Both callback cases lost the first pair. The small differences are directional.
+A queue is a different operation from a timed sleep. Choose the one that models the wait.
+
+## Hold the consumer and release the producer
+
+Run `node --expose-gc bench/context-retention.ts` in a fresh Node process. The probe keeps
+10,000 final views, 1,000 stored readers, 1,000 closed projections and one unsettled promise
+alive. It requests five collections on separate turns. The second phase drops the consumers
+and resolves the promise. Weak references let us count surviving objects without owning them.
+
+| Objects still reachable in the first sample | Parent | Current |
+| --- | ---: | ---: |
+| Request owners shared with final views | 10,000 | 10,000 |
+| Replaced fields and methods | 0 | 0 |
+| Cancelled signals on the unsettled promise | 10,000 | 0 |
+| Stores behind closed owners | 1,000 | 0 |
+| Input readers of closed projections | 1,000 | 0 |
+
+After release, both builds reported zero survivors in all groups. In this Node sample the
+first post-collection heap delta was 44.3 MiB before and 32.4 MiB after. The pre-collection
+sample actually rose from 53.3 to 55.8 MiB. Neither is a peak or a memory budget.
+Native promise reactions still wait for settlement. The [ownership guide](../context/retention.md)
+explains what remains reachable and why another host may collect it later.

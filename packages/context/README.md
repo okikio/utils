@@ -88,7 +88,7 @@ owner a way to join cleanup before returning.
 | Carry identity across a queue     | `snapshot(ctx)` and `restore(snapshot)`                  | The receiver creates a new local owner and signal.                                  |
 | Publish local state               | `state.create(value)`            | Cell owns writes and completion; reader borrows observation.                        |
 | Publish saved state               | `await state.open({ store, contract, value, initial? })` | Owner saves before publication and joins active I/O when disposed.                  |
-| Observe an EventTarget            | `fromEvents(ctx, target, type)` or `events.from(...)`    | Each subscriber owns one listener and borrows the target.                           |
+| Observe an EventTarget            | `fromEvents(target, type, { signal })` or `events.from`    | Each subscriber owns one listener and borrows the target.                           |
 
 For focused imports, use `@okikio/context/state` and `@okikio/context/events`. Their functions and types are identical
 to the root families. Native event targets retain native event types; structural mocks do not require DOM constructors.
@@ -410,7 +410,7 @@ import * as context from '@okikio/context';
 
 const screen = new AbortController();
 const target = new EventTarget();
-const updates = context.fromEvents({ signal: screen.signal }, target, 'update');
+const updates = context.fromEvents(target, 'update', { signal: screen.signal });
 using subscription = updates.subscribe({
   next: (event) => console.log(event.type),
 });
@@ -423,6 +423,8 @@ target.dispatchEvent(new Event('update'));
 update
 ```
 
+Use `context.fromEvents(target, 'update')` when the subscription alone sets the lifetime.
+`context.fromEvents(request, target, 'update')` still takes cancellation from the request.
 The Observable attaches a listener when subscribed. Unsubscription removes that listener; context cancellation removes
 it and completes the observation. `once` also removes it before completion, including for a mock that emits while
 registering. Observing a socket does not acquire ownership of the socket itself.
@@ -491,10 +493,23 @@ subscriptions it acquired; an error in that release remains visible alongside th
 or equality failure keeps the last accepted value and is available on `error`; `onError` is isolated. The projection has
 no `set` or `update` method. Its payloads remain borrowed.
 
+## Wait for time or a callback
+
+Use `await context.wait(request, { milliseconds: 250 })` to pause on the request clock.
+Use `await context.waitFor(request, register)` when a queue will call back. The register
+function accepts a resume callback and returns the function that removes it. Cancellation
+removes the callback too. Use `context.msUntil(target, request.clock.now())` only when
+adapting an absolute instant to a bounded millisecond timer.
+
+See [waiting and iteration](https://github.com/okikio/utils/blob/main/docs/context/README.md#wait-for-a-slot-or-follow-many-events)
+for a complete example and [memory ownership](https://github.com/okikio/utils/blob/main/docs/context/retention.md)
+for the references a reader or view keeps alive.
+
 ## Advance a test clock within a finite budget
 
-For deterministic simulations, `@okikio/context/testing` provides `pending(clock)` and
-`advanceUntilIdle(clock, { maximumSteps, maximumMicrotasks })`. Both budgets are explicit. The latter advances to the
+For deterministic simulations, use `clock.next()` for just the earliest target. The `@okikio/context/testing`
+module provides `pending(clock)` and `advanceUntilIdle(clock, { maximumSteps, maximumMicrotasks })`.
+Both budgets are explicit. The latter advances to the
 next sleep target and allows the chosen number of microtask turns between steps. It throws when sleepers remain after
 the step budget. Clock-idle means no sleepers were visible after those turns; it does not imply native I/O or arbitrary
 application promise chains have completed. Keep and join the application work separately, and cancel it when a

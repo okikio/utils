@@ -32,6 +32,42 @@ function target<Value>() {
 }
 
 describe('context EventTarget observation', () => {
+	it('releases the source when a generator consumer returns or aborts while waiting', async () => {
+		const source = target<number>();
+		const controller = new AbortController();
+		async function* changes() {
+			yield* events.from(source, 'change', { signal: controller.signal });
+		}
+		const reader = changes();
+		const next = reader.next();
+		source.emit(42);
+		expect(await next).toEqual({ value: 42, done: false });
+		await reader.return();
+		expect(source.size).toBe(0);
+		const pending = changes().next();
+		controller.abort();
+		expect((await pending).done).toBe(true);
+		expect(source.size).toBe(0);
+	});
+
+	it('lets a manual listener outlive a separately cancelled subscriber on the same target', () => {
+		const source = target<number>();
+		const controller = new AbortController();
+		const direct = events.from(source, 'change');
+		const scoped = events.from(source, 'change', { signal: controller.signal });
+		expect(source.size).toBe(0);
+		const values: number[] = [];
+		using first = direct.subscribe((value) => values.push(value));
+		using second = scoped.subscribe((value) => values.push(value * 10));
+		source.emit(1);
+		controller.abort();
+		expect(second.closed).toBe(true);
+		source.emit(2);
+		first.unsubscribe();
+		expect(source.size).toBe(0);
+		expect(values).toEqual([1, 10, 2]);
+	});
+
 	it('observes real EventTarget events without changing the producer', () => {
 		const controller = new AbortController();
 		const source = new EventTarget();
@@ -245,6 +281,25 @@ describe('context EventTarget observation', () => {
 		expect(subscription.closed).toBe(true);
 		expect(errors[0]).toBeInstanceOf(AggregateError);
 		expect((errors[0] as AggregateError).errors).toEqual([setupFailure, cleanupFailure]);
+	});
+
+	it('still removes the target if the signal fails to unlink', () => {
+		const source = target<number>();
+		const controller = new AbortController();
+		const failure = new Error('signal unlink failed');
+		const errors: unknown[] = [];
+		Object.defineProperty(controller.signal, 'removeEventListener', {
+			value() {
+				throw failure;
+			},
+		});
+		const subscription = events.from(source, 'change', { signal: controller.signal }).subscribe({
+			error: (error) => errors.push(error),
+		});
+		controller.abort();
+		expect(source.size).toBe(0);
+		expect(subscription.closed).toBe(true);
+		expect(errors).toEqual([failure]);
 	});
 
 	it('reports abort cleanup failure through the Observable error callback', () => {

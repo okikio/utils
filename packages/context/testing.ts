@@ -23,7 +23,7 @@ export async function advanceUntilIdle(
 	let steps = 0;
 	while (true) {
 		for (let turn = 0; turn < options.maximumMicrotasks; turn++) await Promise.resolve();
-		const target = clock.pending()[0];
+		const target = clock.next();
 		if (target === undefined) return Object.freeze({ steps, now: clock.now() });
 		if (steps >= options.maximumSteps) throw new RangeError('Clock simulation exceeds maximumSteps.');
 		clock.set(target);
