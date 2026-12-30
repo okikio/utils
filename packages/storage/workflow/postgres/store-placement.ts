@@ -7,16 +7,7 @@ import * as tables from './schema/mod.ts';
 import type { AllocationType, StopType } from './store.ts';
 import { allocations, capacity, hosts, jobs, runs } from './statements/mod.ts';
 import { after, exec, iso, one, rows, RunSchema } from './queries.ts';
-import {
-	capacityLock,
-	checkCapacity,
-	lockHost,
-	lockPlacement,
-	lockUnits,
-	MaximumUnits,
-	referenceOf,
-	syncUnits,
-} from './admission.ts';
+import { capacityLock, lockHost, lockPlacement, lockUnits, MaximumUnits, referenceOf, syncUnits } from './admission.ts';
 import { fairBatch, frontier, nextRun } from './claim.ts';
 import { lane } from './fairness.ts';
 import type { StoreSession } from './session.ts';
@@ -188,9 +179,9 @@ async function runTake(
 
 /**
  * Reserve up to `limit` eligible activities in one transaction, so a host with many free slots fills them with
- * one round trip of locks and checks instead of one per job.
+ * one set of host and capacity checks per batch. An empty lane needs only the live host check on a flat host.
  *
- * Locks, in this order: share locks on the host's compute ancestors and host row (lockHost), the host's
+ * Locks, in this order: share locks on the host's compute ancestors and host row, the host's
  * slot check, the candidate runs (skipping runs another claim holds), then free capacity units of each ancestor
  * that declares a capacity, root first (lockUnits). Units are separate rows, so hosts under one shared node lock
  * different units and claim at the same time. The batch never takes more jobs than the host's free slots or the
@@ -208,9 +199,17 @@ async function runTakeBatch(
 	const finalizer = options.finalizer;
 	return await session.transaction(async (transaction) => {
 		const taken: JobType[] = [];
-		await lockHost(session.scope, transaction, host);
-		await checkCapacity(session.scope, transaction, host);
-		const registered = (await one(transaction, jobs.slots(session.namespace, host.id)))!;
+		const lanes = definitions.map(lane);
+		const scan = await one(transaction, hosts.poll(session.namespace, host, lanes, finalizer));
+		// No host row can also mean a compute path. Check ancestors in order
+		// and reject a replaced or expired generation even on an empty queue.
+		if (!scan) await lockHost(session.scope, transaction, host);
+		else if (!scan.ready) return taken;
+
+		// A competing claim may have filled the last slot. Count only after
+		// acquiring the capacity lock, in a fresh statement snapshot.
+		const registered =
+			(await after(transaction, capacityLock(session.scope, host), jobs.slots(session.namespace, host.id)))!;
 		let room = Math.min(options.limit, registered.limit - registered.active);
 		if (room <= 0) return taken;
 		const lineage = registered.compute as placement.BoundaryType[];
@@ -225,7 +224,7 @@ async function runTakeBatch(
 		};
 		// Leaves with ready work in this host's lanes, and the tree above them. Capacity is locked only for as many
 		// jobs as the leaves hold, so an idle namespace locks nothing.
-		const found = await frontier(transaction, session.namespace, definitions.map(lane), finalizer, room, hashes);
+		const found = await frontier(transaction, session.namespace, lanes, finalizer, room, hashes);
 		if (found === undefined) return taken;
 		room = Math.min(room, found.tree.root.ready);
 		if (room <= 0) return taken;
@@ -238,7 +237,7 @@ async function runTakeBatch(
 				store: session.scope,
 				units,
 				tx: transaction,
-				lanes: definitions.map(lane),
+				lanes,
 				filter,
 				room,
 				sweep: session.fairness,

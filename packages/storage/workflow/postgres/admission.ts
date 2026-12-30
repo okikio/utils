@@ -424,11 +424,6 @@ export async function syncUnits(
 	}
 }
 
-/** Check this worker's free slots one at a time. Release the slot-check lock before running activity code. */
-export async function checkCapacity(store: StoreScopeType, transaction: Tx, host: HostType): Promise<void> {
-	await exec(transaction, capacityLock(store, host));
-}
-
 /** All decisions about the same host's free slots must take the same advisory lock. */
 export function capacityLock(store: StoreScopeType, host: HostType) {
 	return shared.named(JSON.stringify([store.namespace, host.id]), shared.keys.capacity);
