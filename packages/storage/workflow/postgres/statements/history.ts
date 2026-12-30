@@ -8,6 +8,7 @@ import * as sql from '@okikio/sql/postgres';
 import { fn, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { events, instructions, jobs, progress, runs } from '../schema/mod.ts';
+import { field } from '../parameters.ts';
 import { activation } from './runs.ts';
 import { clock, keyed } from './shared.ts';
 
@@ -239,36 +240,26 @@ export function commitLocal(
 	namespace: string,
 	run: string,
 	budget: sql.CteType<{ valid: boolean; count: number; bytes: number }, 'budget'>,
-	entry: {
-		type: string;
-		path: string;
-		fingerprint: string;
-		parent?: string;
-		branches?: readonly string[];
-		outcome: unknown;
-		bytes: number;
-		maxInstructions: number;
-		remainingBytes: number;
-	},
+	maxInstructions: number,
 ) {
 	return sql.insert(
 		instructions,
 		sql.select({
 			namespace: sql.value(namespace, i.namespace.type),
 			run: sql.value(run, i.run.type),
-			path: sql.value(entry.path, i.path.type),
-			fingerprint: sql.value(entry.fingerprint, i.fingerprint.type),
-			type: sql.value(entry.type, i.type.type),
-			parent: sql.value(entry.parent ?? null, i.parent.type),
-			branches: sql.value(entry.branches ?? null, i.branches.type),
-			outcome: sql.value(entry.outcome, i.outcome.type),
-			bytes: sql.value(entry.bytes, i.bytes.type),
+			path: field('path', i.path.type),
+			fingerprint: field('fingerprint', i.fingerprint.type),
+			type: field('type', i.type.type),
+			parent: field('parent', i.parent.type),
+			branches: field('branches', i.branches.type),
+			outcome: field('outcome', i.outcome.type),
+			bytes: field('bytes', i.bytes.type),
 		}).with(budget).from(budget).where(
 			setting('utils.checkpoint').eq('locked'),
 			setting('transaction_isolation').eq('read committed'),
 			budget.c.valid,
-			budget.c.count.lt(entry.maxInstructions),
-			budget.c.bytes.lte(entry.remainingBytes),
+			budget.c.count.lt(maxInstructions),
+			budget.c.bytes.lte(field('remainingBytes', types.integer)),
 		),
 	).onConflict({
 		target: [i.namespace, i.run, i.path],

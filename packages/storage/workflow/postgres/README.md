@@ -108,6 +108,10 @@ PostgreSQL locks the host and run before checking the current activation and rea
 A replacement still loads every committed answer. A worker with compute ancestors takes their
 locks in order first. Both paths release locks before the generator runs.
 
+The worker compiles the insert once per activation. It supplies a fresh parameter list for each
+page, so two pages can finish at once without sharing their answers. A cached query carries no
+permission to write. PostgreSQL checks the claim and remaining budget again on every insert.
+
 ## Inspect the SQL
 
 The adapter sends no SQL strings. Its tables, trigger functions and triggers are typed definitions in `schema/`, and

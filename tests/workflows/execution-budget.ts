@@ -67,6 +67,42 @@ export function registerCases() {
 		}
 	});
 
+	it('keeps concurrent paths, parents and answers separate when reusing the insert', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		const policy = workflow.PolicySchema.parse({
+			...Policy,
+			workflows: [{ definition: Program, maxInstructions: 4, requires: ['workflow.steps'] }],
+		});
+		const definitions = [identity(Program)];
+		const host = await store.register('pages', definitions, Engine.id, { activations: 1, activities: 1 }, 60000);
+		try {
+			await store.jobs(policy).submit(Program, { mode: 'events' }, { scope: 'read', key: 'paths' });
+			const activation = (await store.activate(host, definitions))!;
+			await store.readSteps!(activation);
+			const steps = ['one', 'two'].map((title, index) => ({
+				type: 'step' as const,
+				path: String(index),
+				fingerprint: 'page-' + title,
+				parent: index === 0 ? undefined : 'map',
+				input: encode(index, 64),
+				answer: { type: 'success' as const, value: encode(title, 64) },
+			}));
+			await Promise.all(steps.map((step) => store.instruction(activation, step, { park: false })));
+			const saved = await store.readSteps!(activation);
+			expect(saved).toHaveLength(2);
+			for (const step of steps) {
+				expect(saved.find((row) => row.path === step.path)).toMatchObject({
+					parent: step.parent ?? null,
+					fingerprint: step.fingerprint,
+					outcome: step.answer,
+				});
+			}
+		} finally {
+			await store.leave(host);
+		}
+	});
+
 	for (const limit of ['instruction_limit', 'history_limit']) {
 		it('serializes concurrent checkpoints at the ' + limit, async () => {
 			const namespace = crypto.randomUUID();

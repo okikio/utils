@@ -4,6 +4,7 @@ import { type CompiledType, cte, decode, toQuery } from '@okikio/sql/postgres';
 import type { Claim, IntentType, OutcomeType } from '@okikio/workflow';
 import { address } from '@okikio/workflow/execution';
 import { referenceOf } from './admission.ts';
+import { parameters } from './parameters.ts';
 import { isPool } from './connection.ts';
 import { size, stepAnswer } from './instructions.ts';
 import type { RunType } from './queries.ts';
@@ -65,7 +66,9 @@ function plan(session: StoreSession, claim: Claim, run: RunType) {
 			hostGeneration: claim.hostGeneration,
 		}),
 	);
-	return { rule, lock, budget };
+	if (!rule) return;
+	const insert = toQuery(history.commitLocal(namespace, run.id, budget, rule.maxInstructions));
+	return { rule, lock, insert };
 }
 
 /**
@@ -85,10 +88,10 @@ export async function checkpoint(
 	let prepared = plans.get(claim);
 	if (!prepared) {
 		prepared = plan(session, claim, run);
+		if (!prepared) return;
 		plans.set(claim, prepared);
 	}
-	const { rule, lock, budget } = prepared;
-	if (!rule) return;
+	const { rule, lock, insert } = prepared;
 	let outcome: OutcomeType | undefined;
 	let bytes: number;
 	try {
@@ -100,7 +103,7 @@ export async function checkpoint(
 		return;
 	}
 	if (bytes > run.policy.limits.historyBytes) return;
-	const insert = toQuery(history.commitLocal(session.namespace, run.id, budget, {
+	const values = parameters(insert, {
 		type: intent.type,
 		path: intent.path,
 		fingerprint: intent.fingerprint,
@@ -108,9 +111,12 @@ export async function checkpoint(
 		branches: intent.branches,
 		outcome: outcome ?? null,
 		bytes,
-		maxInstructions: rule.maxInstructions,
 		remainingBytes: run.policy.limits.historyBytes - bytes,
-	}));
-	const [, , inserted] = await pool.batch([pending(pool, timeouts), pending(pool, lock), pending(pool, insert)]);
+	});
+	const [, , inserted] = await pool.batch([
+		pending(pool, timeouts),
+		pending(pool, lock),
+		pool(insert.strings, ...values as never[]),
+	]);
 	if (inserted.length === 1) return { outcome };
 }
