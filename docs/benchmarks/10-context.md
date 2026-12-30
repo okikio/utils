@@ -125,10 +125,51 @@ Each row shows the median of three process means using the same awaited callback
 Both callback cases lost the first pair. The small differences are directional.
 A queue is a different operation from a timed sleep. Choose the one that models the wait.
 
+### Waiting without a request
+
+The updated `waiting.bench.ts` also measures `waitForCallback(register)` without
+a cancellation signal. In two fresh Node 26.15.1 processes on the same Apple M1 Pro,
+immediate registration and cleanup took 135–160 ns without a request and 476–557 ns
+with one. The unscoped case omits listener registration and removal. Use it only
+if the producer will call back. The request still matters for a queue that may stall.
+
+## Compare a callback and an iterator
+
+The final group in `cell.bench.ts` subscribes to `state.values(reader)`, consumes
+the current number and one write, then releases the subscription. Both consumers
+share the same source. The iterator waits for two `next()` calls and calls `return()`.
+
+On Node 26.15.1 on an Apple M1 Pro, one Mitata process measured 6.04 µs per
+callback subscription and 6.72 µs per iterator subscription for this short
+lifetime. This includes setup and release. It does not measure the cost per event
+on a long stream. Use a callback for immediate delivery and choose `for await`
+when a consumer needs to wait between items or leave the loop early.
+
 ## Hold the consumer and release the producer
 
-Run `node --expose-gc bench/context-retention.ts` in a fresh Node process. The probe keeps
-10,000 final views, 1,000 stored readers, 1,000 closed projections and one unsettled promise
+Run `node --expose-gc bench/context-retention.ts` in a fresh Node process.
+The probe now also keeps closed readers, subscription handles and spent queue
+callbacks alive. Holding a resume function must not pin the request it once
+waited for. A separate sample of 1,000 objects per group on Node 26.15.1
+found the following after five forced collections with the handles still held.
+
+| Objects reachable through closed handles | Before (`38944cb0`) | After |
+| --- | ---: | ---: |
+| Options captured by local reader callbacks | 1,000 | 0 |
+| Options captured by mapped reader callbacks | 1,000 | 0 |
+| Cleanup data behind completed callback waits | 1,000 | 0 |
+| Signals behind completed callback waits | 1,000 | 0 |
+| Signals behind unsubscribed listeners | 1,000 | 0 |
+
+The expanded probe retained 16,000 handles. It still found the 10,000 owners
+that live views share, then zero after releasing the views. A closed reader can
+still hold its last value and error. The probe does not predict collection times
+in other hosts or measure arbitrary objects captured by live application code.
+
+### Earlier owner and store comparison
+
+The earlier probe kept
+10,000 final views, 1,000 stored readers, 1,000 closed mapped readers and one unsettled promise
 alive. It requests five collections on separate turns. The second phase drops the consumers
 and resolves the promise. Weak references let us count surviving objects without owning them.
 
@@ -138,7 +179,7 @@ and resolves the promise. Weak references let us count surviving objects without
 | Replaced fields and methods | 0 | 0 |
 | Cancelled signals on the unsettled promise | 10,000 | 0 |
 | Stores behind closed owners | 1,000 | 0 |
-| Input readers of closed projections | 1,000 | 0 |
+| Input readers of closed mapped readers | 1,000 | 0 |
 
 After release, both builds reported zero survivors in all groups. In this Node sample the
 first post-collection heap delta was 44.3 MiB before and 32.4 MiB after. The pre-collection
