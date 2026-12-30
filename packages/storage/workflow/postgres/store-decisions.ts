@@ -17,7 +17,7 @@ import { readRun, referenceOf } from './admission.ts';
 import { applyOutcome, exitRun, finishCleanup, recordOutcome, settleRun, startCleanup } from './finish.ts';
 import { saveInstruction } from './instructions.ts';
 import { refund, settle } from './claim.ts';
-import { checkpoint } from './checkpoint.ts';
+import { checkpoint, replayRows } from './checkpoint.ts';
 import type { StoreSession } from './session.ts';
 
 /**
@@ -90,16 +90,18 @@ async function runInstruction(
 
 /** Keep the run lock only for the read. User code and codecs run after the transaction returns. */
 async function readSteps(session: StoreSession, activation: ActivationType): Promise<readonly SavedStep[]> {
-	return await session.transaction(async (transaction) => {
-		const claim = activation.claim;
+	session.assert();
+	const claim = activation.claim;
+	if (!session.claims.has(claim)) throw new ExecutionError('claim_binding');
+	const { run, entries } = await replayRows(session, claim) ?? await session.transaction(async (transaction) => {
 		const { run } = await session.guard(transaction, claim, true);
-		const entries = await rows(transaction, history.steps(session.namespace, run.id));
-		if (claim.jobId === claim.runId) snapshots.set(claim, run);
-		return entries.map((entry) => ({
-			...entry,
-			outcome: entry.outcome === null ? null : OutcomeSchema.parse(entry.outcome),
-		}));
+		return { run, entries: await rows(transaction, history.steps(session.namespace, run.id)) };
 	});
+	if (claim.jobId === claim.runId) snapshots.set(claim, run);
+	return entries.map((entry) => ({
+		...entry,
+		outcome: entry.outcome === null ? null : OutcomeSchema.parse(entry.outcome),
+	}));
 }
 
 /** No completion can fall between the final check and the saved waiting state. */

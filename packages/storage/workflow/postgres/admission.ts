@@ -162,7 +162,9 @@ export async function acceptQueued(
 		}
 		await exec(transaction, runs.addChild(store.namespace, parent.id));
 	}
-	const saved = await readRun(store, transaction, id);
+	// RETURNING includes defaults and changes from BEFORE triggers. The duplicate path returned above.
+	if (!inserted) throw new ExecutionError('not_found');
+	const saved = RunSchema.parse(inserted);
 	if (contract.kind === 'activity') {
 		await saveJob(
 			store,
@@ -203,6 +205,9 @@ export async function lockHost(
 	host: HostType,
 	mode: 'share' | 'update' = 'share',
 ): Promise<void> {
+	// An empty compute path needs no ancestor locks. Make that condition part of the
+	// lock itself, so hosts with ancestors still follow the root-first order below.
+	if (await one(transaction, hosts.guard(store.namespace, host, mode, true))) return;
 	const path = await one(transaction, hosts.lineage(store.namespace, host));
 	if (!path) throw new ExecutionError('stale_claim');
 	// Lock ancestors root first, before the host row, matching registration lock order.

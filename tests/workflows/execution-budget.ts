@@ -31,7 +31,10 @@ export function registerCases() {
 			try {
 				await store.jobs(policy).submit(Program, { mode: 'events' }, { scope: 'steps', key: 'batch' });
 				const activation = (await store.activate(host, definitions))!;
-				await store.readSteps!(activation);
+				await expect(store.readSteps!({ ...activation, claim: { ...activation.claim } })).rejects.toMatchObject({
+					code: 'claim_binding',
+				});
+				expect(await store.readSteps!(activation)).toEqual([]);
 				const first = {
 					type: 'step' as const,
 					path: '0:',
@@ -42,12 +45,14 @@ export function registerCases() {
 				sent.length = 0;
 				expect(await store.instruction(activation, first, { park: false })).toEqual(first.answer);
 				expect(sent.map((query) => query.split(' ')[0])).toEqual(['select', 'select', 'insert']);
+				expect(await store.readSteps!(activation)).toMatchObject([{ path: first.path, outcome: first.answer }]);
 				const retry = { ...first, answer: { ...first.answer, value: encode('replacement', 64) } };
 				expect(await store.instruction(activation, retry, { park: false })).toEqual(first.answer);
 
 				// Change only the epoch. The lease still matches, so the insert
 				// must respect a negative lock result on the reused connection.
 				await sql`update utils_workflow.runs set epoch = epoch + 1 where namespace = ${namespace}`;
+				await expect(store.readSteps!(activation)).rejects.toMatchObject({ code: 'stale_claim' });
 				const next = { ...first, path: '1:', fingerprint: 'page-1' };
 				await expect(store.instruction(activation, next, { park: false })).rejects.toMatchObject({
 					code: 'stale_claim',

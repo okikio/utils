@@ -107,6 +107,7 @@ const catalog: sql.CatalogType = {
 	'runs.readyScopes': runs.readyScopes(ns, [definition], ['policy']),
 	'runs.advance': runs.advance(ns, id, { ...claim, lease: 1000 }),
 	'runs.activation': runs.activation(ns, id, claim),
+	'runs.lockReplay': runs.lockReplay(ns, id, host),
 	'runs.lockLocal': runs.lockLocal(ns, id, host),
 	'history.checkpoint': history.checkpoint(ns, id, '0:', claim),
 	'runs.lockCheckpoint': runs.lockCheckpoint(ns, id, host, 1, 'digest'),
