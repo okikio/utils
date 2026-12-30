@@ -1,7 +1,7 @@
 import * as record from '@okikio/collection/record';
 import type { Context, Owner, RestoreOptions, Snapshot } from './types.ts';
 import { temporal } from '@okikio/duration/temporal';
-import { create } from './mod.ts';
+import { create } from './core.ts';
 
 /** Create a serializable context snapshot. Cancellation is intentionally not serialized. */
 export function snapshot(value: Context): Snapshot {
@@ -32,15 +32,51 @@ export function isSnapshot(value: unknown): value is Snapshot {
  * If the original promise rejects later, the observer handles that rejection.
  */
 export function observe<Value>(signal: AbortSignal, value: Promise<Value>): Promise<Value> {
-	return new Promise<Value>((resolve, reject) => {
-		const finish = (action: () => void) => {
+	const result = Promise.withResolvers<Value>();
+	// A borrowed promise may never settle. Give its callbacks a detachable
+	// slot so stopping one request releases its signal and rejection reason.
+	const slot: Observation<Value> = { result, stop };
+	function stop(): void {
+		slot.result = undefined;
+		slot.stop = undefined;
+		try {
 			signal.removeEventListener('abort', abort);
-			action();
-		};
-		const abort = () => finish(() => reject(signal.reason));
-		signal.addEventListener('abort', abort, { once: true });
-		value.then((result) => finish(() => resolve(result)), (error) => finish(() => reject(error)));
+		} catch (error) {
+			result.reject(error);
+		}
+	}
+	function abort(): void {
+		result.reject(signal.reason);
+		stop();
+	}
+	follow(value, slot);
+	try {
 		if (signal.aborted) abort();
+		else {
+			signal.addEventListener('abort', abort, { once: true });
+			if (signal.aborted) abort();
+		}
+	} catch (error) {
+		// A structural signal can throw after retaining the listener.
+		result.reject(error);
+		stop();
+	}
+	return result.promise;
+}
+
+interface Observation<Value> {
+	result?: PromiseWithResolvers<Value>;
+	stop?: () => void;
+}
+
+/** Keep these reactions outside observe's scope. They retain only the cleared slot after abort. */
+function follow<Value>(value: Promise<Value>, slot: Observation<Value>): void {
+	value.then((item) => {
+		slot.result?.resolve(item);
+		slot.stop?.();
+	}, (error) => {
+		slot.result?.reject(error);
+		slot.stop?.();
 	});
 }
 
