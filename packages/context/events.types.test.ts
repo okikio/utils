@@ -12,6 +12,10 @@ function eventTypes(
 	socket: WebSocket,
 	file: FileReader,
 ): void {
+	const direct: Observable<KeyboardEvent> = events.from(element, 'keydown');
+	const scoped: Observable<KeyboardEvent> = events.from(element, 'keydown', { signal: ctx.signal });
+	void direct;
+	void scoped;
 	const keys: Observable<KeyboardEvent> = events.from(ctx, element, 'keydown');
 	const pointer: Observable<PointerEvent> = events.from(ctx, document, 'pointerdown');
 	const storage: Observable<StorageEvent> = events.from(ctx, window, 'storage');

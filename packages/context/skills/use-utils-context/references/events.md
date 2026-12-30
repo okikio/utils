@@ -4,12 +4,12 @@
 
 [All imports](imports.md)
 
-Observe native or structural event targets for one context lifetime.
+Observe a borrowed event target with optional cancellation.
 
 Each subscription owns one listener. The target remains borrowed, so closing
 the observation never closes a socket, Worker, or other event producer.
-Compose the returned Observable with the existing @okikio/observables
-operators; this module adds context ownership, not another operator system.
+Use the existing @okikio/observables operators to transform events. Pass
+a request signal to end observation when the request closes.
 
 ### `EventValue`
 
@@ -49,14 +49,16 @@ Infer native payloads from the target's onkeydown/onmessage-style properties.
 
 ```ts
 interface Options {
+  readonly signal?: AbortSignal;
   readonly capture?: boolean;
   readonly passive?: boolean;
   readonly once?: boolean;
 }
 ```
 
-Standard listener policies; context cancellation is always supplied separately.
+Listener options are captured once. Passing a signal is optional.
 
+- `signal` — Complete this subscription when the signal aborts. Omit for manual unsubscribe.
 - `capture` — Use the target's capture phase; defaults to false.
 - `passive` — Promise not to cancel the native default action when true.
 - `once` — Deliver at most one event per subscriber, then complete; enforced even by minimal mocks.
@@ -95,11 +97,16 @@ Event payload carried by a structural target's ordinary listener.
 
 ```ts
 declare function from<Target extends Source<unknown>, Name extends string>(
-  ctx: { readonly signal: AbortSignal },
   target: Target,
   type: Name,
   options?: Options,
 ): Observable<EventValue<Target, Name>>;
+declare function from<Target extends Source<unknown>, Name extends string>(
+  ctx: { readonly signal: AbortSignal },
+  target: Target,
+  type: Name,
+  options?: Omit<Options, 'signal'>,
+): Observable<EventValue<Target, Name>>;
 ```
 
-Create a cold Observable for one native or structural target.
+Listen to a borrowed target. Each subscription owns a separate listener. Use `events.from(target, 'change')` for manual unsubscribe, or pass `{ signal: request.signal }` when the request should stop it as well.
