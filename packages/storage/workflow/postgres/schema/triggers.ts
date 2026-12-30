@@ -1,9 +1,10 @@
 /**
- * The workflow triggers. They hold three invariants for every writer, including older workers and operator SQL:
+ * The workflow triggers. They hold these invariants for every writer, including older workers and operator SQL:
  *
  * - **Wake-ups.** A change that can make work runnable sends `pg_notify('utils_workflow', namespace)`. PostgreSQL
  *   delivers it after commit and merges identical notices in one transaction. It never carries business data, and
  *   lease renewal or progress reports never send one.
+ * - **Budgets.** A row and its charge commit together. A result notice only asks a client to read the row again.
  * - **Run times.** `updated_at` moves when a run's visible state changes, and `finished_at` is set when the run
  *   reaches a terminal state, so retention counts from completion, not acceptance.
  * - **History.** Every run, job and operator change appends one `run_events` row with the next sequence of its run.
@@ -12,7 +13,7 @@
  */
 import * as sql from '@okikio/sql/postgres';
 import { fn, trigger, types } from '@okikio/sql/postgres';
-import { audit, hosts, instructions, jobs, name, runEvents, runs, terminal } from './tables/mod.ts';
+import { audit, events, hosts, instructions, jobs, name, progress, runEvents, runs, terminal } from './tables/mod.ts';
 
 const notice = sql.declare('pg_notify', [types.text(), types.text()], types.empty);
 const clock = fn.clockTimestamp();
@@ -84,6 +85,13 @@ function next(namespace: sql.Expr<string, 'new'>, run: sql.Expr<string, 'new'>):
 /** Record a visible run change. An update that changes none of the visible columns records nothing. */
 export const recordRun: trigger.RoutineType = trigger.routine(name, 'record_run', [
 	trigger.branch(sql.and(op.eq('UPDATE'), visible(prior).same(visible(fresh))), [trigger.result('new')]),
+	// Each physical segment has its own channel. Deliver no input, result or error in the payload.
+	trigger.branch(
+		sql.and(fresh.state.in([...terminal, 'blocked']), sql.or(op.eq('INSERT'), prior.state.distinct(fresh.state))),
+		[
+			trigger.perform(notice(fn.concat(sql.value('utils_result_', types.text()), fresh.id.cast(types.text())), '')),
+		],
+	),
 	trigger.run(sql.insert(runEvents, {
 		namespace: fresh.namespace,
 		run: fresh.id,
@@ -157,8 +165,61 @@ const host = trigger.changed(hosts, 'new').c;
 const lastHost = trigger.changed(hosts, 'old').c;
 const step = trigger.changed(instructions, 'new').c;
 
+/**
+ * Every history writer holds the run lock. The trigger charges only the bytes
+ * that changed, including a smaller replacement. It runs after the row change
+ * so a duplicate that inserted nothing cannot spend the same budget twice.
+ */
+function accounting(table: sql.Table<Pick<typeof instructions.columns, 'namespace' | 'run' | 'bytes'>>) {
+	const added = trigger.changed(table, 'new').c;
+	const removed = trigger.changed(table, 'old').c;
+	const count = table === instructions ? 1 : 0;
+	return trigger.routine(name, 'charge_' + table.name, [
+		trigger.branch(op.eq('UPDATE'), [
+			trigger.branch(sql.and(added.namespace.eq(removed.namespace), added.run.eq(removed.run)), [
+				trigger.run(
+					sql.update(runs, {
+						history_bytes: sql.add(owner.history_bytes, sql.subtract(added.bytes, removed.bytes)),
+					}).where(owner.namespace.eq(added.namespace), owner.id.eq(added.run)),
+				),
+				trigger.ensure('The run for a history update is missing.'),
+				trigger.result('null'),
+			]),
+		]),
+		// A move must release the previous owner before charging the new one.
+		trigger.branch(sql.not(op.eq('INSERT')), [
+			trigger.run(
+				sql.update(runs, {
+					history_bytes: sql.subtract(owner.history_bytes, removed.bytes),
+					instruction_count: sql.subtract(owner.instruction_count, count),
+				}).where(owner.namespace.eq(removed.namespace), owner.id.eq(removed.run)),
+			),
+			trigger.ensure('The previous owner of a history row is missing.'),
+		]),
+		trigger.branch(sql.not(op.eq('DELETE')), [
+			trigger.run(
+				sql.update(runs, {
+					history_bytes: sql.add(owner.history_bytes, added.bytes),
+					instruction_count: sql.add(owner.instruction_count, count),
+				}).where(owner.namespace.eq(added.namespace), owner.id.eq(added.run)),
+			),
+			trigger.ensure('The owner of a history row is missing.'),
+		]),
+		trigger.result('null'),
+	]);
+}
+
+const charges: trigger.TriggerType[] = [instructions, events, progress].map((table) => ({
+	name: 'charge_' + table.name,
+	table,
+	timing: 'after',
+	events: ['insert', 'delete', { update: [table.c.namespace, table.c.run, table.c.bytes] }],
+	routine: accounting(table),
+}));
+
 /** Every trigger, with the function it runs. */
 export const triggers: readonly trigger.TriggerType[] = [
+	...charges,
 	{ name: 'hosts_insert', table: hosts, timing: 'after', events: ['insert'], routine: notify },
 	{
 		name: 'hosts_change',
@@ -207,4 +268,11 @@ export const triggers: readonly trigger.TriggerType[] = [
 ];
 
 /** Every trigger function. */
-export const routines: readonly trigger.RoutineType[] = [notify, touchRun, recordRun, recordJob, recordOperator];
+export const routines: readonly trigger.RoutineType[] = [
+	notify,
+	touchRun,
+	recordRun,
+	recordJob,
+	recordOperator,
+	...charges.map((charge) => charge.routine),
+];

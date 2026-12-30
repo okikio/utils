@@ -1,6 +1,9 @@
+/** Accept and inspect saved work. Creating a client borrows its store and starts no worker. @module */
+
+import { pause, wake } from './wake.ts';
+export { pause } from './wake.ts';
 import * as placement from './placement.ts';
 import * as partition from './partition.ts';
-/** Accept and inspect saved work. Creating a client borrows its store and starts no worker. @module */
 
 import * as codec from '@okikio/schema/codec';
 import * as effects from '@okikio/capability/effect';
@@ -58,8 +61,11 @@ export interface SubmitType {
 	readonly constraints?: readonly string[];
 }
 /** Storage operations needed to accept and inspect work. No worker operations are required. */
-export interface ClientStore
-	extends Pick<ExecutionStore, 'namespace' | 'accept' | 'get' | 'cancel' | 'repair' | 'send' | 'pause' | 'resume'> {}
+export interface ClientStore extends
+	Pick<
+		ExecutionStore,
+		'namespace' | 'accept' | 'get' | 'onResult' | 'cancel' | 'repair' | 'send' | 'pause' | 'resume'
+	> {}
 
 /** Supply a borrowed store and a saved policy. Creating the client needs no running worker. */
 export interface ClientOptions {
@@ -114,7 +120,8 @@ export interface Client extends Admission {
 	 * Read the worker's saved output, waiting if the job is still queued or running.
 	 * A committed submission gives you the reference needed here. No watch is required.
 	 * Follow bounded continuations and reject on failure, cancellation or a blocked job.
-	 * Aborting stops only this observer.
+	 * A result notice prompts a fresh read. If a notice is lost, `intervalMs` bounds the delay
+	 * before the next poll (default 100 ms). Aborting stops only this observer.
 	 */
 	wait<D extends DefinitionType>(
 		definition: D,
@@ -198,7 +205,7 @@ export function client(options: ClientOptions): Client {
 	const get = async <D extends DefinitionType>(
 		definition: D,
 		input: ReferenceType,
-		options?: { readonly children?: boolean; readonly follow?: boolean },
+		options?: { readonly children?: boolean; readonly follow?: boolean; readonly resultOnly?: boolean },
 	): Promise<SnapshotType & { readonly value?: ValueType<D> }> => {
 		let ref = ReferenceSchema.parse(input);
 		if (ref.namespace !== store.namespace || address(ref.definition) !== address(identity(definition))) {
@@ -206,7 +213,7 @@ export function client(options: ClientOptions): Client {
 		}
 		const visited = new Set<string>([ref.id]);
 		for (;;) {
-			const state = await store.get(ref, { children: options?.children });
+			const state = await store.get(ref, { children: options?.children, resultOnly: options?.resultOnly });
 			if (options?.follow && state.state === 'continued') {
 				ref = successor(ref, state, visited);
 				continue;
@@ -333,17 +340,29 @@ export function client(options: ClientOptions): Client {
 			}
 			let current = ReferenceSchema.parse(ref);
 			const visited = new Set<string>([current.id]);
-			for (;;) {
-				wait.signal.throwIfAborted();
-				const state = await observe(get(definition, current), wait.signal);
-				wait.signal.throwIfAborted();
-				if (state.state === 'continued') {
-					current = successor(current, state, visited);
-					continue;
+			const changes = wake(0);
+			let detach: (() => void) | undefined;
+			try {
+				for (;;) {
+					wait.signal.throwIfAborted();
+					detach ??= store.onResult?.(current, changes.notify);
+					// Remember notices that race the read, even if it returns an older snapshot.
+					const version = changes.version;
+					const state = await observe(get(definition, current, { resultOnly: true }), wait.signal);
+					wait.signal.throwIfAborted();
+					if (state.state === 'continued') {
+						current = successor(current, state, visited);
+						detach?.();
+						detach = undefined;
+						continue;
+					}
+					if (state.state === 'completed') return state.value as ValueType<D>;
+					if (['failed', 'cancelled', 'blocked'].includes(state.state)) throw new ExitError(state);
+					await changes.wait(version, interval, wait.signal);
 				}
-				if (state.state === 'completed') return state.value as ValueType<D>;
-				if (['failed', 'cancelled', 'blocked'].includes(state.state)) throw new ExitError(state);
-				await pause(interval, wait.signal);
+			} finally {
+				detach?.();
+				changes.close();
 			}
 		},
 		cancel: store.cancel.bind(store),
@@ -403,25 +422,6 @@ export function observe<Value>(pending: Promise<Value>, signal: AbortSignal): Pr
 			signal.removeEventListener('abort', abort);
 			reject(error);
 		});
-		signal.addEventListener('abort', abort, { once: true });
-		if (signal.aborted) abort();
-	});
-}
-
-/** Cancellation removes the local observer's timer and listener; it never changes durable work. */
-export function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
-	return new Promise((resolve, reject) => {
-		const finish = () => {
-			clearTimeout(timer);
-			signal.removeEventListener('abort', abort);
-			resolve();
-		};
-		const abort = () => {
-			clearTimeout(timer);
-			signal.removeEventListener('abort', abort);
-			reject(signal.reason);
-		};
-		const timer = setTimeout(finish, milliseconds);
 		signal.addEventListener('abort', abort, { once: true });
 		if (signal.aborted) abort();
 	});

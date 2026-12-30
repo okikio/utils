@@ -1,5 +1,6 @@
 import { StoreSession } from './session.ts';
 import {
+	onResult,
 	runAccept,
 	runCheck,
 	runDispose,
@@ -193,6 +194,11 @@ class PostgresStore implements JobStore<Tx> {
 		return runSubscribe(this.#session, notify);
 	}
 
+	/** Listen for a committed change to one result. The caller still reads and validates the saved row. */
+	onResult(ref: ReferenceType, notify: () => void): () => void {
+		return onResult(this.#session, ref, notify);
+	}
+
 	/** Find runnable work and saved deadlines for the slots this worker can fill. */
 	next(options?: {
 		readonly policyHashes?: readonly string[];
@@ -217,7 +223,10 @@ class PostgresStore implements JobStore<Tx> {
 	 * Read a saved run and bounded progress observations after checking its exact reference. Intended
 	 * success can precede required finalization.
 	 */
-	get(ref: ReferenceType, options: { readonly children?: boolean } = {}): Promise<SnapshotType> {
+	get(
+		ref: ReferenceType,
+		options: { readonly children?: boolean; readonly resultOnly?: boolean } = {},
+	): Promise<SnapshotType> {
 		return runGet(this.#session, ref, options);
 	}
 	/** Persist a bounded latest report under the same attempt check used for business writes. */

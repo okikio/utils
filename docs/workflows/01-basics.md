@@ -209,8 +209,9 @@ Retrying the same scope, definition, and key returns the same run when its input
 input under that key produces a conflict. This lets a service retry after losing the HTTP response without accepting the
 same command twice. Use a new key for a new business command.
 
-`client.get(definition, ref)` reads the saved status. `client.wait(definition, ref, { signal })` polls for a terminal
-result. Aborting that wait stops observation. It does not cancel the saved work.
+`client.get(definition, ref)` reads the saved status once. `client.wait(definition, ref, { signal })` follows the job
+to its saved result. On PostgreSQL it checks again when the run signals a change and polls if the signal is missed.
+Aborting the wait stops observation. The worker can still finish the job.
 
 ## Put live dependencies in resources
 

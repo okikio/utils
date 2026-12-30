@@ -159,8 +159,16 @@ store's normal wake-up path. A notification only prompts inspection; it cannot p
 This view omits retry and lease timing. Those settings decide when another activation may run; they do not turn a
 JavaScript Promise into durable saved work.
 
-The adapter uses PostgreSQL `LISTEN` and `NOTIFY`. A notification contains only the namespace. It tells a worker to scan
-saved work. It does not contain the work or grant permission to run it.
+The adapter uses PostgreSQL `LISTEN` and `NOTIFY` for two requests. A worker receives the namespace to scan for
+work. A result waiter receives an empty notice on a channel for one run. Neither message carries a result or grants
+a lease. The worker still has to claim the work and the client still has to read the saved result.
+
+When you call `jobs.wait`, the client reads the saved result immediately. The PostgreSQL store also listens for
+the run to finish, block or continue. A notice during a read causes another read, even when the first snapshot
+still says `running`. On continuation the client follows the saved link and switches to the next run's channel.
+The client checks again after `intervalMs` (100 ms by default) if it hears nothing. You can increase this interval
+to reduce polling, at the cost of a longer wait during a listener outage. Aborting releases this caller's
+subscription. Another caller can still wait on the same reference after a restart.
 
 The worker subscribes before its first scan. A small local counter remembers notifications received during a scan. This
 prevents a notification from falling between a scan and the next wait. Reconnecting the listening session requests a
@@ -189,7 +197,10 @@ After a failed scan the worker also waits for retry backoff, starting at 40 ms a
 The later deadline wins, even when another request arrives during the wait. A host with no policies uses
 a one-minute idle interval and only the retry backoff after failure.
 
-A notification wakes the claim loop after a further 5 ms, so a burst of inserts causes one scan. Renewing a lease and
+The first notification wakes an idle worker immediately. A second notification within 5 ms shares
+the rest of that window with later notices. A worker still scans again when work arrives during a scan.
+PostgreSQL reads the scope weights and priority limits together and charges the selected path in one
+ordered update. Even a single ready scope pays its full charge before another host can reuse the slot. Renewing a lease and
 reporting progress do not send notifications. Neither action means new work became runnable. When the store reports
 overdue work that the claim loop cannot take, the loop waits for the next recovery run instead of scanning again at
 once. This avoids spinning on an overdue backlog. Twelve failures in a row of any part stop claiming and drain the
@@ -320,7 +331,7 @@ and the waiting instruction's result in one transaction. No live event subscribe
 database clock once and saves an absolute deadline. Replaying `sleep(duration)` does not move that deadline forward.
 Both relative and absolute `sleep` return a `Temporal.Instant` in either host.
 
-The new tests cover process death, completed sibling reuse, retained timer deadlines, event delivery with no live
+The tests cover process death, completed sibling reuse, retained timer deadlines, event delivery with no live
 waiter, completion during parking, notification connection loss, notification shutdown, transaction rollback, namespace
 isolation, bounded fallback polling, and idle workers that do not scan continuously. Existing applications
 container tests continue to cover receipts, remote writes, finalizers, and stale attempts.

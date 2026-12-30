@@ -16,7 +16,38 @@ import type { StoreSession } from './session.ts';
 /** Close this view's notification connections without closing the borrowed query pool. */
 async function runDispose(session: StoreSession): Promise<void> {
 	session.closed = true;
-	await Promise.all([...session.subscriptions].map((close) => close()));
+	const pending = [...session.subscriptions].map((close) => close());
+	if (session.results) pending.push(session.results.end({ timeout: 1 }));
+	await Promise.all(pending);
+}
+
+// Postgres.js itself clones these parsed options for LISTEN. Its public constructor
+// type omits parsed host/port arrays, so keep this adaptation at the driver boundary.
+function connection(database: Sql): Sql {
+	return postgresjs({ ...database.options, max: 1, onclose() {} } as unknown as Options<Record<string, never>>);
+}
+
+/** The driver multiplexes listeners and sends UNLISTEN only after the last waiter leaves a channel. */
+function onResult(session: StoreSession, ref: ReferenceType, notify: () => void): () => void {
+	session.reference(ref);
+	if (!session.notifications || !isClient(session.database)) return () => {};
+	const listener = session.results ??= connection(session.database as Sql);
+	let active = true;
+	function changed() {
+		if (active && !session.closed) notify();
+	}
+	// Start reading immediately. On connection or reconnection, check for a commit in the gap.
+	const listening = listener.listen('utils_result_' + ref.id.toLowerCase(), changed, changed).catch(() => {
+		if (active && !session.closed) {
+			session.instrument.notice('workflow.notifications', { state: 'off', reason: 'result_listener' }, 'warning');
+		}
+	});
+	return function detach() {
+		if (!active) return;
+		active = false;
+		// Abort must not wait for a stalled connection. Disposal also closes all outstanding channels.
+		void listening.then((subscription) => subscription?.unlisten()).catch(() => {});
+	};
 }
 
 /** Own one notification connection for this subscription. Closing it also releases any reconnected session. */
@@ -32,10 +63,7 @@ async function runSubscribe(session: StoreSession, notify: () => void): Promise<
 		return async () => {};
 	}
 	let active = true;
-	// Postgres.js itself clones these parsed options for LISTEN. Its public constructor
-	// type omits parsed host/port arrays, so keep this adaptation at the driver boundary.
-	const options = (session.database as Sql).options;
-	const listener = postgresjs({ ...options, max: 1, onclose() {} } as unknown as Options<Record<string, never>>);
+	const listener = connection(session.database as Sql);
 	/** Release this subscription once, including after LISTEN reconnects. */
 	const close = async () => {
 		if (!active) return;
@@ -119,12 +147,16 @@ async function runAccept(session: StoreSession, input: AdmissionType, native?: u
 async function runGet(
 	session: StoreSession,
 	ref: ReferenceType,
-	options: { readonly children?: boolean } = {},
+	options: { readonly children?: boolean; readonly resultOnly?: boolean } = {},
 ): Promise<SnapshotType> {
 	session.reference(ref);
 	const run = await readRun(session.scope, session.database, ref.id);
 	session.matches(run, ref);
-	const reports = await rows(session.database, history.reports(session.namespace, run, options.children ?? false));
+	// Keep diagnostics on ExitError snapshots. A successful wait only returns the decoded result.
+	const skip = options.resultOnly && !['failed', 'cancelled', 'blocked'].includes(run.state);
+	const reports = skip
+		? []
+		: await rows(session.database, history.reports(session.namespace, run, options.children ?? false));
 	return Object.freeze({
 		ref: referenceOf(session.scope, run),
 		state: run.state,
@@ -235,4 +267,4 @@ async function runSend(
 		}
 	});
 }
-export { runAccept, runCheck, runDispose, runGet, runNext, runReport, runSend, runSubscribe };
+export { onResult, runAccept, runCheck, runDispose, runGet, runNext, runReport, runSend, runSubscribe };

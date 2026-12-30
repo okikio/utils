@@ -87,14 +87,14 @@ export function weights(namespace: string, paths: readonly string[]) {
  * because an update alone can visit the rows in any order. Add to the current pass under the lock so that
  * overlapping claims and refunds cannot overwrite each other. A correction leaves virtual time alone.
  */
-export function charge(
+function lockChanges(
 	namespace: string,
 	changes: readonly { readonly path: string; readonly pass: number; readonly vtime?: number }[],
 ) {
 	const entries = Object.fromEntries(changes.map(({ path, pass, vtime }, index) => [path, { pass, vtime, index }]));
 	const input = sql.scalar(sql.select({ changes: sql.value(entries, types.jsonb()) }));
 	const change = json.get(input, n.path);
-	const locked = sql.cte(
+	return sql.cte(
 		'locked',
 		sql.select({
 			path: n.path,
@@ -106,6 +106,14 @@ export function charge(
 		).orderBy(json.text(change, 'index').cast(types.integer)).for(),
 		{ materialized: true },
 	);
+}
+
+/** Add all job charges while preserving the highest virtual time reached by competing claims. */
+export function charge(
+	namespace: string,
+	changes: readonly { readonly path: string; readonly pass: number; readonly vtime?: number }[],
+) {
+	const locked = lockChanges(namespace, changes);
 	return sql.update(nodes, {
 		pass: sql.add(n.pass, locked.c.delta),
 		vtime: fn.greatest(n.vtime, sql.coalesce(locked.c.target, n.vtime)),
@@ -144,16 +152,17 @@ export function activations(namespace: string, paths: readonly string[]) {
 	);
 }
 
-/** Add `pass` to one node's activation pass. Call it in path order, like {@link charge}. */
-export function activate(namespace: string, path: string, pass: number) {
-	return sql.update(nodes, { apass: sql.add(n.apass, pass) }).where(n.namespace.eq(namespace), n.path.eq(path));
+/** Charge the selected path in lock order. Concurrent hosts add to the current values. */
+export function activate(namespace: string, changes: readonly { path: string; pass: number }[]) {
+	const locked = lockChanges(namespace, changes);
+	return sql.update(nodes, { apass: sql.add(n.apass, locked.c.delta) })
+		.with(locked).from(locked).where(n.namespace.eq(namespace), n.path.eq(locked.c.path));
 }
 
-/** The `top_band` of every scope among `paths` that sets one. */
-export function bands(namespace: string, paths: readonly string[]) {
-	return sql.select({ path: s.path, band: s.top_band }).from(scopes).where(
+/** Every ready scope needs its weight, including scopes with no explicit priority ceiling. */
+export function priorities(namespace: string, paths: readonly string[]) {
+	return sql.select({ path: s.path, band: s.top_band, weight: s.weight }).from(scopes).where(
 		s.namespace.eq(namespace),
 		withinPaths(s.path, paths),
-		s.top_band.isNotNull(),
 	);
 }

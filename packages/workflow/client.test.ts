@@ -131,12 +131,28 @@ describe('durable client boundary', () => {
 		};
 		const second: ReferenceType = { ...first, id: crypto.randomUUID() };
 		let destination = second;
+		const listeners: string[] = [];
+		let change: (() => void) | undefined;
 		const store: ClientStore = {
 			namespace: 'test',
 			async accept() {
 				return first;
 			},
+			onResult(ref, notify) {
+				listeners.push(ref.id);
+				change = notify;
+				return () => {
+					listeners.push('off ' + ref.id);
+					change = undefined;
+				};
+			},
 			async get(ref) {
+				if (ref.id === second.id && change) {
+					// A notice arrives before the older snapshot comes back.
+					change();
+					change = undefined;
+					return { ref, state: 'waiting', epoch: 1 };
+				}
 				return ref.id === first.id ? { ref: first, state: 'continued', epoch: 1, continuedTo: destination } : {
 					ref: second,
 					state: 'completed',
@@ -152,7 +168,8 @@ describe('durable client boundary', () => {
 		const client = workflow.client({ store, policy: Policy });
 		expect((await client.get(Text, first)).state).toBe('continued');
 		expect((await client.get(Text, first, { follow: true })).ref.id).toBe(second.id);
-		expect(await client.wait(Text, first, { signal: AbortSignal.timeout(1000) })).toBe('finished');
+		expect(await client.wait(Text, first, { signal: AbortSignal.timeout(1000), intervalMs: 60_000 })).toBe('finished');
+		expect(listeners).toEqual([first.id, 'off ' + first.id, second.id, 'off ' + second.id]);
 		destination = first;
 		await expect(client.get(Text, first, { follow: true })).rejects.toMatchObject({ code: 'continuation_limit' });
 		destination = { ...second, scope: 'other' };
@@ -248,6 +265,7 @@ describe('durable client boundary', () => {
 
 	it('ends observation while a borrowed store read is still pending and consumes its later rejection', async () => {
 		const pending = Promise.withResolvers<SnapshotType>();
+		let detached = false;
 		const ref: ReferenceType = {
 			id: crypto.randomUUID(),
 			namespace: 'test',
@@ -258,6 +276,11 @@ describe('durable client boundary', () => {
 			namespace: 'test',
 			async accept() {
 				return ref;
+			},
+			onResult() {
+				return () => {
+					detached = true;
+				};
 			},
 			get() {
 				return pending.promise;
@@ -272,6 +295,7 @@ describe('durable client boundary', () => {
 		const observing = client.wait(Text, ref, { signal: stop.signal });
 		stop.abort(new Error('observer ended during read'));
 		await expect(observing).rejects.toThrow('observer ended during read');
+		expect(detached).toBe(true);
 		pending.reject(new Error('late read failure'));
 		await Promise.resolve();
 	});

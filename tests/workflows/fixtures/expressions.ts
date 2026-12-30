@@ -1,6 +1,5 @@
 /** Helpers that build expressions or hold constants rather than statements. */
 export const helpers = new Set([
-	'shared.reportedBytes',
 	'shared.withinPaths',
 	'shared.policyFilter',
 	'shared.live',

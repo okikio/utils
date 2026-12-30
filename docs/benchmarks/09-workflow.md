@@ -55,7 +55,7 @@ Node client, excluding PostgreSQL. RSS is a process snapshot after a job, not a 
 
 - `cold` rebuilds on each advance. `live` retains at most one parked root per worker. Both use
   `workflow.serve`, independently leased activities, two activity slots, notifications and a 10 ms
-  polling fallback. The client waits for completion with a 10 ms observation interval.
+  polling fallback. The client listens for results and polls every 10 ms as a fallback.
 - `local` runs `workflow.step` inside one activation. Each read holds a slot through its
   PostgreSQL commit. The crawler sets `concurrency: 2` in [its map](../../bench/workflow/comparison/utils.ts).
   DBOS uses `Promise.all` over the same batches. Check `peakReads` for actual overlap.
@@ -100,32 +100,54 @@ experiment cannot measure HTML parsing, page fetches or workflow latency.
 ## Local results
 
 Apple M1 Pro, Node 26.15.1, PostgreSQL 17.9 on loopback, DBOS SDK 5.9.0.
-All 128 jobs returned the expected titles with one handler call per item.
+Both builds returned every expected title with one handler call per item.
+For the paired comparison, use a separate empty database for each build on the same server.
+For each adapter in [the task's order](../../.mise/tasks/bench/workflow.sh), run both builds
+before moving to the next adapter. Alternate which build goes first. Each build produces 128
+jobs. Check each file with `node bench/workflow/comparison/report.ts <samples>`.
+The parent (`f8b6928e`) ran revision 9 and the changes (`21156d7a`) ran revision 10.
+Each time is the median of eight second jobs. The last column counts how often the
+new build finished first. DBOS ran unchanged on both databases.
+
+| Workload | Mode | Before (ms) | After (ms) | Faster after |
+| --- | --- | ---: | ---: | ---: |
+| Chain | Rebuild | 432.9 | 410.9 | 6/8 |
+| Chain | Resume | 365.5 | 363.9 | 4/8 |
+| Chain | Utils local steps | 47.8 | 34.8 | 8/8 |
+| Chain | DBOS local steps | 12.7 | 13.3 | 4/8 |
+| Crawl | Rebuild | 323.6 | 230.6 | 8/8 |
+| Crawl | Resume | 267.1 | 217.6 | 8/8 |
+| Crawl | Utils local steps | 62.0 | 44.2 | 8/8 |
+| Crawl | DBOS local steps | 15.7 | 15.9 | 1/8 |
+
+The local crawl took 29% less time. The gap to DBOS narrowed from 3.9× to 2.8×.
+The chain took 27% less time and narrowed from 3.8× to 2.6×. The resumed chain
+of leased activities split four wins each. The paired runs compare all three
+changes together and cannot assign a speedup to any one change.
+
+### Separate runs of the standard task
+
 Each row reports medians for the second job from each of eight fresh processes.
 The parentheses show the fastest and slowest of those eight jobs.
 
 | Workload | Mode | Generator starts | Wall ms (range) | Node CPU ms | RSS MiB |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 32 sequential operations | Rebuild | 33 | 472.8 (425.9–526.1) | 401.8 | 151.6 |
-| 32 sequential operations | Resume | 1 | 392.0 (344.6–481.8) | 338.3 | 149.9 |
-| 32 sequential operations | Utils local steps | 1 | 50.5 (49.7–62.4) | 45.4 | 134.7 |
-| 32 sequential operations | DBOS local steps | 1 | 14.1 (12.6–23.4) | 9.8 | 131.8 |
-| 25 HTTP pages | Rebuild | 14 | 417.2 (337.9–737.7) | 311.0 | 159.3 |
-| 25 HTTP pages | Resume | 1 | 273.0 (246.1–301.1) | 245.3 | 159.7 |
-| 25 HTTP pages | Utils local steps | 1 | 61.6 (53.5–78.7) | 64.0 | 153.2 |
-| 25 HTTP pages | DBOS local steps | 1 | 17.9 (16.9–28.2) | 23.1 | 148.4 |
+| 32 sequential operations | Rebuild | 33 | 471.9 (431.4–2259.7) | 416.2 | 175.1 |
+| 32 sequential operations | Resume | 1 | 458.2 (413.8–688.5) | 394.5 | 150.6 |
+| 32 sequential operations | Utils local steps | 1 | 41.0 (32.0–55.4) | 43.1 | 135.8 |
+| 32 sequential operations | DBOS local steps | 1 | 13.6 (12.2–16.4) | 9.1 | 133.8 |
+| 25 HTTP pages | Rebuild | 14 | 229.7 (223.9–238.3) | 224.9 | 166.4 |
+| 25 HTTP pages | Resume | 1 | 213.3 (203.9–223.8) | 207.9 | 165.5 |
+| 25 HTTP pages | Utils local steps | 1 | 46.2 (42.4–52.4) | 51.5 | 153.8 |
+| 25 HTTP pages | DBOS local steps | 1 | 16.3 (15.0–17.1) | 20.6 | 149.2 |
 
-All crawler jobs reached two simultaneous reads. On the same machine before batching
-(`96e0cee2`), the local crawl took 81.6 ms (70.4–93.3) and the chain took 60.4 ms
-(58.9–81.4). The medians fell 25% and 16%. The ranges overlap. DBOS also varied,
-from 19.7 to 17.9 ms for the crawl. The chain stayed at 14.1 ms. The new local
-medians are still 3.4× and 3.6× the corresponding DBOS times.
-
-A separate second-job profile counted 241 client statements for the local crawl
-and 203 for the chain, down from 413 and 338. These totals include variable polling.
-The local crawl recorded 25 answers and 13 map instructions. Only local checkpoints
-changed. The activity modes still have separate claims and are sensitive to worker
-scheduling. For example, the rebuilt crawl took 373.4 ms before this change.
+Each crawl reached two simultaneous reads. In a separate run of the same command at
+`f8b6928e`, the local crawler took 60.6 ms (48.0–120.8) and the local chain took
+50.3 ms (36.4–59.1). The new local medians were 24% and 19% lower. DBOS also
+moved from 22.0 to 16.3 ms on the crawler. The ratio stayed near 2.8×. Its
+chain took 13.5 ms before and 13.6 ms after. Utils took about 3.0× as long
+in the second run. A resumed chain of leased activities went from 396.7 to
+458.2 ms. The table retains the slowest rebuild, including the 2.26 s outlier.
 
 ### What still costs a database call?
 
@@ -143,22 +165,49 @@ no inserted row. The ordinary guarded transaction resolves the saved answer or e
 A failed connection can hide a successful commit. Replay checks the saved path before
 running the read again. A worker with compute ancestors still locks them root first.
 
-The worker reuses the SQL for a claim. PostgreSQL still counts instructions and sums
-history on each write. The job also pays for submission, fair scheduling, finalization
+The worker reuses the SQL for a claim. Revision 10 reads the current instruction count and
+history bytes from the locked run. The triggers update those totals in the same transaction
+as the history row. This adds a run update for each change and keeps long histories out
+of the budget lookup. The job also pays for submission, fair scheduling, finalization
 and the client’s observation interval. The comparison includes all of those costs.
+
+### What changed in the budget lookup?
+
+The following diagnostic measures just the PostgreSQL read. It excludes the lease
+check, trigger write, commit and network. In one synthetic run, insert 100-byte
+instructions with a distinct path and commit each separately. At each size compare
+a count and sum over instructions plus the event and progress sums with a lookup
+of `instruction_count` and `history_bytes` by namespace and run ID. Both queries
+returned the same totals. Times are medians of five alternating
+`EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)` executions on a warm database.
+
+| Instructions | Recount (ms) | Read run (ms) |
+| ---: | ---: | ---: |
+| 32 | 0.018 | 0.003 |
+| 1,000 | 0.108 | 0.004 |
+| 10,000 | 0.922 | 0.004 |
+
+Transaction boundaries matter. In a separate trial that inserted all 10,000 rows
+before committing, the lookup took 0.855 ms and touched 2,541 buffers. After
+individual commits it touched three. Avoid using one large transaction to model
+separate checkpoints. See the [upgrade check](../workflows/16-operations.md#check-history-totals-after-an-upgrade)
+to compare saved totals with the underlying rows on an existing database.
 
 ### Where to measure next
 
-In four separate diagnostic crawler runs, the median second job took 62.5 ms.
-At least one checkpoint was in flight for a median 21.95 ms. The median time before
-the first checkpoint was 15.0 ms, the gaps between writes took 13.1 ms and the time
-after the last write was 11.2 ms. These are independent medians. They need not add
-up to the median job duration.
+Four separate profiles with `--statements` gave these median intervals for local
+steps. The intervals are independent medians and can overlap other work.
 
-Even instant writes would leave time outside the checkpoint calls. Measure submission
-to activation and finalization to client observation separately before changing the
-scheduler. The client polls every 10 ms, so the last interval can include a wait
-after PostgreSQL has already committed the result.
+| Workload | Checkpoints | Before first (ms) | Writes in flight (ms) | Between writes (ms) | After last (ms) | Total (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chain | 32 | 11.77 | 13.65 | 3.82 | 4.49 | 34.40 |
+| Crawl | 38 | 11.50 | 17.75 | 10.18 | 3.54 | 43.54 |
+
+The crawler commits 25 reads and 13 map instructions. The first interval includes
+submission, worker activation and the first read. The last includes finalization and
+client observation. Measure those separately before changing the scheduler again.
+The run trigger now wakes result waiters after commit, with a 10 ms fallback poll
+in this benchmark. A faster wake cannot eliminate the cost of the commits themselves.
 
 Choose local steps for bounded repeatable work. Keep independently leased activities when a
 browser, a remote worker, a retry policy or a resource quota must outlive the current activation.
