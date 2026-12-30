@@ -1,4 +1,4 @@
-import { delegateProperties, operations } from './fields.ts';
+import { copyFields, operations } from './fields.ts';
 import { AsyncDisposableStack, asyncDispose, DisposableStack } from '@okikio/dispose';
 import { type Temporal, temporal } from '@okikio/duration/temporal';
 import type { ChildOptions, Clock, Context, CreateOptions, Fields, Owned, Owner } from './types.ts';
@@ -243,7 +243,14 @@ export type InvalidMethods<Fields> = {
 export type { receiver };
 
 /**
- * Turn a context-first operation into a method when it needs to follow local overrides.
+ * Pass functions to request.with directly when callers supply every argument.
+ * Mark a function with method only to supply the current view as its first argument.
+ *
+ *     const a = request.with({ site: 'live', label, link: context.method(label) });
+ *     const b = a.with({ site: 'preview' });
+ *     b.label(a, 2); // label(a, 2), with an explicit choice of site
+ *     b.link(2);    // label(b, 2), with the preview site
+ *
  * For example, a link builder can read a different base URL on each request.
  * TypeScript checks the receiver fields when extending a context and the remaining
  * arguments when calling the method. Keep the inferred type to retain this check.
@@ -310,8 +317,10 @@ export function view<Base extends Context, Extension extends object>(
 	// context can have private fields, so its methods need the original receiver.
 	const lifetime = lifetimes.get(base);
 	const value: object = lifetime ? { ...lifetime.owner } : Object.create(Object.getPrototypeOf(base));
-	delegateProperties(value, extension);
-	if (!Object.is(base, lifetime?.owner)) delegateProperties(value, base, addFields);
+	copyFields(value, extension);
+	// Keep with/extend as ordinary shared functions. They need the next
+	// caller as their receiver so a chain sees the most recent override.
+	if (!Object.is(base, lifetime?.owner)) copyFields(value, base, addFields);
 	Object.freeze(value);
 	if (lifetime) lifetimes.set(value, lifetime);
 	return value as Extended<Base, Extension>;
@@ -416,7 +425,7 @@ async function waitForDeadline(deadline: Temporal.Instant, clock: Clock, control
 
 /**
  * Return the next timer delay in milliseconds. Round a positive fraction up, return zero
- * for a past target and cap one sleep at 2,147,483,647 ms. For longer waits use wait().
+ * for a past target and cap one sleep at 2,147,483,647 ms. For longer waits use sleep().
  * For example, `msUntil(nextRun, request.clock.now())` gives the next scheduler delay.
  */
 function msUntil(deadline: Temporal.Instant, now: Temporal.Instant): number {

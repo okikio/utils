@@ -140,7 +140,9 @@ function listen<Value>(
 ): Subscription {
 	// A borrowed getter can throw. Check before attaching anything to the bus.
 	const aborted = signal.aborted;
-	let linked = false;
+	// Clear the signal even if removal throws. Callers can keep the closed
+	// subscription to inspect its status without retaining the whole request.
+	let linked: AbortSignal | undefined;
 	const source = bus.subscribe({
 		next,
 		complete() {
@@ -151,8 +153,9 @@ function listen<Value>(
 	function unsubscribe(): void {
 		source.unsubscribe();
 		if (!linked) return;
-		linked = false;
-		signal.removeEventListener('abort', unsubscribe);
+		const owner = linked;
+		linked = undefined;
+		owner.removeEventListener('abort', unsubscribe);
 	}
 	const subscription: Subscription = Object.freeze({
 		get closed() {
@@ -164,7 +167,7 @@ function listen<Value>(
 	if (aborted) source.unsubscribe();
 	if (!source.closed) {
 		attach(signal, subscription);
-		linked = !source.closed;
+		if (!source.closed) linked = signal;
 	}
 	return subscription;
 }
@@ -258,7 +261,7 @@ class Writer<Value> implements Cell<Value> {
 	readonly [dispose] = (): void => this.#state.close();
 }
 
-/** Projections pass subscribe on as a standalone callback. Keep the value
+/** Mapped readers pass subscribe on as a standalone callback. Keep the value
  * accessible after close without retaining the writer or exposing its methods. */
 class CellReader<Value> implements Reader<Value> {
 	readonly #state: State<Value>;
@@ -307,8 +310,8 @@ class State<Value> {
 	closed = false;
 	observerError: unknown;
 	#releases: DisposableStack | undefined;
-	readonly #options: Pick<Options<Value>, 'onError'> | undefined;
-	readonly #equal: (left: Value, right: Value) => boolean;
+	#options: Pick<Options<Value>, 'onError'> | undefined;
+	#equal: (left: Value, right: Value) => boolean;
 	readonly #limit: number;
 	#bus?: EventBus<Change<Value>>;
 	#pending: Change<Value> | undefined;
@@ -413,6 +416,10 @@ class State<Value> {
 	close(): void {
 		if (this.closed) return;
 		this.closed = true;
+		// The reader may outlive its writer. It still owns the final value and
+		// error, but no future write needs application callbacks or their data.
+		this.#equal = Object.is;
+		this.#options = undefined;
 		this.#pending = undefined;
 		if (!this.#bus) return;
 		try {

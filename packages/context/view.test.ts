@@ -271,3 +271,15 @@ it('shares original cleanup functions across extensions while clones own their c
 	await owner[Symbol.asyncDispose]();
 	expect(count.closed).toBe(true);
 });
+
+it('keeps plain arguments explicit when the same function is also a context method', async () => {
+	function label(view: context.Context & { site: string }, page: number) {
+		return view.site + '/' + page;
+	}
+	await using request = context.create({ id: 'links' });
+	const live = request.with({ site: 'live', label, link: context.method(label) });
+	const preview = live.with({ site: 'preview' });
+	expect(preview.label(live, 2)).toBe('live/2');
+	expect(preview.link(2)).toBe('preview/2');
+	expect(live.link(2)).toBe('live/2');
+});

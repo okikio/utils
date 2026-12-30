@@ -19,5 +19,7 @@ export type { Migration, OpenOptions, StoredCell } from './persistent.ts';
 export { CommitError, ConflictError, ReloadRequiredError, SnapshotSchema } from './store.ts';
 export type { OperationOptions, SaveOptions, SnapshotType, Store } from './store.ts';
 
-export { combine, select } from './projection.ts';
-export type { Projection } from './projection.ts';
+export { combine, map, map as select } from './map.ts';
+// Keep the original type and function names available to existing applications.
+export type { Mapped, Mapped as Projection } from './map.ts';
+export { values } from './values.ts';

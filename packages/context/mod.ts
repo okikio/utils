@@ -17,7 +17,7 @@
  * const clock = new context.TestClock();
  * await using parent = context.create({ id: 'import', clock });
  * await using child = context.timeout(parent, { seconds: 2 });
- * const waiting = context.wait(child, { seconds: 1 });
+ * const waiting = context.sleep(child, { seconds: 1 });
  * clock.advance({ seconds: 1 });
  * await waiting;
  * console.log(context.remaining(child)?.total('milliseconds'));
@@ -52,7 +52,7 @@ export { isSnapshot, observe, restore, snapshot } from './snapshot.ts';
 
 export { combineSignals } from './signal.ts';
 export { delay } from './delay.ts';
-export { settles, wait, waitFor } from './waiting.ts';
+export { settles, sleep, sleep as wait, waitForCallback, waitForCallback as waitFor } from './waiting.ts';
 export {
 	cancel,
 	cancelled,

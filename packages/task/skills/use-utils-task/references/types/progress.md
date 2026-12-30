@@ -56,6 +56,20 @@ Borrowed instrumentation supplied by an application to an execution context or h
 
 [Full declaration](progress/instrument.md)
 
+### `Mapped`
+
+```ts
+interface Mapped<Value> extends Reader<Value>, Disposable {
+  readonly closed: boolean;
+  readonly error: unknown;
+}
+```
+
+A read-only result computed from other readers. Disposal stops updates and leaves the last value readable.
+
+- `closed` — Once closed, the reader no longer follows upstream changes.
+- `error` — Latest transform/equality/observer/reporting defect. A failed calculation keeps its last accepted value.
+
 ### `Observation`
 
 ```ts
@@ -88,16 +102,17 @@ Equality, notification bounds and diagnostics chosen by the state owner.
 ### `Projection`
 
 ```ts
-interface Projection<Value> extends Reader<Value>, Disposable {
+interface Mapped<Value> extends Reader<Value>, Disposable {
   readonly closed: boolean;
   readonly error: unknown;
 }
+export { Mapped as Projection };
 ```
 
-A projection is a derived reader, such as the number of completed pages. Disposal disconnects upstream listeners and completes local observations.
+A read-only result computed from other readers. Disposal stops updates and leaves the last value readable.
 
-- `closed` — Once closed, the projection no longer follows upstream changes.
-- `error` — Latest selector/equality/observer/reporting defect. A failed projection keeps its last accepted value.
+- `closed` — Once closed, the reader no longer follows upstream changes.
+- `error` — Latest transform/equality/observer/reporting defect. A failed calculation keeps its last accepted value.
 
 ### `Reader`
 

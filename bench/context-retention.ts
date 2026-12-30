@@ -2,6 +2,7 @@
 import { memoryUsage } from 'node:process';
 import { setImmediate } from 'node:timers/promises';
 import * as context from '@okikio/context';
+import * as state from '@okikio/context/state';
 import * as schema from '@okikio/schema';
 import * as stores from '@okikio/storage/state';
 
@@ -14,6 +15,11 @@ async function sample() {
 	const storesInUse: WeakRef<object>[] = [];
 	const aborted: WeakRef<object>[] = [];
 	const upstream: WeakRef<object>[] = [];
+	const callbacks: WeakRef<object>[] = [];
+	const mappedCallbacks: WeakRef<object>[] = [];
+	const cleanups: WeakRef<object>[] = [];
+	const waitSignals: WeakRef<object>[] = [];
+	const subscriptionSignals: WeakRef<object>[] = [];
 	const pending = Promise.withResolvers<void>();
 	for (let index = 0; index < 10_000; index++) {
 		await using owner = context.create({ id: String(index) });
@@ -30,16 +36,67 @@ async function sample() {
 		await wait.catch(ignore);
 	}
 	for (let index = 0; index < 1000; index++) {
-		using pages = context.state.create({ count: index });
+		// Keep closed handles and stale callbacks, as a UI or queue might.
+		// Each group uses a separate object so a surviving edge has one cause.
+		const original = { index };
+		const mapped = { index };
+		callbacks.push(new WeakRef(original));
+		mappedCallbacks.push(new WeakRef(mapped));
+		using source = state.create(0, diagnostics(original));
+		using display = state.map(source.reader, Number, diagnostics(mapped));
+		const listener = new AbortController();
+		subscriptionSignals.push(new WeakRef(listener.signal));
+		using handle = source.reader.subscribe(ignore, { signal: listener.signal });
+		retained.push(source.reader, display, handle);
+
+		const controller = new AbortController();
+		const queue = { index };
+		cleanups.push(new WeakRef(queue));
+		waitSignals.push(new WeakRef(controller.signal));
+		await context.waitForCallback(controller, (resume) => {
+			retained.push(resume);
+			resume();
+			return () => void queue.index;
+		});
+
+		using pages = state.create({ count: index });
 		upstream.push(new WeakRef(pages.reader));
-		using total = context.state.select(pages.reader, count);
+		using total = state.map(pages.reader, count);
 		retained.push(total);
 		const store = stores.memory();
 		storesInUse.push(new WeakRef(store));
-		await using saved = await context.state.open({ store, contract: 'page.v1', value: schema.number(), initial: zero });
+		await using saved = await state.open({ store, contract: 'page.v1', value: schema.number(), initial: zero });
 		retained.push(saved.reader);
 	}
-	return { retained, pending, groups: { owners, methods, replaced, storesInUse, aborted, upstream } };
+	return {
+		retained,
+		pending,
+		groups: {
+			owners,
+			methods,
+			replaced,
+			storesInUse,
+			aborted,
+			upstream,
+			callbacks,
+			mappedCallbacks,
+			cleanups,
+			waitSignals,
+			subscriptionSignals,
+		},
+	};
+}
+
+/** Capture the diagnostic context independently of any current state value. */
+function diagnostics(data: { index: number }): state.Options<number> {
+	return {
+		equal(left, right) {
+			return data.index >= 0 && left === right;
+		},
+		onError() {
+			void data.index;
+		},
+	};
 }
 
 function count(page: { count: number }) {

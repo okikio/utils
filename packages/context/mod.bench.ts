@@ -5,8 +5,8 @@ import { type Context, create, extend, method, TestClock } from '@okikio/context
 import { advanceUntilIdle } from '@okikio/context/testing';
 import { run } from '@okikio/tools/bench/package';
 
-/** Independent notification count: only changes to the projected count should reach readers. */
-function projection(count: number, manual: boolean): number {
+/** Independent notification count: only changes to the mapped count should reach readers. */
+function measureReaders(count: number, manual: boolean): number {
 	using source = state.create({ count: 0, ignored: 0 });
 	let notifications = 0;
 	const owned: Disposable[] = [];
@@ -17,7 +17,7 @@ function projection(count: number, manual: boolean): number {
 				owned.push(cell, source.reader.subscribe(({ value }) => cell.set(value.count)));
 				owned.push(cell.reader.subscribe(() => notifications++));
 			} else {
-				const selected = state.select(source.reader, (value) => value.count);
+				const selected = state.map(source.reader, (value) => value.count);
 				owned.push(selected, selected.subscribe(() => notifications++));
 			}
 		}
@@ -30,14 +30,14 @@ function projection(count: number, manual: boolean): number {
 }
 
 const readers = [1, 100, 10_000];
-group('owned projections', () => {
-	bench('select acquire/update/dispose ($count readers)', function* (trial) {
+group('mapped readers', () => {
+	bench('map acquire/update/dispose ($count readers)', function* (trial) {
 		const count = trial.get('count');
-		yield () => do_not_optimize(projection(count, false));
+		yield () => do_not_optimize(measureReaders(count, false));
 	}).args('count', readers);
 	bench('manual reader/cell same equality and lifetime ($count readers)', function* (trial) {
 		const count = trial.get('count');
-		yield () => do_not_optimize(projection(count, true));
+		yield () => do_not_optimize(measureReaders(count, true));
 	}).args('count', readers);
 });
 

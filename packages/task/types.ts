@@ -60,7 +60,7 @@ export type { EffectDefinition } from '@okikio/capability/effect/types';
 export type { Codec } from '@okikio/schema/codec/types';
 export type { Reader } from '@okikio/context/state';
 export type { Options } from '@okikio/context/state';
-export type { Projection } from '@okikio/context/state';
+export type { Mapped, Projection } from '@okikio/context/state';
 export type { ResourceDefinition } from '@okikio/capability/resource/types';
 export type { ExecutionContext } from '@okikio/capability/execution';
 export type { EffectEmitter } from '@okikio/capability/effect/types';

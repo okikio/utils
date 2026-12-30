@@ -6,107 +6,152 @@ import { SystemClock } from './clock.ts';
 import { assertDelay } from './time.ts';
 import { check, ContextCancelledError, msUntil } from './core.ts';
 
+type Duration = Temporal.Duration | Temporal.DurationLike | string;
+type Timer = Pick<Context, 'clock' | 'deadline' | 'signal'>;
+type Registration = (resume: () => void) => () => void;
+
 /**
- * Wait for a context-scoped duration.
+ * Pause for elapsed time. Use sleep({ seconds: 1 }) on the system clock or
+ * sleep(request, { seconds: 1 }) to use the request clock and cancellation.
+ * No event needs to fire. For a producer's callback use waitForCallback.
  *
- * Days and weeks are fixed elapsed time; months and years require an external
- * calendar and reject. Long waits use bounded timer slices while the absolute
- * target remains authoritative. A sub-millisecond remainder rounds up only at
- * the timer call, so the wait cannot finish early. Cancellation uses the context
- * error model and leaves the parent's resources with their existing owner.
+ * Days and weeks are fixed elapsed time. Months and years need a calendar
+ * and reject. Long waits sleep in slices and check the absolute target again.
+ * Even zero waits for a turn. The old spelling wait is also available.
  */
-export async function wait(
-	ctx: Pick<Context, 'clock' | 'deadline' | 'signal'>,
+export function sleep(duration: Temporal.Duration | Temporal.DurationLike | string): Promise<void>;
+/** Sleep on the request clock. Its cancellation or deadline interrupts the wait. */
+export function sleep(
+	request: Pick<Context, 'clock' | 'deadline' | 'signal'>,
 	duration: Temporal.Duration | Temporal.DurationLike | string,
-): Promise<void> {
-	check(ctx);
+): Promise<void>;
+/** Calculate one target on the selected clock. An early wake sleeps only the remainder. */
+export async function sleep(...args: [Duration] | [Timer, Duration]): Promise<void> {
+	const request = args.length === 2 ? args[0] : undefined;
+	const duration = args.length === 2 ? args[1] : args[0];
+	if (request) check(request);
+	const clock = request?.clock ?? SystemClock;
 	const nanoseconds = durationCore.elapsedNanoseconds(duration);
 	if (nanoseconds < 0n) throw new RangeError('Context wait duration must not be negative.');
-	let now = ctx.clock.now();
+	let now = clock.now();
 	const target = new temporal.Instant(now.epochNanoseconds + nanoseconds);
-	// A zero duration still yields once. If a timer wakes early, sleep only the remainder.
 	do {
 		try {
-			await ctx.clock.sleep(msUntil(target, now), ctx.signal);
+			await clock.sleep(msUntil(target, now), request?.signal);
 		} catch (error) {
-			// Translate an abort into the context error, preserving independent clock failures.
-			check(ctx);
+			// Preserve independent clock failures. Translate cancellation only
+			// when the request actually expired or its owner stopped the work.
+			if (request) check(request);
 			throw error;
 		}
-		check(ctx);
-		now = ctx.clock.now();
+		// A clock can resolve just before the owner cancels this continuation.
+		if (request) check(request);
+		now = clock.now();
 	} while (temporal.Instant.compare(now, target) < 0);
 }
 
 /**
- * Wait for one external cooperative gate while the context remains cancellable.
+ * Wait for one call to resume. The producer chooses when it is ready.
+ * Return a synchronous cleanup from register. It runs once before settlement,
+ * even when the producer calls resume before returning its cleanup.
  *
- * `listen` owns the external gate and returns the cleanup that removes its
- * resume callback. This helper owns the context abort listener and removes both
- * listeners before its Promise settles. Registration may resume or abort
- * synchronously; settlement waits until its cleanup callback is available.
- * Cleanup must be synchronous. A cleanup failure rejects, preserving a prior
- * cancellation or registration failure through SuppressedError. This helper
- * does not cancel work outside the gate.
+ * Pass a request first to reject on cancellation. Without one, a producer
+ * that never calls resume can leave the promise pending indefinitely.
+ * The old spelling waitFor is also available.
+ *
+ * @example
+ * ```ts
+ * import * as context from '@okikio/context';
+ * const queue = new EventTarget();
+ * const ready = context.waitForCallback((resume) => {
+ *   queue.addEventListener('free', resume);
+ *   return () => queue.removeEventListener('free', resume);
+ * });
+ * queue.dispatchEvent(new Event('free'));
+ * await ready;
+ * ```
  */
-export function waitFor(
-	ctx: Pick<Context, 'signal'>,
-	listen: (resume: () => void) => () => void,
-): Promise<void> {
-	const { signal } = ctx;
-	if (signal.aborted) return Promise.reject(new ContextCancelledError(signal.reason));
-	const gate = Promise.withResolvers<void>();
-	let cleanup: (() => void) | undefined;
-	let registering = true;
-	let finished = false;
-	let failure: { reason: unknown } | undefined;
+export function waitForCallback(register: (resume: () => void) => () => void): Promise<void>;
+/** Stop listening if the request is cancelled before the producer calls resume. */
+export function waitForCallback(
+	request: Pick<Context, 'signal'>,
+	register: (resume: () => void) => () => void,
+): Promise<void>;
+/** Register once. Skip registration entirely when cancellation has already won. */
+export function waitForCallback(...args: [Registration] | [Pick<Context, 'signal'>, Registration]): Promise<void> {
+	const signal = args.length === 2 ? args[0].signal : undefined;
+	if (signal?.aborted) return Promise.reject(new ContextCancelledError(signal.reason));
+	const register = args.length === 2 ? args[1] : args[0];
+	return new CallbackWait().start(register, signal);
+}
 
-	// Registration may call resume before returning its cleanup. Record the
-	// winner immediately but do not publish success until both listeners leave.
-	function finish(): void {
-		if (registering || !finished) return;
+/** A queue can keep calling an old resume function. Once it wins or loses,
+ * that function must no longer hold the queue, request or settled promise. */
+class CallbackWait {
+	#result: PromiseWithResolvers<void> | undefined;
+	#signal: AbortSignal | undefined;
+	#cleanup: (() => void) | undefined;
+	#registered = false;
+	#finished = false;
+	#failure: { reason: unknown } | undefined;
+
+	start(register: Registration, signal?: AbortSignal): Promise<void> {
+		const result = Promise.withResolvers<void>();
+		this.#result = result;
+		this.#signal = signal;
+		try {
+			signal?.addEventListener('abort', this.#abort, { once: true });
+			if (signal?.aborted) this.#abort();
+			if (!this.#finished) this.#cleanup = register(this.#resume);
+		} catch (error) {
+			// Registration can fail even after it has called resume.
+			this.#fail(error);
+			this.#finished = true;
+		}
+		this.#registered = true;
+		if (this.#finished) this.#settle();
+		return result.promise;
+	}
+
+	// These two callbacks leave the instance. A producer may call either
+	// during registration, before we know which cleanup to run.
+	readonly #resume = (): void => {
+		if (this.#finished) return;
+		this.#finished = true;
+		if (this.#registered) this.#settle();
+	};
+
+	readonly #abort = (): void => {
+		if (this.#finished) return;
+		this.#fail(new ContextCancelledError(this.#signal?.reason));
+		this.#resume();
+	};
+
+	#fail(error: unknown): void {
+		this.#failure = { reason: this.#failure ? new SuppressedError(error, this.#failure.reason) : error };
+	}
+
+	/** Try both releases. A failed cleanup must not hide the cancellation. */
+	#settle(): void {
+		const result = this.#result!;
+		const cleanup = this.#cleanup;
+		this.#result = undefined;
+		this.#cleanup = undefined;
 		try {
 			cleanup?.();
 		} catch (error) {
-			fail(error);
+			this.#fail(error);
 		}
 		try {
-			signal.removeEventListener('abort', abort);
+			this.#signal?.removeEventListener('abort', this.#abort);
 		} catch (error) {
-			fail(error);
+			this.#fail(error);
 		}
-		if (failure) gate.reject(failure.reason);
-		else gate.resolve();
+		this.#signal = undefined;
+		if (this.#failure) result.reject(this.#failure.reason);
+		else result.resolve();
+		this.#failure = undefined;
 	}
-
-	function fail(error: unknown): void {
-		failure = { reason: failure ? new SuppressedError(error, failure.reason) : error };
-	}
-
-	function resume(): void {
-		if (finished) return;
-		finished = true;
-		finish();
-	}
-
-	function abort(): void {
-		if (finished) return;
-		fail(new ContextCancelledError(signal.reason));
-		resume();
-	}
-
-	try {
-		signal.addEventListener('abort', abort, { once: true });
-		if (signal.aborted) abort();
-		if (!finished) cleanup = listen(resume);
-	} catch (error) {
-		// A registration error still matters after a synchronous resume or abort.
-		fail(error);
-		finished = true;
-	}
-	registering = false;
-	finish();
-	return gate.promise;
 }
 
 /**

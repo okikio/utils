@@ -21,7 +21,7 @@ import * as context from '@okikio/context';
 const clock = new context.TestClock();
 await using parent = context.create({ id: 'import', clock });
 await using child = context.timeout(parent, { seconds: 2 });
-const waiting = context.wait(child, { seconds: 1 });
+const waiting = context.sleep(child, { seconds: 1 });
 clock.advance({ seconds: 1 });
 await waiting;
 console.log(context.remaining(child)?.total('milliseconds'));
@@ -274,7 +274,7 @@ declare function method<View extends Context, Args extends unknown[], Result>(
 ): Method<View, Args, Result>;
 ```
 
-Turn a context-first operation into a method when it needs to follow local overrides. For example, a link builder can read a different base URL on each request. TypeScript checks the receiver fields when extending a context and the remaining arguments when calling the method. Keep the inferred type to retain this check.
+Pass functions to request.with directly when callers supply every argument. Mark a function with method only to supply the current view as its first argument.
 
 ### `msUntil`
 
@@ -285,7 +285,7 @@ declare function msUntil(
 ): number;
 ```
 
-Return the next timer delay in milliseconds. Round a positive fraction up, return zero for a past target and cap one sleep at 2,147,483,647 ms. For longer waits use wait(). For example, `msUntil(nextRun, request.clock.now())` gives the next scheduler delay.
+Return the next timer delay in milliseconds. Round a positive fraction up, return zero for a past target and cap one sleep at 2,147,483,647 ms. For longer waits use sleep(). For example, `msUntil(nextRun, request.clock.now())` gives the next scheduler delay.
 
 ### `receiver`
 

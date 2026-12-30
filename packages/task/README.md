@@ -141,7 +141,7 @@ options and types.
 The child benchmark runs 1 or 100 sequential Tasks, joining each result and cleanup before starting the next. It compares
 a group’s admission and counters with ordinary `task.start()` calls, so both paths retain the Task lifecycle.
 
-The progress benchmark reads an already-updated weighted projection with 1, 100 or 1,000 readers of one source. Reading
+The progress benchmark reads an already-updated weighted result with 1, 100 or 1,000 readers of one source. Reading
 the raw source is a primitive-cost reference: it omits aggregation and the combined display shape. Neither benchmark
 tests saved orchestration, remote work or process-loss recovery.
 
@@ -287,7 +287,7 @@ using total = progress.combine([firstCount.reader, secondCount.reader], {
   maximumChildren: 2,
 });
 
-// Both Tasks remain pending at their gates while the projection can already
+// Both Tasks remain pending at their gates while the combined reader can already
 // show progress.
 try {
   await Promise.all([first.ready, second.ready]);
@@ -317,18 +317,18 @@ Each weight is a share of the combined display, so the calculation is:
 | Combined | | | `1 / 3`, displayed as `0.33` |
 
 Both `done` promises are still pending here. Opening the gate lets both imports finish; only awaiting their results
-confirms their work and cleanup. The cells and projection belong to the display and can be disposed without cancelling
+confirms their work and cleanup. The cells and combined reader belong to the display and can be disposed without cancelling
 the imports.
 
 For display progress, `@okikio/task/progress` exposes `combine(readers, { weights, maximumChildren })`. It borrows
-Context progress readers and returns an owned read-only projection. Each positive finite weight is a relative share
+Context progress readers and returns a read-only result that owns its subscriptions. Each positive finite weight is a relative share
 independent of the child's unit. Unknown completed/total counters keep the aggregate ratio unknown. Zero/zero is known
 empty work and contributes one; an empty reader set remains unknown. Changing totals changes the ratio without changing
 weights. Floating-point ratios are display data, not accounting values.
 
 To observe a Task, own a Context cell initialized from `work.progress?.value`, then subscribe to `work.updates` and set
 that cell from each standard progress occurrence. Pass the cell's reader to combine and dispose both subscriptions with
-the view. The projection suppresses unchanged ratios, owns only its reader subscriptions and never cancels borrowed
+the view. The combined reader suppresses unchanged ratios, owns only its reader subscriptions and never cancels borrowed
 tasks. A ratio of one does not settle Task.done or prove that cleanup succeeded; a task can fail after its final
 progress report.
 
