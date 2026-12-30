@@ -9,6 +9,7 @@ interface ExecutionStore extends AsyncDisposable {
   readonly namespace: string;
   readonly capabilities: readonly string[];
   subscribe?(notify: () => void): Promise<() => Promise<void>>;
+  onResult?(ref: ReferenceType, notify: () => void): () => void;
   next?(options?: {
     readonly policyHashes?: readonly string[];
     readonly workflows?: readonly IdentityType[];
@@ -25,7 +26,7 @@ interface ExecutionStore extends AsyncDisposable {
   accept(input: AdmissionType, tx?: unknown): Promise<ReferenceType>;
   get(
     ref: ReferenceType,
-    options?: { readonly children?: boolean },
+    options?: { readonly children?: boolean; readonly resultOnly?: boolean },
   ): Promise<SnapshotType>;
   pause?(ref: ReferenceType, options: ControlOptionsType): Promise<ControlType>;
   resume?(
@@ -124,11 +125,12 @@ Storage operations used by clients and workers. Each state change must commit as
 - `namespace` — Namespace isolation boundary included in every storage lookup.
 - `capabilities` — Storage guarantees checked when accepting work and starting a worker.
 - `subscribe` — Subscribe before scanning. Notifications are hints; recovery must also work without them.
+- `onResult` — Ask a result waiter to read one physical run again, including when the listener connects or reconnects. Return a function that detaches this waiter. Polling covers missed notices and unavailable listeners.
 - `next` — Milliseconds until queued work or a saved deadline needs attention, measured by the database clock. Supply definitions with available worker capacity.
 - `report` — Save progress only while this exact attempt still owns the job.
 - `send` — Save one event for a run, including delivery before the wait is installed.
 - `accept` — Save the command and first job together, returning an existing matching command when appropriate.
-- `get` — Read saved state without taking a job or changing its owner.
+- `get` — Read saved state. Result waiters may skip progress except on failure, cancellation or a blocked run.
 - `pause` — Stop new ordinary claims for this run. Active claims, cleanup, cancellation, and saved event delivery can settle.
 - `resume` — Permit new claims after a revision-checked operator decision. This does not repair blocked work.
 - `cancel` — Request cancellation of unfinished work. Return too_late if the run already has an intended exit.

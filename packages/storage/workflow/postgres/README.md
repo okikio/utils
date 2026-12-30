@@ -413,6 +413,12 @@ bounded fallback scan. `serve({ pollIntervalMs })` sets the maximum idle interva
 `postgres.open({ database, namespace, notifications: false })` selects polling for transaction-pooled connections. The
 worker owns its notification session. The application owns its query pool and closes it after worker drain.
 
+The first `jobs.wait` on a store opens one additional listener shared by all result waiters on that store. Each
+run has a separate channel. An empty notice after commit asks the client to read the saved row again. The client
+also checks when listening starts or reconnects, and polls after `intervalMs` if a notice goes missing.
+With `notifications: false` it only polls. Use `await using store = postgres.open({ database, namespace })` to
+close the listener at shutdown. Stopping a wait leaves the durable job alone.
+
 ### Who waits for whom
 
 A claim or a submission locks only what it decides on, so unrelated work in one namespace runs in parallel:

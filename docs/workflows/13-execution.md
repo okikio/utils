@@ -323,7 +323,14 @@ and the waiting instruction's result in one transaction. No live event subscribe
 database clock once and saves an absolute deadline. Replaying `sleep(duration)` does not move that deadline forward.
 Both relative and absolute `sleep` return a `Temporal.Instant` in either host.
 
-The new tests cover process death, completed sibling reuse, retained timer deadlines, event delivery with no live
+When you call `jobs.wait`, the client reads the saved result immediately. The PostgreSQL store also listens for
+the run to finish, block or continue. A notice during a read causes another read, even when the first snapshot
+still says `running`. On continuation the client follows the saved link and switches to the next run's channel.
+The client checks again after `intervalMs` (100 ms by default) if it hears nothing. You can increase this interval
+to reduce polling, at the cost of a longer wait during a listener outage. Aborting releases this caller's
+subscription. Another caller can still wait on the same reference after a restart.
+
+The tests cover process death, completed sibling reuse, retained timer deadlines, event delivery with no live
 waiter, completion during parking, notification connection loss, notification shutdown, transaction rollback, namespace
 isolation, bounded fallback polling, and idle workers that do not scan continuously. Existing applications
 container tests continue to cover receipts, remote writes, finalizers, and stale attempts.

@@ -51,19 +51,19 @@ Supply a borrowed store and a saved policy. Creating the client needs no running
 ### `ClientStore`
 
 ```ts
-interface ClientStore
-  extends
-    Pick<
-      ExecutionStore,
-      | 'namespace'
-      | 'accept'
-      | 'get'
-      | 'cancel'
-      | 'repair'
-      | 'send'
-      | 'pause'
-      | 'resume'
-    > {}
+interface ClientStore extends
+  Pick<
+    ExecutionStore,
+    | 'namespace'
+    | 'accept'
+    | 'get'
+    | 'onResult'
+    | 'cancel'
+    | 'repair'
+    | 'send'
+    | 'pause'
+    | 'resume'
+  > {}
 ```
 
 Storage operations needed to accept and inspect work. No worker operations are required.

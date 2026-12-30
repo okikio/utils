@@ -1,9 +1,8 @@
-/** Worker-local notification latch. Saved rows, rather than this latch, own the work. @module */
+/** In-memory notification latch. Saved rows, rather than this latch, own the work. @module */
 
 import { createEventDispatcher, waitForEvent } from '@okikio/observables/events';
-import { pause } from './client.ts';
 
-/** One worker's live notification state. A version change requests another database scan. */
+/** One observer's live notification state. A version change requests another database scan. */
 export interface Wake {
 	/** Increases on every notification. */
 	readonly version: number;
@@ -60,4 +59,23 @@ export function wake(coalesceMs: number = CoalesceMs): Wake {
 			events.close();
 		},
 	};
+}
+
+/** Cancellation removes the local observer's timer and listener; it never changes durable work. */
+export function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const finish = () => {
+			clearTimeout(timer);
+			signal.removeEventListener('abort', abort);
+			resolve();
+		};
+		const abort = () => {
+			clearTimeout(timer);
+			signal.removeEventListener('abort', abort);
+			reject(signal.reason);
+		};
+		const timer = setTimeout(finish, milliseconds);
+		signal.addEventListener('abort', abort, { once: true });
+		if (signal.aborted) abort();
+	});
 }

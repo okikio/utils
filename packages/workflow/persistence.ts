@@ -181,6 +181,11 @@ export interface ExecutionStore extends AsyncDisposable {
 	readonly capabilities: readonly string[];
 	/** Subscribe before scanning. Notifications are hints; recovery must also work without them. */
 	subscribe?(notify: () => void): Promise<() => Promise<void>>;
+	/**
+	 * Ask a result waiter to read one physical run again, including when the listener connects or reconnects.
+	 * Return a function that detaches this waiter. Polling covers missed notices and unavailable listeners.
+	 */
+	onResult?(ref: ReferenceType, notify: () => void): () => void;
 	/** Milliseconds until queued work or a saved deadline needs attention, measured by the database clock. Supply definitions with available worker capacity. */
 	next?(options?: {
 		readonly policyHashes?: readonly string[];
@@ -194,8 +199,11 @@ export interface ExecutionStore extends AsyncDisposable {
 	send?(ref: ReferenceType, event: string, key: string, value: schema.Output<typeof ValueSchema>): Promise<void>;
 	/** Save the command and first job together, returning an existing matching command when appropriate. */
 	accept(input: AdmissionType, tx?: unknown): Promise<ReferenceType>;
-	/** Read saved state without taking a job or changing its owner. */
-	get(ref: ReferenceType, options?: { readonly children?: boolean }): Promise<SnapshotType>;
+	/** Read saved state. Result waiters may skip progress except on failure, cancellation or a blocked run. */
+	get(
+		ref: ReferenceType,
+		options?: { readonly children?: boolean; readonly resultOnly?: boolean },
+	): Promise<SnapshotType>;
 	/** Stop new ordinary claims for this run. Active claims, cleanup, cancellation, and saved event delivery can settle. */
 	pause?(ref: ReferenceType, options: ControlOptionsType): Promise<ControlType>;
 	/** Permit new claims after a revision-checked operator decision. This does not repair blocked work. */

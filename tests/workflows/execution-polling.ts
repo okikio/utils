@@ -26,6 +26,66 @@ export function registerCases() {
 		expect(await client.wait(Program, ref, { signal: AbortSignal.timeout(10_000) })).toEqual([1, 2]);
 		await kill(child);
 	});
+	it('checks the saved result after a false notice and wakes on a committed block before polling', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace });
+		const client = workflow.client({ store, policy: Policy });
+		const ref = await client.submit(Program, { mode: 'parallel' }, { scope: 'imports', key: 'result' });
+		const host = await store.register(
+			'result',
+			[identity(Program)],
+			Engine.id,
+			{ activations: 1, activities: 1 },
+			15_000,
+		);
+		const activation = (await store.activate(host, [identity(Program)]))!;
+		const read = store.get;
+		let reads = 0;
+		store.get = async (reference, options) => {
+			const state = await read.call(store, reference, options);
+			reads++;
+			return state;
+		};
+		const waiting = client.wait(Program, ref, { intervalMs: 60_000, signal: AbortSignal.timeout(5000) });
+		const blocked = expect(waiting).rejects.toMatchObject({ code: 'blocked', snapshot: { ref } });
+		// The second read covers the gap while LISTEN connects. A forged payload cannot settle the wait.
+		await until(async () => reads >= 2);
+		await sql`select pg_notify(${'utils_result_' + ref.id}, 'completed')`;
+		await until(async () => reads >= 3);
+		await store.block(activation, 'test');
+		await blocked;
+		await store.leave(host);
+	});
+
+	it('shares one result connection and rechecks only attached waiters after reconnect', async () => {
+		const namespace = crypto.randomUUID();
+		const database = postgresjs(databaseUrl, { max: 1, connection: { application_name: namespace }, onnotice() {} });
+		try {
+			await using store = postgres.open({ database, namespace });
+			const client = workflow.client({ store, policy: Policy });
+			const ref = await client.submit(Program, { mode: 'parallel' }, { scope: 'imports', key: 'shared' });
+			let first = 0;
+			let second = 0;
+			const detach = store.onResult!(ref, () => first++);
+			const release = store.onResult!(ref, () => second++);
+			await until(async () => first === 1 && second === 1);
+			const listeners = await sql`select pid from pg_stat_activity
+				where application_name=${namespace} and lower(query) like 'listen %'`;
+			expect(listeners).toHaveLength(1);
+			detach();
+			await sql`select pg_terminate_backend(${listeners[0]!.pid})`;
+			await until(async () => second >= 2);
+			expect(first).toBe(1);
+			release();
+			await until(async () =>
+				(await sql`select pid from pg_stat_activity
+					where application_name=${namespace} and lower(query) like 'unlisten %'`).length === 1
+			);
+		} finally {
+			await database.end({ timeout: 1 });
+		}
+	});
+
 	it('closes its notification session after reconnecting and leaves the application pool usable', async () => {
 		const name = crypto.randomUUID();
 		const database = postgresjs(databaseUrl, {

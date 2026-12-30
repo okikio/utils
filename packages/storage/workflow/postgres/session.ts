@@ -1,3 +1,4 @@
+import type { Sql } from 'postgres';
 import { toQuery } from '@okikio/sql/postgres';
 import * as telemetry from '@okikio/telemetry/instrument';
 import * as codec from '@okikio/schema/codec';
@@ -66,6 +67,8 @@ class StoreSession {
 	instrument: telemetry.Instrument;
 	/** Close callbacks for the LISTEN connections owned by this view. */
 	subscriptions = new Set<() => Promise<void>>();
+	/** All result channels for this view share one lazy listener, separate from the borrowed query pool. */
+	results?: Sql;
 	/**
 	 * Only claims created by this store can authorize writes. A guessed job ID or copied fields are
 	 * insufficient.
