@@ -28,6 +28,24 @@ export function registerCases() {
 			expect(cell.reader.get()).toBe(3);
 		});
 
+		it('skips an immediately admitted updater cancelled before its first turn and starts the next one', async () => {
+			await using cell = await state.open({
+				store: stores.memory(),
+				contract: 'count.v1',
+				value: schema.number(),
+				initial: () => 0,
+			});
+			const controller = new AbortController();
+			let calls = 0;
+			const first = cell.update(() => ++calls, { signal: controller.signal });
+			const next = cell.update((value) => value + 2);
+			controller.abort('skip');
+			await expect(first).rejects.toBe('skip');
+			await next;
+			expect(calls).toBe(0);
+			expect(cell.reader.get()).toBe(2);
+		});
+
 		it('bounds pending work and promptly removes a canceled waiting updater', async () => {
 			const backing = stores.memory();
 			const entered = gate(), release = gate();

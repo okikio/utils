@@ -94,7 +94,7 @@ interface Projection<Value> extends Reader<Value>, Disposable {
 }
 ```
 
-Owned read capability. Disposal disconnects upstream listeners and completes local observations.
+A projection is a derived reader, such as the number of completed pages. Disposal disconnects upstream listeners and completes local observations.
 
 - `closed` — Once closed, the projection no longer follows upstream changes.
 - `error` — Latest selector/equality/observer/reporting defect. A failed projection keeps its last accepted value.

@@ -170,7 +170,10 @@ function listen<Value>(
 }
 
 /** A read-only stream must hide EventBus.emit and close. Subscribe only to later revisions. */
-function changesOf<Value>(bus: EventBus<Change<Value>>, reader: Reader<Value>): Observable<Change<Value>> {
+function changesOf<Value>(
+	bus: EventBus<Change<Value>>,
+	reader: Pick<Reader<Value>, 'revision'>,
+): Observable<Change<Value>> {
 	return new Observable<Change<Value>>((observer) => {
 		const after = reader.revision;
 		return bus.subscribe({
@@ -212,6 +215,8 @@ function changesOf<Value>(bus: EventBus<Change<Value>>, reader: Reader<Value>): 
  * ```
  */
 export function create<Value>(initial: Value, options?: Options<Value>): Cell<Value> {
+	// Give the owner a writer immediately. A progress display only gets the
+	// reader, allocated on first access. The mutable record never leaves here.
 	return new Writer(new State(initial, options));
 }
 
@@ -224,6 +229,8 @@ class Writer<Value> implements Cell<Value> {
 
 	constructor(state: State<Value>) {
 		this.#state = state;
+		// Preserve own enumerable fields for object spread. Install the getter
+		// itself so creating the writer does not eagerly read or allocate a reader.
 		Object.defineProperty(this, 'reader', reader);
 		Object.defineProperty(this, 'closed', closed);
 		Object.defineProperty(this, 'observerError', observerError);
@@ -280,7 +287,7 @@ class CellReader<Value> implements Reader<Value> {
 		const state = this.#state;
 		const after = state.revision;
 		function next(change: Change<Value>): void {
-			// A listener joining during delivery has already seen this revision.
+			// EventBus iterates a live set. Ignore the in-flight change if we joined mid-delivery.
 			if (change.revision > after) notify(observer, change, state);
 		}
 		const bus = state.events();
@@ -293,15 +300,14 @@ class CellReader<Value> implements Reader<Value> {
 	};
 }
 
-/** Only the two frozen public objects above can reach this mutable record.
- * Cells share the method implementations while values and listeners stay local. */
+/** One current value and at most one pending notification. EventBus owns the subscribers. */
 class State<Value> {
 	current: Value;
 	revision = 0;
 	closed = false;
 	observerError: unknown;
 	#releases: DisposableStack | undefined;
-	readonly #options: Options<Value> | undefined;
+	readonly #options: Pick<Options<Value>, 'onError'> | undefined;
 	readonly #equal: (left: Value, right: Value) => boolean;
 	readonly #limit: number;
 	#bus?: EventBus<Change<Value>>;
@@ -314,7 +320,9 @@ class State<Value> {
 		if (!Number.isSafeInteger(this.#limit) || this.#limit < 1) {
 			throw new RangeError('State notification limit must be a positive integer.');
 		}
-		this.#options = options;
+		// Options can come from a stored owner. A borrowed reader must never keep
+		// its database client, migrations or original initializer alive.
+		this.#options = options?.onError ? { onError: options.onError } : undefined;
 		this.#equal = options?.equal ?? Object.is;
 		this.current = initial;
 	}
@@ -417,7 +425,8 @@ class State<Value> {
 	}
 }
 
-/** Object spread must still include the live fields of the original plain objects.
+/** Read the prototype once at module load. No prototype is changed.
+ * Object spread must still include the live fields of the original plain objects.
  * Install the same getters on every instance. Creating a getter closure per field
  * would retain a separate set of descriptors for each short-lived cell. */
 function field<T extends object>(prototype: T, key: keyof T): PropertyDescriptor {

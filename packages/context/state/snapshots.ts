@@ -3,7 +3,7 @@ import type { Contract, ContractOutput } from '@okikio/schema/codec';
 import * as json from '@okikio/collection/record/json';
 import { CommitError, ConflictError, ContractSchema, SnapshotSchema } from './store.ts';
 import type { SnapshotType, Store } from './store.ts';
-import { type Configuration, type DecodedSnapshot, type OpenOptions } from './persistent-core.ts';
+import { type Configuration, type DecodedSnapshot, type OpenOptions } from './persistent.ts';
 
 /** Validate every local option before a lazy initial factory or storage mutation can run. */
 function configure<Definition extends Contract>(options: OpenOptions<Definition>): Configuration<Definition> {
@@ -18,7 +18,9 @@ function configure<Definition extends Contract>(options: OpenOptions<Definition>
 		if (entry.contract === options.contract || typeof entry.read !== 'function') {
 			throw new TypeError('State migration requires an old contract and reader.');
 		}
-		return Object.freeze({ contract: entry.contract, read: entry.read.bind(entry) });
+		// Snapshot the original method and preserve a class migration's private receiver.
+		const read = entry.read;
+		return Object.freeze({ contract: entry.contract, read: (value: unknown) => read.call(entry, value) });
 	});
 	if (new Set(migrations.map((entry) => entry.contract)).size !== migrations.length) {
 		throw new TypeError('State migration contracts must be unique.');
@@ -108,10 +110,13 @@ async function save(
 	return true;
 }
 
-/** Reuse the owned JSON model rather than letting JSON.stringify silently drop or coerce application values. */
+// All snapshots share the platform codec. A UTF-16 string length is not a byte count.
+const encoder = new TextEncoder();
+
+/** Reject unrepresentable values before JSON.stringify can silently drop or coerce them. */
 function bounded(input: unknown, maximumBytes: number): json.Value {
 	const value = json.copy(input, { maximumDepth: 64, maximumNodes: 65_536, maximumStringCodeUnits: maximumBytes });
-	if (new TextEncoder().encode(JSON.stringify(value)).byteLength > maximumBytes) {
+	if (encoder.encode(JSON.stringify(value)).byteLength > maximumBytes) {
 		throw new RangeError('Stored state exceeds maximumBytes.');
 	}
 	return value;
