@@ -5,6 +5,37 @@ import { events, state } from './mod.ts';
 import { days, ns } from '@okikio/duration';
 
 describe('context elapsed budgets and observations', () => {
+	it('finds the earliest live timer without disturbing pending sleeps', async () => {
+		const clock = new context.TestClock();
+		const controller = new AbortController();
+		const late = clock.sleep(4);
+		const early = clock.sleep(2, controller.signal);
+		expect(clock.next()).toBe(clock.pending()[0]);
+		controller.abort('cancelled');
+		await expect(early).rejects.toBe('cancelled');
+		expect(clock.next()).toBe(clock.pending()[0]);
+		clock.advance({ milliseconds: 4 });
+		await late;
+		expect(clock.next()).toBeUndefined();
+	});
+
+	it('continues waking other sleepers when a signal fails to detach', async () => {
+		const clock = new context.TestClock();
+		const { signal } = new AbortController();
+		const failure = new Error('cannot detach');
+		Object.defineProperty(signal, 'removeEventListener', {
+			value() {
+				throw failure;
+			},
+		});
+		const first = clock.sleep(1, signal);
+		const second = clock.sleep(1);
+		clock.advance({ milliseconds: 1 });
+		await expect(first).rejects.toBe(failure);
+		await second;
+		expect(clock.pending()).toEqual([]);
+	});
+
 	it('uses the same day constructor for a deadline, a wait, and logical clock advancement', async () => {
 		const clock = new context.TestClock();
 		await using owner = context.create({ id: 'daily-import', clock });
@@ -74,4 +105,12 @@ describe('context elapsed budgets and observations', () => {
 		progress.set(1);
 		expect(values).toEqual([1]);
 	});
+});
+
+it('rounds timer slices up without overrunning the host timer range', () => {
+	const clock = new context.TestClock();
+	const now = clock.now();
+	expect(context.msUntil(now.subtract({ seconds: 1 }), now)).toBe(0);
+	expect(context.msUntil(now.add({ nanoseconds: 1 }), now)).toBe(1);
+	expect(context.msUntil(now.add({ hours: 1000 }), now)).toBe(2_147_483_647);
 });

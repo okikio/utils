@@ -22,6 +22,7 @@ Mutable deterministic clock intended for tests and simulations.
 
 - `now` — Return the current deterministic instant.
 - `sleep` — Wait until deterministic time advances by the requested milliseconds.
+- `next` — Find the earliest wake time in one pass. A simulation needs only this target, so skip sorting a snapshot.
 - `pending` — Inspect ordered due instants without acquiring, waking or cancelling any sleeper.
 - `set` — Set deterministic time and release sleepers whose target is now due.
 - `advance` — Advance deterministic time and release sleepers whose target is now due.

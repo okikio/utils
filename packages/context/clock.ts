@@ -1,7 +1,7 @@
 import { abortReason, assertDelay, elapsedTarget, toInstant } from './time.ts';
 import { temporal } from '@okikio/duration/temporal';
 import { type Temporal } from '@okikio/duration/temporal';
-import { delay } from './mod.ts';
+import { delay } from './delay.ts';
 import type { Clock } from './types.ts';
 
 /** Clock backed by the selected local Temporal implementation and the runtime's timer queue. */
@@ -44,25 +44,43 @@ export class TestClock implements Clock {
 		if (signal?.aborted) return Promise.reject(abortReason(signal));
 		if (milliseconds === 0) return Promise.resolve();
 		const target = this.#instant.add({ milliseconds });
-		return new Promise<void>((resolve, reject) => {
-			/** Remove authority to settle first: an abort racing with a clock advance must complete this sleep only once. */
-			const settle = (action: () => void) => {
-				if (!this.#waiters.delete(waiter)) return;
-				if (waiter.signal !== undefined && waiter.abort !== undefined) {
-					waiter.signal.removeEventListener('abort', waiter.abort);
-				}
-				action();
-			};
-			const abort = signal === undefined ? undefined : () => settle(() => reject(abortReason(signal)));
-			const waiter: TestClockWaiter = Object.freeze({
-				target,
-				resolve: () => settle(resolve),
-				reject,
-				...(signal ? { signal, abort } : {}),
-			});
-			this.#waiters.add(waiter);
-			if (signal !== undefined && abort !== undefined) signal.addEventListener('abort', abort, { once: true });
-		});
+		const result = Promise.withResolvers<void>();
+		// A timer and an abort can be ready in the same turn. The first one
+		// to remove this waiter owns settlement and must detach the listener.
+		const waiter: TestClockWaiter = {
+			target,
+			resolve: result.resolve,
+			reject: result.reject,
+			signal,
+			abort: signal ? abort : undefined,
+		};
+		const waiters = this.#waiters;
+		function abort(): void {
+			if (waiters.delete(waiter)) result.reject(signal?.reason);
+		}
+		waiters.add(waiter);
+		try {
+			signal?.addEventListener('abort', abort, { once: true });
+			if (signal?.aborted) abort();
+		} catch (error) {
+			waiters.delete(waiter);
+			try {
+				signal?.removeEventListener('abort', abort);
+			} catch (cleanup) {
+				result.reject(new AggregateError([error, cleanup], 'Clock registration and cleanup failed.'));
+			}
+			result.reject(error);
+		}
+		return result.promise;
+	}
+
+	/** Find the earliest wake time in one pass. A simulation needs only this target, so skip sorting a snapshot. */
+	next(): Temporal.Instant | undefined {
+		let earliest: Temporal.Instant | undefined;
+		for (const { target } of this.#waiters) {
+			if (!earliest || temporal.Instant.compare(target, earliest) < 0) earliest = target;
+		}
+		return earliest;
 	}
 
 	/** Inspect ordered due instants without acquiring, waking or cancelling any sleeper. */
@@ -83,10 +101,18 @@ export class TestClock implements Clock {
 		return this.#instant;
 	}
 
-	/** Wake a snapshot of due sleepers; settlement can remove entries while this pass runs. */
+	/** Promise continuations run later. Delete due entries in place without copying every sleeper. */
 	#wake(): void {
-		for (const waiter of [...this.#waiters]) {
-			if (temporal.Instant.compare(waiter.target, this.#instant) <= 0) waiter.resolve();
+		for (const waiter of this.#waiters) {
+			if (temporal.Instant.compare(waiter.target, this.#instant) > 0) continue;
+			this.#waiters.delete(waiter);
+			try {
+				if (waiter.abort) waiter.signal?.removeEventListener('abort', waiter.abort);
+				waiter.resolve();
+			} catch (error) {
+				// A faulty host must not leave this or any later sleeper pending.
+				waiter.reject(error);
+			}
 		}
 	}
 }

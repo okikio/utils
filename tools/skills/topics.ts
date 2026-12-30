@@ -200,7 +200,7 @@ export const topics: Readonly<Record<string, Topics>> = {
 	},
 	context: {
 		'Creating and closing contexts': page('lifetime', 'core', 'types'),
-		'Clocks and cancellation': page('cancellation', 'clock', 'signal', 'waiting', '@dispose'),
+		'Clocks and cancellation': page('cancellation', 'clock', 'delay', 'signal', 'waiting', '@dispose'),
 		'State and snapshots': page('snapshots', 'state', 'events', 'snapshot', '@collection', '@telemetry'),
 		'Schema validation': page('validation', '@schema'),
 	},

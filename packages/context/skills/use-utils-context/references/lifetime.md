@@ -276,6 +276,17 @@ declare function method<View extends Context, Args extends unknown[], Result>(
 
 Turn a context-first operation into a method when it needs to follow local overrides. For example, a link builder can read a different base URL on each request. TypeScript checks the receiver fields when extending a context and the remaining arguments when calling the method. Keep the inferred type to retain this check.
 
+### `msUntil`
+
+```ts
+declare function msUntil(
+  deadline: Temporal.Instant,
+  now: Temporal.Instant,
+): number;
+```
+
+Return the next timer delay in milliseconds. Round a positive fraction up, return zero for a past target and cap one sleep at 2,147,483,647 ms. For longer waits use wait(). For example, `msUntil(nextRun, request.clock.now())` gives the next scheduler delay.
+
 ### `receiver`
 
 ```ts
