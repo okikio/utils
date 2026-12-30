@@ -113,6 +113,9 @@ function localProgram(origin: string) {
  * when the last writer returns so their shared wall time counts once.
  */
 class Checkpoints {
+	accepted = 0;
+	activated = 0;
+	loaded = 0;
 	first = 0;
 	last = 0;
 	active = 0;
@@ -122,6 +125,19 @@ class Checkpoints {
 
 	/** Wrap this benchmark's store before starting its one worker. */
 	constructor(store: storage.JobStore) {
+		// Count only successful activations. Empty worker scans can overlap submission.
+		const activate = store.activate;
+		store.activate = async (...args) => {
+			const activation = await activate.apply(store, args);
+			if (activation) this.activated = performance.now();
+			return activation;
+		};
+		const read = store.readSteps!;
+		store.readSteps = async (...args) => {
+			const steps = await read.apply(store, args);
+			this.loaded = performance.now();
+			return steps;
+		};
 		const write = store.instruction;
 		store.instruction = async (...args) => {
 			if (this.active++ === 0) this.start = performance.now();
@@ -142,6 +158,11 @@ class Checkpoints {
 		const end = performance.now();
 		const result = {
 			checkpoints: this.count,
+			// The worker can claim after commit before submit's reply arrives.
+			// Measure both from the same start instead of subtracting them.
+			submitMs: this.accepted - submitted,
+			activationMs: this.activated - submitted,
+			historyMs: this.loaded - this.activated,
 			beforeMs: this.first - submitted,
 			writingMs: this.elapsed,
 			betweenMs: this.last - this.first - this.elapsed,
@@ -196,6 +217,7 @@ export async function utils(
 		statements = 0;
 		const submitted = profile ? performance.now() : 0;
 		const ref = await client.submit(Job, mode, { scope: 'profile', key: crypto.randomUUID() });
+		if (checkpoints) checkpoints.accepted = performance.now();
 		const results = await client.wait(Job, ref, { signal: AbortSignal.timeout(60000), intervalMs: 10 });
 		if (profile) console.error({ mode, adapter, statements, ...checkpoints?.report(submitted) });
 		return results;

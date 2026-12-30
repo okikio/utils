@@ -97,7 +97,58 @@ memory. Two prestarted threads each hold part of the corpus. Their time includes
 excluding initial page transfer and worker startup. The larger workload repeats cached input. This
 experiment cannot measure HTML parsing, page fetches or workflow latency.
 
-## Local results
+## From submission to the first page
+
+Suppose the crawler saves page A and dies while reading B. A replacement still has to claim the run,
+load A and retry B. We can cut waits for PostgreSQL while retaining those decisions.
+
+1. **Submit.** Look up the request key. For a new root, send the policy lock and insert
+   together. Use `RETURNING` to get the saved run. Capacity checks can still roll back
+   the submission. Duplicates must still match the saved request.
+2. **Activate.** Check for an empty compute path while locking the host. Send the capacity
+   lock and slot count together. Send creation of missing scheduling nodes and the charge
+   together. Each statement still runs in order. A competing worker waits for the lock
+   before counting free slots.
+3. **Read.** Send timeouts, host and run locks, the lease check and the saved steps in
+   one Postgres.js batch. Discard unguarded rows. A copied claim cannot start the read.
+   Hosts with compute ancestors still take ancestor locks first.
+4. **Checkpoint.** Reuse one compiled insert per claim, with separate parameters for
+   each page. Each answer still commits separately. The lease, path and budget are checked
+   for every write. A lost reply can leave a saved answer. A remote request without a
+   saved answer can run again.
+
+### Paired comparison against PR 207
+
+Node 26.15.1 on Apple M1 Pro, PostgreSQL 17.9 on loopback, DBOS SDK 5.9.0. Two fresh databases
+ran revision 10. The parent (`80e4480e`) and candidate alternated which went first for each
+adapter in the task order. Both passed all title and call-count checks for 128 jobs per build.
+Times are median second jobs in eight fresh processes. The DBOS adapter was unchanged.
+
+| Workload | Mode | Before (ms) | After (ms) | Faster after |
+| --- | --- | ---: | ---: | ---: |
+| Chain | Rebuild | 555.0 | 566.3 | 3/8 |
+| Chain | Resume | 519.1 | 507.5 | 7/8 |
+| Chain | Utils local steps | 43.0 | 36.6 | 8/8 |
+| Chain | DBOS local steps | 13.8 | 13.8 | 4/8 |
+| Crawl | Rebuild | 283.0 | 252.2 | 5/8 |
+| Crawl | Resume | 250.0 | 235.3 | 5/8 |
+| Crawl | Utils local steps | 52.2 | 47.6 | 5/8 |
+| Crawl | DBOS local steps | 20.7 | 20.2 | 4/8 |
+
+The local chain took 15% less time, the crawl 9% less. The remaining ratios to DBOS were
+2.66× and 2.35×. The local crawl ranged from 41.3 to 65.4 ms. It won five pairs, so do not
+assume a speedup on every crawl. The rebuilt chain was 2% slower. The activity modes pay
+for independent leases.
+
+Eight further paired crawler profiles with `--statements` measured the median client reply
+(`submitMs`) at 5.09 then 4.57 ms. Submission to the worker receiving its claim (`activationMs`)
+fell from 13.34 to 10.23 ms. Both start before submission. The following history read (`historyMs`)
+fell from 2.22 to 1.33 ms. Time with at least one checkpoint in flight fell from 23.33 to 16.02 ms.
+Both committed 38 instructions. These intervals overlap and include scheduling and driver costs.
+An earlier trial before batching the three prerequisite pairs had slower median activation
+at 29.82 versus 20.87 ms, despite faster history reads.
+
+## Earlier local results for revision 10
 
 Apple M1 Pro, Node 26.15.1, PostgreSQL 17.9 on loopback, DBOS SDK 5.9.0.
 Both builds returned every expected title with one handler call per item.
