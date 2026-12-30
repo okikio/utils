@@ -26,7 +26,7 @@ export interface LoopType {
 	due(): Promise<number | undefined>;
 	/**
 	 * Ask recovery to run, and return the milliseconds until it may. When the store reports work due now (0) but the
-	 * pass started nothing, that work is an expired claim or wait for recovery to handle, so the loop waits this long
+	 * pass found no further work to claim, give recovery a chance to release expired claims and waits
 	 * instead of scanning again at once. Rows that recovery changes send store notices that wake the loop.
 	 */
 	recoveryDelay(): number;
@@ -37,8 +37,8 @@ export interface LoopType {
 }
 
 /**
- * Scan until `signal` aborts. Rejects with the last error after `MaximumScanErrors` failed scans in a row. A pass that
- * started work scans again at once, because more work may be ready.
+ * Scan until `signal` aborts. Rejects with the last error after `MaximumScanErrors` failed scans in a row. Remember the wake
+ * version before claiming. If a slot opens during the scan, wait() observes the change and returns immediately.
  */
 export async function loop(input: LoopType): Promise<void> {
 	let errors = 0;
@@ -47,7 +47,7 @@ export async function loop(input: LoopType): Promise<void> {
 		let delay = 0;
 		try {
 			const pass = await input.claim();
-			if (pass.started > 0) delay = 0;
+			if (pass.rescan) delay = 0;
 			else if (pass.busy) delay = busyDelay();
 			else {
 				// Only a worker about to sleep needs the next database deadline.
