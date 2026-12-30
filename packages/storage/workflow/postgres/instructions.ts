@@ -21,8 +21,11 @@ export function stepAnswer(run: RunType, intent: IntentType, enabled = false): O
 	}
 	encode(decode(intent.input), run.policy.limits.inputBytes);
 	const outcome = OutcomeSchema.parse(intent.answer);
-	if (outcome.type === 'success') encode(decode(outcome.value), run.policy.limits.resultBytes);
-	else if (outcome.type !== 'fault') throw new ExecutionError('step_binding');
+	if (outcome.type === 'success') {
+		// OutcomeSchema already converted the result to the canonical wire shape.
+		// Bound those exact bytes, including the explicit undefined marker.
+		if (size(outcome.value) > run.policy.limits.resultBytes) throw new ExecutionError('payload_limit');
+	} else if (outcome.type !== 'fault') throw new ExecutionError('step_binding');
 	return outcome;
 }
 

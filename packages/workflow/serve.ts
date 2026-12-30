@@ -316,7 +316,7 @@ export async function serve(input: ServeInput): Promise<Serving> {
 		signal: control.signal,
 		pollIntervalMs: pollInterval,
 		async claim() {
-			if (phase !== 'running') return { started: 0, busy: false };
+			if (phase !== 'running') return { rescan: false, busy: false };
 			claiming++;
 			try {
 				return await claim(source);

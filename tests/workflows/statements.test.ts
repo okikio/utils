@@ -253,6 +253,8 @@ const catalog: sql.CatalogType = {
 		affinity: {},
 	}),
 	'hosts.lineage': hosts.lineage(ns, host),
+	'hosts.poll': hosts.poll(ns, host, ['activity:d@1']),
+	'hosts.poll.finalizer': hosts.poll(ns, host, ['activity:d@1'], true),
 	'hosts.guard': hosts.guard(ns, host, 'share'),
 	'hosts.guard.update': hosts.guard(ns, host, 'update'),
 	'hosts.renew': hosts.renew(ns, host, 1000),

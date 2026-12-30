@@ -117,7 +117,11 @@ const encoder = new TextEncoder();
  * Lowercase `snake_case` stays the advice for new schemas, because it needs no quotes in hand-written SQL.
  */
 function nameable(name: string): boolean {
-	return name.length > 0 && !name.includes('\0') && name.isWellFormed() && encoder.encode(name).length <= 63;
+	// Most statements repeat short ASCII column names. Count these directly
+	// and only allocate UTF-8 bytes when a code unit can occupy multiple bytes.
+	if (name.length === 0 || name.length > 63 || name.includes('\0')) return false;
+	if (/^\p{ASCII}+$/u.test(name)) return true;
+	return name.isWellFormed() && encoder.encode(name).length <= 63;
 }
 
 /** Check a schema, table, column, index or function name. */
@@ -185,8 +189,13 @@ export function compile(fragment: Fragment, dialect: Dialect, options: CompileOp
 		if (part.kind === 'text') piece = part.text;
 		else if (part.kind === 'name') piece = dialect.quote(part.name);
 		else if (part.kind === 'column') {
-			const path = mode === 'ddl' ? [part.name] : [...part.owner, part.name];
-			piece = path.map((name) => dialect.quote(name)).join('.');
+			// A worker poll can reference the same owner dozens of times.
+			// Append its parts directly without building two arrays per column.
+			piece = '';
+			if (mode !== 'ddl') {
+				for (const owner of part.owner) piece += dialect.quote(owner) + '.';
+			}
+			piece += dialect.quote(part.name);
 		} else piece = dialect.literal(part.value, part.type, mode!);
 		strings[strings.length - 1] += piece;
 		text += piece;
@@ -198,6 +207,6 @@ export function compile(fragment: Fragment, dialect: Dialect, options: CompileOp
 				'Split it, such as an insert into several smaller inserts.',
 		);
 	}
-	const template = Object.freeze(Object.defineProperty([...strings], 'raw', { value: Object.freeze([...strings]) }));
+	const template = Object.freeze(Object.defineProperty(strings, 'raw', { value: Object.freeze([...strings]) }));
 	return Object.freeze({ text, values: Object.freeze(values), strings: template as TemplateStringsArray });
 }

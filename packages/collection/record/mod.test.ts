@@ -31,10 +31,12 @@ describe('record', () => {
 
 		const hidden = {} as Record<string, unknown>;
 		Object.defineProperty(hidden, 'value', { value: 1, enumerable: false });
+		expect(record.is(hidden)).toBe(false);
 		expect(() => record.assert(hidden, 'input')).toThrow(TypeError);
 
 		const symbol = { value: 1 } as Record<string, unknown>;
 		Object.defineProperty(symbol, Symbol('hidden'), { value: 2, enumerable: true });
+		expect(record.is(symbol)).toBe(false);
 		expect(() => record.assert(symbol, 'input')).toThrow(TypeError);
 	});
 

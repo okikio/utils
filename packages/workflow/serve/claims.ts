@@ -37,8 +37,8 @@ export interface ClaimSourceType {
 
 /** The result of one claim pass. */
 export interface PassType {
-	/** Attempts started. */
-	readonly started: number;
+	/** A second scan may fill more slots immediately. */
+	readonly rescan: boolean;
 	/** Other claims held a shared node's free capacity; retry soon instead of waiting for a notice. */
 	readonly busy: boolean;
 }
@@ -68,13 +68,16 @@ async function take(
 
 /** Run one claim pass. */
 export async function claim(source: ClaimSourceType): Promise<PassType> {
-	let started = 0;
+	let rescan = false;
 	let busy = false;
 	if (source.running() && source.active('activation') < source.capacity.activations) {
 		const activation = await source.store.activate(source.host, source.workflows);
 		if (activation !== undefined) {
 			source.startActivation(activation);
-			started++;
+			// Activities and finalizers get a turn below. Once the last activation
+			// slot is full, scanning those lanes twice buys nothing. Completion
+			// wakes the worker even if it happens before this pass returns.
+			rescan = source.active('activation') < source.capacity.activations;
 		}
 	}
 	for (const slot of ['activity', 'finalizer'] as const) {
@@ -97,12 +100,15 @@ export async function claim(source: ClaimSourceType): Promise<PassType> {
 			}
 			// Even if shutdown began during the read, every committed job must enter the owned attempt lifecycle.
 			for (const job of taken) source.startJob(job, slot);
-			if (taken.length > 0) source.next[slot] = (index + 1) % source.providers.length;
-			started += taken.length;
+			if (taken.length > 0) {
+				source.next[slot] = (index + 1) % source.providers.length;
+				// One batch may stop at the provider limit or MaximumBatch.
+				rescan = true;
+			}
 			free -= taken.length;
 		}
 	}
-	return { started, busy };
+	return { rescan, busy };
 }
 
 /** Milliseconds until the store expects work for the slots that have room, or undefined. */

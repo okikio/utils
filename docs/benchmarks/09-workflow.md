@@ -2,7 +2,10 @@
 
 A worker may rebuild a workflow from recorded answers or resume the generator it parked on its last turn.
 The second option skips generator code and codecs for completed rounds. It still needs a claim, a history
-snapshot and a guarded commit. Use the three measurements below to tell those costs apart.
+snapshot and a guarded commit. Start with the [complete job](#compare-complete-jobs-on-postgresql)
+to see what a caller waits for. Use the [client profile](#find-cpu-work-in-the-client) to separate
+copying saved answers from scheduling. [Warm workers](#compare-workers-after-warmup) answer a
+different question from the first two jobs on a fresh worker.
 
 ## Verify recovery first
 
@@ -97,6 +100,130 @@ memory. Two prestarted threads each hold part of the corpus. Their time includes
 excluding initial page transfer and worker startup. The larger workload repeats cached input. This
 experiment cannot measure HTML parsing, page fetches or workflow latency.
 
+## Find CPU work in the client
+
+If a page has already been saved, a replacement worker must read the saved answer before
+it can skip the HTTP request. Time the conversion separately from the database read.
+Run the last two commands with the disposable test URL above.
+
+```sh
+node packages/workflow/replay/pages.bench.ts
+node bench/workflow/comparison/profile.ts local
+node bench/workflow/comparison/profile.ts live
+```
+
+The [profiler](../../bench/workflow/comparison/profile.ts) warms up with four crawls, then samples
+48 local crawls or six crawls with leased activities. Load the printed file in the Chrome DevTools
+Performance panel. Look for `encode`, `decode` and `snapshotRecord` under the checkpoint, then
+`claim` and `runTakeBatch` under the worker loop. A frame that waits on a query may have very few
+CPU samples. Use `--statements` in a separate run to see how often the worker asks PostgreSQL.
+The 100 µs sampling interval adds overhead and misses other threads. Keep it out of the DBOS timings.
+
+### Why the worker does less work
+
+- **Save a page.** The workflow copies a returned record and freezes every level. The encoder
+  can recognize this exact copy, so it can count the encoded bytes without copying the links
+  a second time. Only the workflow's own completed copies qualify. A frozen object from the
+  caller may still contain a mutable array. A smaller byte limit still applies on every call.
+- **Restore a page.** Read and validate each plain database row. Reuse the validated copy when
+  the interpreter consumes it. The worker still checks the request path and fingerprint.
+  Nothing needs to survive in memory for recovery. A missing answer can still cause a repeated GET.
+- **Look for work.** A worker without compute ancestors checks for a ready job while locking its
+  host generation. An empty result saves the capacity and fairness queries for that lane. A match
+  still needs the usual locks, capacity count and policy checks. A job committed a moment later
+  wakes the worker through a notice or the fallback poll. Filling the last activation slot no
+  longer triggers a second immediate scan of activity and finalizer queues that just came up empty.
+
+### Cost of handling saved answers
+
+These Mitata timings compare the parent (`d1a6aad9`) with the same benchmark on the new code.
+The input is a small page with two links. History restoration starts with plain JavaScript rows
+after JSONB decoding and includes validation, building the path index and visiting each answer.
+It excludes SQL, network traffic and running the application generator.
+
+| Operation | Parent | New |
+| --- | ---: | ---: |
+| Encode one already captured page and check the byte limit | 4.74 µs | 0.82 µs |
+| Validate and restore one page | 5.01 µs | 1.73 µs |
+| Restore and consume 25 answers | 134 µs | 51 µs |
+| Restore and consume 256 answers | 1.39 ms | 0.52 ms |
+
+### Compare workers after warmup
+
+Use a separate file for each adapter. To compare revisions, use the same benchmark
+harness in both checkouts and alternate which revision runs first in each round.
+
+```sh
+for adapter in local dbos; do
+  samples=$(mktemp)
+  for round in 1 2 3 4 5 6 7 8; do
+    node bench/workflow/comparison/run.ts "$adapter" crawl --warm >> "$samples"
+  done
+  node bench/workflow/comparison/report.ts "$samples" --warm
+done
+```
+
+Each process runs 16 separate jobs. The report checks the titles and call counts for
+all jobs. It takes the median of jobs 5–16 within each process, then the median of
+the eight process medians. The worker, pool and JavaScript runtime stay warm.
+Each crawl still submits a new request and writes its own history.
+
+### What changed on the 25-page crawler
+
+Node 26.15.1, Apple M1 Pro, PostgreSQL 17.9 on loopback and DBOS SDK 5.9.0.
+The parent was `d1a6aad9`. Each revision used its own database on the same server.
+The crawler read at most two pages at once. CPU includes the client, worker and
+loopback HTTP server. PostgreSQL runs in a separate process.
+
+| Worker | Parent wall / CPU (ms) | New wall / CPU (ms) | DBOS wall / CPU (ms) |
+| --- | ---: | ---: | ---: |
+| Local steps, after warmup | 38.85 / 39.61 | 34.86 / 34.52 | 14.25 / 14.85 |
+| Local steps, second job | 50.88 / 52.72 | 59.29 / 53.18 | 27.97 / 29.42 |
+| Leased activities, resume, second job | 324.31 / 285.35 | 315.87 / 266.52 | — |
+| Leased activities, rebuild, second job | 298.77 / 279.14 | 356.01 / 310.50 | — |
+
+After warmup Utils took less CPU in eight of eight pairs and less wall time in
+seven. The second job was slower in six of eight local pairs. Even the unchanged
+DBOS control moved from 24.02 to 27.97 ms across the two databases. Rebuilding
+the leased workflow was slower in seven pairs. Do not extrapolate the warm result
+to a new worker or to recovery.
+
+A second comparison put all adapters in **one fresh database**. The two Utils
+versions alternated which ran first. Each used a unique namespace. In another
+eight pairs the warm result held. The new worker used less CPU every time and
+finished faster in seven pairs. All 288 Utils histories matched their stored
+instruction counts and byte totals.
+
+| Shared database | Parent wall / CPU (ms) | New wall / CPU (ms) | DBOS wall / CPU (ms) |
+| --- | ---: | ---: | ---: |
+| Local steps, after warmup | 40.26 / 39.09 | 37.09 / 35.44 | 14.79 / 15.63 |
+| Local steps, second job | 53.99 / 50.66 | 47.55 / 46.82 | 22.10 / 27.01 |
+| Leased activities, rebuild, second job | 346.59 / 301.85 | 299.48 / 276.54 | — |
+
+The second-job and rebuild results changed direction. The comparison cannot
+establish a reliable speedup for those cases or isolate database placement as
+the cause. Across the two warm comparisons, local steps used 9–13% less process
+CPU and took 8–10% less time. They still took about 2.5 times as long as DBOS.
+These local timings do not measure recovery after a crash.
+
+In eight separate pairs with statement tracing, the local crawl went from 224 to
+207 median client statements. Both versions made 38 checkpoint calls. Time with
+one or more writes in flight went from 19.35 to 16.10 ms. The initial history read
+took 1.32 and 1.37 ms. This crawl starts with empty history. The saved-page benchmark
+above measures the work a replacement worker faces.
+
+The local CPU profile shows where to look next. Of 9,133 parent and 7,820 new
+samples excluding idle and program frames, `encode` appeared on 316 and 69 stacks,
+`decode` on 136 and 27, and the activity placement module on 675 and 350. The
+history index in `replay/steps.ts` appeared on only 30 and 25. The interpreter
+still walks the workflow and compares instruction identities. The walk appeared on
+578 and 544 stacks. These counts overlap and cannot be added to estimate latency.
+With leased activities, SQL compilation appeared on 455 of 9,253 parent stacks
+and 242 of 9,366 new stacks. The worker still has to acquire independent leases.
+To investigate the remaining time, start with query construction and driver
+writes. Removing replay checks would risk accepting a different request under
+an old answer.
+
 ## From submission to the first page
 
 Suppose the crawler saves page A and dies while reading B. A replacement still has to claim the run,
@@ -163,8 +290,7 @@ recomputed from stored history.
 Both runtimes measured faster here. Use the paired comparison above to estimate
 the effect of the workflow changes. This run checks the combined branches without
 isolating the cost of Context. The crawler used 40.7 ms of process CPU for Utils
-and 23.3 ms for DBOS. Those values exclude PostgreSQL CPU. Profiling the client
-while binding and decoding answers would help separate CPU cost from database waits.
+and 23.3 ms for DBOS. Those values exclude PostgreSQL CPU. The [client profile](#find-cpu-work-in-the-client) above follows up on these measurements.
 
 ## Earlier local results for revision 10
 

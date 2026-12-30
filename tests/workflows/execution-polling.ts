@@ -12,6 +12,23 @@ import { databaseUrl, kill, queries, sql, start, until } from './execution-fixtu
 
 /** Register the execution polling cases in the parent suite. */
 export function registerCases() {
+	it('checks the host even on an empty lane and sees work committed after the scan', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		const definitions = [identity(Work)];
+		const slots = { activations: 1, activities: 2 };
+		const old = await store.register('poll', definitions, Engine.id, slots, 60_000);
+		expect(await store.takeBatch(old, definitions, { limit: 2 })).toEqual([]);
+		const host = await store.register('poll', definitions, Engine.id, slots, 60_000);
+		await expect(store.take(old, definitions)).rejects.toMatchObject({ code: 'stale_claim' });
+
+		await store.jobs(Policy).submit(Work, { value: 1 }, { scope: 'poll', key: 'first' });
+		expect(await store.take(host, definitions, true)).toBeUndefined();
+		const jobs = await store.takeBatch(host, definitions, { limit: 2, finalizer: false });
+		expect(jobs).toHaveLength(1);
+		expect(await store.take(host, definitions)).toBeUndefined();
+	});
+
 	it('keeps idle queue scans asleep and wakes them when new work commits', async () => {
 		const namespace = crypto.randomUUID();
 		const child = await start(namespace, { trace: true });

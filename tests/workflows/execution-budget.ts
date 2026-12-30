@@ -67,6 +67,43 @@ export function registerCases() {
 		}
 	});
 
+	it('charges the encoded answer bytes and reuses a saved answer even if a retry is too large', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		const value = encode({ title: '東京' }, 1024);
+		const resultBytes = new TextEncoder().encode(JSON.stringify(value)).length;
+		const policy = workflow.PolicySchema.parse({
+			...Policy,
+			limits: { ...Policy.limits, resultBytes },
+			workflows: [{ definition: Program, maxInstructions: 3, requires: ['workflow.steps'] }],
+		});
+		const definitions = [identity(Program)];
+		const host = await store.register('pages', definitions, Engine.id, { activations: 1, activities: 1 }, 60_000);
+		try {
+			await store.jobs(policy).submit(Program, { mode: 'events' }, { scope: 'read', key: 'bytes' });
+			const activation = (await store.activate(host, definitions))!;
+			await store.readSteps!(activation);
+			const first = {
+				type: 'step' as const,
+				path: '0:',
+				fingerprint: 'page',
+				input: encode(0, 64),
+				answer: { type: 'success' as const, value },
+			};
+			const larger = { type: 'success' as const, value: encode({ title: '東京!' }, 1024) };
+			const retry = { ...first, answer: larger };
+			const next = { ...retry, path: '1:', fingerprint: 'other' };
+			expect(await store.instruction(activation, first, { park: false })).toEqual(first.answer);
+			expect(await store.instruction(activation, retry, { park: false })).toEqual(first.answer);
+			await expect(store.instruction(activation, next, { park: false })).rejects.toMatchObject({
+				code: 'payload_limit',
+			});
+			expect(await store.readSteps!(activation)).toMatchObject([{ path: first.path, outcome: first.answer }]);
+		} finally {
+			await store.leave(host);
+		}
+	});
+
 	it('keeps concurrent paths, parents and answers separate when reusing the insert', async () => {
 		const namespace = crypto.randomUUID();
 		await using store = postgres.open({ database: sql, namespace, notifications: false });

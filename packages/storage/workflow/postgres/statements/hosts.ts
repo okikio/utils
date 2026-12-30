@@ -7,7 +7,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
-import { compute, hosts } from '../schema/mod.ts';
+import { compute, hosts, jobs } from '../schema/mod.ts';
 import { after, clock } from './shared.ts';
 
 const h = hosts.c;
@@ -100,14 +100,42 @@ export function guard(
 	mode: 'share' | 'update',
 	withoutAncestors = false,
 ) {
-	return sql.select({ id: h.id }).from(hosts).where(
+	return sql.select({ id: h.id }).from(hosts).where(...live(namespace, host, withoutAncestors)).for({ mode });
+}
+
+/**
+ * Check for work while locking a host with no ancestors. A false result
+ * ends only this scan. A true result is a hint, never admission or a count.
+ * Leave policy, capacity and the final claim to the locked scheduling path.
+ */
+export function poll(
+	namespace: string,
+	host: { id: string; generation: number },
+	lanes: readonly string[],
+	finalizer?: boolean,
+) {
+	const j = jobs.c;
+	const ready = sql.exists(
+		sql.select({}).from(jobs).where(
+			j.namespace.eq(namespace),
+			j.state.eq('ready'),
+			j.lane.in([...lanes]),
+			...(finalizer === undefined ? [] : [j.finalizer.eq(finalizer)]),
+		),
+	);
+	return sql.select({ ready }).from(hosts).where(...live(namespace, host, true)).for({ mode: 'share' });
+}
+
+/** The empty-queue shortcut must reject exactly the same host generations as the normal guard. */
+function live(namespace: string, host: { id: string; generation: number }, withoutAncestors: boolean) {
+	return [
 		h.namespace.eq(namespace),
 		h.id.eq(host.id),
 		h.generation.eq(host.generation),
 		h.expires.gt(clock),
 		...(withoutAncestors ? [h.compute.eq(sql.value([], sql.types.jsonb()))] : []),
 		sql.not(h.draining),
-	).for({ mode });
+	];
 }
 
 /** Extend a host lifetime from now. */
