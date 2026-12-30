@@ -59,6 +59,20 @@ A newer or missing stored version rejected a mutation before it could replace st
 
 - `expectedVersion` — Last published version, or undefined when the losing operation attempted initial creation.
 
+### `Mapped`
+
+```ts
+interface Mapped<Value> extends Reader<Value>, Disposable {
+  readonly closed: boolean;
+  readonly error: unknown;
+}
+```
+
+A read-only result computed from other readers. Disposal stops updates and leaves the last value readable.
+
+- `closed` — Once closed, the reader no longer follows upstream changes.
+- `error` — Latest transform/equality/observer/reporting defect. A failed calculation keeps its last accepted value.
+
 ### `Migration`
 
 ```ts
@@ -110,16 +124,17 @@ Equality, notification bounds and diagnostics chosen by the state owner.
 ### `Projection`
 
 ```ts
-interface Projection<Value> extends Reader<Value>, Disposable {
+interface Mapped<Value> extends Reader<Value>, Disposable {
   readonly closed: boolean;
   readonly error: unknown;
 }
+export { Mapped as Projection };
 ```
 
-A projection is a derived reader, such as the number of completed pages. Disposal disconnects upstream listeners and completes local observations.
+A read-only result computed from other readers. Disposal stops updates and leaves the last value readable.
 
-- `closed` — Once closed, the projection no longer follows upstream changes.
-- `error` — Latest selector/equality/observer/reporting defect. A failed projection keeps its last accepted value.
+- `closed` — Once closed, the reader no longer follows upstream changes.
+- `error` — Latest transform/equality/observer/reporting defect. A failed calculation keeps its last accepted value.
 
 ### `Reader`
 
@@ -246,7 +261,7 @@ declare function combine<
   readers: Readers,
   project: (values: ValuesType<Readers>) => Next,
   options?: Options<Next>,
-): Projection<Next>;
+): Mapped<Next>;
 ```
 
 Combine borrowed readers without implying a transaction across their owners. Read every source when any source announces a change. Independently owned cells may therefore expose intermediate combinations; this is not a transaction.
@@ -261,6 +276,18 @@ declare function create<Value>(
 ```
 
 Create one state cell without installing listeners or timers elsewhere.
+
+### `map`
+
+```ts
+declare function map<Value, Next>(
+  reader: Reader<Value>,
+  transform: (value: Value) => Next,
+  options?: Options<Next>,
+): Mapped<Next>;
+```
+
+Compute a value now and update it whenever the input changes. Equal results do not notify subscribers. If the first calculation fails, map throws before subscribing. A later failure leaves the last good result readable.
 
 ### `migration`
 
@@ -287,11 +314,20 @@ Load or create a stored cell with explicit asynchronous write semantics.
 ### `select`
 
 ```ts
-declare function select<Value, Next>(
+declare function map<Value, Next>(
   reader: Reader<Value>,
-  selector: (value: Value) => Next,
+  transform: (value: Value) => Next,
   options?: Options<Next>,
-): Projection<Next>;
+): Mapped<Next>;
+export { map as select };
 ```
 
-Select a read-only value; equality suppresses notifications and callback defects retain the last accepted projection.
+Compute a value now and update it whenever the input changes. Equal results do not notify subscribers. If the first calculation fails, map throws before subscribing. A later failure leaves the last good result readable.
+
+### `values`
+
+```ts
+declare function values<Value>(reader: Reader<Value>): Observable<Value>;
+```
+
+Emit the current value at subscription time, then each new value until the reader closes. A late subscriber gets the last value once and completes. Use reader.changes instead to skip the initial value and see each revision.

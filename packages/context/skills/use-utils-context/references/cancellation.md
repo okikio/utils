@@ -60,27 +60,63 @@ declare function settles(
 
 Return whether a value settles before the supplied clock reaches a duration.
 
-### `wait`
+### `sleep`
 
 ```ts
-declare function wait(
-  ctx: Pick<Context, 'clock' | 'deadline' | 'signal'>,
+declare function sleep(
+  duration: Temporal.Duration | Temporal.DurationLike | string,
+): Promise<void>;
+declare function sleep(
+  request: Pick<Context, 'clock' | 'deadline' | 'signal'>,
   duration: Temporal.Duration | Temporal.DurationLike | string,
 ): Promise<void>;
 ```
 
-Wait for a context-scoped duration.
+Pause for elapsed time. Use sleep({ seconds: 1 }) on the system clock or sleep(request, { seconds: 1 }) to use the request clock and cancellation. No event needs to fire. For a producer's callback use waitForCallback.
+
+### `wait`
+
+```ts
+declare function sleep(
+  duration: Temporal.Duration | Temporal.DurationLike | string,
+): Promise<void>;
+declare function sleep(
+  request: Pick<Context, 'clock' | 'deadline' | 'signal'>,
+  duration: Temporal.Duration | Temporal.DurationLike | string,
+): Promise<void>;
+export { sleep as wait };
+```
+
+Pause for elapsed time. Use sleep({ seconds: 1 }) on the system clock or sleep(request, { seconds: 1 }) to use the request clock and cancellation. No event needs to fire. For a producer's callback use waitForCallback.
 
 ### `waitFor`
 
 ```ts
-declare function waitFor(
-  ctx: Pick<Context, 'signal'>,
-  listen: (resume: () => void) => () => void,
+declare function waitForCallback(
+  register: (resume: () => void) => () => void,
+): Promise<void>;
+declare function waitForCallback(
+  request: Pick<Context, 'signal'>,
+  register: (resume: () => void) => () => void,
+): Promise<void>;
+export { waitForCallback as waitFor };
+```
+
+Wait for one call to resume. The producer chooses when it is ready. Return a synchronous cleanup from register. It runs once before settlement, even when the producer calls resume before returning its cleanup.
+
+### `waitForCallback`
+
+```ts
+declare function waitForCallback(
+  register: (resume: () => void) => () => void,
+): Promise<void>;
+declare function waitForCallback(
+  request: Pick<Context, 'signal'>,
+  register: (resume: () => void) => () => void,
 ): Promise<void>;
 ```
 
-Wait for one external cooperative gate while the context remains cancellable.
+Wait for one call to resume. The producer chooses when it is ready. Return a synchronous cleanup from register. It runs once before settlement, even when the producer calls resume before returning its cleanup.
 
 ## Related
 

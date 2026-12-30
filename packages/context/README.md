@@ -83,7 +83,7 @@ owner a way to join cleanup before returning.
 | Own a request or job              | `create({ id, signal?, clock?, deadline? })`             | Caller disposes the returned owner.                                                 |
 | Give nested work a shorter budget | `timeout(parent, sec(2))` or `deadline(parent, instant)` | Child cannot extend its parent's deadline.                                          |
 | Attach a typed capability         | `extend(ctx, { progress: reader })`                      | Borrows the source lifetime and preserves its existing fields.                      |
-| Wait within a budget              | `wait(ctx, min(2))`                                      | Uses the supplied clock and cancellation; long waits use timer slices.              |
+| Wait within a budget              | `sleep(ctx, min(2))`                                      | Uses the supplied clock and cancellation; long waits use timer slices.              |
 | Check remaining time              | `remaining(ctx)`                                         | Returns the exact duration, including nanoseconds. No deadline returns `undefined`. |
 | Carry identity across a queue     | `snapshot(ctx)` and `restore(snapshot)`                  | The receiver creates a new local owner and signal.                                  |
 | Publish local state               | `state.create(value)`            | Cell owns writes and completion; reader borrows observation.                        |
@@ -160,7 +160,44 @@ progress.set({ completed: 2, total: 4 });
 `reader.get()` reads the current value. `reader.changes` emits future changes and completes when the cell closes; it
 does not replay old changes. `reader.subscribe(callback, { immediate: true })` also supports an initial callback.
 Payloads remain borrowed values. Replace them through `set` or `update`; mutation inside an existing value cannot create
-a revision. Use the existing `@okikio/observables` operators when projecting or filtering changes.
+a revision. Use the existing `@okikio/observables` operators when transforming or filtering changes.
+
+### Read the current value or transform a stream
+
+Use `state.map` when another caller needs `get()` between updates. It computes once now,
+then follows the source until you dispose it. `state.select` is the older spelling.
+For events, use the existing `pipe` and operators from `@okikio/observables`.
+
+```ts runnable=stream-percent.ts
+import * as state from '@okikio/context/state';
+import { filter, map, pipe } from '@okikio/observables';
+
+using pages = state.create(1);
+using percent = state.map(pages.reader, (count) => count * 4);
+const milestones = pipe(
+  state.values(percent),
+  filter((value) => value % 20 === 0),
+  map((value) => value + '%'),
+);
+const logged = milestones.forEach((text) => console.log(text));
+pages.set(5);
+console.log(percent.get()); // 20 immediately
+percent[Symbol.dispose](); // completes the source
+await logged; // lets the pipeline deliver '20%'
+```
+
+```text output
+20
+20%
+```
+
+`state.values(reader)` emits the current value on subscription and then follows updates.
+A closed reader gives its final value once and completes. For future changes only,
+pipe `reader.changes` to access `previous`, `value` and `revision`. Unsubscribing
+a pipeline leaves the mapped reader running. Closing `pages` stops new writes but does
+not dispose `percent`. Use `using` or `request.wrap` for each owner. When a pipeline must
+deliver its last value before returning, close its source and await its consumer as above.
+Use a plain Observable for a sequence that needs no current value.
 
 ### Choose between fields and state
 
@@ -183,7 +220,7 @@ Register it once. For a plain cleanup callback, use `request.defer(callback)`.
 An extension shares that cleanup stack. A `context.clone(request)` has its own stack and a linked
 signal. It inherits standard context data only. Pass custom fields to the clone explicitly.
 
-```ts
+```ts runnable=stream-input.ts
 import * as context from '@okikio/context';
 import * as state from '@okikio/context/state';
 import { map, Observable, pipe } from '@okikio/observables';
@@ -198,7 +235,7 @@ worker.pages.update((count) => count + 1);
 const display = request.with({ pages: worker.pages.reader });
 console.log(display.pages.get()); // 1
 const counts = pipe(display.pages.changes, map((change) => change.value));
-using log = counts.subscribe({ next: (count) => console.log(count) });
+const logged = counts.forEach((count) => console.log(count));
 
 // Start reading before writing. A TransformStream writer can wait for a reader.
 const stream = new TransformStream<number, number>();
@@ -210,6 +247,13 @@ for await (const count of Observable.from(stream.readable)) {
 }
 await written;
 writer.releaseLock();
+worker.pages[Symbol.dispose]();
+await logged;
+```
+
+```text output
+1
+2
 ```
 
 The first `cell.reader` access creates a read-only view. Reuse it or pass it to the screen.
@@ -248,7 +292,7 @@ counter.set(1);
 ```
 
 `state.create`, `context.state.create` and `context.createState` call the same factory.
-The root name `state` already groups `create`, `open`, `select` and `combine`.
+The root name `state` already groups `create`, `open`, `map` and `combine`.
 Use `state.open` to save a value between requests. Use an ordinary Observable for events
 that need no current value, revision or batching. The cell exposes `reader.changes` as an
 Observable so a subscriber cannot publish or close the private event bus.
@@ -293,6 +337,36 @@ whether the import completed. A detached method stays bound to the view it
 came from. Ordinary methods keep their original receiver, including private fields.
 
 ## Reuse a method on a derived view
+
+**Plain functions work.** Use a function as a field when callers supply all its arguments.
+Mark it with `context.method` only when the current view must supply the first argument.
+
+```ts runnable=method-arguments.ts
+import * as context from '@okikio/context';
+
+function label(view: context.Context & { site: string }, page: number) {
+  return view.site + '/' + page;
+}
+
+await using request = context.create({ id: 'links' });
+const live = request.with({
+  site: 'live',
+  label,
+  link: context.method(label),
+});
+const preview = live.with({ site: 'preview' });
+console.log(preview.label(live, 2)); // live/2, you chose the view
+console.log(preview.link(2)); // preview/2, the method supplies it
+```
+
+```text output
+live/2
+preview/2
+```
+
+An ordinary class method keeps its original instance so it can read private fields.
+Overriding a field on a view leaves that instance alone.
+
 
 For one request, call `progress.report(owner, { done: 3, total: 10 })` directly. Use `context.method`
 when the same function needs to read different settings on different views.
@@ -464,16 +538,16 @@ A reader that shows a value derived from another cell cannot change that cell. O
 Close the derived reader when the view closes so it removes the subscriptions it opened. Closing the source alone
 does not close the derived reader.
 
-Save this example as `display-projection.ts` and run `mise exec -- deno run display-projection.ts` after the checkout setup.
+Save this example as `display-percent.ts` and run `mise exec -- deno run display-percent.ts` after the checkout setup.
 
-```ts runnable=display-projection.ts
+```ts runnable=display-percent.ts
 import * as state from '@okikio/context/state';
 
 using progress = state.create({ completed: 0, total: 10 });
 
 // The display can read and subscribe to the percentage. Only the progress owner
 // can write.
-using percent = state.select(
+using percent = state.map(
   progress.reader,
   ({ completed, total }) => completed / total,
 );
@@ -488,17 +562,39 @@ progress.set({ completed: 5, total: 10 });
 
 `combine([readerA, readerB], project)` observes current values when either source changes. Separate source updates can
 produce intermediate combinations; this is not a transaction across cells. Equality follows normal cell options. Initial
-selector failure throws before subscribing. If a later reader rejects subscription, the projection releases any earlier
-subscriptions it acquired; an error in that release remains visible alongside the registration error. Later selector
-or equality failure keeps the last accepted value and is available on `error`; `onError` is isolated. The projection has
+mapping failure throws before subscribing. If a later reader rejects subscription, the mapped reader releases any earlier
+subscriptions it acquired; an error in that release remains visible alongside the registration error. Later mapping
+or equality failure keeps the last accepted value and is available on `error`; `onError` is isolated. The mapped reader has
 no `set` or `update` method. Its payloads remain borrowed.
 
 ## Wait for time or a callback
 
-Use `await context.wait(request, { milliseconds: 250 })` to pause on the request clock.
-Use `await context.waitFor(request, register)` when a queue will call back. The register
-function accepts a resume callback and returns the function that removes it. Cancellation
-removes the callback too. Use `context.msUntil(target, request.clock.now())` only when
+- `await context.sleep({ seconds: 1 })` waits for elapsed time on the system clock.
+- `await context.sleep(request, { seconds: 1 })` uses the request clock and stops on cancellation.
+- `await context.waitForCallback(register)` finishes the first time the producer calls
+  `resume()`. You choose the event when registering. Add `request` first to cancel the wait.
+- `context.events.from(target, 'free')` observes repeated events and carries their payloads.
+
+```ts runnable=queue-ready.ts
+import * as context from '@okikio/context';
+
+const queue = new EventTarget();
+const ready = context.waitForCallback((resume) => {
+  queue.addEventListener('free', resume);
+  return () => queue.removeEventListener('free', resume);
+});
+queue.dispatchEvent(new Event('free'));
+await ready; // The listener is already gone.
+console.log('ready');
+```
+
+```text output
+ready
+```
+
+Without a request, a silent producer can leave the promise pending indefinitely.
+`wait` and `waitFor` remain aliases for `sleep` and `waitForCallback`.
+Cancelling a callback wait also removes the listener. Use `context.msUntil(target, request.clock.now())` only when
 adapting an absolute instant to a bounded millisecond timer.
 
 See [waiting and iteration](https://github.com/okikio/utils/blob/main/docs/context/README.md#wait-for-a-slot-or-follow-many-events)
@@ -562,9 +658,9 @@ await using progress = await state.open({
   migrations: [convert],
 });
 
-// A projection copies the percentage for display; progress remains the only
+// A mapped reader copies the percentage for display; progress remains the only
 // writer.
-using percent = state.select(
+using percent = state.map(
   progress.reader,
   ({ completed, total }) => completed / total,
 );
@@ -578,7 +674,7 @@ console.log(percent.get());
 0.5
 ```
 
-The source owner still controls writes. The projection subscribes to that reader and owns only its subscription. Disposing it does not close the stored cell. This is an in-process composition example; the following race and uncertain-commit rules come from the stored-cell contract, not from this successful run.
+The source owner still controls writes. The mapped reader subscribes to that reader and owns only its subscription. Disposing it does not close the stored cell. This is an in-process composition example; the following race and uncertain-commit rules come from the stored-cell contract, not from this successful run.
 
 The migration validates the old payload through its schema or codec, converts it once, then validates/encodes/decodes
 the current representation. It conditionally saves against the exact loaded version before exposing a reader or
@@ -598,7 +694,7 @@ a cell closes.
 
 ## Measure readers, clocks and progress
 
-The focused benchmarks measure 1–10,000 projections, clock sleepers and observer delivery. The benchmark compares
+The focused benchmarks measure 1–10,000 mapped readers, clock sleepers and observer delivery. The benchmark compares
 against manual reader/cell composition; callback versus Observable delivery. Snapshot migration through Storage remains
 a root workflow.
 

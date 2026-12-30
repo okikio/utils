@@ -15,7 +15,7 @@ notification grouping does not imply a storage transaction.
 ## Start with a count
 
 A cell holds one replaceable value. A dashboard can ask for the current count even
-before the first event or after the producer closes. A projection is a reader calculated
+before the first event or after the producer closes. A mapped reader is a reader calculated
 from another reader. For example, turn a count into a percentage without giving the screen
 permission to change the count.
 
@@ -25,7 +25,7 @@ import * as state from '@okikio/context/state';
 
 await using request = context.create({ id: 'crawl' });
 const worker = request.with({ pages: request.wrap(state.create(0)) });
-using percent = state.select(worker.pages.reader, (count) => count * 100 / 25);
+using percent = state.map(worker.pages.reader, (count) => count * 100 / 25);
 worker.pages.set(5);
 console.log(percent.get()); // 20
 ```
@@ -33,6 +33,13 @@ console.log(percent.get()); // 20
 `with` shares the writer. `wrap` registers its disposal. The percentage owns only
 its subscription and last result. Use `state.combine` to read multiple sources and
 expect intermediate combinations when they change independently.
+
+For a display that only consumes events, pass `state.values(percent)` to
+`pipe` from `@okikio/observables`. Each subscriber sees the current percentage
+and later updates. Pass `percent.changes` instead when you need the previous value
+or revision and want to skip the initial reading. See the [pipeline example](../../packages/context/README.md#read-the-current-value-or-transform-a-stream).
+A mapped reader owns its subscription. Closing the source stops writes. Dispose the
+mapped reader itself to complete its stream.
 
 A cell uses EventBus for delivery on first observation. The reader hides the bus's emit
 and close operations. The revision tells a listener which writes already happened when it

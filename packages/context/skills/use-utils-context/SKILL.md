@@ -30,16 +30,21 @@ count.set(1);
 console.log(worker.progress.get());
 ```
 
-Use `worker.progress.changes` for future changes. Closing the request completes the stream.
+Use `using percent = state.map(worker.progress, (n) => n * 4)` for a value you can read
+with `percent.get()`. To stream it, import `pipe` and `map` from `@okikio/observables`.
+`pipe(state.values(percent), map((n) => n + '%'))` sends the current percentage on
+subscription and follows updates. Use `worker.progress.changes` for future changes. Closing the request completes the original writer's stream. A mapped reader has its own
+lifetime. Dispose it when finished or register it with `request.wrap` too. Operators can deliver
+asynchronously. Await the consumer after closing the source if every value matters.
 Keep a plain Observable when there is no current value to read.
 
-For one delay use `await context.wait(request, { milliseconds: 50 })`. For a queue use
-`await context.waitFor(request, register)` and return a synchronous unsubscribe from `register`.
+For one delay use `await context.sleep({ milliseconds: 50 })`. Pass a request first to cancel it. For a queue use
+`await context.waitForCallback(request, register)` and return a synchronous unsubscribe from `register`.
 For multiple events use `context.fromEvents(target, 'change', { signal: request.signal })`
 with `for await`. Abort the signal to end an outstanding read. Omit the signal for a manually
 owned subscription. Use `context.msUntil(targetTime, request.clock.now())` for one timer slice.
 
-For one call, pass the context directly, as in `progress.report(request, { done: 3, total: 10 })`.
+Plain functions work as fields and keep their arguments. For one call, pass the context directly, as in `progress.report(request, { done: 3, total: 10 })`.
 Use `context.method` inside `context.extend` when a helper must see fields on a
 later view. A function read from a view stays bound to that view. For permissions
 and delivery, use `ctx.check(rule)` and `ctx.emit(event, value, options)` on a

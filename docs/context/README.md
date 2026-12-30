@@ -127,11 +127,15 @@ milliseconds, so a positive fractional millisecond rounds up at the timer call. 
 slices of at most 2,147,483,647 milliseconds. The target instant remains authoritative after every slice; a timer slice
 is never reported as the full remaining budget.
 
-Use `delay(number, signal)` to wait from 0 to 2,147,483,647 milliseconds. Use `wait(ctx, duration)` for longer
+Use `delay(number, signal)` to wait from 0 to 2,147,483,647 milliseconds. Use `sleep(ctx, duration)` for longer
 waits, for other elapsed units, or to use the Context's clock. In tests, use `TestClock` to advance time yourself
 without waiting for the real clock.
 
 ## Wait for a slot or follow many events
+
+Both calls work without a request. `sleep({ seconds: 1 })` uses the system clock.
+`waitForCallback(register)` has no timer and needs the producer to call `resume()`.
+Pass a request first for cancellation. Existing `wait` and `waitFor` calls still work.
 
 A worker might need one free slot before it starts a page, then a sequence of progress
 events as the page loads. A promise settles once. An async generator can await that
@@ -145,7 +149,7 @@ import * as events from '@okikio/context/events';
 await using request = context.create({ id: 'page' });
 const queue = new EventTarget();
 
-const slot = context.waitFor(request, (resume) => {
+const slot = context.waitForCallback(request, (resume) => {
   queue.addEventListener('free', resume);
   return () => queue.removeEventListener('free', resume);
 });
@@ -164,7 +168,7 @@ await pages.return();
 ```
 
 The queue must check availability when registering if it can become ready before a listener joins.
-`waitFor` records the first resume or abort. A queue may resume immediately, before returning its cleanup.
+`waitForCallback` records the first resume or abort. A queue may resume immediately, before returning its cleanup.
 The promise settles after registration and removal. A cleanup failure rejects it. `Promise.withResolvers`
 lets those callbacks settle one promise. `Promise.all` would wait for every input, including a cancellation
 that might never happen.
@@ -176,8 +180,8 @@ this process. Store a durable workflow timer or step when a replacement worker m
 
 | What should finish? | Use | What happens on cancellation or timeout? |
 | --- | --- | --- |
-| A duration | `wait(request, duration)` | Checks before suspension and on wake, even if the timer and cancellation raced. |
-| A queue registration | `waitFor(request, register)` | Unlinks the callback. The queue owns the work. |
+| A duration | `sleep(request, duration)` | Checks before suspension and on wake, even if the timer and cancellation raced. |
+| A queue registration | `waitForCallback(request, register)` | Unlinks the callback. The queue owns the work. |
 | My interest in a shared promise | `observe(signal, promise)` | Rejects with the signal reason. A later rejection is consumed. |
 | A shutdown grace period | `settles(promise, ms)` | Returns false on timeout. Either fulfillment or rejection counts as settled. |
 
@@ -336,7 +340,7 @@ for example a formatter which should use the replacement locale after another ex
 
 `request.with({ page: 1 }).with({ page: 2 })` shares the original frozen owner's signal,
 cleanup functions and deadline. `...lifetime.owner` copies those references once per view.
-Inheriting from the first view would keep its old page alive. `delegateProperties` checks
+Inheriting from the first view would keep its old page alive. `copyFields` checks
 descriptors to copy ordinary fields, skip overridden ones and forward getters without running
 them during setup. Reading a getter later still uses its original instance.
 
