@@ -289,18 +289,21 @@ export class ExecutionError extends Error {
 		this.code = code;
 	}
 }
+const encoder = new TextEncoder();
+
 /** Canonical value fingerprint version 1. Existing durable value rules supply sorted keys and safe snapshots. */
 export async function fingerprint(input: unknown): Promise<string> {
-	const bytes = new TextEncoder().encode(JSON.stringify(value(input, 'execution identity')));
+	const bytes = encoder.encode(JSON.stringify(value(input, 'execution identity')));
 	const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 	return `1:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 /** Encode and bound durable values before allocating database work. */
 export function encode(input: unknown, maximum: number): schema.Output<typeof ValueSchema> {
 	const encoded = value(input, 'execution value');
-	if (new TextEncoder().encode(JSON.stringify(encoded)).byteLength > maximum) throw new ExecutionError('payload_limit');
-	ValueSchema.parse(encoded);
-	return encoded as schema.Output<typeof ValueSchema>;
+	if (encoder.encode(JSON.stringify(encoded)).byteLength > maximum) throw new ExecutionError('payload_limit');
+	// value() builds the two allowed envelopes around a durable snapshot.
+	// Untrusted envelopes still go through ValueSchema when restored.
+	return encoded;
 }
 /** Restore a validated stored value. */
 export function decode(input: schema.Output<typeof ValueSchema>): unknown {

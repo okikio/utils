@@ -1,9 +1,31 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { decode, encode, OutcomeSchema } from './execution.ts';
 import * as durable from './durable.ts';
 
 describe('workflow durable snapshots', () => {
+	it('rechecks the byte limit when a captured value crosses another boundary', () => {
+		const page = { title: '東京', links: [1] };
+		const captured = durable.snapshot(page, 'page');
+		const bytes = new TextEncoder().encode(JSON.stringify({ kind: 'value', value: page })).byteLength;
+		assert.deepEqual(decode(encode(captured, bytes)), captured);
+		assert.throws(() => encode(captured, bytes - 1), { code: 'payload_limit' });
+		assert.equal(decode(encode(undefined, 64)), undefined);
+	});
+
+	it('never trusts shallow freezes or a previously decoded database row', () => {
+		const links = [1];
+		const page = Object.freeze({ title: 'A', links });
+		const row = { type: 'success', value: { kind: 'value', value: page } };
+		const saved = OutcomeSchema.parse(row);
+		links[0] = Infinity;
+		assert.throws(() => OutcomeSchema.parse(row), TypeError);
+		assert.throws(() => encode(page, 2048), TypeError);
+		assert.equal(saved.type, 'success');
+		if (saved.type === 'success') assert.equal(JSON.stringify(decode(saved.value)), '{"links":[1],"title":"A"}');
+	});
+
 	it('normalizes the numeric representation JSON persistence can reproduce', () => {
 		const value = durable.snapshot(-0, 'value');
 		assert.equal(value, 0);

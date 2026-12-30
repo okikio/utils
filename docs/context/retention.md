@@ -28,9 +28,8 @@ or cursor instead of the page body when that is all the display needs.
 
 ## Other weak collections in Utils
 
-The source review found 44 weak maps, 19 weak sets and one finalization registry in
-package implementations. The groups below describe reachability. Only the Context
-cases above were sampled under forced collection.
+The source review found 44 weak maps, 20 weak sets and one finalization registry in
+package implementations. The groups below describe reachability. The Context probe above covers only the cases it constructs.
 
 | Package | Review the strong owner when memory grows |
 | --- | --- |
@@ -38,6 +37,7 @@ cases above were sampled under forced collection.
 | schema, query | Compiled readers, shape metadata and selection caches follow schema or input identity. Per-read recursion guards end with their traversal. Reusing definitions avoids compiling replacements. |
 | http, server | Request memo entries and body reads can include entire payloads. Release the request and finish or cancel the body. Response cleanup promises follow responses. Route indexes and resource plans live with the service. Per-request middleware membership follows the request. |
 | scheduler, input, telemetry | Admission and fair-pool state, active device feedback and open stage stacks can be reached through waiting work. Release capacity, stop feedback and end stages explicitly. |
+| workflow, saved values | [Durable snapshots](../../packages/workflow/durable.ts) mark the root of each completed copy in a weak set. Holding the original page does not retain the copy. A parked generator can still hold that copy until it resumes or closes. |
 | storage, workflow | Claim snapshots and checkpoint plans follow the original claim. A retained claim can keep a run snapshot. Transactions are marked inactive on exit. Do not keep transaction handles or executor wrappers. Session receipts and operation identity are bookkeeping. The database owns recovery. |
 | hash | The WebAssembly finalizer holds a numeric slot. Dispose hash state explicitly to return that slot promptly. Finalizer scheduling is host-dependent. |
 

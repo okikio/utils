@@ -629,3 +629,8 @@ other active reads before leaving the group. Give each call a timeout.
 The bound is per group, per activation. Use explicit concurrency for parallel groups as well.
 Mixed operations, generator branches and races keep their existing scheduling rules.
 Keep large payloads outside workflow history.
+
+A checkpoint stores a copy of the result. For a page with links, the worker copies both
+the record and its links array. It can reuse that copy while encoding the answer. After
+a crash the replacement validates the saved record again. Freezing your own page object
+does not skip those checks or raise the result size limit.

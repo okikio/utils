@@ -10,13 +10,21 @@ import * as schema from '@okikio/schema';
  */
 import type { HistoryValueType, WorkflowDurableValue } from './types.ts';
 
+// Only a completed deep copy from this module can skip another traversal.
+// A caller may freeze just the outer record. Never brand an input, database
+// row or proxy. Weak membership alone keeps no page or history alive.
+const snapshots = new WeakSet<object>();
+
 /**
  * Snapshot one JSON-shaped value without executing caller-owned accessors.
  *
  * @internal
  */
 export function snapshot(value: unknown, label: string): WorkflowDurableValue {
-	return snapshotValue(value, label, new Set<object>());
+	if (value !== null && typeof value === 'object' && snapshots.has(value)) return value as WorkflowDurableValue;
+	const copy = snapshotValue(value, label, new Set<object>());
+	if (copy !== null && typeof copy === 'object') snapshots.add(copy);
+	return copy;
 }
 
 /**
@@ -60,17 +68,19 @@ function snapshotValue(value: unknown, path: string, parents: Set<object>): Work
 
 /** Snapshot a dense array without dropping caller-visible enumerable properties. */
 function snapshotArray(value: readonly unknown[], path: string, parents: Set<object>): readonly WorkflowDurableValue[] {
-	const descriptors = Object.getOwnPropertyDescriptors(value);
 	assertNoSymbols(value, path);
 
-	for (const [key, descriptor] of Object.entries(descriptors)) {
-		if (key === 'length' || isArrayIndex(key, value.length) || !descriptor.enumerable) continue;
+	// Inspect the extra keys here. Check each element below in index order so
+	// a hole cannot be filled by an inherited property or mistaken for null.
+	for (const key of Object.getOwnPropertyNames(value)) {
+		if (key === 'length' || isArrayIndex(key, value.length)) continue;
+		if (!Object.getOwnPropertyDescriptor(value, key)?.enumerable) continue;
 		schema.reject(`${path} contains extra enumerable array property ${JSON.stringify(key)}.`);
 	}
 
 	const output: WorkflowDurableValue[] = [];
 	for (let index = 0; index < value.length; index += 1) {
-		const descriptor = descriptors[String(index)];
+		const descriptor = Object.getOwnPropertyDescriptor(value, index);
 		if (descriptor === undefined) schema.reject(`${path} contains a sparse array element at index ${index}.`);
 		if (!descriptor.enumerable || !('value' in descriptor)) {
 			schema.reject(`${path}[${index}] must be an enumerable data property.`);
@@ -97,10 +107,9 @@ function snapshotRecord(
 	if (prototype !== Object.prototype && prototype !== null) schema.reject(`${path} contains a non-plain object.`);
 	assertNoSymbols(value, path);
 
-	const descriptors = Object.getOwnPropertyDescriptors(value);
 	const output: Record<string, WorkflowDurableValue> = Object.create(null);
-	for (const key of Object.keys(descriptors).sort()) {
-		const descriptor = descriptors[key];
+	for (const key of Object.getOwnPropertyNames(value).sort()) {
+		const descriptor = Object.getOwnPropertyDescriptor(value, key);
 		if (descriptor === undefined || !descriptor.enumerable) continue;
 		if (!('value' in descriptor)) schema.reject(`${path}.${key} must be an enumerable data property.`);
 		output[key] = snapshotValue(descriptor.value, `${path}.${key}`, parents);
