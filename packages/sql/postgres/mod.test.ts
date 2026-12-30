@@ -47,6 +47,10 @@ describe('statements', () => {
 				' order by "app"."notes"."rank" desc, "app"."notes"."id" asc limit $3::bigint for update skip locked',
 		);
 		expect(query.values).toEqual(['open', '2', 10]);
+		expect(Object.isFrozen(query.strings)).toBe(true);
+		expect(Object.isFrozen(query.strings.raw)).toBe(true);
+		expect(Object.keys(query.strings)).not.toContain('raw');
+		expect([...query.strings.raw]).toEqual([...query.strings]);
 		expect([...query.strings]).toEqual([
 			query.text.slice(0, query.text.indexOf('$1')),
 			'::text) and ("app"."notes"."rank" > (',
@@ -136,6 +140,8 @@ describe('statements', () => {
 		expect(() => sql.toQuery(sql.update(notes, { nope: 1 } as never))).toThrow(TypeError);
 		for (const name of ['', 'x'.repeat(64), 'a\u0000b', 'a\uD800b']) expect(() => sql.schema(name)).toThrow(TypeError);
 		expect(() => app.table('é'.repeat(32), {})).toThrow(TypeError);
+		expect(() => sql.schema('x'.repeat(63))).not.toThrow();
+		expect(() => sql.schema('é'.repeat(31) + 'x')).not.toThrow();
 	});
 
 	it('quotes any other name exactly, so schemas made elsewhere keep their spelling', () => {

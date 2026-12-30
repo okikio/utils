@@ -57,7 +57,10 @@ function numbered(index: number): string {
 /** PostgreSQL. */
 export const dialect: Dialect = Object.freeze({
 	name: 'postgres',
-	quote: (name: string) => `"${name.replaceAll('"', '""')}"`,
+	quote(name: string): string {
+		const escaped = name.includes('"') ? name.replaceAll('"', '""') : name;
+		return `"${escaped}"`;
+	},
 	placeholder: (index: number, type: string) => ({ text: `${numbered(index)}::${type}`, suffix: `::${type}` }),
 	literal,
 	// The Bind message counts parameters in 16 bits. Past this, some clients wrap the count and fail with a misleading
