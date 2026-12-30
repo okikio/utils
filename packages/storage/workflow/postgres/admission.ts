@@ -1,6 +1,5 @@
-/** Shared reads and writes of the PostgreSQL workflow store: run rows, queue admission, jobs, host locks and receipts. @module */
+/** Shared reads and writes of the PostgreSQL workflow store: run rows, queue admission, jobs and host locks. @module */
 import * as telemetry from '@okikio/telemetry/instrument';
-import * as codec from '@okikio/schema/codec';
 import { ExecutionError, partition, placement } from '@okikio/workflow';
 import type { EngineAffinityType } from '@okikio/workflow';
 import {
@@ -13,9 +12,19 @@ import {
 	ReferenceSchema,
 } from '@okikio/workflow/execution';
 import type { AdmissionType, AttemptType, Claim, HostType, IdentityType, ReferenceType } from '@okikio/workflow';
-import { allocations, capacity, cleanups, hosts, jobs, runs, shared } from './statements/mod.ts';
-import { type ReceiptType, type WriteOptions } from './store.ts';
-import { exec, type Native, one, reserve, rows, RunSchema, type RunType, transactions, type Tx } from './queries.ts';
+import { allocations, capacity, hosts, jobs, runs, shared } from './statements/mod.ts';
+import {
+	after,
+	exec,
+	type Native,
+	one,
+	reserve,
+	rows,
+	RunSchema,
+	type RunType,
+	transactions,
+	type Tx,
+} from './queries.ts';
 import { place, type PlaceOptionsType } from './fairness.ts';
 
 /** What the shared store functions need from one store view: its namespace and its instrument. */
@@ -85,17 +94,11 @@ export async function acceptQueued(
 	const policyhash = await fingerprint(policy);
 	const keyed = { scope, kind: contract.kind, definition: contract.id, key: input.key };
 	let found = await one(transaction, runs.keyed(store.namespace, keyed));
-	const id = crypto.randomUUID();
-	if (!found && !parent) {
-		await exec(
-			transaction,
-			shared.named(JSON.stringify([store.namespace, policy.id, policy.version]), shared.keys.usage),
-		);
-	}
-	const reservation = reserve(policy, contract);
-	const inserted = found ? undefined : await one(
-		transaction,
-		runs.admit({
+	let inserted;
+	if (!found) {
+		const id = crypto.randomUUID();
+		const reservation = reserve(policy, contract);
+		const insert = runs.admit({
 			namespace: store.namespace,
 			id,
 			scope,
@@ -115,8 +118,15 @@ export async function acceptQueued(
 			trace: telemetry.saved(input.trace) ?? store.instrument.capture() ?? parent?.trace ?? null,
 			location: location ?? null,
 			priority,
-		}),
-	);
+		});
+		// Keep duplicate requests out of the policy lock. For a new root the lock
+		// and insert are unconditional, so the driver can send them together.
+		if (parent) inserted = await one(transaction, insert);
+		else {
+			const lock = shared.named(JSON.stringify([store.namespace, policy.id, policy.version]), shared.keys.usage);
+			inserted = await after(transaction, lock, insert);
+		}
+	}
 	// Without an insert, this key was saved before, or by a transaction that committed while this one waited.
 	found ??= inserted ? undefined : await one(transaction, runs.keyed(store.namespace, keyed));
 	if (found) {
@@ -416,7 +426,12 @@ export async function syncUnits(
 
 /** Check this worker's free slots one at a time. Release the slot-check lock before running activity code. */
 export async function checkCapacity(store: StoreScopeType, transaction: Tx, host: HostType): Promise<void> {
-	await exec(transaction, shared.named(JSON.stringify([store.namespace, host.id]), shared.keys.capacity));
+	await exec(transaction, capacityLock(store, host));
+}
+
+/** All decisions about the same host's free slots must take the same advisory lock. */
+export function capacityLock(store: StoreScopeType, host: HostType) {
+	return shared.named(JSON.stringify([store.namespace, host.id]), shared.keys.capacity);
 }
 
 /**
@@ -467,33 +482,4 @@ export async function saveJob(
 		}),
 	);
 	return id;
-}
-
-/**
- * Read the saved result for this job and write key.
- * A matching key is not enough: the input and contract must also match.
- * When saving again, `expected` checks that the result did not change either.
- * Reject a conflict before returning a value through the application decoder.
- */
-export async function readReceipt<Input, Value>(
-	store: StoreScopeType,
-	transaction: Tx,
-	claim: Claim,
-	options: WriteOptions<Input, Value>,
-	expected?: ReturnType<typeof encode>,
-): Promise<ReceiptType<Value> | undefined> {
-	if (!options.key.trim() || options.key.length > 512) throw new ExecutionError('receipt_key');
-	const digest = await fingerprint(options.input);
-	const saved = await one(transaction, cleanups.receipt(store.namespace, claim.jobId, options.key));
-	if (!saved) return;
-	if (saved.fingerprint !== digest || saved.contract !== (options.contract ?? options.key)) {
-		throw new ExecutionError('receipt_conflict');
-	}
-	const wire = decode(saved.value as ReturnType<typeof encode>);
-	// Check the persisted representation and budget before applying its application decoder.
-	encode(wire, 16_777_216);
-	if (expected !== undefined && await fingerprint(wire) !== await fingerprint(decode(expected))) {
-		throw new ExecutionError('receipt_conflict');
-	}
-	return Object.freeze({ value: await codec.read(options.result, wire) });
 }

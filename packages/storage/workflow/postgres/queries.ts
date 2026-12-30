@@ -46,6 +46,31 @@ export function one<Row>(native: Native, statement: Statement<Row>): Promise<Row
 	return sql.one(on(native), statement);
 }
 
+/**
+ * Send a prerequisite and a single-row operation together on the caller's transaction.
+ * PostgreSQL still runs them in order with distinct Read Committed snapshots. A lock
+ * wait must finish before the second statement counts capacity. Never use this for
+ * a guard whose returned rows decide whether the second statement may run.
+ */
+export async function after<Row>(
+	transaction: Tx,
+	prerequisite: Statement<unknown>,
+	operation: Statement<Row>,
+): Promise<Row | undefined> {
+	if (typeof transaction !== 'function' || typeof transaction.batch !== 'function') {
+		await exec(transaction, prerequisite);
+		return await one(transaction, operation);
+	}
+	const first = sql.toQuery(prerequisite);
+	const second = sql.toQuery(operation);
+	const [, result] = await transaction.batch([
+		transaction(first.strings, ...first.values as never[]),
+		transaction(second.strings, ...second.values as never[]),
+	]);
+	if (result.length > 1) throw new RangeError('Expected at most one row after the prerequisite.');
+	return result.length ? sql.decode(operation, result[0]!) : undefined;
+}
+
 /** Run a statement and ignore its rows. */
 export function exec(native: Native, statement: Statement<unknown>): Promise<void> {
 	return sql.execute(on(native), statement);

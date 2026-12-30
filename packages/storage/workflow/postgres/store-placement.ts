@@ -6,8 +6,9 @@ import type { ActivationType, Claim, HostType, IdentityType, JobType } from '@ok
 import * as tables from './schema/mod.ts';
 import type { AllocationType, StopType } from './store.ts';
 import { allocations, capacity, hosts, jobs, runs } from './statements/mod.ts';
-import { exec, iso, one, rows, RunSchema } from './queries.ts';
+import { after, exec, iso, one, rows, RunSchema } from './queries.ts';
 import {
+	capacityLock,
 	checkCapacity,
 	lockHost,
 	lockPlacement,
@@ -135,8 +136,8 @@ async function runActivate(
 ): Promise<ActivationType | undefined> {
 	return await session.transaction(async (transaction) => {
 		await lockHost(session.scope, transaction, host);
-		await checkCapacity(session.scope, transaction, host);
-		const capacity = (await one(transaction, runs.activations(session.namespace, host.id)))!;
+		const capacity =
+			(await after(transaction, capacityLock(session.scope, host), runs.activations(session.namespace, host.id)))!;
 		if (capacity.active >= capacity.limit) return;
 		// The next run in fair order across scopes, not the oldest run of the namespace.
 		const found = await nextRun(transaction, session.namespace, [...definitions], policyHashes(capacity.policyHashes));

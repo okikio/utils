@@ -1,3 +1,4 @@
+import { readReceipt } from './receipts.ts';
 import type { Sql } from 'postgres';
 import { toQuery } from '@okikio/sql/postgres';
 import * as telemetry from '@okikio/telemetry/instrument';
@@ -39,15 +40,7 @@ import {
 	transactions,
 	type Tx,
 } from './queries.ts';
-import {
-	holdBorrow,
-	lockBorrow,
-	lockHost,
-	readReceipt,
-	readRun,
-	referenceOf,
-	type StoreScopeType,
-} from './admission.ts';
+import { holdBorrow, lockBorrow, lockHost, readRun, referenceOf, type StoreScopeType } from './admission.ts';
 import { exitRun } from './finish.ts';
 import { type CandidateType } from './claim.ts';
 
