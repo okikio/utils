@@ -18,7 +18,7 @@ import { partition } from '@okikio/workflow';
 import { claim, jobs, runs, scopes } from './statements/mod.ts';
 import { prefixes } from './fairness.ts';
 import * as fair from '@okikio/scheduler/fair';
-import { exec, one, rows, type Tx } from './queries.ts';
+import { after, exec, one, rows, type Tx } from './queries.ts';
 import { lineage, paths, Tree } from './pick.ts';
 import { admitKeys, admitPath, held, type PolicyType, scopePolicies, spend } from './limits.ts';
 import { record, type TakenType } from './dispatches.ts';
@@ -318,10 +318,10 @@ export async function nextRun(
 			continue;
 		}
 		// Save the leaf's nodes first: a run's first activation can come before any of its jobs saved them.
-		await exec(transaction, scopes.ensure(namespace, scopes.nodes(claim.queue(node.leaf!))));
+		const ensure = scopes.ensure(namespace, scopes.nodes(claim.queue(node.leaf!)));
 		tree.charge(node, 1);
 		const charges = tree.changes().filter((change) => change.pass !== 0);
-		await exec(transaction, claim.activate(namespace, charges));
+		await after(transaction, ensure, claim.activate(namespace, charges));
 		return run;
 	}
 	return undefined;

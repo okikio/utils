@@ -53,6 +53,11 @@ export function run(namespace: string, id: string, lock = false) {
 	return lock ? query.for() : query;
 }
 
+/** Fetch the private policy and epoch under the same host-before-run locks as a local checkpoint. */
+export function lockReplay(namespace: string, id: string, host: { id: string; generation: number }) {
+	return run(namespace, id, true).where(sql.exists(guard(namespace, host, 'share', true)));
+}
+
 /** The run a command key already admitted, if any. */
 export function keyed(
 	namespace: string,
@@ -132,7 +137,7 @@ export function admit(input: sql.InsertRow<typeof runs.columns, never>) {
 	return sql.insert(runs, input).onConflict({
 		target: [r.namespace, r.scope, r.kind, r.definition, r.key],
 		action: 'nothing',
-	}).returning({ id: r.id });
+	}).returning(r);
 }
 
 /** Running activations of one host lifetime, with the host's limit. */

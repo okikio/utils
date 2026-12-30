@@ -98,6 +98,20 @@ Already inside `postgres.begin` on the same pool? Use
 in that case. Passing a missing transaction throws `transaction_required`.
 For another storage adapter use `workflow.client({ store, policy })`.
 
+## From submission to the first step
+
+A new submission gets the saved run from the insert itself. The policy limit check can still roll
+back that insert. A duplicate reads the existing run and compares the request before returning it.
+
+On a Postgres.js worker without compute ancestors, the first history read travels in one batch.
+PostgreSQL locks the host and run before checking the current activation and reading the steps.
+A replacement still loads every committed answer. A worker with compute ancestors takes their
+locks in order first. Both paths release locks before the generator runs.
+
+The worker compiles the insert once per activation. It supplies a fresh parameter list for each
+page, so two pages can finish at once without sharing their answers. A cached query carries no
+permission to write. PostgreSQL checks the claim and remaining budget again on every insert.
+
 ## Inspect the SQL
 
 The adapter sends no SQL strings. Its tables, trigger functions and triggers are typed definitions in `schema/`, and

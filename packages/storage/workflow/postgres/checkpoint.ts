@@ -1,18 +1,50 @@
 /** Commit one local result without a client wait between SQL statements. @module */
 import type { Sql } from 'postgres';
-import { type CompiledType, cte, toQuery } from '@okikio/sql/postgres';
+import { type CompiledType, cte, decode, toQuery } from '@okikio/sql/postgres';
 import type { Claim, IntentType, OutcomeType } from '@okikio/workflow';
 import { address } from '@okikio/workflow/execution';
 import { referenceOf } from './admission.ts';
+import { parameters } from './parameters.ts';
 import { isPool } from './connection.ts';
 import { size, stepAnswer } from './instructions.ts';
 import type { RunType } from './queries.ts';
+import { ExecutionError } from '@okikio/workflow';
+import { RunSchema } from './queries.ts';
 import { type StoreSession, timeouts } from './session.ts';
 import { history, runs } from './statements/mod.ts';
 
 /** The driver needs unsent tagged queries to put them behind one protocol Sync. */
 function pending(pool: Sql, query: CompiledType) {
 	return pool(query.strings, ...query.values as never[]);
+}
+
+/**
+ * Read a consistent replay snapshot in one driver call. The host and run locks
+ * survive until Sync. The next statement tests the lease after any lock wait.
+ * A missing lock can mean an ancestor needs locking, so discard every row in
+ * that case and let the ordinary transaction check the full placement path.
+ */
+export async function replayRows(session: StoreSession, claim: Claim) {
+	const pool = session.database;
+	if (!isPool(pool) || typeof pool.batch !== 'function' || claim.jobId !== claim.runId) return;
+	const host = { id: claim.hostId, generation: claim.hostGeneration };
+	const lock = runs.lockReplay(session.namespace, claim.runId, host);
+	const valid = runs.activation(session.namespace, claim.runId, {
+		generation: claim.generation,
+		host: host.id,
+		hostGeneration: host.generation,
+	});
+	const steps = history.steps(session.namespace, claim.runId);
+	const [, locked, active, entries] = await pool.batch([
+		pending(pool, timeouts),
+		pending(pool, toQuery(lock)),
+		pending(pool, toQuery(valid)),
+		pending(pool, toQuery(steps)),
+	]);
+	if (!locked.length) return;
+	const run = RunSchema.parse(decode(lock, locked[0]!));
+	if (run.epoch !== claim.epoch || active.length !== 1) throw new ExecutionError('stale_claim');
+	return { run, entries: entries.map((entry) => decode(steps, entry)) };
 }
 
 // A replacement receives a different claim. Neither the result of a lock
@@ -34,7 +66,9 @@ function plan(session: StoreSession, claim: Claim, run: RunType) {
 			hostGeneration: claim.hostGeneration,
 		}),
 	);
-	return { rule, lock, budget };
+	if (!rule) return;
+	const insert = toQuery(history.commitLocal(namespace, run.id, budget, rule.maxInstructions));
+	return { rule, lock, insert };
 }
 
 /**
@@ -54,10 +88,10 @@ export async function checkpoint(
 	let prepared = plans.get(claim);
 	if (!prepared) {
 		prepared = plan(session, claim, run);
+		if (!prepared) return;
 		plans.set(claim, prepared);
 	}
-	const { rule, lock, budget } = prepared;
-	if (!rule) return;
+	const { rule, lock, insert } = prepared;
 	let outcome: OutcomeType | undefined;
 	let bytes: number;
 	try {
@@ -69,7 +103,7 @@ export async function checkpoint(
 		return;
 	}
 	if (bytes > run.policy.limits.historyBytes) return;
-	const insert = toQuery(history.commitLocal(session.namespace, run.id, budget, {
+	const values = parameters(insert, {
 		type: intent.type,
 		path: intent.path,
 		fingerprint: intent.fingerprint,
@@ -77,9 +111,12 @@ export async function checkpoint(
 		branches: intent.branches,
 		outcome: outcome ?? null,
 		bytes,
-		maxInstructions: rule.maxInstructions,
 		remainingBytes: run.policy.limits.historyBytes - bytes,
-	}));
-	const [, , inserted] = await pool.batch([pending(pool, timeouts), pending(pool, lock), pending(pool, insert)]);
+	});
+	const [, , inserted] = await pool.batch([
+		pending(pool, timeouts),
+		pending(pool, lock),
+		pool(insert.strings, ...values as never[]),
+	]);
 	if (inserted.length === 1) return { outcome };
 }

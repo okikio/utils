@@ -31,7 +31,10 @@ export function registerCases() {
 			try {
 				await store.jobs(policy).submit(Program, { mode: 'events' }, { scope: 'steps', key: 'batch' });
 				const activation = (await store.activate(host, definitions))!;
-				await store.readSteps!(activation);
+				await expect(store.readSteps!({ ...activation, claim: { ...activation.claim } })).rejects.toMatchObject({
+					code: 'claim_binding',
+				});
+				expect(await store.readSteps!(activation)).toEqual([]);
 				const first = {
 					type: 'step' as const,
 					path: '0:',
@@ -42,12 +45,14 @@ export function registerCases() {
 				sent.length = 0;
 				expect(await store.instruction(activation, first, { park: false })).toEqual(first.answer);
 				expect(sent.map((query) => query.split(' ')[0])).toEqual(['select', 'select', 'insert']);
+				expect(await store.readSteps!(activation)).toMatchObject([{ path: first.path, outcome: first.answer }]);
 				const retry = { ...first, answer: { ...first.answer, value: encode('replacement', 64) } };
 				expect(await store.instruction(activation, retry, { park: false })).toEqual(first.answer);
 
 				// Change only the epoch. The lease still matches, so the insert
 				// must respect a negative lock result on the reused connection.
 				await sql`update utils_workflow.runs set epoch = epoch + 1 where namespace = ${namespace}`;
+				await expect(store.readSteps!(activation)).rejects.toMatchObject({ code: 'stale_claim' });
 				const next = { ...first, path: '1:', fingerprint: 'page-1' };
 				await expect(store.instruction(activation, next, { park: false })).rejects.toMatchObject({
 					code: 'stale_claim',
@@ -59,6 +64,42 @@ export function registerCases() {
 			}
 		} finally {
 			await database.end();
+		}
+	});
+
+	it('keeps concurrent paths, parents and answers separate when reusing the insert', async () => {
+		const namespace = crypto.randomUUID();
+		await using store = postgres.open({ database: sql, namespace, notifications: false });
+		const policy = workflow.PolicySchema.parse({
+			...Policy,
+			workflows: [{ definition: Program, maxInstructions: 4, requires: ['workflow.steps'] }],
+		});
+		const definitions = [identity(Program)];
+		const host = await store.register('pages', definitions, Engine.id, { activations: 1, activities: 1 }, 60000);
+		try {
+			await store.jobs(policy).submit(Program, { mode: 'events' }, { scope: 'read', key: 'paths' });
+			const activation = (await store.activate(host, definitions))!;
+			await store.readSteps!(activation);
+			const steps = ['one', 'two'].map((title, index) => ({
+				type: 'step' as const,
+				path: String(index),
+				fingerprint: 'page-' + title,
+				parent: index === 0 ? undefined : 'map',
+				input: encode(index, 64),
+				answer: { type: 'success' as const, value: encode(title, 64) },
+			}));
+			await Promise.all(steps.map((step) => store.instruction(activation, step, { park: false })));
+			const saved = await store.readSteps!(activation);
+			expect(saved).toHaveLength(2);
+			for (const step of steps) {
+				expect(saved.find((row) => row.path === step.path)).toMatchObject({
+					parent: step.parent ?? null,
+					fingerprint: step.fingerprint,
+					outcome: step.answer,
+				});
+			}
+		} finally {
+			await store.leave(host);
 		}
 	});
 
