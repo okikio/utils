@@ -20,10 +20,14 @@ import { hasOrdinaryPrototype } from './object.ts';
 export function is(value: unknown): value is Readonly<Record<string, unknown>> {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
 	if (!hasOrdinaryPrototype(value)) return false;
-	if (Object.getOwnPropertySymbols(value).length > 0) return false;
-	return Object.values(Object.getOwnPropertyDescriptors(value)).every((descriptor) =>
-		descriptor.enumerable && 'value' in descriptor
-	);
+	// Inspect each own key once. Building a descriptor record and then an
+	// array of its values allocates two containers even for a two-field row.
+	for (const key of Reflect.ownKeys(value)) {
+		if (typeof key !== 'string') return false;
+		const descriptor = Object.getOwnPropertyDescriptor(value, key);
+		if (!descriptor?.enumerable || !('value' in descriptor)) return false;
+	}
+	return true;
 }
 
 /** Reject values whose type-visible properties cannot be preserved by ordinary record enumeration. */
