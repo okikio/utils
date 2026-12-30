@@ -204,13 +204,13 @@ has no automatic receipt expiry, since a late request must never reopen a stoppe
 ## Upgrade the schema deliberately
 
 Schema revision 10 keeps each run's instruction count and retained history bytes beside its lease.
-Stop writers, drain workers and run `migrate` before restarting them. Allow time for one pass over
+Stop writers, drain workers and run `migrate` before restarting them. Allow time to count and total
 existing instructions, events and current progress reports. The migration fills both counters and
 installs the triggers in one transaction. A failure rolls back the upgrade. Fix the cause and retry.
 
 Each inserted instruction adds one to the count. Replacing a progress report charges only its change
 in bytes. Deleting a row releases its charge. The saved rows still own replay. Keep the triggers
-enabled and avoid truncating individual history tables. A committed terminal state or continuation
+enabled and avoid truncating individual history tables. A committed terminal state, block or continuation
 also sends a wake-up to clients waiting for that run. A dropped notice delays observation until the
 next poll and cannot change the result.
 
@@ -277,6 +277,35 @@ transaction rolls back on failure. The library does not implement downgrade or d
 Legacy terminal rows receive migration-time `finished_at` values when their true completion times are unavailable. That
 conservatively starts a fresh preservation window. Legacy progress timestamps similarly indicate observation at
 migration, not recovered historical report times.
+
+### Check history totals after an upgrade
+
+Run this once during maintenance if you need to verify the backfill. It scans all retained history
+in one snapshot and counts each row once. On a large installation, allow for the extra database load.
+
+```sql
+with history as (
+  select namespace, run, bytes, 1 as instruction from utils_workflow.instructions
+  union all
+  select namespace, run, bytes, 0 from utils_workflow.events
+  union all
+  select namespace, run, bytes, 0 from utils_workflow.progress
+), totals as (
+  select namespace, run, sum(bytes) as bytes, sum(instruction) as instructions
+  from history
+  group by namespace, run
+)
+select count(*) as runs, count(t.run) as with_history,
+       count(*) filter (
+         where r.history_bytes <> coalesce(t.bytes, 0)
+            or r.instruction_count <> coalesce(t.instructions, 0)
+       ) as mismatches
+from utils_workflow.runs r
+left join totals t on t.namespace = r.namespace and t.run = r.id;
+```
+
+Expect zero mismatches. If any run differs, pause writers and inspect the revision, accounting triggers
+and recent manual changes before resuming. Repeating `migrate` on revision 10 skips the backfill.
 
 ## Prune expired families within a strict budget
 

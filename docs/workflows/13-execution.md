@@ -159,8 +159,16 @@ store's normal wake-up path. A notification only prompts inspection; it cannot p
 This view omits retry and lease timing. Those settings decide when another activation may run; they do not turn a
 JavaScript Promise into durable saved work.
 
-The adapter uses PostgreSQL `LISTEN` and `NOTIFY`. A notification contains only the namespace. It tells a worker to scan
-saved work. It does not contain the work or grant permission to run it.
+The adapter uses PostgreSQL `LISTEN` and `NOTIFY` for two requests. A worker receives the namespace to scan for
+work. A result waiter receives an empty notice on a channel for one run. Neither message carries a result or grants
+a lease. The worker still has to claim the work and the client still has to read the saved result.
+
+When you call `jobs.wait`, the client reads the saved result immediately. The PostgreSQL store also listens for
+the run to finish, block or continue. A notice during a read causes another read, even when the first snapshot
+still says `running`. On continuation the client follows the saved link and switches to the next run's channel.
+The client checks again after `intervalMs` (100 ms by default) if it hears nothing. You can increase this interval
+to reduce polling, at the cost of a longer wait during a listener outage. Aborting releases this caller's
+subscription. Another caller can still wait on the same reference after a restart.
 
 The worker subscribes before its first scan. A small local counter remembers notifications received during a scan. This
 prevents a notification from falling between a scan and the next wait. Reconnecting the listening session requests a
@@ -322,13 +330,6 @@ For research, the program can wait for an approval event or a capture deadline. 
 and the waiting instruction's result in one transaction. No live event subscriber is required. A relative wait uses the
 database clock once and saves an absolute deadline. Replaying `sleep(duration)` does not move that deadline forward.
 Both relative and absolute `sleep` return a `Temporal.Instant` in either host.
-
-When you call `jobs.wait`, the client reads the saved result immediately. The PostgreSQL store also listens for
-the run to finish, block or continue. A notice during a read causes another read, even when the first snapshot
-still says `running`. On continuation the client follows the saved link and switches to the next run's channel.
-The client checks again after `intervalMs` (100 ms by default) if it hears nothing. You can increase this interval
-to reduce polling, at the cost of a longer wait during a listener outage. Aborting releases this caller's
-subscription. Another caller can still wait on the same reference after a restart.
 
 The tests cover process death, completed sibling reuse, retained timer deadlines, event delivery with no live
 waiter, completion during parking, notification connection loss, notification shutdown, transaction rollback, namespace
