@@ -34,11 +34,11 @@ group('task sequential joined children', () => {
 });
 
 // Both reads use the same live source. Dispose subscriptions before the source even if measurement fails.
-using projections = new DisposableStack();
+using resources = new DisposableStack();
 const subscriptions = [1, 100, 1_000];
 const readers = new Map(subscriptions.map((count) => {
-	const source = projections.use(state.create<progress.ProgressType | undefined>({ completed: 0, total: 2 }));
-	const selected = projections.use(progress.combine(Array.from({ length: count }, () => source.reader), {
+	const source = resources.use(state.create<progress.ProgressType | undefined>({ completed: 0, total: 2 }));
+	const selected = resources.use(progress.combine(Array.from({ length: count }, () => source.reader), {
 		weights: Array.from({ length: count }, () => 1),
 		maximumChildren: count,
 	}));

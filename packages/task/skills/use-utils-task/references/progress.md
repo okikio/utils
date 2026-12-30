@@ -69,7 +69,7 @@ declare function combine(
     & Readonly<
       { readonly weights: readonly number[]; readonly maximumChildren: number }
     >,
-): state.Projection<CombinedProgressType>;
+): state.Mapped<CombinedProgressType>;
 ```
 
-Combine explicitly weighted progress readers using Context's owned projection. Unknown counters stay unknown; zero/zero contributes ratio one, not terminal success. Weights are positive finite relative shares, independent of each child's unit or changing total. Ratios use ordinary floating-point arithmetic; this is display data, never accounting or result authority. Dispose the projection to release subscriptions without cancelling or closing borrowed readers.
+Combine the latest progress from each reader using its share of the total weight. Unknown counters stay unknown; zero/zero contributes ratio one, not terminal success. Weights are positive finite relative shares, independent of each child's unit or changing total. Ratios use ordinary floating-point arithmetic; this is display data, never accounting or result authority. Dispose the combined reader to release subscriptions without cancelling or closing borrowed readers.

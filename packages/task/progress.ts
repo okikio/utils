@@ -85,11 +85,11 @@ export interface CombinedProgressType {
 }
 
 /**
- * Combine explicitly weighted progress readers using Context's owned projection.
+ * Combine the latest progress from each reader using its share of the total weight.
  * Unknown counters stay unknown; zero/zero contributes ratio one, not terminal success. Weights are
  * positive finite relative shares, independent of each child's unit or changing total. Ratios use
  * ordinary floating-point arithmetic; this is display data, never accounting or result authority.
- * Dispose the projection to release subscriptions without cancelling or closing borrowed readers.
+ * Dispose the combined reader to release subscriptions without cancelling or closing borrowed readers.
  */
 export function combine(
 	readers: readonly state.Reader<ProgressType | undefined>[],
@@ -101,7 +101,7 @@ export function combine(
 			/** Maximum retained reader references and owned subscriptions. */
 			readonly maximumChildren: number;
 		}>,
-): state.Projection<CombinedProgressType> {
+): state.Mapped<CombinedProgressType> {
 	if (
 		!Number.isSafeInteger(options.maximumChildren) || options.maximumChildren < 0 ||
 		readers.length > options.maximumChildren
