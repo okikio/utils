@@ -162,6 +162,95 @@ authoring behavior is needed.
 Validate before opening clients or listeners. Mark secrets through the environment contract and keep actual credential
 values out of documentation, telemetry, and committed fixtures.
 
+## Let an operator leave out a part
+
+Suppose your service can send email, but it also works without it. Email needs two settings: the address of the mail
+service and its key. There are three possible situations, and each one needs a different result:
+
+| The operator filled in | What should happen |
+| --- | --- |
+| Neither | The service starts, and does not send email |
+| Both | The service starts, and sends email |
+| Only the address | The service stops, and says that the key is missing |
+
+`optional()` gives you these three results. `group()` reads several parts at once, so the operator sees all problems
+after one start.
+
+```ts runnable=parts.ts
+import * as env from '@okikio/env';
+import * as schema from '@okikio/schema';
+
+const text = schema.string({ minLength: 1 });
+
+const Database = env.define({
+  DATABASE_URL: env.secret(text, {
+    description:
+      'Address of the PostgreSQL database, with its user and password.',
+  }),
+});
+const Mail = env.define({
+  MAIL_URL: env.variable(text, {
+    description:
+      'Address of the mail service. Leave it empty to run without email.',
+    example: 'https://mail.example.com',
+  }),
+  MAIL_KEY: env.secret(text, {
+    description: 'Key from the settings page of the mail service.',
+  }),
+});
+
+const Settings = env.group({ database: Database, mail: env.optional(Mail) });
+
+// Nobody set up email, so `mail` is undefined and the service runs without it.
+const local = Settings.parseSync({ DATABASE_URL: 'postgres://localhost/app' });
+console.log(local.mail === undefined ? 'Email is off' : 'Email is on');
+
+// Somebody started to set it up, and forgot the key.
+const result = Settings.safeParseSync({
+  DATABASE_URL: 'postgres://localhost/app',
+  MAIL_URL: 'https://mail.example.com',
+});
+if (!result.success) {
+  for (const issue of result.issues) console.log(issue.key, issue.source);
+}
+```
+
+```text output
+Email is off
+MAIL_KEY missing
+```
+
+The message of that issue also names the variable that made it necessary: "It is needed because MAIL_URL has a value."
+
+### Tell the operator what to do
+
+A validator only knows the value. For a missing one it says "Expected a string.", which does not help somebody who
+installs your service for the first time. Your definition knows more. `help()` prints each problem with the description
+and the example of its variable. `requirement()` adds why this service needs it:
+
+```ts
+const SendMail = env.requirement('mail.send', Mail, {
+  MAIL_KEY: 'The mail service refuses messages without it.',
+});
+
+if (!result.success) {
+  console.error(env.help(Settings, result.issues, [SendMail]));
+}
+```
+
+```text
+MAIL_KEY has no value. It is needed because MAIL_URL has a value.
+  Key from the settings page of the mail service.
+  The mail service refuses messages without it.
+```
+
+`help()` never prints a value that somebody supplied.
+
+Some deployment tools always pass a default, such as `SEARCH_USER=app`. That default would switch the part on. Name the
+variable that decides instead: `env.optional(Search, { when: 'SEARCH_URL' })`.
+
+A resource takes a flat object with the checked values. Pass it the settings of its own part, such as `settings.database`.
+
 ## Choose an entry point
 
 Use the table to find a focused import for the job you need. Contract links open the exact public source, including its

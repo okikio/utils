@@ -213,6 +213,7 @@ export const topics: Readonly<Record<string, Topics>> = {
 			'variables',
 			'source',
 			'definition',
+			'group',
 			'value',
 			'projection',
 			'error',

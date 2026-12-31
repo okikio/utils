@@ -21,6 +21,7 @@
 - [`EnvironmentRequirementReportField`](../contracts.md#environmentrequirementreportfield)
 - [`EnvironmentSource`](../contracts.md#environmentsource)
 - [`EnvironmentSourceInput`](../contracts.md#environmentsourceinput)
+- [`EnvironmentVariables`](../contracts.md#environmentvariables)
 - [`InferEnvironment`](../contracts.md#inferenvironment)
 - [`InferEnvironmentField`](../contracts.md#inferenvironmentfield)
 - [`InferEnvironmentFields`](../contracts.md#inferenvironmentfields)

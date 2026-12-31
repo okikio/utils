@@ -4,7 +4,8 @@ import { blank } from './value.ts';
 import { compose as composeStandard, define as environmentStandard, defineField, requirement } from './definition.ts';
 import { EnvironmentError } from './error.ts';
 import * as field from './field.ts';
-import { example, manifest, requirementReport } from './projection.ts';
+import { group, optional } from './group.ts';
+import { example, help, manifest, requirementReport } from './projection.ts';
 import * as recordCore from '@okikio/collection/record';
 import { ambient, isSource, merge, record, select } from './source.ts';
 import type {
@@ -134,9 +135,12 @@ export {
 	blank,
 	EnvironmentError,
 	example,
+	group,
+	help,
 	isSource,
 	manifest,
 	merge,
+	optional,
 	record,
 	requirement,
 	requirementReport,

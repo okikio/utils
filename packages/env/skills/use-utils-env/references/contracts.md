@@ -69,6 +69,7 @@ interface EnvironmentIssue {
   readonly message: string;
   readonly path?: readonly PropertyKey[];
   readonly source: 'missing' | 'invalid' | 'conflict';
+  readonly neededBy?: string;
 }
 ```
 
@@ -78,6 +79,7 @@ Normalized validation or composition issue.
 - `message` — Human-readable explanation supplied by the schema or composition check.
 - `path` — Optional schema-relative path for structured values or transforms.
 - `source` — High-level failure category used by hosts and tests.
+- `neededBy` — The variable whose value made this one necessary. Only `optional()` sets it.
 
 ### `EnvironmentManifest`
 
@@ -210,6 +212,14 @@ type EnvironmentSourceInput = EnvironmentSource | EnvironmentRecord;
 ```
 
 Runtime input accepted by parsing and source-composition operations.
+
+### `EnvironmentVariables`
+
+```ts
+type EnvironmentVariables = Pick<EnvironmentDefinition, 'fields' | 'keys'>;
+```
+
+The variables that a definition or a group declares. Documents and example files need only this part.
 
 ### `InferEnvironment`
 
