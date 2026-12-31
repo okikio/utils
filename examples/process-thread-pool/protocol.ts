@@ -4,6 +4,7 @@ import type { Output } from '@okikio/schema/types';
 import * as channel from '@okikio/worker/process/channel';
 import * as thread from '@okikio/worker/thread';
 
+/** The most planning threads that the host starts. A larger number in a resize request is refused. */
 export const maximum = 4;
 const Count = schema.number({ integer: true, minimum: 0 });
 const Limit = schema.number({ integer: true, minimum: 1, maximum });
@@ -35,7 +36,11 @@ const Response = schema.union([
 	}),
 ]);
 
+/** Messages between the client and the host process. Both sides check each message against these schemas. */
 export const host = channel.protocol({ request: Request, response: Response });
+/** One planning job for a thread: how many items go in, and how many boxes come out. */
 export const planner = thread.protocol({ request: Pick, response: Plan });
+/** A message from the client: plan an order, change the number of threads, ask for the state, or finish. */
 export type Request = Output<typeof Request>;
+/** A message from the host. `busy` means that every thread has work, so the client can try again. */
 export type Response = Output<typeof Response>;

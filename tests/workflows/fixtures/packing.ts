@@ -8,6 +8,7 @@ import * as context from '@okikio/context';
 const run = promisify(execFile);
 const example = new URL('../../../examples/process-thread-pool/', import.meta.url);
 
+/** Run the drill that kills one role of the example, and check that the saved order still completes. */
 export async function recover(url: string, scenario: 'orchestrator' | 'move') {
 	const { stdout } = await run(process.execPath, [fileURLToPath(new URL('drill.ts', example)), scenario], {
 		env: { UTILS_TEST_DATABASE_URL: url },

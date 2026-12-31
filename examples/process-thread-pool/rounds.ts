@@ -1,5 +1,11 @@
 /** Count completed query cycles on one plaintext PostgreSQL connection. */
 import { Buffer } from 'node:buffer';
+
+/**
+ * Read the bytes that PostgreSQL sends, and call `completed` after each answered query.
+ *
+ * Give it every packet of one connection in order. It keeps the unfinished part of a message between two calls.
+ */
 export function queryCycles(completed: () => void): (bytes: Buffer) => void {
 	const header = Buffer.alloc(5);
 	let received = 0;

@@ -11,6 +11,7 @@ import * as workflow from '@okikio/workflow';
 import { Packing, Policy } from './order.ts';
 import { launch } from './launch.ts';
 
+/** Stop and start the database during the drill. The owner of the test database supplies both. */
 export interface DatabaseRestart {
 	crash(): Promise<void>;
 	start(): Promise<void>;

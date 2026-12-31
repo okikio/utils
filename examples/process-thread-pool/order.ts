@@ -5,7 +5,9 @@ import * as schema from '@okikio/schema';
 import * as workflow from '@okikio/workflow';
 import * as actors from '@okikio/workflow/actors';
 
+/** The place where this example runs its activities. Each role of the drill supplies some of them. */
 export const Local = engine.define({ id: 'packing.local' });
+/** The stock of one article. It starts with 10 items, and refuses an order for more than it has. */
 export const Stock = actors.define({
 	kind: 'stock',
 	version: '1',
@@ -31,6 +33,7 @@ const Request = schema.object({
 	quantity: schema.number({ integer: true, minimum: 1, maximum: 10 }),
 	quote: schema.optional(Quote),
 });
+/** Take the items of an order out of the stock. Returns how many are left. */
 export const Reserve = activity.define({
 	id: 'stock.reserve',
 	version: '1',
@@ -38,6 +41,7 @@ export const Reserve = activity.define({
 	result: schema.number(),
 	placement: engine.require(Local),
 });
+/** Calculate how many boxes an order needs. */
 export const Plan = activity.define({
 	id: 'order.pack',
 	version: '1',
@@ -45,6 +49,7 @@ export const Plan = activity.define({
 	result: schema.number(),
 	placement: engine.require(Local),
 });
+/** Reserve the items of one order and plan its boxes. It continues after a process or the database is lost. */
 export const Packing = workflow.define({
 	id: 'order.packing',
 	version: '1',
@@ -52,6 +57,7 @@ export const Packing = workflow.define({
 	result: schema.object({ remaining: schema.number(), boxes: schema.number() }),
 	activities: [Reserve, Plan],
 });
+/** The steps of {@link Packing}. A retry uses the same keys, so the stock is reserved once. */
 export const program = workflow.implement(Packing, function* (ctx) {
 	const remaining = yield* activity.request(Reserve, ctx.input, { key: 'stock' });
 	const boxes = yield* activity.request(Plan, ctx.input, { key: 'boxes' });

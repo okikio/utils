@@ -4,6 +4,12 @@ import type { Socket } from 'node:net';
 import { Transform } from 'node:stream';
 import { queryCycles } from './rounds.ts';
 
+/**
+ * Open a local address that forwards to `destination`, so that a test can slow down or cut the connection.
+ *
+ * @param destination The real server. For PostgreSQL, the route also counts the queries that got an answer.
+ * @param delayMs How long each packet waits, in both directions.
+ */
 export async function route(destination: URL, delayMs: number) {
 	const postgres = destination.protocol === 'postgres:' || destination.protocol === 'postgresql:';
 	const sockets = new Set<Socket>();

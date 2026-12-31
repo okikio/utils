@@ -11,6 +11,12 @@ import * as channel from '@okikio/worker/process/channel';
 import { host } from './protocol.ts';
 import type { Response } from './protocol.ts';
 
+/**
+ * Start the planning host in a process of its own, and open a channel to it.
+ *
+ * The host receives no environment variables, so it cannot see the credentials of its parent. Disposing the result
+ * closes the channel, and then waits until the process has ended.
+ */
 export async function open(ctx: Context) {
 	await using setup = new AsyncDisposableStack();
 	const handle = setup.use(
