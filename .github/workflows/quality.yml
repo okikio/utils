@@ -28,7 +28,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     outputs:
       selected: ${{ steps.stack.outputs.selected || 'true' }}
@@ -79,7 +79,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.source == 'true'
     name: Source and public contracts (${{ matrix.partition }})
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -139,7 +139,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.selected == 'true' && needs.plan.outputs.rust == 'true'
     name: Rust lints and a reproducible WebAssembly build
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     env:
       MISE_DISABLE_TOOLS: ''
@@ -166,7 +166,7 @@ jobs:
       fail-fast: false
       matrix:
         runtime: [deno, node, bun]
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     env:
       TEST_RUNTIME: ${{ matrix.runtime }}
@@ -220,7 +220,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.selected == 'true' && needs.plan.outputs.browser == 'true'
     name: Native Chromium contracts
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -284,7 +284,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.selected == 'true' && needs.plan.outputs.packages == 'true'
     name: Installed package consumers
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -363,7 +363,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2]
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     env:
       UTILS_TEST_DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/utils_test
@@ -426,7 +426,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.selected == 'true' && needs.plan.outputs.interop == 'true'
     name: Plan PostgreSQL interoperability
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
@@ -450,7 +450,7 @@ jobs:
     needs: interop-plan
     if: needs.interop-plan.result == 'success'
     name: PostgreSQL interoperability (${{ matrix.target }})
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -506,7 +506,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -589,7 +589,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.selected == 'true' && needs.plan.outputs.examples == 'true'
     name: Copyable examples
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -625,7 +625,7 @@ jobs:
     name: Runnable documentation and bundles
     needs: plan
     if: needs.plan.outputs.selected == 'true' && needs.plan.outputs.docs == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -676,7 +676,7 @@ jobs:
       examples,
       docs,
     ]
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

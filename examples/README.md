@@ -16,6 +16,7 @@ does not establish that the Deno WebSocket host was tested.
 | Example | What it demonstrates |
 | --- | --- |
 | [Saved crawl](./crawl-saved/README.md) | Resume a committed page after a worker crash. Its separate PostgreSQL test uses Node and Deno. |
+| [Process-owned thread pool](./process-thread-pool/README.md) | Recover one PostgreSQL-backed Actor + Workflow order after killing and replacing its compute roles. |
 | [MCP](./mcp/README.md) | Discover and call a checked tool over HTTP, reject invalid input, enforce host/origin policy, and close resources. |
 | [Browser sessions](./sessions/README.md) | Keep real Chromium cookies across actions and close each temporary page. Its browser check is explicit and requires a browser installation. |
 | [WebSocket](./websocket/README.md) | Upgrade a Deno HTTP connection, exchange a greeting, then close it; native clients run on all three hosts. |
