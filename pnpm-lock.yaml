@@ -1906,7 +1906,7 @@ packages:
     resolution: {integrity: sha512-cQnU2wdP12rYRy+gGAiFarEK9YmWjVwnFMiOGIe0wMKmRLY68INH9hB/mqjKdPX/ruUhNYB70x5YRPLzUYIrbg==, tarball: https://npm.jsr.io/~/11/@jsr/std__streams/1.2.0.tgz}
 
   '@jsr/std__toml@1.0.11':
-    resolution: {integrity: sha512-+LZAizoPAPwMDmRZr86/xPrbO8E0Oq0BJ70mr1fNMobJ/6X6v15Jk16ZClFGukWgzBMd8ggiMWnzp24+N3VNZg==, tarball: https://npm.jsr.io/~/11/@jsr/std__toml/1.0.11.tgz}
+    resolution: {integrity: sha512-2B7kZ8sswouHkiiHbHrgo7uAH+gw1PrKZDo2Inm2mrnUhJCTe1twSuLA6QnViB1R9IlHpn5UTF9S//gZCdKRxw==, tarball: https://npm.jsr.io/@jsr/std__toml/-/std__toml-1.0.11.tgz}
 
   '@jsr/std__uuid@1.1.2':
     resolution: {integrity: sha512-7s7l/gBzq85btrBUZ4wK6e2PR46mheEdADzUQbWQeRlSkz4hc9MyyQXUxb1OQ3j2xyahPPuOeyjbscsD1cbstg==, tarball: https://npm.jsr.io/~/11/@jsr/std__uuid/1.1.2.tgz}
