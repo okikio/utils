@@ -3,8 +3,11 @@ import '@okikio/dispose/polyfill';
 import { describe, it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { expect } from '@std/expect';
+import * as activity from '@okikio/activity';
 import * as context from '@okikio/context';
 import * as resource from '@okikio/capability/resource';
+import * as codecs from '@okikio/schema/codec';
+import * as schema from '@okikio/schema';
 import * as workflow from '@okikio/workflow';
 import { encode, identity } from '../execution.ts';
 import type { JobType } from '../execution.ts';
@@ -201,7 +204,20 @@ export function registerCases() {
 			await using resources = resource.create(resource.implementations(), { ctx, host: {} });
 			const activating = Promise.withResolvers<void>();
 			const releaseActivation = Promise.withResolvers<void>();
+			const Held = workflow.define({
+				id: 'coordinator.held',
+				version: '1',
+				input: codecs.identity(schema.string()),
+				result: codecs.identity(schema.string()),
+				activities: [Work],
+			});
+			const held = workflow.implement(Held, function* (ctx) {
+				return yield* activity.request(Work, ctx.input, { key: 'work' });
+			});
 			const store = queue([], []);
+			// A worker with workflows needs both. This one never starts any.
+			store.park = async () => {};
+			store.verify = async () => {};
 			let takes = 0;
 			store.activate = async () => {
 				activating.resolve();
@@ -214,7 +230,8 @@ export function registerCases() {
 			};
 			const worker = await workflow.serve({
 				store,
-				workflows: [],
+				// A worker without workflows never asks for an activation, and this test holds one open.
+				workflows: [held],
 				activities: [],
 				resources,
 				policies: [],
