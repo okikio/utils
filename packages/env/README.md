@@ -222,6 +222,30 @@ MAIL_KEY missing
 
 The message of that issue also names the variable that made it necessary: "It is needed because MAIL_URL has a value."
 
+### Tell the operator what to do
+
+A validator only knows the value. For a missing one it says "Expected a string.", which does not help somebody who
+installs your service for the first time. Your definition knows more. `help()` prints each problem with the description
+and the example of its variable. `requirement()` adds why this service needs it:
+
+```ts
+const SendMail = env.requirement('mail.send', Mail, {
+  MAIL_KEY: 'The mail service refuses messages without it.',
+});
+
+if (!result.success) {
+  console.error(env.help(Settings, result.issues, [SendMail]));
+}
+```
+
+```text
+MAIL_KEY has no value. It is needed because MAIL_URL has a value.
+  Key from the settings page of the mail service.
+  The mail service refuses messages without it.
+```
+
+`help()` never prints a value that somebody supplied.
+
 Some deployment tools always pass a default, such as `SEARCH_USER=app`. That default would switch the part on. Name the
 variable that decides instead: `env.optional(Search, { when: 'SEARCH_URL' })`.
 

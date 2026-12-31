@@ -156,6 +156,18 @@ declare function group<const Sections extends EnvironmentSections>(
 
 Read the settings of every part of an application in one step, and keep each part under its own name.
 
+### `help`
+
+```ts
+declare function help(
+  definition: EnvironmentVariables,
+  issues: readonly EnvironmentIssue[],
+  requirements?: readonly EnvironmentRequirement[],
+): string;
+```
+
+Tell an operator what to change, for each problem of a failed parse.
+
 ### `isSource`
 
 ```ts

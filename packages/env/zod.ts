@@ -5,7 +5,7 @@ import { compose as composeStandard, define as environmentStandard, defineField,
 import { EnvironmentError } from './error.ts';
 import * as field from './field.ts';
 import { group, optional } from './group.ts';
-import { example, manifest, requirementReport } from './projection.ts';
+import { example, help, manifest, requirementReport } from './projection.ts';
 import * as recordCore from '@okikio/collection/record';
 import { ambient, isSource, merge, record, select } from './source.ts';
 import type {
@@ -136,6 +136,7 @@ export {
 	EnvironmentError,
 	example,
 	group,
+	help,
 	isSource,
 	manifest,
 	merge,

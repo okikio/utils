@@ -1,4 +1,5 @@
 import type {
+	EnvironmentIssue,
 	EnvironmentManifest,
 	EnvironmentManifestField,
 	EnvironmentRequirement,
@@ -75,4 +76,60 @@ export function requirementReport(
 			})
 		),
 	})).toSorted((left, right) => left.key.localeCompare(right.key));
+}
+
+/**
+ * Tell an operator what to change, for each problem of a failed parse.
+ *
+ * A validator only knows the value. For a missing one it says "Expected a string.", which does not help somebody who
+ * installs the application for the first time. The definition knows more: what the setting is, and an example. A
+ * requirement adds why this program needs it. This puts them together, one paragraph for each variable.
+ *
+ *     CLICKHOUSE_PASSWORD has no value. It is needed because CLICKHOUSE_URL has a value.
+ *       Password of the ClickHouse user.              <- description of the field
+ *       The Event list signs in to ClickHouse.        <- reason of the requirement
+ *
+ * It never prints a value that somebody supplied.
+ *
+ * @param definition The settings that were read: the result of `define()`, `compose()`, `optional()` or `group()`.
+ * @param issues The problems, from a failed `safeParse()` or from `EnvironmentError.issues`.
+ * @param requirements Reasons to add, from `requirement()`. A reason appears only for the same field.
+ *
+ * @example
+ * ```ts
+ * import * as env from '@okikio/env';
+ * import * as schema from '@okikio/schema';
+ *
+ * const Settings = env.define({
+ * 	DATABASE_URL: env.secret(schema.string({ minLength: 1 }), {
+ * 		description: 'Address of the PostgreSQL database, with its user and password.',
+ * 	}),
+ * });
+ *
+ * const result = Settings.safeParseSync({});
+ * if (!result.success) console.error(env.help(Settings, result.issues));
+ * // DATABASE_URL has no value.
+ * //   Address of the PostgreSQL database, with its user and password.
+ * ```
+ */
+export function help(
+	definition: EnvironmentVariables,
+	issues: readonly EnvironmentIssue[],
+	requirements: readonly EnvironmentRequirement[] = [],
+): string {
+	const fields = new Map(requirementReport(definition, requirements).map((field) => [field.key, field]));
+	return issues.map((issue) => {
+		const { key, message, neededBy } = issue;
+		const cause = neededBy === undefined ? '' : ` It is needed because ${neededBy} has a value.`;
+		const problem = issue.source === 'missing' ? `${key} has no value.${cause}` : `${key}: ${message}`;
+
+		const field = fields.get(key);
+		const lines = [
+			field?.description,
+			field?.example === undefined ? undefined : `Example: ${field.example}`,
+			...(field?.requiredBy.map(({ reason }) => reason) ?? []),
+			field?.documentationUrl === undefined ? undefined : `More: ${field.documentationUrl}`,
+		].filter((line): line is string => line !== undefined);
+		return [problem, ...lines.map((line) => `  ${line}`)].join('\n');
+	}).join('\n\n');
 }

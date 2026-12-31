@@ -78,6 +78,7 @@ declare function define<const Inputs extends ValibotEnvironmentFieldInputs>(
 Define a Valibot-backed environment while preserving each concrete schema.
 - [`example`](../variables.md#example)
 - [`group`](../variables.md#group)
+- [`help`](../variables.md#help)
 - [`isSource`](../variables.md#issource)
 - [`manifest`](../variables.md#manifest)
 - [`merge`](../variables.md#merge)

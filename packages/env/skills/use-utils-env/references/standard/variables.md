@@ -19,6 +19,7 @@
 - [`define`](../variables.md#define)
 - [`example`](../variables.md#example)
 - [`group`](../variables.md#group)
+- [`help`](../variables.md#help)
 - [`isSource`](../variables.md#issource)
 - [`manifest`](../variables.md#manifest)
 - [`merge`](../variables.md#merge)

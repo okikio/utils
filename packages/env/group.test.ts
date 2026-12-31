@@ -106,3 +106,34 @@ describe('a group', () => {
 		for (const key of ['DATABASE_URL=<secret>', 'MAIL_KEY=<secret>', 'SEARCH_URL=']) expect(example).toContain(key);
 	});
 });
+
+describe('help for an operator', () => {
+	const Reasons = env.requirement('mail.send', Mail, { MAIL_KEY: 'The service refuses messages without it.' });
+
+	it('says what is missing, what it is, and why it is needed', () => {
+		const mail = env.optional(Mail);
+		const result = mail.safeParseSync({ MAIL_URL: 'https://mail.test' });
+		if (result.success) throw new Error('Expected a problem.');
+		expect(env.help(mail, result.issues, [Reasons])).toBe([
+			'MAIL_KEY has no value. It is needed because MAIL_URL has a value.',
+			'  Key of the mail service.',
+			'  The service refuses messages without it.',
+		].join('\n'));
+	});
+
+	it('keeps the message of the validator for a wrong value, and never prints a secret', () => {
+		const strict = env.define({
+			PORT: env.variable(schema.refine(schema.string(), (value) => /^\d+$/.test(value), 'Write a number.'), {
+				description: 'Port of the server.',
+				example: '8000',
+			}),
+			KEY: env.secret(schema.string({ minLength: 20 }), { description: 'Key.' }),
+		});
+		const result = strict.safeParseSync({ PORT: 'many', KEY: 'hunter2' });
+		if (result.success) throw new Error('Expected two problems.');
+		const text = env.help(strict, result.issues);
+		expect(text).toBe(
+			'PORT: Write a number.\n  Port of the server.\n  Example: 8000\n\nKEY: Invalid secret value.\n  Key.',
+		);
+	});
+});

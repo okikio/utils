@@ -82,7 +82,11 @@ function explain(
 	if (result.success) return [];
 	return result.issues.map((issue) => {
 		if (hasValue(source, issue.key)) return issue;
-		return { ...issue, message: `${issue.message} It is needed because ${trigger} has a value.` };
+		return {
+			...issue,
+			message: `${issue.message} It is needed because ${trigger} has a value.`,
+			neededBy: trigger,
+		};
 	});
 }
 

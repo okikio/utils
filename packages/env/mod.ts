@@ -32,6 +32,7 @@ export {
 	EnvironmentValidatorError,
 	example,
 	group,
+	help,
 	isSource,
 	manifest,
 	merge,

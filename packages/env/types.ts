@@ -100,6 +100,8 @@ export interface EnvironmentIssue {
 	readonly path?: readonly PropertyKey[];
 	/** High-level failure category used by hosts and tests. */
 	readonly source: 'missing' | 'invalid' | 'conflict';
+	/** The variable whose value made this one necessary. Only `optional()` sets it. */
+	readonly neededBy?: string;
 }
 
 /** Result returned by non-throwing parsing functions. */
