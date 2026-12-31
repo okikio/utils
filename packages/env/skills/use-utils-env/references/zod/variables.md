@@ -78,9 +78,11 @@ declare function define<const Inputs extends ZodEnvironmentFieldInputs>(
 
 Define a Zod-backed environment while preserving each concrete schema.
 - [`example`](../variables.md#example)
+- [`group`](../variables.md#group)
 - [`isSource`](../variables.md#issource)
 - [`manifest`](../variables.md#manifest)
 - [`merge`](../variables.md#merge)
+- [`optional`](../variables.md#optional)
 - [`record`](../variables.md#record)
 - [`requirement`](../variables.md#requirement)
 - [`requirementReport`](../variables.md#requirementreport)

@@ -6,6 +6,7 @@ import { getDescription, getExamples, getMetadata as getValibotMetadata, getTitl
 import { compose as composeStandard, define as environmentStandard, defineField, requirement } from './definition.ts';
 import { EnvironmentError } from './error.ts';
 import * as field from './field.ts';
+import { group, optional } from './group.ts';
 import { example, manifest, requirementReport } from './projection.ts';
 import * as recordCore from '@okikio/collection/record';
 import { ambient, isSource, merge, record, select } from './source.ts';
@@ -147,9 +148,11 @@ export {
 	blank,
 	EnvironmentError,
 	example,
+	group,
 	isSource,
 	manifest,
 	merge,
+	optional,
 	record,
 	requirement,
 	requirementReport,

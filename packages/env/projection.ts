@@ -1,9 +1,9 @@
 import type {
-	EnvironmentDefinition,
 	EnvironmentManifest,
 	EnvironmentManifestField,
 	EnvironmentRequirement,
 	EnvironmentRequirementReportField,
+	EnvironmentVariables,
 } from './types.ts';
 
 /**
@@ -12,7 +12,7 @@ import type {
  * Projection is explicit so the runtime definition can retain concrete schemas
  * without pretending that schemas themselves are deployment manifests.
  */
-export function manifest(definition: EnvironmentDefinition): EnvironmentManifest {
+export function manifest(definition: EnvironmentVariables): EnvironmentManifest {
 	const fields = definition.keys.map<EnvironmentManifestField>((key) => ({
 		key,
 		kind: definition.fields[key]!.kind,
@@ -34,7 +34,7 @@ export function manifest(definition: EnvironmentDefinition): EnvironmentManifest
  * or validate dotenv syntax. Secrets use the literal `<secret>` placeholder;
  * no resolved configuration is read.
  */
-export function example(definition: EnvironmentDefinition): string {
+export function example(definition: EnvironmentVariables): string {
 	const projection = manifest(definition);
 	const fields = [...projection.variables, ...projection.secrets]
 		.toSorted((left, right) => left.key.localeCompare(right.key));
@@ -62,7 +62,7 @@ export function example(definition: EnvironmentDefinition): string {
  * a common key such as `DATABASE_URL`.
  */
 export function requirementReport(
-	definition: EnvironmentDefinition,
+	definition: EnvironmentVariables,
 	requirements: readonly EnvironmentRequirement[],
 ): readonly EnvironmentRequirementReportField[] {
 	const projection = manifest(definition);

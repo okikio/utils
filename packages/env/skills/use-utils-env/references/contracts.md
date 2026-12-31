@@ -211,6 +211,14 @@ type EnvironmentSourceInput = EnvironmentSource | EnvironmentRecord;
 
 Runtime input accepted by parsing and source-composition operations.
 
+### `EnvironmentVariables`
+
+```ts
+type EnvironmentVariables = Pick<EnvironmentDefinition, 'fields' | 'keys'>;
+```
+
+The variables that a definition or a group declares. Documents and example files need only this part.
+
 ### `InferEnvironment`
 
 ```ts

@@ -53,6 +53,20 @@ Error raised when environment composition or validation fails.
 - `name` — Stable native error name for environment-validation failures.
 - `issues` — Normalized field and composition failures associated with this error.
 
+### `EnvironmentSection`
+
+Settings that can be read together with others in `group`.
+
+[Full declaration](variables/environment-section.md)
+
+### `EnvironmentSections`
+
+```ts
+type EnvironmentSections = Readonly<Record<string, EnvironmentSection>>;
+```
+
+Named sections accepted by `group`.
+
 ### `EnvironmentValidatorError`
 
 ```ts
@@ -62,6 +76,29 @@ declare class EnvironmentValidatorError {}
 A validator implementation failed; this is distinct from rejected configuration data.
 
 - `key` — Authored environment field whose validator failed.
+
+### `InferEnvironmentSections`
+
+```ts
+type InferEnvironmentSections<Sections extends EnvironmentSections> = {
+  readonly [Name in keyof Sections]: Sections[Name] extends
+    EnvironmentSection<infer Value> ? Value : never;
+};
+```
+
+The checked settings of each named section.
+
+### `OptionalEnvironmentOptions`
+
+```ts
+interface OptionalEnvironmentOptions<Key extends string = string> {
+  readonly when?: Key;
+}
+```
+
+How `optional` decides whether its settings are in use.
+
+- `when` — The variable that switches the settings on. The others are read only when this one has a value. Name one when a deployment always supplies some of the others, such as a default user name. Without it, a value in any of the variables switches the settings on.
 
 ### `ambient`
 
@@ -104,10 +141,20 @@ Describe the environment values a service needs before it starts. Choose the sou
 ### `example`
 
 ```ts
-declare function example(definition: EnvironmentDefinition): string;
+declare function example(definition: EnvironmentVariables): string;
 ```
 
 Render a human-editable `.env.example` template from authored metadata.
+
+### `group`
+
+```ts
+declare function group<const Sections extends EnvironmentSections>(
+  sections: Sections,
+): EnvironmentSection<InferEnvironmentSections<Sections>>;
+```
+
+Read the settings of every part of an application in one step, and keep each part under its own name.
 
 ### `isSource`
 
@@ -123,7 +170,7 @@ Return whether a value already implements the pull-based source contract.
 
 ```ts
 declare function manifest(
-  definition: EnvironmentDefinition,
+  definition: EnvironmentVariables,
 ): EnvironmentManifest;
 ```
 
@@ -138,6 +185,17 @@ declare function merge(
 ```
 
 Merge sparse sources from lowest to highest precedence.
+
+### `optional`
+
+```ts
+declare function optional<const Fields extends EnvironmentFields>(
+  definition: EnvironmentDefinition<Fields>,
+  options?: OptionalEnvironmentOptions<Extract<keyof Fields, string>>,
+): EnvironmentSection<InferEnvironmentFields<Fields> | undefined>;
+```
+
+Read a set of settings completely, or not at all.
 
 ### `record`
 
@@ -168,7 +226,7 @@ Attach operator-facing reasons to selected canonical fields.
 
 ```ts
 declare function requirementReport(
-  definition: EnvironmentDefinition,
+  definition: EnvironmentVariables,
   requirements: readonly EnvironmentRequirement[],
 ): readonly EnvironmentRequirementReportField[];
 ```

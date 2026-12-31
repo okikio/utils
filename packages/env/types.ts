@@ -137,6 +137,9 @@ export interface EnvironmentDefinition<Fields extends EnvironmentFields = Enviro
 	safeParseSync(source: EnvironmentSourceInput): EnvironmentParseResult<InferEnvironmentFields<Fields>>;
 }
 
+/** The variables that a definition or a group declares. Documents and example files need only this part. */
+export type EnvironmentVariables = Pick<EnvironmentDefinition, 'fields' | 'keys'>;
+
 /** Parsed output inferred from an environment definition. */
 export type InferEnvironment<Definition extends EnvironmentDefinition> = Definition extends
 	EnvironmentDefinition<infer Fields> ? InferEnvironmentFields<Fields> : never;
