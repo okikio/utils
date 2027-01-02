@@ -53,7 +53,7 @@ async function sample() {
 		const queue = { index };
 		cleanups.push(new WeakRef(queue));
 		waitSignals.push(new WeakRef(controller.signal));
-		await context.waitForCallback(controller, (resume) => {
+		await context.pause(controller, (resume) => {
 			retained.push(resume);
 			resume();
 			return () => void queue.index;

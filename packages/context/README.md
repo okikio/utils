@@ -567,11 +567,13 @@ subscriptions it acquired; an error in that release remains visible alongside th
 or equality failure keeps the last accepted value and is available on `error`; `onError` is isolated. The mapped reader has
 no `set` or `update` method. Its payloads remain borrowed.
 
-## Wait for time or a callback
+## Sleep for a duration or pause until an event
+
+Only the code awaiting the promise pauses. Other work on the same request continues.
 
 - `await context.sleep({ seconds: 1 })` waits for elapsed time on the system clock.
 - `await context.sleep(request, { seconds: 1 })` uses the request clock and stops on cancellation.
-- `await context.waitForCallback(register)` finishes the first time the producer calls
+- `await context.pause(register)` finishes the first time the producer calls
   `resume()`. You choose the event when registering. Add `request` first to cancel the wait.
 - `context.events.from(target, 'free')` observes repeated events and carries their payloads.
 
@@ -579,7 +581,7 @@ no `set` or `update` method. Its payloads remain borrowed.
 import * as context from '@okikio/context';
 
 const queue = new EventTarget();
-const ready = context.waitForCallback((resume) => {
+const ready = context.pause((resume) => {
   queue.addEventListener('free', resume);
   return () => queue.removeEventListener('free', resume);
 });
@@ -593,7 +595,7 @@ ready
 ```
 
 Without a request, a silent producer can leave the promise pending indefinitely.
-`wait` and `waitFor` remain aliases for `sleep` and `waitForCallback`.
+`wait` and `waitFor` remain aliases for `sleep` and `pause`.
 Cancelling a callback wait also removes the listener. Use `context.msUntil(target, request.clock.now())` only when
 adapting an absolute instant to a bounded millisecond timer.
 

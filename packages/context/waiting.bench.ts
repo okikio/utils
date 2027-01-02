@@ -18,14 +18,14 @@ function queued(resume: () => void): () => void {
 	return release;
 }
 
-bench('waitForCallback: resume without a signal', async () => await context.waitForCallback(ready));
+bench('pause: resume without a signal', async () => await context.pause(ready));
 bench(
-	'waitForCallback: register, resume immediately and detach',
-	async () => await context.waitForCallback(request, ready),
+	'pause: register, resume immediately and detach',
+	async () => await context.pause(request, ready),
 );
 bench(
-	'waitForCallback: register, resume in a microtask and detach',
-	async () => await context.waitForCallback(request, queued),
+	'pause: register, resume in a microtask and detach',
+	async () => await context.pause(request, queued),
 );
 bench('sleep: yield on the test clock', async () => await context.sleep(request, zero));
 bench('sleep: register, advance the test clock and wake', async () => {

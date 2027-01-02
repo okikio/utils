@@ -13,7 +13,7 @@ type Registration = (resume: () => void) => () => void;
 /**
  * Pause for elapsed time. Use sleep({ seconds: 1 }) on the system clock or
  * sleep(request, { seconds: 1 }) to use the request clock and cancellation.
- * No event needs to fire. For a producer's callback use waitForCallback.
+ * No event needs to fire. For a producer's callback use pause.
  *
  * Days and weeks are fixed elapsed time. Months and years need a calendar
  * and reject. Long waits sleep in slices and check the absolute target again.
@@ -51,7 +51,8 @@ export async function sleep(...args: [Duration] | [Timer, Duration]): Promise<vo
 }
 
 /**
- * Wait for one call to resume. The producer chooses when it is ready.
+ * Pause only the caller that awaits this promise. Other work on the request
+ * continues. The producer calls resume() when its event occurs.
  * Return a synchronous cleanup from register. It runs once before settlement,
  * even when the producer calls resume before returning its cleanup.
  *
@@ -63,7 +64,7 @@ export async function sleep(...args: [Duration] | [Timer, Duration]): Promise<vo
  * ```ts
  * import * as context from '@okikio/context';
  * const queue = new EventTarget();
- * const ready = context.waitForCallback((resume) => {
+ * const ready = context.pause((resume) => {
  *   queue.addEventListener('free', resume);
  *   return () => queue.removeEventListener('free', resume);
  * });
@@ -71,14 +72,14 @@ export async function sleep(...args: [Duration] | [Timer, Duration]): Promise<vo
  * await ready;
  * ```
  */
-export function waitForCallback(register: (resume: () => void) => () => void): Promise<void>;
+export function pause(register: (resume: () => void) => () => void): Promise<void>;
 /** Stop listening if the request is cancelled before the producer calls resume. */
-export function waitForCallback(
+export function pause(
 	request: Pick<Context, 'signal'>,
 	register: (resume: () => void) => () => void,
 ): Promise<void>;
 /** Register once. Skip registration entirely when cancellation has already won. */
-export function waitForCallback(...args: [Registration] | [Pick<Context, 'signal'>, Registration]): Promise<void> {
+export function pause(...args: [Registration] | [Pick<Context, 'signal'>, Registration]): Promise<void> {
 	const signal = args.length === 2 ? args[0].signal : undefined;
 	if (signal?.aborted) return Promise.reject(new ContextCancelledError(signal.reason));
 	const register = args.length === 2 ? args[1] : args[0];

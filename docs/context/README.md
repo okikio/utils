@@ -134,7 +134,8 @@ without waiting for the real clock.
 ## Wait for a slot or follow many events
 
 Both calls work without a request. `sleep({ seconds: 1 })` uses the system clock.
-`waitForCallback(register)` has no timer and needs the producer to call `resume()`.
+`pause(register)` waits for the producer to call `resume()`. Only the caller awaiting
+the promise pauses. Other work on the same request continues.
 Pass a request first for cancellation. Existing `wait` and `waitFor` calls still work.
 
 A worker might need one free slot before it starts a page, then a sequence of progress
@@ -149,7 +150,7 @@ import * as events from '@okikio/context/events';
 await using request = context.create({ id: 'page' });
 const queue = new EventTarget();
 
-const slot = context.waitForCallback(request, (resume) => {
+const slot = context.pause(request, (resume) => {
   queue.addEventListener('free', resume);
   return () => queue.removeEventListener('free', resume);
 });
@@ -168,7 +169,7 @@ await pages.return();
 ```
 
 The queue must check availability when registering if it can become ready before a listener joins.
-`waitForCallback` records the first resume or abort. A queue may resume immediately, before returning its cleanup.
+`pause` records the first resume or abort. A queue may resume immediately, before returning its cleanup.
 The promise settles after registration and removal. A cleanup failure rejects it. `Promise.withResolvers`
 lets those callbacks settle one promise. `Promise.all` would wait for every input, including a cancellation
 that might never happen.
@@ -181,7 +182,7 @@ this process. Store a durable workflow timer or step when a replacement worker m
 | What should finish? | Use | What happens on cancellation or timeout? |
 | --- | --- | --- |
 | A duration | `sleep(request, duration)` | Checks before suspension and on wake, even if the timer and cancellation raced. |
-| A queue registration | `waitForCallback(request, register)` | Unlinks the callback. The queue owns the work. |
+| A queue registration | `pause(request, register)` | Unlinks the callback. The queue owns the work. |
 | My interest in a shared promise | `observe(signal, promise)` | Rejects with the signal reason. A later rejection is consumed. |
 | A shutdown grace period | `settles(promise, ms)` | Returns false on timeout. Either fulfillment or rejection counts as settled. |
 

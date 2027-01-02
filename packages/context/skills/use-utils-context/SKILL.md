@@ -39,7 +39,7 @@ asynchronously. Await the consumer after closing the source if every value matte
 Keep a plain Observable when there is no current value to read.
 
 For one delay use `await context.sleep({ milliseconds: 50 })`. Pass a request first to cancel it. For a queue use
-`await context.waitForCallback(request, register)` and return a synchronous unsubscribe from `register`.
+`await context.pause(request, register)` and return a synchronous unsubscribe from `register`.
 For multiple events use `context.fromEvents(target, 'change', { signal: request.signal })`
 with `for await`. Abort the signal to end an outstanding read. Omit the signal for a manually
 owned subscription. Use `context.msUntil(targetTime, request.clock.now())` for one timer slice.
