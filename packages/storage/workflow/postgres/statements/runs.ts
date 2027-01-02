@@ -7,6 +7,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { checkpoint as marker } from '../settings.ts';
 import { fn, json, types } from '@okikio/sql/postgres';
 import { hosts, runs, terminal } from '../schema/mod.ts';
 import { guard } from './hosts.ts';
@@ -334,8 +335,8 @@ export function lockCheckpoint(
 	return sql.select({
 		locked: sql.choose(
 			sql.exists(locked),
-			fn.setLocal('utils.checkpoint', 'locked'),
-			fn.setLocal('utils.checkpoint', 'missing'),
+			marker.locked,
+			marker.missing,
 		),
 	});
 }

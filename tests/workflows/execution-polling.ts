@@ -24,9 +24,24 @@ export function registerCases() {
 
 		await store.jobs(Policy).submit(Work, { value: 1 }, { scope: 'poll', key: 'first' });
 		expect(await store.take(host, definitions, true)).toBeUndefined();
+		// The same host can change definitions without changing the finalizer flag.
+		expect(await store.take(host, [identity(Program)], false)).toBeUndefined();
 		const jobs = await store.takeBatch(host, definitions, { limit: 2, finalizer: false });
 		expect(jobs).toHaveLength(1);
 		expect(await store.take(host, definitions)).toBeUndefined();
+	});
+
+	it('reads fresh deadlines for repeated filters and follows changes in eligible activities', async () => {
+		await using store = postgres.open({ database: sql, namespace: crypto.randomUUID(), notifications: false });
+		const activities = [identity(Work)];
+		const filter = { activities, finalizers: [] };
+		expect(await store.next!(filter)).toBeUndefined();
+		await store.jobs(Policy).submit(Work, { value: 1 }, { scope: 'schedule', key: 'ready' });
+		expect(await store.next!(filter)).toBe(0);
+		activities.pop();
+		expect(await store.next!(filter)).toBeUndefined();
+		activities.push(identity(Work));
+		expect(await store.next!(filter)).toBe(0);
 	});
 
 	it('keeps idle queue scans asleep and wakes them when new work commits', async () => {

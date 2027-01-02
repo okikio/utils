@@ -416,6 +416,20 @@ describe('workflow statements', () => {
 		expect(exported.filter((key) => !covered.has(key) && !helpers.has(key))).toEqual([]);
 	});
 
+	it('applies all four transaction limits without binding configuration on each write', async () => {
+		const limits = sql.toQuery(shared.limits());
+		expect(limits.values).toHaveLength(0);
+		await client.begin(async (transaction) => {
+			const [settings] = await transaction(limits.strings);
+			expect(settings).toMatchObject({
+				statement: '5s',
+				lock: '2s',
+				idle: '10s',
+				transaction: '10s',
+			});
+		});
+	});
+
 	it('match the committed SQL', () => {
 		const text = sql.render(catalog);
 		if (env.UPDATE_SQL === '1') writeFileSync(committed, text);

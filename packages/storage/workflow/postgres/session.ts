@@ -1,6 +1,6 @@
 import { readReceipt } from './receipts.ts';
 import type { Sql } from 'postgres';
-import { toQuery } from '@okikio/sql/postgres';
+import { type CompiledType, toQuery } from '@okikio/sql/postgres';
 import * as telemetry from '@okikio/telemetry/instrument';
 import * as codec from '@okikio/schema/codec';
 import { ExecutionError, placement } from '@okikio/workflow';
@@ -25,7 +25,7 @@ import type {
 	ReferenceType,
 } from '@okikio/workflow';
 import { type Source } from './connection.ts';
-import { cleanups, history, jobs, runs, shared } from './statements/mod.ts';
+import { cleanups, history, type hosts, jobs, type maintenance, runs, shared } from './statements/mod.ts';
 import * as controls from './controls.ts';
 import { type FairnessOptionsType, type Receipt, type ReceiptType, type WriteOptions } from './store.ts';
 import {
@@ -50,6 +50,18 @@ export const timeouts = toQuery(shared.limits());
 
 /** One private authority for database access, issued claims and transaction guards. */
 class StoreSession {
+	/** A worker alternates regular and cleanup polls. Keep at most one query per lane selection. */
+	readonly polls = new Map<boolean | undefined, {
+		key: string;
+		statement: ReturnType<typeof hosts.poll>;
+		query: CompiledType;
+	}>();
+	/** Retain one compiled deadline query per store. Never retain its result or the caller's filter object. */
+	deadline?: {
+		key: string;
+		statement: ReturnType<typeof maintenance.next>;
+		query: CompiledType;
+	};
 	readonly namespace: string;
 	/** Borrowed query pool or database. Disposal closes this view and its listeners, never this pool. */
 	database: Source;

@@ -119,6 +119,81 @@ Performance panel. Look for `encode`, `decode` and `snapshotRecord` under the ch
 CPU samples. Use `--statements` in a separate run to see how often the worker asks PostgreSQL.
 The 100 µs sampling interval adds overhead and misses other threads. Keep it out of the DBOS timings.
 
+### How much work reaches the PostgreSQL driver?
+
+On the 25-page crawl, the worker used to bind the same transaction limits and
+checkpoint markers on every page. An empty queue also required a separate begin,
+timeout, poll and commit. The worker now sends fixed configuration as part of
+[the prepared SQL](../../packages/storage/workflow/postgres/settings.ts) and
+[checks an empty queue in one batch](../../packages/storage/workflow/postgres/store-placement.ts).
+Job inputs and answers still travel as parameters.
+
+The worker reuses the last deadline query and one poll per lane selection
+(ordinary, finalizer, or both). Changing the host generation, lane list or
+deadline filter replaces the corresponding query. Every execution reads fresh
+rows. A positive poll has released its locks, so the worker checks again inside
+the claim transaction. It sends the timeouts with that second check too.
+
+#### Reproduce the driver measurements
+
+Use a disposable loopback PostgreSQL database. Run these commands in separate
+processes. Use the same comparison code on both revisions for the counters.
+
+```sh
+node bench/workflow/comparison/run.ts local crawl --warm --statements
+node bench/workflow/comparison/profile.ts local
+node bench/workflow/comparison/run.ts local crawl --warm
+node bench/workflow/comparison/run.ts dbos crawl --warm
+```
+
+The [diagnostic](../../bench/workflow/comparison/driver.ts) counts parameters
+in the driver's debug callback and observes client sockets to the database port.
+Use a dedicated port with plain TCP. Writes are calls to Node's socket, not TCP
+packets or database round trips. The counters include concurrent worker polls.
+They never record parameter contents. Leave `--statements` off for timings.
+
+Four processes per revision, each with four warmups and twelve measured crawls,
+gave these medians per crawl. Every crawl kept 38 checkpoint calls.
+
+| Driver work | Parent | Updated |
+| --- | ---: | ---: |
+| Parameters | 2,113 | 1,402 |
+| Socket writes | 117 | 93 |
+| Bytes written | 54,568 | 42,003 |
+
+Four separate CPU profiles per revision sampled 192 warmed crawls each. Samples
+with `toQuery` on the stack fell from 1,539 to 1,297. Postgres.js `bind` changed
+little (253 to 240), while its connection `flush` fell from 1,342 to 1,056.
+There were 22,407 and 19,482 active samples respectively, excluding idle and
+program frames. These counts can overlap. They locate work and do not measure
+server execution or time blocked on the network.
+
+#### Compare elapsed time separately
+
+On an Apple M1 Pro with Node 26.15.1, PostgreSQL 17.9, Postgres.js 4.4.0 and
+DBOS SDK 5.9.0, eight rounds alternated parent (`5f0c2a13`), updated Utils
+and DBOS with the reverse order. Use the [warm report](#compare-workers-after-warmup)
+for the median of eight process medians after four warmups. All three returned
+the ordered titles from 25 requests with at most two simultaneous reads.
+
+| Local steps | Elapsed ms | Process CPU ms |
+| --- | ---: | ---: |
+| Parent | 28.97 | 27.59 |
+| Updated | 26.69 | 25.03 |
+| DBOS | 10.98 | 11.68 |
+
+Updated Utils used less CPU and elapsed time in all eight pairs. The remaining
+elapsed ratio was 2.43×. DBOS runs local steps under different delivery guarantees.
+The separate `cold crawl` check, which leases activities and rebuilds on each
+turn, regressed from 242.41 to 257.87 ms (median second job in eight fresh
+processes). CPU was 213.35 and 213.44 ms. A ready queue can require two scans.
+This comparison does not isolate the cause of the regression.
+
+Every local checkpoint still commits independently. The stored byte and
+instruction totals matched the underlying rows for all 288 Utils runs including
+warmups and cold jobs. Use the [recovery checks](#verify-recovery-first) to
+exercise lost replies and worker replacement separately.
+
 ### Why the worker does less work
 
 - **Save a page.** The workflow copies a returned record and freezes every level. The encoder
