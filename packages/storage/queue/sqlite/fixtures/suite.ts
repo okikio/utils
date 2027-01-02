@@ -108,11 +108,13 @@ export function cases(connect: () => Owned | Promise<Owned>): void {
 
 	test('counts delayed work as queued, and does not claim it early', async (database, ctx) => {
 		await using jobs = text(database);
-		const ref = await jobs.add(ctx, 'later', { availableAt: ctx.clock.now().add({ milliseconds: 60 }) });
+		// An hour, so that a slow machine cannot reach the moment before the claim.
+		await jobs.add(ctx, 'later', { availableAt: ctx.clock.now().add({ hours: 1 }) });
 		expect(await jobs.claim(ctx)).toEqual([]);
 		expect((await jobs.stats()).queued).toBe(1);
-		expect(await jobs.wait(ctx, ref)).toBe('claimable');
-		expect((await jobs.claim(ctx))[0]!.value).toBe('later');
+		const soon = await jobs.add(ctx, 'soon', { availableAt: ctx.clock.now().add({ milliseconds: 20 }) });
+		expect(await jobs.wait(ctx, soon)).toBe('claimable');
+		expect((await jobs.claim(ctx)).map(({ value }) => value)).toEqual(['soon']);
 	});
 
 	test('retries with a delay and a new priority', async (database, ctx) => {
