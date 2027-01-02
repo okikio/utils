@@ -216,10 +216,10 @@ describe('time and callback waits', () => {
 	});
 
 	it('waits for the chosen event without a request and removes the listener once', async () => {
-		expect(context.waitForCallback).toBe(context.waitFor);
+		expect(context.pause).toBe(context.waitFor);
 		const queue = new EventTarget();
 		let releases = 0;
-		const ready = context.waitForCallback((resume) => {
+		const ready = context.pause((resume) => {
 			queue.addEventListener('free', resume);
 			return () => {
 				queue.removeEventListener('free', resume);

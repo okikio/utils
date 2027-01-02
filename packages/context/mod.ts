@@ -52,7 +52,7 @@ export { isSnapshot, observe, restore, snapshot } from './snapshot.ts';
 
 export { combineSignals } from './signal.ts';
 export { delay } from './delay.ts';
-export { settles, sleep, sleep as wait, waitForCallback, waitForCallback as waitFor } from './waiting.ts';
+export { pause, pause as waitFor, settles, sleep, sleep as wait } from './waiting.ts';
 export {
 	cancel,
 	cancelled,

@@ -48,6 +48,20 @@ declare function delay(
 
 Delay for a bounded number of milliseconds using `@std/async/delay`.
 
+### `pause`
+
+```ts
+declare function pause(
+  register: (resume: () => void) => () => void,
+): Promise<void>;
+declare function pause(
+  request: Pick<Context, 'signal'>,
+  register: (resume: () => void) => () => void,
+): Promise<void>;
+```
+
+Pause only the caller that awaits this promise. Other work on the request continues. The producer calls resume() when its event occurs. Return a synchronous cleanup from register. It runs once before settlement, even when the producer calls resume before returning its cleanup.
+
 ### `settles`
 
 ```ts
@@ -72,7 +86,7 @@ declare function sleep(
 ): Promise<void>;
 ```
 
-Pause for elapsed time. Use sleep({ seconds: 1 }) on the system clock or sleep(request, { seconds: 1 }) to use the request clock and cancellation. No event needs to fire. For a producer's callback use waitForCallback.
+Pause for elapsed time. Use sleep({ seconds: 1 }) on the system clock or sleep(request, { seconds: 1 }) to use the request clock and cancellation. No event needs to fire. For a producer's callback use pause.
 
 ### `wait`
 
@@ -87,36 +101,22 @@ declare function sleep(
 export { sleep as wait };
 ```
 
-Pause for elapsed time. Use sleep({ seconds: 1 }) on the system clock or sleep(request, { seconds: 1 }) to use the request clock and cancellation. No event needs to fire. For a producer's callback use waitForCallback.
+Pause for elapsed time. Use sleep({ seconds: 1 }) on the system clock or sleep(request, { seconds: 1 }) to use the request clock and cancellation. No event needs to fire. For a producer's callback use pause.
 
 ### `waitFor`
 
 ```ts
-declare function waitForCallback(
+declare function pause(
   register: (resume: () => void) => () => void,
 ): Promise<void>;
-declare function waitForCallback(
+declare function pause(
   request: Pick<Context, 'signal'>,
   register: (resume: () => void) => () => void,
 ): Promise<void>;
-export { waitForCallback as waitFor };
+export { pause as waitFor };
 ```
 
-Wait for one call to resume. The producer chooses when it is ready. Return a synchronous cleanup from register. It runs once before settlement, even when the producer calls resume before returning its cleanup.
-
-### `waitForCallback`
-
-```ts
-declare function waitForCallback(
-  register: (resume: () => void) => () => void,
-): Promise<void>;
-declare function waitForCallback(
-  request: Pick<Context, 'signal'>,
-  register: (resume: () => void) => () => void,
-): Promise<void>;
-```
-
-Wait for one call to resume. The producer chooses when it is ready. Return a synchronous cleanup from register. It runs once before settlement, even when the producer calls resume before returning its cleanup.
+Pause only the caller that awaits this promise. Other work on the request continues. The producer calls resume() when its event occurs. Return a synchronous cleanup from register. It runs once before settlement, even when the producer calls resume before returning its cleanup.
 
 ## Related
 

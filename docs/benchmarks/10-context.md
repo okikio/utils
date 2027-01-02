@@ -127,7 +127,7 @@ A queue is a different operation from a timed sleep. Choose the one that models 
 
 ### Waiting without a request
 
-The updated `waiting.bench.ts` also measures `waitForCallback(register)` without
+The updated `waiting.bench.ts` also measures `pause(register)` without
 a cancellation signal. In two fresh Node 26.15.1 processes on the same Apple M1 Pro,
 immediate registration and cleanup took 135–160 ns without a request and 476–557 ns
 with one. The unscoped case omits listener registration and removal. Use it only
