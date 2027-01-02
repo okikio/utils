@@ -7,6 +7,7 @@ import * as storage from '@okikio/storage/workflow/postgres';
 import * as workflow from '@okikio/workflow';
 import * as schema from '@okikio/schema';
 import postgres from 'postgres';
+import { observe } from './driver.ts';
 import { argv } from 'node:process';
 import { plan, visit } from './site.ts';
 import type { Page, Workload } from './site.ts';
@@ -181,16 +182,11 @@ export async function utils(
 	adapter: 'cold' | 'live' | 'local',
 	resources: AsyncDisposableStack,
 ) {
-	const profile = argv.includes('--statements');
-	let statements = 0;
+	const profile = argv.includes('--statements') ? observe(url, resources) : undefined;
 	const database = postgres(url, {
 		max: 8,
 		onnotice() {},
-		debug: profile
-			? () => {
-				statements++;
-			}
-			: false,
+		debug: profile?.debug ?? false,
 	});
 	resources.defer(() => database.end());
 	await storage.migrate({ database });
@@ -214,12 +210,12 @@ export async function utils(
 		}),
 	);
 	return async function run(mode: Workload) {
-		statements = 0;
+		profile?.reset();
 		const submitted = profile ? performance.now() : 0;
 		const ref = await client.submit(Job, mode, { scope: 'profile', key: crypto.randomUUID() });
 		if (checkpoints) checkpoints.accepted = performance.now();
 		const results = await client.wait(Job, ref, { signal: AbortSignal.timeout(60000), intervalMs: 10 });
-		if (profile) console.error({ mode, adapter, statements, ...checkpoints?.report(submitted) });
+		if (profile) console.error({ mode, adapter, ...profile.counts, ...checkpoints?.report(submitted) });
 		return results;
 	};
 }
