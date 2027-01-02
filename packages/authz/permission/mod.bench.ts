@@ -15,7 +15,9 @@ const scope = permission.scope(owner, {
 		},
 	},
 });
-for (const count of [1, 32, 256]) {
+
+const counts = [1, 32, 256];
+const fixtures = new Map(counts.map((count) => {
 	const targets = Array.from({ length: count }, (_, id) => ({ id }));
 	const checks = async function (): Promise<number> {
 		let accepted = 0;
@@ -24,12 +26,18 @@ for (const count of [1, 32, 256]) {
 		}
 		return accepted;
 	};
-	group(`authorization ${count} alternating accept/deny`, () => {
-		bench('validated local permission checks', async () => do_not_optimize(await checks()));
-		bench(
-			'predicate only: no validation, scope or evidence',
-			() => do_not_optimize(targets.filter((target) => target.id % 2 === 0).length),
-		);
-	});
-}
+	return [count, { checks, targets }] as const;
+}));
+
+group('authorization', () => {
+	bench('validated local permission checks, $count alternating accept/deny', function* (state) {
+		const { checks } = fixtures.get(state.get('count'))!;
+		yield async () => do_not_optimize(await checks());
+	}).args('count', counts);
+	bench('predicate only: no validation, scope or evidence, $count alternating accept/deny', function* (state) {
+		const { targets } = fixtures.get(state.get('count'))!;
+		yield () => do_not_optimize(targets.filter((target) => target.id % 2 === 0).length);
+	}).args('count', counts);
+});
+
 await run();

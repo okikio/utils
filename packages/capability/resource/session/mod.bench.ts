@@ -57,14 +57,15 @@ async function cycle(concurrency: number): Promise<void> {
 	do_not_optimize(result);
 }
 
-for (const concurrency of [1, 8]) {
-	group(
-		`sixteen counter borrows plus inspection, ${
-			concurrency === 1 ? 'exclusive serial' : 'eight bounded shared'
-		} admissions`,
-		() => {
-			bench('complete owned session lifetime', () => cycle(concurrency));
-		},
-	);
-}
+const admissions = new Map([
+	['exclusive serial', 1],
+	['eight bounded shared', 8],
+]);
+
+group('sixteen counter borrows plus inspection', () => {
+	bench('complete owned session lifetime, $mode admissions', function* (state) {
+		const concurrency = admissions.get(state.get('mode'))!;
+		yield () => cycle(concurrency);
+	}).args('mode', [...admissions.keys()]);
+});
 await run();

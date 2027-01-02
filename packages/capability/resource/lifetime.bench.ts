@@ -6,36 +6,41 @@ import * as resource from './mod.ts';
 import * as effect from '../effect/mod.ts';
 import { run } from '@okikio/tools/bench/package';
 const Value = resource.define<{ value: number }>()({ id: 'bench.value', description: 'A short-lived numeric value.' });
-for (const count of [1, 32, 256]) {
-	const cycle = async function (owned: boolean): Promise<number> {
-		let sum = 0;
-		for (let index = 0; index < count; index++) {
-			await using ctx = context.create({ id: 'resource', clock: new context.TestClock() });
-			if (owned) {
-				await using values = resource.create(
-					resource.implementations(resource.implement(Value, {
-						create: ({ ctx }) => {
-							ctx.defer(() => {});
-							return { value: index };
-						},
-					})),
-					{ host: {}, ctx },
-				);
-				sum += (await values.get(ctx, Value)).value;
-			} else {
-				sum += ({ value: index }).value;
-			}
+
+const counts = [1, 32, 256];
+async function cycle(count: number, owned: boolean): Promise<number> {
+	let sum = 0;
+	for (let index = 0; index < count; index++) {
+		await using ctx = context.create({ id: 'resource', clock: new context.TestClock() });
+		if (owned) {
+			await using values = resource.create(
+				resource.implementations(resource.implement(Value, {
+					create: ({ ctx }) => {
+						ctx.defer(() => {});
+						return { value: index };
+					},
+				})),
+				{ host: {}, ctx },
+			);
+			sum += (await values.get(ctx, Value)).value;
+		} else {
+			sum += ({ value: index }).value;
 		}
-		return sum;
-	};
-	group(`resource ${count} acquire/use/dispose lifetimes`, () => {
-		bench('owned validated definition lookup and cleanup', async () => do_not_optimize(await cycle(true)));
-		bench(
-			'direct value, no collection or cleanup contract',
-			async () => do_not_optimize(await cycle(false)),
-		);
-	});
+	}
+	return sum;
 }
+
+group('resource', () => {
+	bench('owned validated definition lookup and cleanup, $count acquire/use/dispose lifetimes', function* (state) {
+		const count = state.get('count');
+		yield async () => do_not_optimize(await cycle(count, true));
+	}).args('count', counts);
+	bench('direct value, no collection or cleanup contract, $count acquire/use/dispose lifetimes', function* (state) {
+		const count = state.get('count');
+		yield async () => do_not_optimize(await cycle(count, false));
+	}).args('count', counts);
+});
+
 const Saved = effect.define({ id: 'bench.saved', value: schema.number() });
 await using owner = context.create({ id: 'effects', clock: new context.TestClock() });
 let accepted = 0;

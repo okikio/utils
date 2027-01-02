@@ -23,34 +23,47 @@ const live = activity.implement(Add, {
 });
 await using parent = context.create({ id: 'activity-bench', clock: new context.TestClock() });
 await using resources = resource.create(resource.implementations(), { host: {}, ctx: parent });
-for (const count of [1, 100]) {
-	const cycle = async function (mode: 'attempt' | 'call' | 'direct'): Promise<number> {
-		let sum = 0;
-		for (let index = 0; index < count; index++) {
-			const result = mode === 'call'
-				? await activity.invoke(live, index, { ctx: parent, engine: Local, resources })
-				: mode === 'attempt'
-				? await activity.run({
-					implementation: live,
-					engine: Local,
-					input: index,
-					ctx: parent,
-					resources,
-					jobId: 'bench:' + index,
-					attempt: 1,
-				})
-				: await schema.parse(NumberSchema, (await schema.parse(NumberSchema, index)) + 1);
-			sum += result;
+const counts = [1, 100];
+async function cycle(count: number, mode: 'attempt' | 'call' | 'direct'): Promise<number> {
+	let sum = 0;
+	for (let index = 0; index < count; index++) {
+		let result: number;
+		if (mode === 'call') {
+			result = await activity.invoke(live, index, { ctx: parent, engine: Local, resources });
+		} else if (mode === 'attempt') {
+			result = await activity.run({
+				implementation: live,
+				engine: Local,
+				input: index,
+				ctx: parent,
+				resources,
+				jobId: 'bench:' + index,
+				attempt: 1,
+			});
+		} else {
+			result = await schema.parse(NumberSchema, (await schema.parse(NumberSchema, index)) + 1);
 		}
-		return sum;
-	};
-	group(`Activity ${count} local validated attempts`, () => {
-		bench('owned Activity input, operation and result', async () => do_not_optimize(await cycle('attempt')));
-		bench('local call with generated identity and owned lifetime', async () => do_not_optimize(await cycle('call')));
-		bench(
-			'direct operation with same number validation, no attempt ownership',
-			async () => do_not_optimize(await cycle('direct')),
-		);
-	});
+		sum += result;
+	}
+	return sum;
 }
+
+group('Activity', () => {
+	bench('owned Activity input, operation and result, $count local validated attempts', function* (state) {
+		const count = state.get('count');
+		yield async () => do_not_optimize(await cycle(count, 'attempt'));
+	}).args('count', counts);
+	bench('local call with generated identity and owned lifetime, $count local validated attempts', function* (state) {
+		const count = state.get('count');
+		yield async () => do_not_optimize(await cycle(count, 'call'));
+	}).args('count', counts);
+	bench(
+		'direct operation with same number validation, no attempt ownership, $count local validated attempts',
+		function* (state) {
+			const count = state.get('count');
+			yield async () => do_not_optimize(await cycle(count, 'direct'));
+		},
+	).args('count', counts);
+});
+
 await run();

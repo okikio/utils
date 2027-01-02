@@ -14,19 +14,27 @@ const ctx = effects.scope(owner, {
 		},
 	},
 });
-for (const count of [1, 64, 1024]) {
+
+const counts = [1, 64, 1024];
+const fixtures = new Map(counts.map((count) => {
 	const readings = Array.from({ length: count }, (_, value) => ({ key: String(value), value }));
 	const options = { maximumItems: count, maximumBytes: count * 256 };
-	group(`meter ${count} readings; sequential accepting sink`, () => {
-		bench(
-			'bounded encoded preflight and delivery',
-			async () => do_not_optimize(await meter.recordBatch(ctx, Count, readings, options)),
-		);
-		bench('individual records; no whole-batch preflight', async () => {
+	return [count, { readings, options }] as const;
+}));
+
+group('meter: sequential accepting sink', () => {
+	bench('bounded encoded preflight and delivery, $count readings', function* (state) {
+		const { readings, options } = fixtures.get(state.get('count'))!;
+		yield async () => do_not_optimize(await meter.recordBatch(ctx, Count, readings, options));
+	}).args('count', counts);
+	bench('individual records; no whole-batch preflight, $count readings', function* (state) {
+		const { readings } = fixtures.get(state.get('count'))!;
+		yield async () => {
 			for (const reading of readings) {
 				do_not_optimize(await meter.record(ctx, Count, reading.value, { key: reading.key }));
 			}
-		});
-	});
-}
+		};
+	}).args('count', counts);
+});
+
 await run();

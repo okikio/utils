@@ -88,13 +88,17 @@ async function cycle(count: number, transported: boolean): Promise<number> {
 	return sum;
 }
 
-for (const count of [1, 32]) {
-	group(`HTTP activity handler ${count} sequential attempts (no sockets)`, () => {
-		bench(
-			'authenticated handler with JSON and Context disposal',
-			async () => do_not_optimize(await cycle(count, true)),
-		);
-		bench('direct provider without transport guarantees', async () => do_not_optimize(await cycle(count, false)));
-	});
-}
+const counts = [1, 32];
+
+group('HTTP activity handler (no sockets)', () => {
+	bench('authenticated handler with JSON and Context disposal, $count sequential attempts', function* (state) {
+		const count = state.get('count');
+		yield async () => do_not_optimize(await cycle(count, true));
+	}).args('count', counts);
+	bench('direct provider without transport guarantees, $count sequential attempts', function* (state) {
+		const count = state.get('count');
+		yield async () => do_not_optimize(await cycle(count, false));
+	}).args('count', counts);
+});
+
 await run();

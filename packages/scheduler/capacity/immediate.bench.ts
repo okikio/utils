@@ -3,21 +3,31 @@ import { bench, do_not_optimize, group } from 'mitata';
 import { run } from '@okikio/tools/bench/package';
 import * as capacity from './mod.ts';
 
-for (const dimensions of [2, 8, 64]) {
+const widths = [2, 8, 64];
+const fixtures = new Map(widths.map((dimensions) => {
 	const limits = Object.fromEntries(Array.from({ length: dimensions }, (_, i) => [`r${i}`, 2]));
 	const request = Object.fromEntries(Object.keys(limits).map((key) => [key, 1]));
 	const host = capacity.create(limits, { maximumPending: 0 });
-	group(`immediate capacity ${dimensions} dimensions including release`, () => {
-		bench('tryAcquire', () => {
+	return [dimensions, { host, request }] as const;
+}));
+
+group('immediate capacity including release', () => {
+	bench('tryAcquire, $dimensions dimensions', function* (state) {
+		const { host, request } = fixtures.get(state.get('dimensions'))!;
+		yield () => {
 			const lease = capacity.tryAcquire(host, request)!;
 			lease.release();
 			do_not_optimize(lease);
-		});
-		bench('await acquire without contention', async () => {
+		};
+	}).args('dimensions', widths);
+	bench('await acquire without contention, $dimensions dimensions', function* (state) {
+		const { host, request } = fixtures.get(state.get('dimensions'))!;
+		yield async () => {
 			const lease = await capacity.acquire(host, request);
 			lease.release();
 			do_not_optimize(lease);
-		});
-	});
-}
+		};
+	}).args('dimensions', widths);
+});
+
 await run();
