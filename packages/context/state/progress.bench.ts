@@ -27,28 +27,37 @@ function progress(observers: number, observable: boolean) {
 	};
 }
 
-// Readers survive registration and measurement. Scope exit also closes them
-// if a later fixture fails before run() can start.
+// Keep each source alive during repeated updates. The stack also closes it if a trial throws.
 using steady = new DisposableStack();
-for (const observers of [1, 16, 128]) {
-	group(`Context progress: 128 updates to ${observers} attached observers`, () => {
-		for (const observable of [false, true]) {
-			const fixture = steady.use(progress(observers, observable));
-			bench(observable ? 'Observable changes' : 'callback subscription', () => {
-				fixture.publish(128);
-				do_not_optimize(fixture.read());
-			});
-		}
-	});
-}
-group('Context lifetime: create, attach 16 observers, publish, dispose', () => {
-	for (const observable of [false, true]) {
-		bench(observable ? 'Observable lifetime' : 'callback lifetime', () => {
-			using fixture = progress(16, observable);
-			fixture.publish(1);
+const counts = [1, 16, 128];
+group('Context progress: 128 updates to attached observers', () => {
+	bench('callback subscription ($observers observers)', function* (trial) {
+		const fixture = steady.use(progress(trial.get('observers'), false));
+		yield () => {
+			fixture.publish(128);
 			do_not_optimize(fixture.read());
-			fixture.close();
-		});
-	}
+		};
+	}).args('observers', counts);
+	bench('Observable changes ($observers observers)', function* (trial) {
+		const fixture = steady.use(progress(trial.get('observers'), true));
+		yield () => {
+			fixture.publish(128);
+			do_not_optimize(fixture.read());
+		};
+	}).args('observers', counts);
+});
+group('Context lifetime: create, attach 16 observers, publish, dispose', () => {
+	bench('callback lifetime', () => {
+		using fixture = progress(16, false);
+		fixture.publish(1);
+		do_not_optimize(fixture.read());
+		fixture.close();
+	});
+	bench('Observable lifetime', () => {
+		using fixture = progress(16, true);
+		fixture.publish(1);
+		do_not_optimize(fixture.read());
+		fixture.close();
+	});
 });
 await run();

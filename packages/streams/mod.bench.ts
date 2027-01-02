@@ -20,7 +20,9 @@ function source(bytes: Uint8Array<ArrayBuffer>, size = 4096): ReadableStream<Uin
 		},
 	}, { highWaterMark: 0 });
 }
-for (const size of [1024, 1024 * 1024]) {
+
+/** Both decoders and framing read the same prepared bytes through a fresh source per sample. */
+function prepare(size: number) {
 	const bytes = Uint8Array.from({ length: size }, (_, index) => 97 + index % 26);
 	const policy = { maximumBytes: size, maximumChunkBytes: 4096, maximumFrameBytes: 4096, incomplete: 'emit' as const };
 	const framed = async function (): Promise<number> {
@@ -44,18 +46,26 @@ for (const size of [1024, 1024 * 1024]) {
 		}
 		return count;
 	};
-	group(`UTF-8/framing ${size} bytes, 4 KiB source chunks`, () => {
-		bench('bounded fixed framing', async () => {
-			do_not_optimize(await framed());
-		});
-		bench('bounded native decoder iterator', async () => {
-			do_not_optimize(await decoded());
-		});
-		bench('native decoder stream trusted-source reference', async () => {
-			do_not_optimize(await decoded(true));
-		});
-	});
+
+	return { framed, decoded };
 }
+const sizes = [1024, 1024 * 1024];
+const inputs = new Map(sizes.map((size) => [size, prepare(size)]));
+group('UTF-8/framing, 4 KiB source chunks', () => {
+	bench('bounded fixed framing ($bytes bytes)', function* (state) {
+		const { framed } = inputs.get(state.get('bytes'))!;
+		yield async () => do_not_optimize(await framed());
+	}).args('bytes', sizes);
+	bench('bounded native decoder iterator ($bytes bytes)', function* (state) {
+		const { decoded } = inputs.get(state.get('bytes'))!;
+		yield async () => do_not_optimize(await decoded());
+	}).args('bytes', sizes);
+	bench('native decoder stream trusted-source reference ($bytes bytes)', function* (state) {
+		const { decoded } = inputs.get(state.get('bytes'))!;
+		yield async () => do_not_optimize(await decoded(true));
+	}).args('bytes', sizes);
+});
+
 const lines = new TextEncoder().encode(Array.from({ length: 1000 }, (_, index) => String(index)).join('\n'));
 const NumberSchema = schema.number();
 /** Consume the entire fixed JSONL corpus under explicit limits and retain a checksum so decoding work remains observable. */

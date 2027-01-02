@@ -28,12 +28,19 @@ function projection(count: number, manual: boolean): number {
 		for (const item of owned.reverse()) item[Symbol.dispose]();
 	}
 }
-for (const count of [1, 100, 10_000]) {
-	group(`owned projections ${count}`, () => {
-		bench('select acquire/update/dispose', () => do_not_optimize(projection(count, false)));
-		bench('manual reader/cell same equality and lifetime', () => do_not_optimize(projection(count, true)));
-	});
-}
+
+const readers = [1, 100, 10_000];
+group('owned projections', () => {
+	bench('select acquire/update/dispose ($count readers)', function* (trial) {
+		const count = trial.get('count');
+		yield () => do_not_optimize(projection(count, false));
+	}).args('count', readers);
+	bench('manual reader/cell same equality and lifetime ($count readers)', function* (trial) {
+		const count = trial.get('count');
+		yield () => do_not_optimize(projection(count, true));
+	}).args('count', readers);
+});
+
 /** Each sleeper is joined before the benchmark cycle releases the deterministic clock. */
 async function timers(count: number): Promise<number> {
 	const clock = new TestClock();
@@ -42,7 +49,9 @@ async function timers(count: number): Promise<number> {
 	await Promise.all(pending);
 	return pending.length;
 }
-for (const count of [1, 1000]) {
-	bench(`clock advance/join ${count}`, async () => do_not_optimize(await timers(count)));
-}
+
+bench('clock advance/join $sleepers', function* (trial) {
+	const count = trial.get('sleepers');
+	yield async () => do_not_optimize(await timers(count));
+}).args('sleepers', [1, 1000]);
 await run();

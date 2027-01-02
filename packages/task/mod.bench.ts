@@ -8,40 +8,51 @@ import * as task from '@okikio/task';
 import * as groups from '@okikio/task/group';
 import * as progress from '@okikio/task/progress';
 
-for (const count of [1, 100]) {
-	/** Both paths run sequential children and join each Task's ordinary cleanup before the next. */
-	const children = async function (grouped: boolean): Promise<number> {
-		await using ctx = context.create({ id: 'task-benchmark' });
-		await using owner = grouped
-			? groups.create({ ctx, concurrency: 1, maximumWaiting: 0, mode: 'settled' })
-			: undefined;
-		let sum = 0;
-		for (let index = 0; index < count; index++) {
-			const child = owner ? await owner.start(() => index) : task.start(() => index, { ctx });
-			const value = await child.done;
-			sum += value;
-		}
-		if (owner) await owner.close();
-		return sum;
-	};
-	group(`task ${count} sequential joined children`, () => {
-		bench('group admission and counters', async () => do_not_optimize(await children(true)));
-		bench('ordinary Task lifecycle reference', async () => do_not_optimize(await children(false)));
-	});
+/** Both paths run sequential children and join each Task's ordinary cleanup before the next. */
+async function children(count: number, grouped: boolean): Promise<number> {
+	await using ctx = context.create({ id: 'task-benchmark' });
+	await using owner = grouped ? groups.create({ ctx, concurrency: 1, maximumWaiting: 0, mode: 'settled' }) : undefined;
+	let sum = 0;
+	for (let index = 0; index < count; index++) {
+		const child = owner ? await owner.start(() => index) : task.start(() => index, { ctx });
+		const value = await child.done;
+		sum += value;
+	}
+	if (owner) await owner.close();
+	return sum;
 }
-// Registration retains these live readers until measurement ends. Loop-local
-// using declarations would dispose them before Mitata enters any callback.
+const counts = [1, 100];
+group('task sequential joined children', () => {
+	bench('group admission and counters ($children children)', function* (trial) {
+		const count = trial.get('children');
+		yield async () => do_not_optimize(await children(count, true));
+	}).args('children', counts);
+	bench('ordinary Task lifecycle reference ($children children)', function* (trial) {
+		const count = trial.get('children');
+		yield async () => do_not_optimize(await children(count, false));
+	}).args('children', counts);
+});
+
+// Both reads use the same live source. Dispose subscriptions before the source even if measurement fails.
 using projections = new DisposableStack();
-for (const count of [1, 100, 1_000]) {
+const subscriptions = [1, 100, 1_000];
+const readers = new Map(subscriptions.map((count) => {
 	const source = projections.use(state.create<progress.ProgressType | undefined>({ completed: 0, total: 2 }));
 	const selected = projections.use(progress.combine(Array.from({ length: count }, () => source.reader), {
 		weights: Array.from({ length: count }, () => 1),
 		maximumChildren: count,
 	}));
 	source.set({ completed: 1, total: 2 });
-	group(`progress ${count} subscriptions sharing one source`, () => {
-		bench('read weighted snapshot', () => do_not_optimize(selected.get()));
-		bench('read raw source reference', () => do_not_optimize(source.reader.get()));
-	});
-}
+	return [count, { source, selected }] as const;
+}));
+group('progress subscriptions sharing one source', () => {
+	bench('read weighted snapshot ($count subscriptions)', function* (trial) {
+		const { selected } = readers.get(trial.get('count'))!;
+		yield () => do_not_optimize(selected.get());
+	}).args('count', subscriptions);
+	bench('read raw source reference ($count subscriptions)', function* (trial) {
+		const { source } = readers.get(trial.get('count'))!;
+		yield () => do_not_optimize(source.reader.get());
+	}).args('count', subscriptions);
+});
 await run();

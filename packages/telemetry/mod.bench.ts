@@ -5,7 +5,7 @@ import * as telemetry from '@okikio/telemetry';
 
 const destination: telemetry.Reporter = telemetry.noop;
 
-for (const count of [1, 1_000, 10_000]) {
+function prepare(count: number) {
 	/** Generate fixed unique keys outside timing; emission and snapshot cost is a separate workload. */
 	const events = Array.from(
 		{ length: count },
@@ -19,17 +19,26 @@ for (const count of [1, 1_000, 10_000]) {
 		history.discard();
 		return stats;
 	};
-	group(`telemetry: ${count} unique keys, 64 retained`, () => {
-		bench('bounded history admission and discard', async () => {
-			do_not_optimize(await retain());
-		});
-		// Direct delivery establishes the cost of having no failure history; it has weaker retention semantics.
-		bench('direct noop delivery cost reference', async () => {
+
+	return { events, retain };
+}
+const counts = [1, 1_000, 10_000];
+const inputs = new Map(counts.map((count) => [count, prepare(count)]));
+group('telemetry: 64 retained keys', () => {
+	bench('bounded history admission and discard ($count unique keys)', function* (state) {
+		const { retain } = inputs.get(state.get('count'))!;
+		yield async () => do_not_optimize(await retain());
+	}).args('count', counts);
+	// Direct delivery establishes the cost of having no failure history. It has weaker retention semantics.
+	bench('direct noop delivery cost reference ($count unique keys)', function* (state) {
+		const { events } = inputs.get(state.get('count'))!;
+		yield async () => {
 			for (const event of events) await destination.report(event);
 			do_not_optimize(events.length);
-		});
-	});
-}
+		};
+	}).args('count', counts);
+});
+
 const fields = { request_id: 'request', values: Array.from({ length: 100 }, (_, index) => ({ index, text: 'value' })) };
 group('telemetry expanded immutable field projection: 100 records', () => {
 	bench('event with bounded JSON copy', () => {
