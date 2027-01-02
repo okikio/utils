@@ -69,18 +69,22 @@ async function call(provider: EngineProvider, input: string): Promise<void> {
 	const result = await provider.run(ctx, attempt, control);
 	do_not_optimize(result);
 }
-for (const bytes of [1024, 1048576]) {
-	for (const count of bytes === 1024 ? [1, 8, 64] : [1, 8]) {
-		const input = 'x'.repeat(bytes);
-		group(`warm native provider ${bytes} bytes, ${count} sequential calls`, () => {
-			for (const [name, provider] of Object.entries(providers)) {
-				bench(name, async () => {
-					for (let index = 0; index < count; index++) await call(provider, input);
-				});
-			}
-		});
-	}
+// Keep each payload paired with its intended batch sizes. The large payload stops at eight calls.
+function warm(bytes: number, counts: number[]): void {
+	const input = 'x'.repeat(bytes);
+	group(`warm native provider ${bytes} bytes`, () => {
+		bench('$provider, $bytes bytes, $count sequential calls', function* (state) {
+			const provider = providers[state.get('provider') as keyof typeof providers];
+			const count = state.get('count');
+			yield async () => {
+				for (let index = 0; index < count; index++) await call(provider, input);
+			};
+		}).args({ provider: Object.keys(providers), count: counts, bytes: [bytes] });
+	});
 }
+
+warm(1024, [1, 8, 64]);
+warm(1048576, [1, 8]);
 group('cold native provider, 1 KiB request and joined disposal', () => {
 	bench('module Worker', async () => {
 		await using provider = await worker.create({

@@ -7,18 +7,12 @@ import { cancel, open } from '../../tests/fixtures/provider/cleanup/host.ts';
 await using ctx = context.create({ id: 'cancellation-benchmark' });
 await using thread = await open(ctx, 'worker');
 await using child = await open(ctx, 'process');
-for (const [kind, provider] of [['worker', thread], ['process', child]] as const) {
-	// Clean cancellation reuses the host. A transport fault retires it, so fault trials include replacement startup.
-	for (const mode of ['bench-cancel', 'bench-dispose']) {
-		bench(
-			`${kind}: cancellation + ${
-				mode === 'bench-dispose' ? 'failed (includes host replacement)' : 'clean'
-			} disposal receipt`,
-			async () => {
-				const result = await cancel(ctx, provider, mode);
-				do_not_optimize(result);
-			},
-		);
-	}
-}
+// Reuse each host after clean cancellation. A transport fault includes the cost of replacing it.
+const providers = { worker: thread, process: child };
+const modes = { clean: 'bench-cancel', 'failed (includes host replacement)': 'bench-dispose' } as const;
+bench('$kind: cancellation + $outcome disposal receipt', function* (state) {
+	const provider = providers[state.get('kind') as keyof typeof providers];
+	const mode = modes[state.get('outcome') as keyof typeof modes];
+	yield async () => do_not_optimize(await cancel(ctx, provider, mode));
+}).args({ outcome: Object.keys(modes), kind: Object.keys(providers) });
 await run();

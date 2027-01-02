@@ -5,12 +5,15 @@ import { bench, do_not_optimize, group } from 'mitata';
 import { alternatives } from '#fixtures/alternatives.ts';
 import { run } from '#tools/bench/run.ts';
 
-for (const candidate of alternatives) {
-	group(`${candidate.id}: ${candidate.scope}`, () => {
-		bench('Utils shared operation', async () => do_not_optimize(await candidate.utils())).gc('once');
-		bench('Established alternative shared operation', async () => do_not_optimize(await candidate.alternative())).gc(
-			'once',
-		);
-	});
-}
+const workloads = new Map(alternatives.map((candidate) => [`${candidate.id}: ${candidate.scope}`, candidate]));
+group('shared operation', () => {
+	bench('$implementation: $workload', function* (state) {
+		const candidate = workloads.get(state.get('workload'))!;
+		if (state.get('implementation') === 'Utils') {
+			yield async () => do_not_optimize(await candidate.utils());
+		} else {
+			yield async () => do_not_optimize(await candidate.alternative());
+		}
+	}).args({ implementation: ['Utils', 'Established alternative'], workload: [...workloads.keys()] }).gc('once');
+});
 await run();

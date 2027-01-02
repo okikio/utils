@@ -38,7 +38,8 @@ async function batch(provider: EngineProvider): Promise<void> {
 	do_not_optimize(results);
 }
 
-for (const concurrency of [1, 4]) {
+/** A worker and a process share the same arrival pattern, but own independent hosts. */
+async function hosts(concurrency: number) {
 	const shared = owners.use(
 		await worker.create({
 			ctx,
@@ -70,9 +71,16 @@ for (const concurrency of [1, 4]) {
 			},
 		}),
 	);
-	group(`eight I/O attempts, one warm host, concurrency ${concurrency}`, () => {
-		bench('Worker', () => batch(shared));
-		bench('process', () => batch(child));
-	});
+	return { Worker: shared, process: child };
 }
+
+const providers = new Map([[1, await hosts(1)], [4, await hosts(4)]]);
+group('eight I/O attempts, one warm host', () => {
+	// Mitata reserves "concurrency" for parallel samples. Here the host limits requests.
+	bench('$kind, host concurrency $slots', function* (state) {
+		const pair = providers.get(state.get('slots'))!;
+		const provider = pair[state.get('kind') as keyof typeof pair];
+		yield async () => await batch(provider);
+	}).args({ kind: ['Worker', 'process'], slots: [...providers.keys()] });
+});
 await run();

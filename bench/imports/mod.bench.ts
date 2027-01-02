@@ -37,6 +37,10 @@ async function load(url?: URL): Promise<{ exports: number; milliseconds: number 
 }
 group('fresh Deno source imports: process startup included', () => {
 	bench('empty child: launch + exit baseline', async () => do_not_optimize(await load()));
-	for (const entry of entries) bench(entry.name, async () => do_not_optimize(await load(entry.url))).gc('once');
+	bench('$package', function* (state) {
+		const name = state.get('package');
+		const { url } = entries.find((entry) => entry.name === name)!;
+		yield async () => do_not_optimize(await load(url));
+	}).args('package', entries.map((entry) => entry.name)).gc('once');
 });
 await run();

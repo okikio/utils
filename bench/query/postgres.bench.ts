@@ -56,7 +56,8 @@ async function execute(statement: Statement): Promise<readonly number[]> {
 	return ids;
 }
 
-for (const joined of [false, true]) {
+/** Compile both pagination strategies against the same relation before sampling. */
+async function prepare(joined: boolean) {
 	const options = {
 		table: [records] as const,
 		alias: 'records',
@@ -89,9 +90,17 @@ for (const joined of [false, true]) {
 			console.log(JSON.stringify({ joined, name, plan: plan[0]?.['QUERY PLAN'] }));
 		}
 	}
-	group(`20 rows after 18000 of 20000; ${joined ? 'unique-key inner join' : 'base relation'}`, () => {
-		bench('offset page', async () => do_not_optimize(await execute(offsetStatement)));
-		bench('keyset page', async () => do_not_optimize(await execute(seekStatement)));
-	});
+	return { offset: offsetStatement, keyset: seekStatement };
 }
+const statements = new Map([
+	['base relation', await prepare(false)],
+	['unique-key inner join', await prepare(true)],
+]);
+group('20 rows after 18000 of 20000', () => {
+	bench('$page page, $relation', function* (state) {
+		const pair = statements.get(state.get('relation'))!;
+		const statement = pair[state.get('page') as keyof typeof pair];
+		yield async () => do_not_optimize(await execute(statement));
+	}).args({ page: ['offset', 'keyset'], relation: [...statements.keys()] });
+});
 if (!process.argv.includes('--explain')) await run();

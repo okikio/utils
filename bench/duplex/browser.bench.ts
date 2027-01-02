@@ -56,11 +56,12 @@ async function cancel(): Promise<string> {
 	return result.type;
 }
 
-for (const calls of [1, 8, 32]) {
-	group(`${name}: ${calls} original heartbeat acknowledgements, permission and effect`, () => {
-		bench('browser through container; includes Playwright RPC', async () => do_not_optimize(await cycle(calls)));
-	});
-}
+group(`${name}: original heartbeat acknowledgements, permission and effect`, () => {
+	bench('browser through container; includes Playwright RPC, $calls heartbeats', function* (state) {
+		const calls = state.get('calls');
+		yield async () => do_not_optimize(await cycle(calls));
+	}).args('calls', [1, 8, 32]);
+});
 group(`${name}: active cancellation through joined container cleanup`, () => {
 	bench('browser start, active-state check, cancel and join', async () => do_not_optimize(await cancel()));
 });

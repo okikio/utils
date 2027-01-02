@@ -7,7 +7,7 @@ import { Protocol } from '#fixtures/budget/protocol.ts';
 await using ctx = context.create({ id: 'worker-budget-bench' });
 await using owners = new AsyncDisposableStack();
 const module = new URL('../tests/fixtures/budget/thread.ts', import.meta.url);
-for (const bytes of [1024, 1048576]) {
+function open(bytes: number) {
 	const policy = { maximumMessageBytes: bytes + 4096, maximumInFlightBytes: bytes * 2 + 8192, maximumNodes: 1000 };
 	const bounded = owners.use(thread.open(ctx, { module, protocol: Protocol, budget: policy }));
 	const baseline = owners.use(thread.open(ctx, { module, protocol: Protocol }));
@@ -18,14 +18,15 @@ for (const bytes of [1024, 1048576]) {
 		const result = await owner.request(ctx, value, { transfer: [buffer] });
 		do_not_optimize(result);
 	};
-	try {
-		await bounded.request(ctx, new Uint8Array(bytes + 8192));
-	} catch (error) {
-		if (!(error instanceof RangeError)) throw error;
-	}
-	group(`native transferred request ${bytes} bytes`, () => {
-		bench('negotiated transport with logical admission budgets', async () => await call(bounded));
-		bench('same negotiated transport without byte accounting', async () => await call(baseline));
-	});
+	return { bounded, baseline, call };
 }
+
+const pairs = new Map([[1024, open(1024)], [1048576, open(1048576)]]);
+group('native transferred request', () => {
+	bench('$bytes bytes, $transport', function* (state) {
+		const { bounded, baseline, call } = pairs.get(state.get('bytes'))!;
+		const owner = state.get('transport') === 'logical admission budgets' ? bounded : baseline;
+		yield async () => await call(owner);
+	}).args({ transport: ['logical admission budgets', 'no byte accounting'], bytes: [...pairs.keys()] });
+});
 await run();
