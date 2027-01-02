@@ -5,6 +5,7 @@
  * @module
  */
 import * as sql from '@okikio/sql/postgres';
+import { checkpoint as marker } from '../settings.ts';
 import { fn, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { events, instructions, jobs, progress, runs } from '../schema/mod.ts';
@@ -228,8 +229,6 @@ export function reports(namespace: string, run: { id: string; scope: string }, c
 		.orderBy(p.job, p.effect).limit(1001);
 }
 
-const setting = sql.declare('current_setting', [types.text()], types.text());
-
 /**
  * Insert one already validated answer or control path. Read Committed takes
  * a new snapshot here, after lockCheckpoint has finished waiting. The count,
@@ -255,8 +254,8 @@ export function commitLocal(
 			outcome: field('outcome', i.outcome.type),
 			bytes: field('bytes', i.bytes.type),
 		}).with(budget).from(budget).where(
-			setting('utils.checkpoint').eq('locked'),
-			setting('transaction_isolation').eq('read committed'),
+			marker.hasLock,
+			marker.readCommitted,
 			budget.c.valid,
 			budget.c.count.lt(maxInstructions),
 			budget.c.bytes.lte(field('remainingBytes', types.integer)),

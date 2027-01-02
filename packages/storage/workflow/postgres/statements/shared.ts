@@ -7,6 +7,7 @@ import * as sql from '@okikio/sql/postgres';
 import { fn, json, types } from '@okikio/sql/postgres';
 import type { Temporal } from '@okikio/duration/temporal';
 import { runs } from '../schema/mod.ts';
+import { limits as settings } from '../settings.ts';
 
 /** Filter ready work before sorting, limiting or charging a tenant. Unrestricted registrations omit the predicate. */
 export function policyFilter(hashes?: readonly string[]) {
@@ -84,12 +85,7 @@ export function later(milliseconds: number): sql.Statement<{ at: Temporal.Instan
 
 /** Bound waits inside an adapter transaction; the borrowed pool's defaults stay unchanged. */
 export function limits() {
-	return sql.select({
-		statement: fn.setLocal('statement_timeout', '5000ms'),
-		lock: fn.setLocal('lock_timeout', '2000ms'),
-		idle: fn.setLocal('idle_in_transaction_session_timeout', '10000ms'),
-		transaction: fn.setLocal('transaction_timeout', '10000ms'),
-	});
+	return sql.select(settings);
 }
 
 /**
