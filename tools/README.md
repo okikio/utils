@@ -147,27 +147,21 @@ and Collection imports Schema in a browser fixture. Both dependencies belong in 
 
 ## Install the contributor skills and lint rules
 
-From the Utils root, use Mise 2026.12.8 or newer to install the contributor skills.
+From the Utils root, use Mise 2026.12.8 or newer. Review `mise.toml` before trusting the checkout.
 
 ```sh
+mise trust
 mise run prepare:skills
 ```
 
-The task fetches the catalog pinned in `mise.lock`, then links it into `.agents/skills` and `.claude/skills`.
-The pinned [generated install tree](https://github.com/okikio/skills/tree/5b3957f43ea8092d09ecfe3047b8f88677716e66/plugins/okikio-guidance/skills)
-contains 29 self-contained skill directories. The [Skills source tree](https://github.com/okikio/skills/tree/main/skills)
-keeps authored skills under `skills/`. Its publication workflow bundles their shared documents into the generated tree.
-After installation, open the [Utils entrypoint](../.agents/START.md) and follow its links to the shared guides and handbook.
+Mise reads the shared work standard from the revision in `mise.lock`. The local
+[development guide](../skills/develop-okikio-utils/SKILL.md) and
+[usage reporting guide](../packages/capability/skills/report-measured-usage/SKILL.md)
+come from this checkout. Open a new agent session after setup and read
+[the Utils entrypoint](../.agents/START.md). Run `mise skills ls` to check discovery.
 
-Deno and Oxlint load their plugin from the locked npm archive. For linting, run `mise run prepare`, then `mise run check:lint`.
-Use `mise run check:lint -- packages/streams` for a focused check. See the [lint policy](../lint/README.md)
-for diagnostics. Restore missing lint dependencies with `mise run prepare`. For guidance problems,
-inspect `mise skills ls`. Resolve any unmanaged directory collision before retrying. Do not overwrite
-local work or edit the shared Mise store.
-
-For an upgrade, review the new guidance distribution’s `source.json` and bundled documents. Set `skills.engineering.ref` in `mise.toml` to the full distribution
-commit. Run `MISE_LOCKED=false mise lock` once, review member names, commits and checksums, and run
-`mise lock --check`. Repeat the setup above. Keep both Mise files together when committing or rolling back.
+For linting, run `mise run prepare` and `mise run check:lint`.
+See the [lint policy](../lint/README.md) for focused checks and diagnostics.
 
 ## Rust toolchain
 
