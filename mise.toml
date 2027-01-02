@@ -21,8 +21,8 @@ auto_sync = true
 
 [skills.work-standard]
 source = "git::https://github.com/okikio/skills.git"
-# Reviewed revision from okikio/skills main.
-ref = "f87b6d8be913b4291ea90217739fd399cebd75bd"
+# Keep the lint rules and the optional guidance on the same revision until Skills PR 29 merges.
+ref = "codex/lint-hover"
 path = "standard"
 
 [env]
@@ -50,7 +50,7 @@ zizmor = { version = "1.32.0", lazy = true }
 
 [tasks."prepare"]
 description = "Install the declared workspace dependencies"
-depends = ["prepare:node"]
+depends = ["prepare:node", "prepare:lint"]
 
 [tasks."prepare:skills"]
 description = "Fetch and link the locked contributor skills for Codex and Claude"

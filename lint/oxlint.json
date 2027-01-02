@@ -4,7 +4,7 @@
 	},
 	"jsPlugins": [
 		"./oxlint.mjs",
-		"../node_modules/@okikio/engineering-lint/plugin.js"
+		"./engineering.mjs"
 	],
 	"rules": {
 		"okikio-utils/public-imports": "error",
@@ -23,6 +23,7 @@
 		"okikio/namespace-export": "error",
 		"okikio/no-enum": "error",
 		"okikio/no-skill-import": "error",
+		"okikio/plain-bench": "error",
 		"okikio/plain-comments": "error",
 		"okikio/schema-name": "error",
 		"okikio/short-name": "error",

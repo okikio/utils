@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import plugin from '@okikio/engineering-lint';
+import plugin from './engineering.mjs';
 import { parse } from '@std/jsonc';
 
 const enabled = Object.keys(JSON.parse(readFileSync('lint/oxlint.json', 'utf8')).rules);
@@ -15,15 +15,17 @@ test('both engines turn on the same rules', () => {
 	assert.deepEqual(exclude.filter((name) => name.startsWith('okikio/')).sort(), off);
 });
 
-test('both engines enforce all rules without guidance installed', () => {
+test('both engines enforce the enabled rules without guidance installed', () => {
 	mkdirSync('.tmp', { recursive: true });
 	const root = mkdtempSync('.tmp/lint-');
 	try {
-		const shared = 'node_modules/@okikio/engineering-lint';
-		cpSync(shared, join(root, shared), { recursive: true, dereference: true });
+		for (const shared of ['node_modules/@okikio/engineering-lint', '.tmp/engineering-lint']) {
+			cpSync(shared, join(root, shared), { recursive: true, dereference: true });
+		}
 		for (
 			const path of [
 				'lint/public-imports.mjs',
+				'lint/engineering.mjs',
 				'lint/portable.mjs',
 				'lint/deno.mjs',
 				'lint/oxlint.mjs',
@@ -39,7 +41,7 @@ test('both engines enforce all rules without guidance installed', () => {
 			JSON.stringify({
 				lint: {
 					rules: { exclude: off },
-					plugins: ['./lint/deno.mjs', './node_modules/@okikio/engineering-lint/plugin.js'],
+					plugins: ['./lint/deno.mjs', './lint/engineering.mjs'],
 				},
 			}),
 		);
@@ -87,6 +89,22 @@ test('both engines enforce all rules without guidance installed', () => {
 				assert.equal(checked.status, 1, checked.log);
 				assert.match(checked.log, /benchmark-only/);
 			}
+			const matrix = lint(
+				"import { bench, do_not_optimize } from 'mitata';\n" +
+					'for (const size of [1, 8]) bench(String(size), () => do_not_optimize(size));\n',
+				'packages/example/work.bench.ts',
+			);
+			assert.equal(matrix.status, 1, matrix.log);
+			assert.match(matrix.log, /plain-bench/);
+			const parameterized = lint(
+				"import { bench, do_not_optimize } from 'mitata';\n" +
+					"bench('read $size items', function* (state) {\n" +
+					"  const items = new Uint8Array(state.get('size'));\n" +
+					'  yield () => { for (const item of items) do_not_optimize(item); };\n' +
+					"}).args('size', [1, 8]);\n",
+				'packages/example/work.bench.ts',
+			);
+			assert.equal(parameterized.status, 0, parameterized.log);
 			const measured = lint(
 				"import { bench, do_not_optimize } from 'mitata';\nbench('work', () => do_not_optimize(1));\n",
 				'packages/example/work.bench.ts',
