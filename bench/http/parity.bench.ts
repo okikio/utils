@@ -16,43 +16,38 @@ async function batch(app: ParityApiType, values: readonly CaseType[], origin?: s
 }
 
 const owners: ParityApiType[] = [];
-/** Register the same requests for both sides. */
-async function register(
+const fixtures = new Map<
+	string,
+	{ Utils: ParityApiType; Hono: ParityApiType; values: readonly CaseType[]; origin?: string }
+>();
+/** Open both candidates before sampling. Their calls consume the same request and response corpus. */
+function prepare(
 	id: string,
-	label: string,
 	utils: ParityApiType,
 	hono: ParityApiType,
 	values: readonly CaseType[],
 	origin?: string,
-): Promise<void> {
+): void {
 	owners.push(utils, hono);
-	const candidates = [['Utils', utils], ['Hono', hono]] as const;
-	group(label, () => {
-		for (const [name, app] of Deno.args.includes('--reverse') ? [...candidates].reverse() : candidates) {
-			bench(`${name}: ${id}`, async () => do_not_optimize(await batch(app, values, origin))).gc('once');
-		}
-	});
+	fixtures.set(id, { Utils: utils, Hono: hono, values, origin });
 }
 
 try {
-	await register('api', 'complete API request corpus', createUtilsApi(), createHonoApi(), cases);
-	await register(
-		'gateway',
-		'forwarded gateway policy',
-		createUtilsGateway(),
-		createHonoGateway(),
-		gatewayCases,
-		'https://gateway.invalid',
-	);
+	prepare('api', createUtilsApi(), createHonoApi(), cases);
+	prepare('gateway', createUtilsGateway(), createHonoGateway(), gatewayCases, 'https://gateway.invalid');
 	for (const count of [16, 256, 4096]) {
-		await register(
-			`routes-${count}`,
-			`${count} routes: first/middle/late/miss`,
-			createUtilsRouting(count),
-			createHonoRouting(count),
-			routingCases(count),
-		);
+		prepare(`routes-${count}`, createUtilsRouting(count), createHonoRouting(count), routingCases(count));
 	}
+	// Mitata advances its first argument fastest. Alternate candidates within each workload.
+	const order = Deno.args.includes('--reverse') ? ['Hono', 'Utils'] : ['Utils', 'Hono'];
+	group('warm dispatch, complete response corpus', () => {
+		bench('$candidate: $workload', function* (state) {
+			const fixture = fixtures.get(state.get('workload'))!;
+			const app = fixture[state.get('candidate') as 'Utils' | 'Hono'];
+			const { values, origin } = fixture;
+			yield async () => do_not_optimize(await batch(app, values, origin));
+		}).args({ candidate: order, workload: [...fixtures.keys()] }).gc('once');
+	});
 	await run();
 } finally {
 	for (const owner of owners.reverse()) await owner.close();

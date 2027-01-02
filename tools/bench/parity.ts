@@ -1,6 +1,6 @@
 /** Counterbalance six isolated parity measurements using the canonical report runner. @module */
 import { compare, complete } from '#tools/bench/compare.ts';
-import { validateMitata } from '#tools/bench/validate.ts';
+import { measurements } from '#tools/bench/validate.ts';
 
 const output = Deno.args[0] ?? `.tmp/artifacts/comparison/${new Date().toISOString().replaceAll(':', '-')}`;
 await Deno.mkdir(output, { recursive: true });
@@ -28,21 +28,16 @@ for (let trial = 0; trial < 6; trial += 1) {
 	}
 	inputIdentity = identity;
 	const report: unknown = JSON.parse(await Deno.readTextFile(`${directory}/0.json`));
-	validateMitata(report);
-	const benchmarks = (report as { benchmarks: { alias: string; runs: { stats: { avg: number } }[] }[] }).benchmarks;
-	complete(benchmarks.flatMap((benchmark) => benchmark.runs.map(() => benchmark.alias)));
-	const seen = new Set<string>();
-	for (const benchmark of benchmarks) {
-		for (const run of benchmark.runs) {
-			const match = /^(Utils|Hono): (.+)$/u.exec(benchmark.alias);
-			if (!match || seen.has(benchmark.alias)) throw new Error('Unexpected or duplicate parity measurement.');
-			seen.add(benchmark.alias);
-			const workload = match[2]!, row = rows.get(workload) ?? { utils: [], hono: [] };
-			rows.set(workload, row);
-			const values = match[1] === 'Utils' ? row.utils : row.hono;
-			if (values.length !== trial) throw new Error('Parity workload missing from an earlier trial.');
-			values.push(run.stats.avg);
-		}
+	const runs = measurements(report);
+	complete(runs.map((run) => run.name));
+	for (const run of runs) {
+		const match = /^(Utils|Hono): (.+)$/u.exec(run.name);
+		if (!match) throw new Error('Unexpected parity measurement.');
+		const workload = match[2]!, row = rows.get(workload) ?? { utils: [], hono: [] };
+		rows.set(workload, row);
+		const values = match[1] === 'Utils' ? row.utils : row.hono;
+		if (values.length !== trial) throw new Error('Parity workload missing from an earlier trial.');
+		values.push(run.avg);
 	}
 }
 const comparisons = [...rows].map(([name, row]) => compare(name, row.utils, row.hono));

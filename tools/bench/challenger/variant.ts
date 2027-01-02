@@ -10,7 +10,7 @@ import { parse } from '@std/jsonc';
 import { challengerOrders } from '#tools/bench/challenger/compare.ts';
 import { challengerCandidates, challengerNames } from '#tools/bench/challenger/contract.ts';
 import { compareChallengers } from '#tools/bench/challenger/compare.ts';
-import { validateMitata } from '#tools/bench/validate.ts';
+import { measurements } from '#tools/bench/validate.ts';
 
 const args = process.argv.slice(2);
 for (const value of args) {
@@ -194,15 +194,14 @@ async function trial(variant: keyof typeof roots, index: number) {
 		nativeIdentity = identity;
 		receipt.runtime = records[0].runtime;
 		const report = JSON.parse(await readFile(stdout, 'utf8'));
-		validateMitata(report);
 		const remaining = new Set(challengerCandidates.map((name) => `${challengerNames[name]}: ${workload}`));
-		for (const benchmark of report.benchmarks) {
-			if (!remaining.delete(benchmark.alias) || benchmark.runs.length !== 1) {
+		for (const run of measurements(report)) {
+			if (!remaining.delete(run.name)) {
 				throw new Error('Duplicate, unexpected or missing source trial measurement.');
 			}
-			const name = challengerCandidates.find((name) => benchmark.alias === `${challengerNames[name]}: ${workload}`);
+			const name = challengerCandidates.find((name) => run.name === `${challengerNames[name]}: ${workload}`);
 			if (name === undefined) throw new Error('Unknown candidate in source trial.');
-			rows[variant]![name].push(benchmark.runs[0].stats.avg);
+			rows[variant]![name].push(run.avg);
 		}
 		if (remaining.size) throw new Error('Incomplete source trial matrix.');
 		receipt.status = 'pass';

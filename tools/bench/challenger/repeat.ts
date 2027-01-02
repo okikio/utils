@@ -12,7 +12,7 @@ import {
 	compareChallengers,
 	completeChallengers,
 } from '#tools/bench/challenger/compare.ts';
-import { validateMitata } from '#tools/bench/validate.ts';
+import { measurements } from '#tools/bench/validate.ts';
 
 const args = process.argv.slice(2);
 for (const value of args) {
@@ -166,22 +166,18 @@ async function trial(index: number) {
 		metadata.workloadVersions = receipt.runtime;
 		metadata.candidateConfiguration = configuration;
 		const report = JSON.parse(stdout);
-		validateMitata(report);
-		completeChallengers(
-			report.benchmarks.flatMap((benchmark: { alias: string; runs: unknown[] }) =>
-				benchmark.runs.map(() => benchmark.alias)
-			),
-		);
-		for (const benchmark of report.benchmarks) {
-			const match = /^(Utils|Hono|Elysia|Vixeny): (.+)$/u.exec(benchmark.alias);
-			if (!match) throw new Error('Unknown challenger report alias.');
+		const runs = measurements(report);
+		completeChallengers(runs.map((run) => run.name));
+		for (const run of runs) {
+			const match = /^(Utils|Hono|Elysia|Vixeny): (.+)$/u.exec(run.name);
+			if (!match) throw new Error('Unknown challenger run name.');
 			const candidate = challengerCandidates.find((value) => challengerNames[value] === match[1]);
 			if (candidate === undefined || match[2] === undefined) throw new Error('Unknown challenger candidate.');
 			const values = rows.get(match[2])?.[candidate];
-			if (values === undefined || values.length !== index || benchmark.runs.length !== 1) {
+			if (values === undefined || values.length !== index) {
 				throw new Error('Incomplete challenger trial pairing.');
 			}
-			values.push(benchmark.runs[0].stats.avg);
+			values.push(run.avg);
 		}
 		row.status = 'pass';
 	} catch (error) {
