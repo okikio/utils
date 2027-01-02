@@ -16,6 +16,8 @@ import type { StoreSession } from './session.ts';
 /** Close this view's notification connections without closing the borrowed query pool. */
 async function runDispose(session: StoreSession): Promise<void> {
 	session.closed = true;
+	session.deadline = undefined;
+	session.polls.clear();
 	const pending = [...session.subscriptions].map((close) => close());
 	if (session.results) pending.push(session.results.end({ timeout: 1 }));
 	await Promise.all(pending);
@@ -94,7 +96,19 @@ async function runNext(session: StoreSession, options?: {
 	readonly finalizers: readonly IdentityType[];
 }): Promise<number | undefined> {
 	session.assert();
-	const found = (await one(session.database, maintenance.next(session.namespace, options)))!;
+	// Workers rebuild their arrays on each turn. Compare the actual definitions,
+	// including policy restrictions, so changing a list in place also misses.
+	const key = JSON.stringify([options?.workflows, options?.activities, options?.finalizers, options?.policyHashes]);
+	let plan = session.deadline;
+	if (plan?.key !== key) {
+		const statement = maintenance.next(session.namespace, options);
+		plan = { key, statement, query: sql.toQuery(statement) };
+		session.deadline = plan;
+	}
+	// The aggregate always returns one row, even when the earliest due time is null.
+	const rows = await on(session.database).run(plan.query);
+	if (rows.length !== 1) throw new RangeError('Expected one workflow deadline row.');
+	const found = sql.decode(plan.statement, rows[0]!);
 	if (found.due === null) return undefined;
 	// Round up to whole milliseconds, never below zero, as the deadline's distance from database time.
 	const distance = Number(found.due.epochNanoseconds - found.now.epochNanoseconds) / 1_000_000;

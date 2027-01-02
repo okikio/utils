@@ -57,16 +57,31 @@ export async function after<Row>(
 	prerequisite: Statement<unknown>,
 	operation: Statement<Row>,
 ): Promise<Row | undefined> {
-	if (typeof transaction !== 'function' || typeof transaction.batch !== 'function') {
-		await exec(transaction, prerequisite);
-		return await one(transaction, operation);
+	return await afterCompiled(transaction, sql.toQuery(prerequisite), operation, sql.toQuery(operation));
+}
+
+/**
+ * Reuse the two compiled statements for frequent queue polls. On a pool
+ * the batch is a whole transaction. Only an explicit transaction can keep
+ * its locks across subsequent statements. Executors always use that path.
+ */
+export async function afterCompiled<Row>(
+	transaction: Native,
+	first: sql.CompiledType,
+	operation: Statement<Row>,
+	second: sql.CompiledType,
+): Promise<Row | undefined> {
+	let result: readonly sql.RawRow[];
+	if (typeof transaction === 'function' && typeof transaction.batch === 'function') {
+		[, result] = await transaction.batch([
+			transaction(first.strings, ...first.values as never[]),
+			transaction(second.strings, ...second.values as never[]),
+		]);
+	} else {
+		const executor = on(transaction);
+		await executor.run(first);
+		result = await executor.run(second);
 	}
-	const first = sql.toQuery(prerequisite);
-	const second = sql.toQuery(operation);
-	const [, result] = await transaction.batch([
-		transaction(first.strings, ...first.values as never[]),
-		transaction(second.strings, ...second.values as never[]),
-	]);
 	if (result.length > 1) throw new RangeError('Expected at most one row after the prerequisite.');
 	return result.length ? sql.decode(operation, result[0]!) : undefined;
 }

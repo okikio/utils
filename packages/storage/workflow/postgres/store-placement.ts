@@ -6,11 +6,13 @@ import type { ActivationType, Claim, HostType, IdentityType, JobType } from '@ok
 import * as tables from './schema/mod.ts';
 import type { AllocationType, StopType } from './store.ts';
 import { allocations, capacity, hosts, jobs, runs } from './statements/mod.ts';
-import { after, exec, iso, one, rows, RunSchema } from './queries.ts';
+import { after, afterCompiled, exec, iso, one, rows, RunSchema, transact } from './queries.ts';
 import { capacityLock, lockHost, lockPlacement, lockUnits, MaximumUnits, referenceOf, syncUnits } from './admission.ts';
 import { fairBatch, frontier, nextRun } from './claim.ts';
 import { lane } from './fairness.ts';
-import type { StoreSession } from './session.ts';
+import { type StoreSession, timeouts } from './session.ts';
+import { isPool } from './connection.ts';
+import { toQuery } from '@okikio/sql/postgres';
 
 /** Null keeps unrestricted hosts compatible. Malformed data must never expand a host’s eligibility. */
 function policyHashes(value: unknown): string[] | undefined {
@@ -178,6 +180,21 @@ async function runTake(
 }
 
 /**
+ * Workers alternate ordinary work and finalizers. Reuse the template for
+ * each selection only while all of its bindings match. A host replacement
+ * or a change in eligible lanes must compile a new generation check.
+ */
+function queuePoll(session: StoreSession, host: HostType, lanes: string[], finalizer?: boolean) {
+	const key = JSON.stringify([host.id, host.generation, lanes]);
+	const previous = session.polls.get(finalizer);
+	if (previous?.key === key) return previous;
+	const statement = hosts.poll(session.namespace, host, lanes, finalizer);
+	const plan = { key, statement, query: toQuery(statement) };
+	session.polls.set(finalizer, plan);
+	return plan;
+}
+
+/**
  * Reserve up to `limit` eligible activities in one transaction, so a host with many free slots fills them with
  * one set of host and capacity checks per batch. An empty lane needs only the live host check on a flat host.
  *
@@ -196,11 +213,24 @@ async function runTakeBatch(
 	if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 64) {
 		throw new RangeError('A claim batch takes 1 to 64 jobs.');
 	}
+	session.assert();
 	const finalizer = options.finalizer;
-	return await session.transaction(async (transaction) => {
+	const lanes = definitions.map(lane);
+	const pool = session.database;
+	const poll = queuePoll(session, host, lanes, finalizer);
+	if (isPool(pool) && typeof pool.batch === 'function') {
+		// A negative scan needs no later writes. A positive scan, or a host
+		// with ancestors, needs new locks because this batch has committed.
+		const hint = await afterCompiled(pool, timeouts, poll.statement, poll.query);
+		if (hint?.ready === false) return [];
+	}
+
+	session.assert();
+	return await transact(pool, 'join', async (transaction) => {
 		const taken: JobType[] = [];
-		const lanes = definitions.map(lane);
-		const scan = await one(transaction, hosts.poll(session.namespace, host, lanes, finalizer));
+		// Apply the session timeouts and lock the host in one driver write.
+		// Only this second scan can authorize work in the claiming transaction.
+		const scan = await afterCompiled(transaction, timeouts, poll.statement, poll.query);
 		// No host row can also mean a compute path. Check ancestors in order
 		// and reject a replaced or expired generation even on an empty queue.
 		if (!scan) await lockHost(session.scope, transaction, host);

@@ -7,6 +7,18 @@ can continue from committed steps and use saved write receipts. The adapter supp
 The application owns its Postgres.js pool, business SQL, authorization, and remote-write safety. The adapter borrows
 that pool and owns the tables in `utils_workflow`. Importing it starts no worker, opens no pool, and runs no migration.
 
+## What happens when a worker polls
+
+An idle worker still checks its host generation in PostgreSQL. With Postgres.js it can
+send the transaction timeouts and the queue check together. Only a live host without
+compute ancestors can finish an empty scan there. If work might be ready, the worker
+takes fresh locks and checks capacity before claiming anything. Another worker may
+have taken that job in the meantime.
+
+The store can reuse the SQL for the last deadline filter. Each call reads the database
+clock and current jobs again. Submitting work, even from another process, needs no
+cache invalidation. Each local step still commits separately.
+
 ## What a replacement worker reads
 
 One activation reads the run's instruction paths, fingerprints and saved answers under its claim.
